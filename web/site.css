@@ -108,6 +108,9 @@ nav a:hover {color:white;text-decoration:none}
 .fresh [data-fresh-for] {display:contents}
 .fresh b {font:600 12px var(--mono);white-space:nowrap}
 .fresh a {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.just-posted {position:relative;padding-right:52px}
+.just-posted button {position:absolute;right:9px;top:50%;transform:translateY(-50%);width:32px;height:32px;font:600 20px/1 var(--mono);color:var(--muted)}
+.just-posted button:hover {color:var(--ink);background:var(--paper)}
 footer,.pager {gap:24px;padding:17px 25px;flex-wrap:wrap;font:13px var(--mono)}
 footer {color:var(--muted);background:var(--tint);border-top:1px solid var(--line)}
 footer a {color:inherit}
@@ -343,6 +346,8 @@ dialog.panel [value=cancel] {background:var(--tint);box-shadow:none;color:var(--
   .comment .meta {gap:8px}
   .source {margin-left:40px}
   .fresh {align-items:start;gap:6px;flex-direction:column;padding:10px 15px}
+  .just-posted {padding-right:48px}
+  .just-posted button {top:0;right:0;transform:none;width:44px;height:44px}
   .fresh a {max-width:100%}
   footer {font-size:12px}
   #toast {width:max-content}

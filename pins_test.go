@@ -188,6 +188,10 @@ func TestJustPostedExpiry(t *testing.T) {
 		q.w = w
 		must(t, q.read("/"))
 		html := w.Body.String()
+		if strings.Count(html, `aria-label="Dismiss just posted stories"`) != 1-i ||
+			strings.Count(html, `data-published="8"`) != 1-i {
+			t.Fatal("dismiss control must accompany the current shortcut")
+		}
 		if strings.Count(html, `data-fresh-for="1"`) != 1-i || strings.Count(html, "Just posted") != 1-i || strings.Count(html, `class="story"`) != 8 {
 			t.Fatal("shortcut lifetime or regular ranking changed")
 		}

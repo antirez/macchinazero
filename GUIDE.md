@@ -210,7 +210,8 @@ address and Open button on a discussion always lead to the article.
 
 Just posted gives the two newest submissions up to ten minutes of extra
 visibility on Top. It skips negative scores and stories already in the first
-six positions. A shortcut never changes the ranking or qualifies for Top RSS.
+six positions. Click × to dismiss the strip in this browser until a newer
+submission qualifies. A shortcut never changes the ranking or qualifies for Top RSS.
 
 Public RSS 2.0 feeds each hold up to 50 entries. They ignore sessions, use
 stable IDs and support conditional GET with ETags. The site advertises them

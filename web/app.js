@@ -24,13 +24,34 @@ if (keyForm) {
 const back = $('[data-back]');
 if (back && history.length > 1) back.onclick = e => { e.preventDefault(); history.back(); };
 
-// Only the "Just posted" shortcuts expire. The ranked stories stay put.
-for (const shortcut of document.querySelectorAll('[data-fresh-for]')) {
-  const bar = shortcut.parentElement;
-  setTimeout(() => {
-    shortcut.remove();
-    if (!bar.querySelector('[data-fresh-for]')) bar.remove();
-  },Number(shortcut.dataset.freshFor)*1000);
+// Dismiss shortcuts through the newest publication shown in this tab.
+// The next submission can still appear, and the ranked list stays intact.
+const justPosted = $('.just-posted');
+if (justPosted) {
+  const dismiss = $('button',justPosted);
+  const shortcuts = justPosted.querySelectorAll('[data-fresh-for]');
+  function dismissedThrough() {
+    try { return Number(localStorage.getItem('dismissedThrough')) || 0; }
+    catch { return 0; }
+  }
+  const through = dismissedThrough();
+  for (const shortcut of shortcuts) {
+    function retire() {
+      shortcut.remove();
+      if (!$('[data-fresh-for]',justPosted)) justPosted.remove();
+    }
+    if (+shortcut.dataset.published <= through) retire();
+    else setTimeout(retire,Number(shortcut.dataset.freshFor)*1000);
+  }
+  dismiss.hidden = false;
+  dismiss.onclick = event => {
+    // Stories are newest first. An older tab must not undo a later dismissal.
+    const newest = Math.max(dismissedThrough(),+shortcuts[0].dataset.published);
+    try { localStorage.setItem('dismissedThrough',newest); } catch {}
+    const next = justPosted.nextElementSibling?.querySelector('.headline');
+    justPosted.remove();
+    if (event.detail === 0) next?.focus({preventScroll:true});
+  };
 }
 
 // Keep drafts in the textarea. Only warn while leaving would lose text.
