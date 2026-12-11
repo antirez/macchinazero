@@ -63,21 +63,23 @@
   {{template "transactions" .}}
   <p class="inline"><a href="/account/streetcred">View full history →</a><a href="/about#streetcred">How streetcred works</a></p>
   {{if eq .User.Balance 0}}<p>Read a feed or discussion to <a href="/about#mining">mine streetcred</a>. After ten minutes of active reading, your browser can earn 5 streetcred. That’s enough to post a story and a comment.</p>{{end}}
-  <h2 id="story-links">Story links</h2>
-  <form method="post" action="/account/links" class="inline link-settings">
+  <h2 id="story-links">Story links{{if .Message}} <span role="status">{{.Message}}</span>{{end}}</h2>
+  <form method="post" action="/account/links" class="link-settings">
     {{template "csrf" .}}
-    <label>Clicking a title
-      <select name="headline">
-        <option value="external"{{if ne .User.Headline "comments"}} selected{{end}}>Open external link</option>
-        <option value="comments"{{if eq .User.Headline "comments"}} selected{{end}}>Open comments section</option>
-      </select>
-    </label>
-    <label>Titles and source links
-      <select name="tab">
-        <option value="same"{{if not .User.NewTab}} selected{{end}}>Same tab</option>
-        <option value="new"{{if .User.NewTab}} selected{{end}}>New tab</option>
-      </select>
-    </label>
+    <fieldset>
+      <legend>Story titles open</legend>
+      <label><input type="radio" name="headline" value="external"{{if ne .User.Headline "comments"}} checked{{end}}>
+        <span>{{icon "external"}}External link</span></label>
+      <label><input type="radio" name="headline" value="comments"{{if eq .User.Headline "comments"}} checked{{end}}>
+        <span>{{icon "bubble"}}Comments</span></label>
+    </fieldset>
+    <fieldset>
+      <legend>Open links in</legend>
+      <label><input type="radio" name="tab" value="same"{{if not .User.NewTab}} checked{{end}}>
+        <span>{{icon "tab"}}Same tab</span></label>
+      <label><input type="radio" name="tab" value="new"{{if .User.NewTab}} checked{{end}}>
+        <span>{{icon "new-tab"}}New tab</span></label>
+    </fieldset>
     <button>Save</button>
   </form>
   {{if .User.Founder}}

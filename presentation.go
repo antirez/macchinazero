@@ -57,17 +57,20 @@ func age(now, t int64) string {
 }
 
 var icons = map[string]string{
-	"pin":    "M4 1h8v2h-1v4h2v2h1v2H9v4H7v-4H2V9h1V7h2V3H4z",
-	"up":     "M7 2h2v2h2v2h2v2h2v2H1V8h2V6h2V4h2zM5 10h6v4H5z",
-	"down":   "M5 2h6v4h4v2h-2v2h-2v2H9v2H7v-2H5v-2H3V8H1V6h4z",
-	"bubble": "M1 2h14v10H8v1H6v1H4v1H3v-3H1zM3 4v6h2v2h1v-1h1v-1h6V4z",
-	"save":   "M3 1h10v14h-2v-2H9v-1H7v1H5v2H3zM5 3v8h1v-1h4v1h1V3z",
-	"saved":  "M3 1h10v14h-2v-2H9v-1H7v1H5v2H3z",
-	"plus":   "M7 2h2v5h5v2H9v5H7V9H2V7h5z",
-	"search": "M3 1h7v2h2v7h-1v1h2v2h2v2h-3v-2h-2v-2H3V9H1V3h2zM4 3v1H3v4h1v1h5V8h1V4H9V3z",
-	"react":  "M5 1h6v1h2v1h1v2h1v6h-1v2h-1v1h-2v1H5v-1H3v-1H2v-2H1V5h1V3h1V2h2zM5 2v1H3v2H2v6h1v2h2v1h6v-1h2v-2h1V5h-1V3h-2V2zM5 5h2v2H5zM9 5h2v2H9zM4 9h2v1h4V9h2v1h-1v1h-1v1H6v-1H5v-1H4z",
-	"mail":   "M1 3h14v11H1zM3 5v1h2v2h2v2h2V8h2V6h2V5zM3 8v4h10V8h-1v2h-2v1H6v-1H4V8z",
-	"user":   "M6 1h4v1h1v5h-1v1H6V7H5V2h1zM4 9h8v1h2v5H2v-5h2z",
+	"external": "M1 3h6v2H3v8h8V9h2v6H1zM9 1h6v6h-2V5h-1v1h-1v1h-1v1H9v1H8v1H6V8h1V7h1V6h1V5h1V4h1V3H9z",
+	"tab":      "M1 2h14v12H1zM3 4v1h1V4zM5 4v1h1V4zM3 7v5h10V7z",
+	"new-tab":  "M1 1h11v2H3v8H1zM5 5h10v10H5zM7 9v4h6V9z",
+	"pin":      "M4 1h8v2h-1v4h2v2h1v2H9v4H7v-4H2V9h1V7h2V3H4z",
+	"up":       "M7 2h2v2h2v2h2v2h2v2H1V8h2V6h2V4h2zM5 10h6v4H5z",
+	"down":     "M5 2h6v4h4v2h-2v2h-2v2H9v2H7v-2H5v-2H3V8H1V6h4z",
+	"bubble":   "M1 2h14v10H8v1H6v1H4v1H3v-3H1zM3 4v6h2v2h1v-1h1v-1h6V4z",
+	"save":     "M3 1h10v14h-2v-2H9v-1H7v1H5v2H3zM5 3v8h1v-1h4v1h1V3z",
+	"saved":    "M3 1h10v14h-2v-2H9v-1H7v1H5v2H3z",
+	"plus":     "M7 2h2v5h5v2H9v5H7V9H2V7h5z",
+	"search":   "M3 1h7v2h2v7h-1v1h2v2h2v2h-3v-2h-2v-2H3V9H1V3h2zM4 3v1H3v4h1v1h5V8h1V4H9V3z",
+	"react":    "M5 1h6v1h2v1h1v2h1v6h-1v2h-1v1h-2v1H5v-1H3v-1H2v-2H1V5h1V3h1V2h2zM5 2v1H3v2H2v6h1v2h2v1h6v-1h2v-2h1V5h-1V3h-2V2zM5 5h2v2H5zM9 5h2v2H9zM4 9h2v1h4V9h2v1h-1v1h-1v1H6v-1H5v-1H4z",
+	"mail":     "M1 3h14v11H1zM3 5v1h2v2h2v2h2V8h2V6h2V5zM3 8v4h10V8h-1v2h-2v1H6v-1H4V8z",
+	"user":     "M6 1h4v1h1v5h-1v1H6V7H5V2h1zM4 9h8v1h2v5H2v-5h2z",
 }
 
 func icon(name string) template.HTML {

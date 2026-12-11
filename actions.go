@@ -196,7 +196,7 @@ func (q *request) post(path string, f url.Values) error {
 		if _, err := q.run(accounts, "links", q.Now, name, headline, tab); err != nil {
 			return err
 		}
-		return q.redirect("/account#story-links")
+		return q.redirect("/account?saved=links#story-links")
 	case "/account/avatar":
 		return q.changeAvatar(f)
 	case "/rotate":

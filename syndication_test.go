@@ -176,10 +176,25 @@ func TestStoryPreferencesAndOPML(t *testing.T) {
 	if !strings.Contains(getPage(t, q.app, "/", 200, session).Body.String(), defaultLink) {
 		t.Fatal("default title changed")
 	}
+	checkSettings := func(path, headline, tab string, saved bool) {
+		t.Helper()
+		body := getPage(t, q.app, path, 200, session).Body.String()
+		if !strings.Contains(body, `name="headline" value="`+headline+`" checked`) ||
+			!strings.Contains(body, `name="tab" value="`+tab+`" checked`) ||
+			strings.Contains(body, `role="status">Saved</span>`) != saved {
+			t.Fatal("story link controls do not reflect the saved preferences")
+		}
+	}
+	checkSettings("/account", "external", "same", false)
 	form := url.Values{"headline": {"comments"}, "tab": {"invalid"}}
 	refused(t, q.post("/account/links", form))
 	form.Set("tab", "new")
 	must(t, q.post("/account/links", form))
+	if q.w.Header().Get("Location") != "/account?saved=links#story-links" {
+		t.Fatal("saving did not return to story links")
+	}
+	checkSettings("/account?saved=links", "comments", "new", true)
+	checkSettings("/account", "comments", "new", false)
 	thread := getPage(t, q.app, story.Link(), 200, session).Body.String()
 	if !strings.Contains(thread, `href="`+story.Link()+`" rel="noopener" target="_blank">Story</a>`) ||
 		!strings.Contains(thread, `class="story-source" href="`+story.URL+`" rel="ugc nofollow noreferrer noopener" target="_blank"`) ||

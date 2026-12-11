@@ -72,8 +72,6 @@ nav a:hover {color:white;text-decoration:none}
 .story-source {display:flex;align-items:center;gap:10px;width:fit-content;max-width:100%;margin:7px 0;font-size:13px}
 .story-source span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:64ch}
 .story-source b {flex:none;background:var(--active);color:var(--paper);font:600 13px var(--mono);padding:5px 9px;box-shadow:2px 2px var(--ink)}
-.link-settings {align-items:flex-end;font-size:14px}
-.link-settings select {margin-top:5px}
 .ledger {width:100%;border-collapse:collapse;font-size:14px}
 .ledger :is(th,td) {text-align:left;padding:7px 5px;border-bottom:1px solid var(--line)}
 .ledger td:nth-child(2) {overflow-wrap:anywhere}
@@ -155,6 +153,29 @@ input[readonly] {font:14px var(--mono)}
 label input,label select,label textarea {margin-top:5px}
 .panel button,.inline button,.stack button,.bar:not(.thread-tabs) button {background:var(--active);color:var(--paper);font:600 14px var(--mono);box-shadow:2px 2px 0 var(--ink);padding:10px 15px}
 .panel .secondary,.inline .secondary {color:var(--ink);background:var(--tint);border:1px solid var(--border)}
+#story-links {scroll-margin-top:24px}
+#story-links [role=status] {margin-left:8px;color:var(--active);font:600 12px var(--mono)}
+#story-links:has(+ form input:checked:not([checked])) [role=status] {display:none}
+.link-settings {display:grid;grid-template-columns:1.15fr 1fr auto;gap:16px;align-items:end;margin:12px 0 24px;font-size:14px}
+.link-settings fieldset {display:grid;grid-template-columns:1fr 1fr;min-width:0;margin:0;padding:0;border:0}
+.link-settings legend {padding:0;margin-bottom:6px;color:var(--muted);font-size:13px;font-weight:600}
+.link-settings label {position:relative}
+.link-settings label+label {margin-left:-1px}
+/* Keep the native radio as the entire hit target and keyboard focus stop. */
+.link-settings input {position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.link-settings span {display:flex;align-items:center;justify-content:center;gap:7px;min-height:40px;border:1px solid var(--border);color:var(--muted);font-weight:500}
+.link-settings label:hover span {color:var(--ink);background:var(--tint)}
+.link-settings input:checked+span {background:var(--tint);color:var(--active);border-color:currentColor;box-shadow:inset 0 -2px;font-weight:650}
+.link-settings label:has(:checked) {z-index:1}
+.link-settings input:focus-visible+span {outline:3px solid #e27546;outline-offset:2px}
+.link-settings button {min-height:40px;min-width:84px}
+@media(forced-colors:active) {
+  .link-settings input:checked+span {border-bottom:4px solid Highlight}
+}
+@media(max-width:690px) {
+  .link-settings {grid-template-columns:1fr;gap:12px}
+  .link-settings span,.link-settings button {min-height:44px}
+}
 .panel.editor {max-width:none}
 .edit-columns {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
 .editor .stack,.editor .inline {margin:0}

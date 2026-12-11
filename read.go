@@ -153,6 +153,9 @@ func (q *request) read(path string) error {
 		switch path {
 		case "/account":
 			p.View, p.Title = "account", "Account"
+			if args.Get("saved") == "links" && q.User.Headline != "" {
+				p.Message = "Saved"
+			}
 			if err := p.loadTransactions(3); err != nil {
 				return err
 			}
