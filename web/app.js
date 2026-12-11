@@ -6,7 +6,7 @@ function setTheme(dark) {
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   if (theme) theme.textContent = dark ? 'Light mode' : 'Dark mode';
 }
-try { setTheme(localStorage.getItem('theme') === 'dark'); } catch {}
+setTheme(document.documentElement.dataset.theme === 'dark');
 if (theme) {
   theme.hidden = false;
   theme.onclick = () => {
