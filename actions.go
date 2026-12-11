@@ -187,6 +187,9 @@ func (q *request) post(path string, f url.Values) error {
 	if path == "/anonymous" {
 		return q.submit(f, true)
 	}
+	if path == "/anonymous/preview" {
+		return q.previewStory(f)
+	}
 	if name == "" {
 		switch path {
 		case "/join":
@@ -264,6 +267,8 @@ func (q *request) post(path string, f url.Values) error {
 		return nil
 	case "/submit":
 		return q.submit(f, false)
+	case "/submit/preview":
+		return q.previewStory(f)
 	case "/comment":
 		return q.comment(f)
 	case "/edit", "/delete":
@@ -351,6 +356,30 @@ func storyText(raw, link string) (string, error) {
 		return "", bad("Add a link or up to 5,000 characters of text.")
 	}
 	return text, nil
+}
+
+func (q *request) previewStory(f url.Values) error {
+	title, err := storyTitle(f)
+	if err != nil && strings.TrimSpace(f.Get("title")) != "" {
+		return err
+	}
+	link := strings.TrimSpace(f.Get("url"))
+	if link != "" {
+		if _, err := linkKey(link); err != nil {
+			return err
+		}
+	}
+	text, err := storyText(f.Get("text"), link)
+	if err != nil && strings.TrimSpace(f.Get("text")) != "" {
+		return err
+	}
+	draft := &item{content: content{Title: title, URL: link, Text: text}}
+	p := &page{request: q, View: "story-preview", Title: "Story preview", Story: draft}
+	if q.r.Header.Get("X-Fragment") == "story-preview" {
+		q.w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		return q.pages.ExecuteTemplate(q.w, "story-preview", p)
+	}
+	return q.render(200, p)
 }
 
 func (q *request) submit(f url.Values, anonymous bool) error {

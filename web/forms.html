@@ -145,8 +145,25 @@
   <label>URL <small>optional for text posts</small><input type="url" name="url" placeholder="https://" maxlength="2048"></label>
   <label>Text<textarea name="text" rows="6" maxlength="5000"></textarea></label>
   <label>Community<select name="sub"><option value="">Home</option>{{range .Subs}}<option value="{{.}}" {{if eq $.Sub .}}selected{{end}}>#{{.}}</option>{{end}}</select></label>
-  {{if eq .Path "/anonymous"}}<button>Redeem pass and submit</button>{{else}}<button>Submit · 4 streetcred</button>{{end}}
+  <div class="inline">
+    {{if eq .Path "/anonymous"}}<button>Redeem pass and submit</button>{{else}}<button>Submit · 4 streetcred</button>{{end}}
+    {{template "preview-button" .}}
+  </div>
 </form>
+{{template "preview-panel"}}
+{{end}}
+
+{{define "preview-button"}}<button class="secondary" data-preview-story aria-controls="draft-preview" formaction="{{if eq .Path "/anonymous"}}/anonymous/preview{{else}}/submit/preview{{end}}" formtarget="_blank" formnovalidate>Preview</button>{{end}}
+
+{{define "preview-panel"}}<section id="draft-preview" aria-label="Story preview" tabindex="-1" hidden></section>{{end}}
+
+{{define "story-preview"}}
+<article data-story-preview>
+  {{with .Story.Title}}<h2>{{.}}</h2>{{end}}
+  {{if .Story.URL}}{{template "story-source" (row . .Story)}}{{end}}
+  {{with .Story.Text}}<div class="body">{{body .}}</div>{{end}}
+  {{if not (or .Story.Title .Story.URL .Story.Text)}}<p>Add a title, link or text to preview your story.</p>{{end}}
+</article>
 {{end}}
 
 {{define "about"}}
@@ -280,11 +297,11 @@
     <input type="hidden" name="version" value="{{.Target.Version}}">
     {{if eq .View "edit"}}
       <label>Title<input name="title" value="{{.Target.Title}}" maxlength="140" required></label>
-      {{if .Target.URL}}<small>{{.Target.URL}}</small>{{end}}
+      {{if .Target.URL}}<small>{{.Target.URL}}</small><input type="hidden" name="url" value="{{.Target.URL}}">{{end}}
       <label>Text{{if .Target.URL}} <small>optional</small>{{end}}<textarea name="text" rows="7" maxlength="5000" {{if not .Target.URL}}required{{end}}>{{.Target.Text}}</textarea></label>
       {{if .PinID}}<small>Changing the title or text will unpin this story.</small>{{end}}
       <small>You can edit for 24 hours after posting. Changes are marked as edited.</small>
-      <div class="inline"><button>Save changes</button><a href="{{.Target.Link}}">Cancel</a></div>
+      <div class="inline"><button>Save changes</button>{{template "preview-button" .}}<a href="{{.Target.Link}}">Cancel</a></div>
     {{else}}
       {{if .Target.Story}}
         <strong>{{.Target.Title}}</strong>
@@ -296,6 +313,7 @@
       <div class="inline"><button name="confirm" value="yes">{{.Title}}</button><a href="{{.Target.Link}}">Cancel</a></div>
     {{end}}
   </form>
+  {{if eq .View "edit"}}{{template "preview-panel"}}{{end}}
 {{end}}
 
 {{define "moderate"}}

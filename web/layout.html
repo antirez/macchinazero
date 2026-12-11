@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="/static/site.css?v=24">
 {{range .Feeds}}<link rel="alternate" type="application/rss+xml" title="{{.Title}}" href="{{.URL}}">
 {{end}}
-<script src="/static/app.js?v=17" defer></script>
+<script src="/static/app.js?v=18" defer></script>
 {{if eq .View "account"}}
 <link rel="stylesheet" href="/static/avatar.css?v=2">
 {{if not .User.AvatarLocked}}<script type="module" src="/static/avatar.js?v=2"></script>{{end}}
@@ -85,6 +85,7 @@
   {{else if .Proposal}}{{template "community" .}}
   {{else if eq .View "communities"}}{{template "communities" .}}
   {{else if eq .View "submit"}}{{template "submit" .}}
+  {{else if eq .View "story-preview"}}{{template "story-preview" .}}
   {{else if or (eq .View "recover") (eq .View "link")}}{{template "recovery" .}}
   {{else if eq .View "edit-comment"}}{{template "edit-comment" .}}
   {{else if or (eq .View "edit") (eq .View "delete")}}{{template "author-form" .}}

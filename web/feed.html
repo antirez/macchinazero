@@ -158,21 +158,22 @@
   {{if .CanDelete}}<a href="/delete?id={{.Item.ID}}">Delete</a>{{end}}
 {{end}}
 
+{{define "story-source"}}
+<a class="story-source" href="{{.Item.URL}}" rel="ugc nofollow noreferrer noopener"{{if and .User .User.NewTab}} target="_blank"{{end}} title="{{.Item.URL}}">
+  <span dir="ltr">{{.Item.URL}}</span><b>Open ↗</b>
+</a>
+{{end}}
+
 {{define "story"}}
 {{$pinned := eq .PinID .Item.ID}}
 <article class="story{{if $pinned}} pinned{{end}}" id="i{{.Item.ID}}">
   {{template "score" .}}
   <div class="story-main">
-    {{$blank := and .User .User.NewTab}}
     <h2>{{if $pinned}}<span class="pin-badge" title="Pinned by a moderator">{{icon "pin"}}Pinned</span> {{end -}}
       {{template "headline" .}}
       {{if and .Item.URL (not .Story)}}<span class="domain">{{domain .Item.URL}}</span>{{end}}
     </h2>
-    {{if and .Story .Item.URL}}
-    <a class="story-source" href="{{.Item.URL}}" rel="ugc nofollow noreferrer noopener"{{if $blank}} target="_blank"{{end}} title="{{.Item.URL}}">
-      <span dir="ltr">{{.Item.URL}}</span><b>Open ↗</b>
-    </a>
-    {{end}}
+    {{if and .Story .Item.URL}}{{template "story-source" .}}{{end}}
     <div class="meta">
       {{template "author" .Item}}<span class="dot">·</span>
       <a href="{{.Item.Link}}" title="{{date .Item.Time}}">{{age .Now .Item.Time}}</a>
