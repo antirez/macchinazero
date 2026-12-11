@@ -67,12 +67,78 @@ func TestRepliesAfterStoryRemoval(t *testing.T) {
 	_, err = s.run(moderate, "remove", now, "writer", root, "")
 	must(t, err)
 	must(t, s.finishModeration())
-	for _, index := range []string{"replies:writer", "alerts:writer", "comments"} {
+	for _, index := range []string{"replies:writer", "direct:writer", "alerts:writer", "comments"} {
 		count, err := redis.Int(s.do("ZCARD", s.prefix+index))
 		must(t, err)
 		if count != 0 {
 			t.Fatalf("removed thread left %d rows in %s", count, index)
 		}
+	}
+}
+
+func TestDirectReplyHistory(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Unix()
+	key := founder(t, s, "writer")
+	founder(t, s, "reader")
+	q := authorRequest(t, s, "writer", now)
+	must(t, q.login("writer", key))
+	session := q.w.(*httptest.ResponseRecorder).Result().Cookies()[0]
+	view := func(path string) string {
+		t.Helper()
+		return getPage(t, q.app, path, 200, session).Body.String()
+	}
+	post := func(name string, parent int64, text string) int64 {
+		t.Helper()
+		it := &item{content: content{Title: "Popular story"}}
+		if parent != 0 {
+			it.Root, it.Parent, it.content = 1, parent, content{Text: text}
+		}
+		_, err := s.insert(it, name, "", "", now)
+		must(t, err)
+		return it.ID
+	}
+	root := post("writer", 0, "")
+	post("reader", root, "Story response")
+	if html := view("/replies"); !strings.Contains(html, "No replies to your comments") || strings.Contains(html, "Story response") {
+		t.Fatal("story-only inbox fell back to the mixed feed")
+	}
+	parent := post("writer", root, "Original comment")
+	post("writer", parent, "Self reply")
+	first := post("reader", parent, "Oldest reply")
+	for i := 0; i < feedSize; i++ {
+		post("reader", parent, "Direct reply")
+	}
+	// Bury the direct replies beyond both a feed page and a migration batch.
+	for i := 0; i < 130; i++ {
+		post("reader", root, "Story response")
+	}
+	_, err := s.do("DEL", s.prefix+"direct:writer", s.prefix+"alerts:writer")
+	must(t, err)
+	_, err = s.do("SET", s.prefix+"inbox:upgrade", "done")
+	must(t, err)
+	must(t, s.upgrade(inboxUpgrade))
+	must(t, s.upgrade(inboxUpgrade))
+	html := view("/replies")
+	if strings.Count(html, "Direct reply") != feedSize || strings.Contains(html, "Story response") ||
+		strings.Contains(html, "data-unread=") || !strings.Contains(html, "/replies?page=2&amp;show=comments") {
+		t.Fatal("direct history lost replies, added alerts or mixed in story responses")
+	}
+	post("reader", root, "Recent story response")
+	if html = view("/replies?page=2&show=comments"); !strings.Contains(html, "Oldest reply") ||
+		strings.Count(html, "reply-parent") != 1 || strings.Contains(html, "Self reply") || strings.Contains(html, "More →") {
+		t.Fatal("second page did not preserve the direct reply filter")
+	}
+	if !strings.Contains(view("/replies?show=all"), "Recent story response") {
+		t.Fatal("story response lost from All replies")
+	}
+	_, err = s.run(moderate, "remove", now, "writer", first, "")
+	must(t, err)
+	if strings.Contains(view("/replies"), "More →") {
+		t.Fatal("hidden direct reply left a phantom second page")
+	}
+	if loc := getPage(t, q.app, "/replies?page=2", 303, session).Header().Get("Location"); loc != "/replies?show=comments" {
+		t.Fatal("stale page switched inbox views", loc)
 	}
 }
 
@@ -154,7 +220,7 @@ func TestReplyParentContext(t *testing.T) {
 	_, err = s.run(moderate, "delete", now, "reader", deleted.ID, "", 0)
 	must(t, err)
 
-	for _, path := range []string{"/replies?show=unread", "/replies?show=all"} {
+	for _, path := range []string{"/replies?show=unread", "/replies?show=comments", "/replies?show=all"} {
 		html := getPage(t, q.app, path, 200, session).Body.String()
 		if strings.Count(html, "reply-parent") != 3 || strings.Count(html, "data-unread=") != 3 ||
 			strings.Contains(html, "Direct reply to story") != strings.HasSuffix(path, "all") {

@@ -20,11 +20,7 @@ if root == id then
 else
     call('ZREM',p..'comments',id)
     if get('status') == 'live' then call('HINCRBY',p..'i:'..root,'count',-1) end
-    local parent = call('HGET',p..'i:'..get('parent'),'author')
-    if parent then
-        call('ZREM',p..'replies:'..parent,id)
-        call('ZREM',p..'alerts:'..parent,id)
-    end
+    removeReply(p,get('parent'),id)
     call('HSET',item,'status','deleted')
 end
 call('ZREM',p..'check',id)

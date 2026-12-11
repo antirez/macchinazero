@@ -261,7 +261,7 @@ func (q *request) decide(f url.Values) error {
 	return q.redirect("/review")
 }
 
-var purgeBatch = script("purge")
+var purgeBatch = script("purge", "inbox")
 
 // The primary unlists the item and records the purge atomically. The body
 // can be on another Redis instance. Deleting it again as later batches

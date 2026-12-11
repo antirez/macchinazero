@@ -187,11 +187,7 @@ if root == id then
 else
     call('ZREM',p..'comments',id)
     call('HINCRBY',p..'i:'..root,'count',-1)
-    local parent = call('HGET',p..'i:'..field('parent'),'author')
-    if parent then
-        call('ZREM',p..'replies:'..parent,id)
-        call('ZREM',p..'alerts:'..parent,id)
-    end
+    removeReply(p,field('parent'),id)
 end
 call('INCR',p..'revision')
 return op

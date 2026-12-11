@@ -19,7 +19,7 @@ var (
 	accounts      = script("account", "ledger")
 	sessions      = script("session")
 	publish       = script("publish", "front", "ledger")
-	moderate      = script("moderate", "front", "ledger")
+	moderate      = script("moderate", "front", "ledger", "inbox")
 	mergeBatch    = script("merge")
 	votes         = script("vote", "front", "ledger")
 	username      = regexp.MustCompile("^[a-z][a-z0-9_]{2,15}$")

@@ -25,8 +25,9 @@
 {{else if eq .Path "/replies"}}
   <div class="bar" data-replies>
     <h1>Replies</h1>
-    <a href="/replies?show=unread" {{if .Mode}}aria-current="page"{{end}}>Unread</a>
-    <a href="/replies?show=all" {{if not .Mode}}aria-current="page"{{end}}>All replies</a>
+    <a href="/replies?show=unread" {{if eq .Mode "unread"}}aria-current="page"{{end}}>Unread</a>
+    <a href="/replies?show=comments" {{if eq .Mode "comments"}}aria-current="page"{{end}}>To my comments</a>
+    <a href="/replies?show=all" {{if eq .Mode "all"}}aria-current="page"{{end}}>All replies</a>
   </div>
 {{else if .Profile}}
   <div class="bar profile"><h1>{{avatar .Title .Profile.Avatar}} <span>{{.Title}}</span> {{if .Profile.Mod}}{{template "mod-badge"}}{{end}}</h1><span>Joined {{date .Profile.Created}} · {{.Profile.Accepted}} published</span>
@@ -48,9 +49,9 @@
   <div class="bar"><h1>{{.Title}}</h1>{{if eq .Path "/review"}}<span>Comments reported by at least {{.Reports}} members. They stay public until hidden.</span>{{end}}</div>
 {{end}}
 {{if not .PinID}}{{template "fresh" .}}{{end}}
-{{if and (eq .Path "/replies") .UnreadReplies}}
+{{if and (eq .Path "/replies") .HasUnreadOnPage}}
   <form class="bar" method="post" action="/replies/read" data-mark-read>
-    {{template "csrf" .}}<input type="hidden" name="next" value="/replies">
+    {{template "csrf" .}}<input type="hidden" name="next" value="{{if eq .Mode "unread"}}/replies{{else}}{{.Return}}{{end}}">
     {{range .Items}}{{if .Unread}}<input type="hidden" name="id" value="{{.ID}}">{{end}}{{end}}
     <button>Mark replies on this page as read</button>
   </form>
@@ -64,7 +65,8 @@
     {{if eq .Path "/search"}}{{if .Query}}No recent titles match “{{.Query}}”.{{else}}Enter one word to find up to 500 matching stories, newest first.{{end}}
     {{else if eq .Path "/following"}}No stories here yet. <a href="/communities">Browse communities</a>
     {{else if eq .Path "/saved"}}No bookmarks yet. Use the bookmark beside a story or comment to save it here.
-    {{else if and (eq .Path "/replies") .Mode}}You’re caught up. <a href="/replies?show=all">See all replies</a>
+    {{else if and (eq .Path "/replies") (eq .Mode "unread")}}You’re caught up. <a href="/replies?show=comments">See replies to your comments</a>
+    {{else if and (eq .Path "/replies") (eq .Mode "comments")}}No replies to your comments yet. <a href="/replies?show=all">Include replies to your stories</a>
     {{else if eq .Path "/replies"}}Replies to your stories and comments will appear here.
     {{else if eq .Path "/review"}}No comments to check.
     {{else if eq .Path "/activity"}}You haven’t posted yet.

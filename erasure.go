@@ -15,7 +15,7 @@ import (
 var (
 	retire      = script("retire", "ledger", "holds")
 	erase       = script("erase")
-	eraseItem   = script("erase_item", "front")
+	eraseItem   = script("erase_item", "front", "inbox")
 	indexMember = script("member_index")
 )
 

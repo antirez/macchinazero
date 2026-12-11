@@ -29,7 +29,7 @@ for _,sid in ipairs(call('ZRANGE',p..'sessions:'..name,0,-1)) do
     call('DEL',p..'session:'..sid)
 end
 for _,prefix in ipairs({'sessions:','tg:invite:','tg:pair:','tg:recover:','backup:chat:',
-        'by:','following:','saved:','replies:','unread:','alerts:','ledger:','edits:',
+        'by:','following:','saved:','replies:','direct:','unread:','alerts:','ledger:','edits:',
         'cool:story:','cool:comment:','pass:','avatar-saves:','profile-saves:'}) do
     call('DEL',p..prefix..name)
 end

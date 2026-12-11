@@ -377,8 +377,9 @@ The downvote confirmation shows the fee before submitting. Redis checks it
 against the item type and records the amount paid for the 60-second refund.
 Older votes without a recorded price are refunded at their original cost of 2.
 
-The orange envelope opens unread replies to your comments first. All replies
-also includes responses to stories. Both tabs show the story title and
+The orange envelope opens unread replies to your comments first. Once
+caught up, it opens **To my comments**, including previously read replies.
+Only **All replies** includes responses to your stories. Each view shows the story title and
 the direct parent comment above each reply. A hidden or deleted parent
 shows only a placeholder. Opening the inbox in a visible tab
 acknowledges just the IDs on that page. Other views acknowledge individual
@@ -388,8 +389,8 @@ a tab and once a minute while visible.
 
 Redis orders unread replies by publication sequence. The next page starts
 before the last sequence shown, so reading a page cannot skip older replies.
-On first startup the app upgrades the old unread sets and removes obsolete
-inbox entries in batches of 128 comments. Stop older writers before upgrading.
+On first startup the app builds the direct reply history, upgrades old unread
+sets and removes obsolete entries in batches of 128 comments. Stop older writers before upgrading.
 Keep all processes on the same inbox format.
 
 Report opens a reason picker. Only an explicit confirmation for the displayed

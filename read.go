@@ -196,7 +196,7 @@ func (q *request) read(path string) error {
 				return err
 			}
 			if pageNo > 1 && len(p.Items) == 0 {
-				return q.redirect("/replies?show=all")
+				return q.redirect("/replies?show=" + p.Mode)
 			}
 		case "/account/streetcred":
 			p.View, p.Title = "streetcred", "Streetcred history"
@@ -287,6 +287,10 @@ func (q *request) loginRedirect() error {
 func (p *page) paginate(ids []int64, limit int, n int64) []int64 {
 	vals := p.r.URL.Query()
 	vals.Del("focus")
+	if p.Path == "/replies" {
+		// Don't switch to Unread on the way back to page one.
+		vals.Set("show", p.Mode)
+	}
 	if n > 1 {
 		vals.Set("page", num(n-1))
 		p.Prev = p.Path + "?" + vals.Encode()

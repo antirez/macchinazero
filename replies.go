@@ -8,10 +8,17 @@ import (
 
 var inboxUpgrade = script("inbox_upgrade")
 
-// Acknowledging a page removes entries from the unread index. Use an
-// exclusive sequence cursor so those removals cannot skip the next page.
+// The envelope opens unread comment replies first. Once caught up, stay
+// in the same conversation history. Story responses are always opt-in.
 func (p *page) replies(n int64, args url.Values) error {
-	if n == 1 && args.Get("show") != "all" {
+	show := args.Get("show")
+	if show == "all" {
+		p.Mode = "all"
+		return p.feed("replies:"+p.viewer(), n)
+	}
+	if n == 1 && (show == "" || show == "unread") {
+		// Read receipts shrink the unread index. An exclusive sequence
+		// cursor keeps the next page stable as the current page is read.
 		before := "+inf"
 		if raw := args.Get("before"); raw != "" {
 			seq, err := parseID(raw)
@@ -24,7 +31,7 @@ func (p *page) replies(n int64, args url.Values) error {
 		if err != nil {
 			return err
 		}
-		if len(ids) > 0 || args.Get("show") == "unread" {
+		if len(ids) > 0 || show == "unread" {
 			p.Mode = "unread"
 			p.Items, err = p.items(ids[:min(feedSize, len(ids))], p.viewer())
 			if err != nil {
@@ -37,5 +44,15 @@ func (p *page) replies(n int64, args url.Values) error {
 			return p.sources(false)
 		}
 	}
-	return p.feed("replies:"+p.viewer(), n)
+	p.Mode = "comments"
+	return p.feed("direct:"+p.viewer(), n)
+}
+
+func (p *page) HasUnreadOnPage() bool {
+	for _, it := range p.Items {
+		if it.Unread {
+			return true
+		}
+	}
+	return false
 }

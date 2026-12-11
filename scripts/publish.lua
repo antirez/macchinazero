@@ -30,9 +30,12 @@ local function publish(root, parent, sub, author)
         local recipient = get(p..'i:'..parent, 'author')
         if recipient and recipient ~= author and get(p..'u:'..recipient,'created') then
             index('replies:'..recipient, seq)
-            -- The inbox also lists responses to stories. Only direct
-            -- replies to a comment light up the envelope.
-            if parent ~= root then index('alerts:'..recipient,seq) end
+            -- Reading a reply clears the alert but keeps its place in
+            -- the direct history, even on a very busy story.
+            if parent ~= root then
+                index('direct:'..recipient,seq)
+                index('alerts:'..recipient,seq)
+            end
         end
     end
     if not string.match(author, '^ghost%-') then
