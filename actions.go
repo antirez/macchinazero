@@ -273,6 +273,16 @@ func validText(text string, max int) bool {
 	return true
 }
 
+// Unicode hosts can imitate other domains, so only xn-- names are accepted.
+func asciiHost(host string) bool {
+	for i := 0; i < len(host); i++ {
+		if host[i] >= utf8.RuneSelf {
+			return false
+		}
+	}
+	return true
+}
+
 // Links are rendered, never fetched. Deduplication ignores anchors, common
 // tracking parameters and host casing without changing the displayed URL.
 func linkKey(raw string) (string, error) {
@@ -280,6 +290,9 @@ func linkKey(raw string) (string, error) {
 	if err != nil || len(raw) > 2048 || !validText(raw, 2048) || (u.Scheme != "https" && u.Scheme != "http") ||
 		u.User != nil || u.Hostname() == "" || strings.ContainsAny(raw, "\\ \t\r\n") || strings.Contains(u.Host, "%") {
 		return "", bad("Enter a full HTTP or HTTPS URL without credentials.")
+	}
+	if !asciiHost(u.Host) {
+		return "", bad("Write international domain names in their xn-- form.")
 	}
 	u.Host = strings.ToLower(u.Host)
 	u.Fragment = ""

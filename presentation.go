@@ -19,7 +19,8 @@ var helpers = template.FuncMap{
 	"body":          body,
 	"domain": func(raw string) string {
 		u, err := url.Parse(raw)
-		if err != nil {
+		// Older stories may hold Unicode hosts; show no label for them.
+		if err != nil || !asciiHost(u.Host) {
 			return ""
 		}
 		return strings.TrimPrefix(u.Hostname(), "www.")
