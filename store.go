@@ -204,7 +204,9 @@ type item struct {
 	ReportCounts                []string
 	Love, Fun, Insightful, WTF  int
 	Children                    []*item
-	Next                        int64
+	Continuation                bool
+	MoreReplies                 int64
+	NextBranch                  string
 	Source, InReplyTo           *item
 }
 

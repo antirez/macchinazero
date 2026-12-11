@@ -513,7 +513,12 @@ cancellations. Keep all writers on this version or newer.
 
 Newest puts deep replies first by publication order and links to their context.
 Since last visit uses a browser-local publication sequence, without a server
-read-history table. Thread pages contain at most 100 comments.
+read-history table. Thread pages contain at most 100 comments. When a reply
+falls on a later page, its branch links to the continuation. The later page
+shows the direct parent above the replies that share it.
+
+On upgrade, stop older writers before starting the new version. Startup
+indexes existing replies in batches and resumes after an interruption.
 
 ### Text formatting
 

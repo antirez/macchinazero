@@ -498,17 +498,49 @@ func (p *page) thread(id, n int64, args url.Values) error {
 		p.Items = liveItems(p.Items)
 		return p.sources(true)
 	}
-	p.Items = branches(p.Items)
+	return p.threadBranches()
+}
+
+var nextReplies = script("next_replies")
+
+func (p *page) threadBranches() error {
+	byID := make(map[int64]*item, len(p.Items))
+	for _, it := range p.Items {
+		byID[it.ID] = it
+	}
+	var missing []int64
+	for _, it := range p.Items {
+		if _, seen := byID[it.Parent]; !seen && it.Parent != p.Story.ID {
+			missing = append(missing, it.Parent)
+			byID[it.Parent] = nil
+		}
+	}
+	parents, err := p.items(missing, "")
+	if err != nil {
+		return err
+	}
+	nodes := make([]*item, 0, len(parents)+len(p.Items))
+	for _, parent := range parents {
+		if parent.Root == p.Story.ID && !parent.Story() {
+			parent.Continuation = true
+			byID[parent.ID] = parent
+			nodes = append(nodes, parent)
+		}
+	}
+	nodes = append(nodes, p.Items...)
+	if p.Next != "" {
+		after := p.Items[len(p.Items)-1].Seq
+		if err := p.loadNextReplies(nodes, after); err != nil {
+			return err
+		}
+	}
+	p.Items = branches(nodes, byID)
 	return nil
 }
 
-// Replies whose parent is on an earlier page remain reachable as roots with
-// a parent link. Sort siblings only; the stable page boundaries never move.
-func branches(items []*item) []*item {
-	byID := make(map[int64]*item, len(items))
+func branches(nodes []*item, byID map[int64]*item) []*item {
 	var roots []*item
-	for _, it := range items {
-		byID[it.ID] = it
+	for _, it := range nodes {
 		if parent := byID[it.Parent]; parent != nil {
 			parent.Children = append(parent.Children, it)
 		} else {
@@ -519,19 +551,44 @@ func branches(items []*item) []*item {
 		sort.SliceStable(group, func(i, j int) bool { return group[i].Score > group[j].Score })
 	}
 	sortGroup(roots)
-	for _, it := range items {
+	for _, it := range nodes {
 		sortGroup(it.Children)
 	}
 	for i, root := range roots {
 		if i+1 == len(roots) {
 			break
 		}
+		next := roots[i+1].BranchAnchor()
 		stack := []*item{root}
 		for len(stack) > 0 {
 			it := stack[0]
 			stack = append(stack[1:], it.Children...)
-			it.Next = roots[i+1].ID
+			it.NextBranch = next
 		}
 	}
 	return roots
+}
+
+func (it *item) BranchAnchor() string {
+	if it.Continuation {
+		return "continued-" + num(it.ID)
+	}
+	return "c" + num(it.ID)
+}
+
+func (p *page) loadNextReplies(nodes []*item, after int64) error {
+	args := redis.Args{}.Add(p.prefix, p.Story.ID, after)
+	for _, it := range nodes {
+		args = args.Add(it.ID)
+	}
+	c := p.primary.Get()
+	defer c.Close()
+	ids, err := redis.Int64s(nextReplies.Do(c, args...))
+	if err != nil {
+		return err
+	}
+	for i, id := range ids {
+		nodes[i].MoreReplies = id
+	}
+	return nil
 }

@@ -209,6 +209,9 @@ func main() {
 	if err := db.upgrade(reviewUpgrade); err != nil {
 		log.Fatal(err)
 	}
+	if err := db.upgrade(script("children_upgrade")); err != nil {
+		log.Fatal(err)
+	}
 	// Existing installations have no record of earlier front pages.
 	for offset := 0; ; offset += 32 {
 		state, err := db.run(topStories, "seed", offset)

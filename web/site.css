@@ -307,6 +307,8 @@ dialog.panel [value=cancel] {background:var(--tint);box-shadow:none;color:var(--
 .composer textarea:disabled {background:var(--tint);color:var(--muted);resize:none}
 .composer :disabled {cursor:not-allowed}
 .branch {margin-left:39px;border-left:2px solid #aaa3d8}
+.continuation {padding:15px 0 10px;border-bottom:1px solid var(--line)}
+.more-replies {display:inline-block;margin:6px 12px;font-size:13px}
 .branch .branch {border-color:#72afaa}
 .branch .branch .branch {border-color:#e4ab83}
 .branch .branch .branch .branch {border-color:#bd87ae;margin-left:0}
