@@ -167,6 +167,16 @@ func (s *store) run(sc *redis.Script, args ...any) (string, error) {
 	return result, nil
 }
 
+// Each upgrade persists its cursor atomically with the batch it processes.
+func (s *store) upgrade(sc *redis.Script) error {
+	for {
+		cursor, err := s.run(sc)
+		if err != nil || cursor == "done" {
+			return err
+		}
+	}
+}
+
 type content struct {
 	Title string `json:"title,omitempty"`
 	URL   string `json:"url,omitempty"`
@@ -180,7 +190,7 @@ type item struct {
 	Author, Sub, Status, Review string
 	Avatar                      string
 	Time, Seq, Version          int64
-	TopAt, SubTopAt             int64
+	TopAt                       int64
 	replacement                 string
 	editedText                  *string
 	HasComments                 bool
@@ -422,8 +432,7 @@ func (s *store) metadata(ids []int64, viewer string) ([]*item, error) {
 			it.Author = ""
 		}
 		if it.Story() {
-			it.TopAt = number(m["rss:top"])
-			it.SubTopAt = number(m["rss:top:"+it.Sub])
+			it.TopAt = number(m["rss:"+it.topFeed()])
 		} else {
 			it.Love, it.Fun = int(number(m["love"])), int(number(m["fun"]))
 			it.Insightful, it.WTF = int(number(m["insightful"])), int(number(m["wtf"]))

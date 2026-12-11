@@ -8,15 +8,6 @@ import (
 
 var inboxUpgrade = script("inbox_upgrade")
 
-func (s *store) upgradeInbox() error {
-	for {
-		cursor, err := s.run(inboxUpgrade)
-		if err != nil || cursor == "done" {
-			return err
-		}
-	}
-}
-
 // Acknowledging a page removes entries from the unread index. Use an
 // exclusive sequence cursor so those removals cannot skip the next page.
 func (p *page) replies(n int64, args url.Values) error {

@@ -14,19 +14,15 @@ local function publish(root, parent, sub, author)
     if id == root then
         local link = get(item,'duplicate')
         if link then call('SET',p..'url:'..link,id,'EX',604800) end
-        index('new', seq)
-        index('top', now)
-        recordFront(p,'top',id,now)
+        local top = feedKey('top',sub)
+        index(feedKey('new',sub),seq)
+        index(top,now)
+        recordFront(p,top,id,now)
         for word in string.gmatch(get(item,'terms') or '', '%S+') do
             index('word:'..word, seq)
             call('ZREMRANGEBYRANK',p..'word:'..word,0,-501)
         end
         call('HDEL',item,'terms')
-        if sub ~= '' then
-            index('new:'..sub, seq)
-            index('top:'..sub, now)
-            recordFront(p,'top:'..sub,id,now)
-        end
     else
         call('HINCRBY', p..'i:'..root, 'count', 1)
         index('thread:'..root, seq)
@@ -66,8 +62,7 @@ else
     -- Pinned feedback threads stay open. Check the current placement at
     -- publication so an unpin also closes a stale reply form.
     if now - tonumber(get(p..'i:'..root,'time')) >= 1209600
-        and get(p..'pins','top') ~= root
-        and (sub == '' or get(p..'pins','top:'..sub) ~= root) then
+        and get(p..'pins',feedKey('top',sub)) ~= root then
         return '!This discussion is closed.'
     end
 end

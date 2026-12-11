@@ -1,6 +1,6 @@
 {{define "feed"}}
 {{if .Followed}}<div class="switcher" aria-label="Subscribed communities">
-  <a href="/" {{if eq .Path "/"}}aria-current="page"{{end}}>All</a>
+  <a href="/" {{if eq .Path "/"}}aria-current="page"{{end}}>Home</a>
   <a href="/following" {{if eq .Path "/following"}}aria-current="page"{{end}}>Following</a>
   {{range .Followed}}<a href="/s/{{.}}" {{if eq $.Sub .}}aria-current="page"{{end}}>#{{.}}</a>{{end}}
 </div>{{end}}

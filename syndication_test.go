@@ -57,7 +57,9 @@ func TestPublicRSS(t *testing.T) {
 	_, err = s.insert(comment, "writer", "", "", now)
 	must(t, err)
 
-	for _, path := range []string{"/rss", "/top/rss", "/s/rss/rss", "/s/rss/top/rss"} {
+	readRSS(t, q.app, "/rss", 0)
+	readRSS(t, q.app, "/top/rss", 0)
+	for _, path := range []string{"/s/rss/rss", "/s/rss/top/rss"} {
 		entry := readRSS(t, q.app, path, 1)[0]
 		if entry.Title != story.Title || entry.Link != story.URL || entry.Comments != q.origin+story.Link() ||
 			!entry.GUID.Permalink || entry.GUID.Value != entry.Comments || strings.Contains(entry.Description, "<script>") ||
@@ -65,15 +67,15 @@ func TestPublicRSS(t *testing.T) {
 			t.Fatalf("unsafe or inaccurate entry: %+v", entry)
 		}
 	}
-	public := getPage(t, q.app, "/rss", 200, nil)
-	signed := getPage(t, q.app, "/rss", 200, session)
+	public := getPage(t, q.app, "/s/rss/rss", 200, nil)
+	signed := getPage(t, q.app, "/s/rss/rss", 200, session)
 	tag := signed.Header().Get("ETag")
 	if tag == "" || len(signed.Result().Cookies()) != 0 || public.Body.String() != signed.Body.String() ||
 		!strings.Contains(public.Body.String(), "<dc:creator>writer</dc:creator>") ||
 		!strings.HasPrefix(public.Header().Get("Content-Type"), "application/rss+xml") {
 		t.Fatal("RSS depends on login or lacks feed metadata")
 	}
-	r := httptest.NewRequest("GET", q.origin+"/rss", nil)
+	r := httptest.NewRequest("GET", q.origin+"/s/rss/rss", nil)
 	r.Header.Set("If-None-Match", tag)
 	w := httptest.NewRecorder()
 	q.ServeHTTP(w, r)
@@ -224,10 +226,15 @@ func TestSeedExistingFrontPages(t *testing.T) {
 	story := &item{Sub: "apple", content: content{Title: "Existing story"}}
 	_, err = s.insert(story, "writer", "", "", now)
 	must(t, err)
+	home := &item{content: content{Title: "Home story"}}
+	_, err = s.insert(home, "writer", "", "", now)
+	must(t, err)
 	// Model an installation that predates RSS.
 	_, err = s.do("DEL", s.prefix+"rss:top", s.prefix+"rss:top:apple", s.prefix+"rss:seq")
 	must(t, err)
-	_, err = s.do("HDEL", s.prefix+"i:"+num(story.ID), "rss:top", "rss:top:apple")
+	_, err = s.do("HDEL", s.prefix+"i:"+num(story.ID), "rss:top:apple")
+	must(t, err)
+	_, err = s.do("HDEL", s.prefix+"i:"+num(home.ID), "rss:top")
 	must(t, err)
 	for i := 0; i < 2; i++ {
 		result, err := s.run(topStories, "seed", 0)

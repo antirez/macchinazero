@@ -43,19 +43,15 @@ if op == 'report' then
     return 'reported'
 end
 
--- Pins belong to a feed, not to the ranking or the report queue.
--- Clear both placements if an endorsed story changes or leaves the site.
+-- A story can only be pinned on the feed it was submitted to.
 local pins = p..'pins'
-local function clearPins()
-    local function clear(feed)
-        if call('HGET',pins,feed) == id then
-            call('HDEL',pins,feed)
-            recordFront(p,feed,id,now)
-        end
+local sub = field('sub')
+local top = feedKey('top',sub)
+local function clearPin()
+    if call('HGET',pins,top) == id then
+        call('HDEL',pins,top)
+        recordFront(p,top,id,now)
     end
-    clear('top')
-    local sub = field('sub')
-    if sub and sub ~= '' then clear('top:'..sub) end
 end
 
 -- Only old, never-edited stories need their terms supplied by Go. Once
@@ -90,7 +86,7 @@ if op == 'edit' or deleting then
         call('ZREMRANGEBYRANK',edits,0,-21)
         call('EXPIRE',edits,86400)
         if root == id then
-            clearPins()
+            clearPin()
             if body then call('HSET',item,'story_text',body) end
             if oldWords ~= ARGV[9] then
                 unindex()
@@ -122,8 +118,7 @@ end
 if op == 'pin' or op == 'unpin' then
     if root ~= id then return '!Only stories can be pinned.' end
     local feed, previous, version = ARGV[6], ARGV[7], ARGV[8]
-    local sub = field('sub') or ''
-    if feed ~= 'top' and (sub == '' or feed ~= 'top:'..sub) then
+    if feed ~= top then
         return '!Choose a feed containing this story.'
     end
     -- A stale preview cannot displace another moderator's choice or
@@ -186,18 +181,11 @@ if not string.match(author,'^ghost%-') then
     end
 end
 if root == id then
-    clearPins()
-    call('ZREM',p..'top',id)
-    call('ZREM',p..'rss:top',id)
-    recordFront(p,'top',id,now)
-    call('ZREM',p..'new',id)
-    local sub = field('sub')
-    if sub and sub ~= '' then
-        call('ZREM',p..'top:'..sub,id)
-        call('ZREM',p..'rss:top:'..sub,id)
-        recordFront(p,'top:'..sub,id,now)
-        call('ZREM',p..'new:'..sub,id)
-    end
+    clearPin()
+    call('ZREM',p..top,id)
+    call('ZREM',p..'rss:'..top,id)
+    call('ZREM',p..feedKey('new',sub),id)
+    recordFront(p,top,id,now)
     unindex()
 else
     call('ZREM',p..'comments',id)

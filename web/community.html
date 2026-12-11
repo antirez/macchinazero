@@ -1,5 +1,6 @@
 {{define "communities"}}
-  <p>Subscribe to a community to add it under Top and in your Following feed.</p>
+  <p><a href="/">Home</a> is a community of its own. Its Top and New feeds only show stories posted to Home. Every other community has its own separate feeds.</p>
+  <p>Subscribe to add a shortcut under Top and see stories from your communities together in <a href="/following">Following</a>.</p>
   <div class="inline">{{range .Subs}}<a href="/s/{{.}}">#{{.}}</a>{{else}}No communities are open yet.{{end}}</div>
   <h2>Proposals</h2>
   {{template "founding-rules" .Required}}

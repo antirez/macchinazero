@@ -47,8 +47,8 @@ func TestRepliesAfterStoryRemoval(t *testing.T) {
 			post("reader", root, root)
 		}
 	}
-	must(t, s.upgradeInbox())
-	must(t, s.upgradeInbox())
+	must(t, s.upgrade(inboxUpgrade))
+	must(t, s.upgrade(inboxUpgrade))
 	body := getPage(t, q.app, "/replies", 200, session).Body.String()
 	if strings.Count(body, `data-unread="`) != 2 || strings.Count(body, `class="comment"`) != 2 || !strings.Contains(body, "data-mark-read") {
 		t.Fatal("unread replies were buried under story responses")

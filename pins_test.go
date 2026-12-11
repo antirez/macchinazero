@@ -106,15 +106,14 @@ func TestPinnedFeedback(t *testing.T) {
 		t.Fatal("unexpected initial pin or open thread")
 	}
 	refused(t, comment())
-	must(t, q.decide(pinForm("pin", "top", story.ID, 0)))
-	if !pinned("/") || !pinned(story.Link()) || pinned("/s/design") || pinned("/new") || pinned("/search?q=feedback") {
-		t.Fatal("incorrect main pin scope or guest cache")
-	}
+	refused(t, q.decide(pinForm("pin", "top", story.ID, 0)))
+	_, err = s.run(moderate, "pin", now, "editor", story.ID, "top", 0, 0)
+	refused(t, err)
 	must(t, q.decide(pinForm("pin", "top:design", story.ID, 0)))
-	must(t, q.decide(pinForm("unpin", "top", story.ID, story.ID)))
-	if pinned("/") || !pinned("/s/design") || pinned("/s/design?show=new") ||
-		strings.Contains(view(story.Link()), "discussion is closed") {
-		t.Fatal("community pin did not keep the discussion open independently")
+	if strings.Contains(view("/"), story.Title) || strings.Contains(view("/new"), story.Title) ||
+		!pinned("/s/design") || !pinned(story.Link()) || pinned("/s/design?show=new") ||
+		pinned("/search?q=feedback") || strings.Contains(view(story.Link()), "discussion is closed") {
+		t.Fatal("community pin did not stay in its own feed or keep the discussion open")
 	}
 	must(t, comment())
 	_, err = s.run(votes, "up", now, "editor", story.ID)
@@ -197,4 +196,81 @@ func TestJustPostedExpiry(t *testing.T) {
 		}
 		q.Now++
 	}
+}
+
+// Old installations indexed each community story twice. Exercise more
+// than one batch and resume from a checkpoint after the first commit.
+func TestHomeUpgrade(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Unix()
+	founder(t, s, "writer")
+	founder(t, s, "editor")
+	q := authorRequest(t, s, "editor", now)
+	_, err := s.run(communities, "propose", now, "editor", "design", 1)
+	must(t, err)
+	_, err = s.run(communities, "back", now, "writer", "design")
+	must(t, err)
+	home := &item{content: content{Title: "Home feedback"}}
+	_, err = s.insert(home, "writer", "", "", now)
+	must(t, err)
+	var story *item
+	const count = 130
+	for i := range count {
+		story = &item{Sub: "design", content: content{Title: "Typography " + num(int64(i))}}
+		_, err := s.insert(story, "writer", "", "", now-count+int64(i))
+		must(t, err)
+		// In this fixture all publications are consecutive stories.
+		for _, key := range []string{"new", "top", "rss:top"} {
+			_, err = s.do("ZADD", s.prefix+key, story.ID, story.ID)
+			must(t, err)
+		}
+		_, err = s.do("HSET", s.prefix+"i:"+num(story.ID), "rss:top", now)
+		must(t, err)
+	}
+	_, err = s.do("HSET", s.prefix+"pins", "top", story.ID, "top:design", story.ID)
+	must(t, err)
+	cursor, err := s.run(homeUpgrade)
+	must(t, err)
+	if cursor == "done" {
+		t.Fatal("expected a bounded first batch")
+	}
+	must(t, s.upgrade(homeUpgrade))
+	must(t, q.decide(pinForm("pin", "top", home.ID, 0)))
+	must(t, s.upgrade(homeUpgrade))
+	// A later ranking change must never add the story back to Home.
+	_, err = s.run(votes, "up", now, "editor", story.ID)
+	must(t, err)
+	_, err = s.run(votes, "settle", now+60)
+	must(t, err)
+	for _, key := range []string{"new", "top", "rss:top"} {
+		ids, err := redis.Int64s(s.do("ZRANGE", s.prefix+key, 0, -1))
+		must(t, err)
+		if !slices.Equal(ids, []int64{home.ID}) {
+			t.Fatalf("unexpected %s after upgrade: %v", key, ids)
+		}
+	}
+	for _, path := range []string{"/", "/new"} {
+		html := getPage(t, q.app, path, 200, nil).Body.String()
+		if strings.Contains(html, "Typography") || !strings.Contains(html, home.Title) ||
+			(path == "/" && !strings.Contains(html, "pin-badge")) {
+			t.Fatalf("incorrect stories or pin on %s", path)
+		}
+	}
+	for _, path := range []string{"/rss", "/top/rss"} {
+		if readRSS(t, q.app, path, 1)[0].Title != home.Title {
+			t.Fatal("missing Home RSS entry")
+		}
+	}
+	for _, key := range []string{"new:design", "top:design"} {
+		n, err := redis.Int(s.do("ZCARD", s.prefix+key))
+		must(t, err)
+		if n != count {
+			t.Fatalf("lost community stories in %s", key)
+		}
+	}
+	html := getPage(t, q.app, "/s/design", 200, nil).Body.String()
+	if !strings.Contains(html, "pin-badge") || !strings.Contains(html, story.Title) || strings.Contains(html, home.Title) {
+		t.Fatal("community lost its own pin or received a Home story")
+	}
+	readRSS(t, q.app, "/s/design/top/rss", rssLimit)
 }

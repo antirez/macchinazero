@@ -173,7 +173,10 @@ func main() {
 	if _, err := db.run(communities, "adopt", time.Now().Unix()); err != nil {
 		log.Fatal(err)
 	}
-	if err := db.upgradeInbox(); err != nil {
+	if err := db.upgrade(inboxUpgrade); err != nil {
+		log.Fatal(err)
+	}
+	if err := db.upgrade(homeUpgrade); err != nil {
 		log.Fatal(err)
 	}
 	// Existing installations have no record of earlier front pages.

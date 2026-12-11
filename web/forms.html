@@ -135,7 +135,7 @@
   <label>Title<input name="title" maxlength="140" required></label>
   <label>URL <small>optional for text posts</small><input type="url" name="url" placeholder="https://" maxlength="2048"></label>
   <label>Text<textarea name="text" rows="6" maxlength="5000"></textarea></label>
-  <label>Community<select name="sub"><option value="">General</option>{{range .Subs}}<option value="{{.}}" {{if eq $.Sub .}}selected{{end}}>#{{.}}</option>{{end}}</select></label>
+  <label>Community<select name="sub"><option value="">Home</option>{{range .Subs}}<option value="{{.}}" {{if eq $.Sub .}}selected{{end}}>#{{.}}</option>{{end}}</select></label>
   {{if eq .Path "/anonymous"}}<button>Redeem pass and submit</button>{{else}}<button>Submit · 4 streetcred</button>{{end}}
 </form>
 {{end}}
@@ -187,7 +187,7 @@
     <p>Regular earnings stop at 255 streetcred. A one-time grant can put you above that limit. Site founders can transfer streetcred for a 10% fee rounded up.</p>
     <p>Use React on someone else’s comment to choose Love, Fun, Insightful or WTF. Pick another to switch, or the same one to remove it. Reactions are free and don’t affect ranking.</p>
     <h2 id="rss">RSS feeds</h2>
-    <p>Follow <a href="/rss">new stories</a>, <a href="/top/rss">stories reaching the front page</a> or <a href="/comments/rss">recent comments</a> in a feed reader. Top records a story once, when it first enters the top 25. Each feed holds up to 50 entries.</p>
+    <p>Home shows only stories submitted to Home. Follow <a href="/rss">new Home stories</a>, <a href="/top/rss">stories reaching the front page</a> or <a href="/comments/rss">recent comments</a> in a feed reader. Top records a story once, when it first enters the top 25. Each feed holds up to 50 entries.</p>
     <p>The RSS link in a community follows new stories. Community info also links to its Top feed. In a discussion, RSS follows just that thread. Feed readers can keep copies even after a post or comment is deleted.</p>
     <p>From <a href="/following">Following</a>, export your subscriptions as an OPML file and import it into your reader. The file lists your communities and their public feeds. It contains no login keys.</p>
     <h2 id="avatars">Avatars</h2>
@@ -202,8 +202,8 @@
     <p>Streetcred held for a proposal counts toward your mining and earning limits. Your balance shows what you can spend.</p>
     <p>Choose a reason and select Send report to flag a comment. Cancel sends nothing. Reports cost 1 streetcred each, up to 10 per UTC day. They don’t change the score. Reports from {{.Reports}} different members put a comment on the moderators’ list. A moderator can hide it while keeping replies visible, remove a story and its discussion, or merge duplicate discussions.</p>
     <h2>Reading</h2>
-    <p>Top ranks stories by age and net votes. New shows every published story in order. Moderators can pin one story to the main Top page and one in each community. Editing a pinned story removes the pin.</p>
-    <p>Discussions close 14 days after publication unless pinned. Removing the last pin restores the original deadline. Voting always closes 14 days after each story or comment is posted.</p>
+    <p>Each community, including Home, has its own Top and New. Top ranks stories by age and net votes. New lists them in publication order. Moderators can pin one story to the top of its own community. Editing a pinned story removes the pin.</p>
+    <p>Discussions close 14 days after publication unless pinned. Removing the pin restores the original deadline. Voting always closes 14 days after each story or comment is posted.</p>
     <p>Use Newest to read replies across branches. Since last visit remembers a position in this browser only.</p>
     <p>An orange envelope opens unread replies to your comments first. Opening Replies in a visible tab marks that page as read. All replies includes responses to your stories. In a discussion, only replies you scroll into view are marked as read.</p>
   </section>
@@ -304,9 +304,9 @@
       </form>
     {{else}}
       <h2>Pin story</h2>
-      <p>Each Top page has room for one pin. A pinned story stays open for comments, even after 14 days.</p>
+      <p>A story can be pinned only on its own Top page. A pinned story stays open for comments, even after 14 days.</p>
       <div class="pin-options">
-        {{range .Pins}}
+        {{with .Pin}}
         <form method="post" action="/review">
           {{template "csrf" $}}
           <input type="hidden" name="id" value="{{$.Story.ID}}">

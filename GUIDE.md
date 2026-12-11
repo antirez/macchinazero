@@ -221,8 +221,8 @@ via HTML alternate links. A reader may retain its own copy after removal.
 
 | Feed | URL |
 | --- | --- |
-| New stories | `/rss` |
-| First appearances on Top | `/top/rss` |
+| New Home stories | `/rss` |
+| First appearances on Home Top | `/top/rss` |
 | Recent comments | `/comments/rss` |
 | Community New and Top | `/s/NAME/rss` and `/s/NAME/top/rss` |
 | Replies to one story | `/item/ID/rss` |
@@ -349,8 +349,9 @@ The Redis revision invalidates guest caches across workers.
 
 ### Pinning a story
 
-Choose **Moderate** on a story, then **Pin to Top** for the front page or
-**Pin to #name** for its community. Each feed has one independent slot.
+Choose **Moderate** on a story, then **Pin to Top** for a Home story or
+**Pin to #name** for a community story. Each feed has one independent
+slot. A story can only be pinned in the community where it was posted.
 The form identifies any story being replaced. Use **Unpin** in the same
 place to restore the usual ranking. Pinning is free and leaves votes,
 scores, New, Following and search unchanged.
@@ -359,8 +360,8 @@ The Redis `pins` hash maps Top feed names to story IDs. A single script
 reads the pin and rank, moving the story to the first position across
 pages without rewriting the sorted set. The moderation script checks the
 current role, story version and previous pin before committing. Editing
-the title or text, removing, deleting or merging away a story clears its pins.
-A discussion stays open while pinned anywhere. Removing the last pin
+the title or text, removing, deleting or merging away a story clears its pin.
+A discussion stays open while pinned. Removing the pin
 restores the original deadline, 14 days after publication. Voting on
 each story or comment still closes 14 days after that item was posted.
 
@@ -400,9 +401,12 @@ An operator can grant a balance above the regular earning limit of 255
 without changing roles. Such a balance is spendable and vote refunds still
 work. Earning resumes once the balance falls below the limit.
 
-The site explains prices and limits at /about. Everyone sees the same Top
-ranking. Each community has its own Top and New. Following merges the latest
-stories of up to 32 subscriptions at read time.
+The site explains prices and limits at /about. Home is a community of its
+own. Only stories submitted to Home appear in its Top, New, Just posted
+and story RSS feeds. On upgrade, the server removes legacy duplicates from
+those indexes before serving requests. Each community keeps its own stories,
+pins and rankings. Following combines the latest stories from up to 32
+subscriptions. Search and recent comments span all communities.
 
 A valid /s/name shows the community, its pending proposal or an invitation.
 Each member can have three open proposals and start five per UTC day,

@@ -31,14 +31,9 @@ local function adjust(item,id,delta)
         local posted = tonumber(get(item,'time'))
         -- Compare exponentially decaying scores without a periodic rerank.
         local rank = posted + 28800 * math.log(1+math.abs(score)) * (score < 0 and -1 or 1)
-        call('ZADD',p..'top',rank,id)
-        local entered = recordFront(p,'top',id,now)
-        local sub = get(item,'sub')
-        if sub ~= '' then
-            call('ZADD',p..'top:'..sub,rank,id)
-            entered = recordFront(p,'top:'..sub,id,now) or entered
-        end
-        if entered then call('INCR',p..'revision') end
+        local feed = feedKey('top',get(item,'sub'))
+        call('ZADD',p..feed,rank,id)
+        if recordFront(p,feed,id,now) then call('INCR',p..'revision') end
     end
 end
 

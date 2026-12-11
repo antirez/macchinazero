@@ -1,3 +1,9 @@
+-- A story belongs to exactly one pair of ranked and chronological feeds.
+local function feedKey(kind, sub)
+    if not sub or sub == '' then return kind end
+    return kind..':'..sub
+end
+
 -- Shared by the HTML reader and all scripts that change a ranking.
 -- Move the pin to the front, keeping one lookahead row for pagination.
 local function topPage(p, feed, start)

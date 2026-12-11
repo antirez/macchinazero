@@ -36,20 +36,20 @@ func (s *store) seed() error {
 		title, link, sub, text string
 		score, ago             int
 	}{
-		{"Redis internals, one data structure at a time", "https://redis.io/docs/latest/operate/oss_and_stack/reference/internals/", "systems", "", 128, 73},
+		{"Redis internals, one data structure at a time", "https://redis.io/docs/latest/operate/oss_and_stack/reference/internals/", "", "", 128, 73},
 		{"A tour of the Olivetti design archive", "https://www.archiviostoricolivetti.it/", "design", "", 94, 49},
-		{"Show MZ: A homebrew computer built around the 6502", "", "hardware", "I built a small 6502 machine on a breadboard over the winter. It boots into a monitor and can load a program over serial. The hardest part was finding a bad connection on the address bus. What would you build next?", 76, 116},
-		{"The Italian public software catalogue", "https://developers.italia.it/en/software", "opensource", "", 57, 38},
+		{"Show MZ: A homebrew computer built around the 6502", "", "", "I built a small 6502 machine on a breadboard over the winter. It boots into a monitor and can load a program over serial. The hardest part was finding a bad connection on the address bus. What would you build next?", 76, 116},
+		{"The Italian public software catalogue", "https://developers.italia.it/en/software", "", "", 57, 38},
 		{"Ask MZ: What are you hacking on this weekend?", "", "", "Links, half-finished experiments and stories of things that didn’t work are welcome.", 63, 147},
 		{"How SQLite stores a database in a single file", "https://www.sqlite.org/fileformat.html", "systems", "", 87, 312},
-		{"An illustrated guide to the Commodore 64 memory map", "https://www.c64-wiki.com/wiki/Memory_Map", "retro", "", 42, 105},
+		{"An illustrated guide to the Commodore 64 memory map", "https://www.c64-wiki.com/wiki/Memory_Map", "", "", 42, 105},
 		{"Mapping the night sky with Gaia’s public data", "https://gea.esac.esa.int/archive/", "science", "", 39, 133},
 		{"Writing a small operating system in 1,000 lines", "https://operating-system-in-1000-lines.vercel.app/en/", "systems", "", 34, 122},
 		{"Restoring the first Macintosh, one capacitor at a time", "", "apple", "I found an early compact Mac in a repair shop outside Bologna. Has anyone here repaired the analogue board?", 29, 124},
 		{"A visual history of the Milan metro map", "https://www.metromilano.it/", "italy", "", 17, 86},
 		{"Go’s memory model", "https://go.dev/ref/mem", "systems", "", 11, 156},
 		{"Building a digital archive of Italian radio", "", "retro", "Which formats would you use for storing recordings and searchable transcripts?", 8, 180},
-		{"The Apollo guidance computer source code", "https://github.com/chrislgarry/Apollo-11", "opensource", "", 5, 210},
+		{"The Apollo guidance computer source code", "https://github.com/chrislgarry/Apollo-11", "", "", 5, 210},
 		{"Ask MZ: Which small tools have stayed with you for a decade?", "", "", "I keep coming back to awk and a handful of shell scripts. What has survived your last few changes of hardware?", 1, 9},
 	}
 	replies := []string{
@@ -119,13 +119,6 @@ func (s *store) seed() error {
 
 func (s *store) rankDemo(it *item, score int, ts int64) error {
 	rank := float64(ts) + 28800*math.Log1p(float64(score))
-	if _, err := s.do("ZADD", s.prefix+"top", rank, it.ID); err != nil {
-		return err
-	}
-	if it.Sub != "" {
-		if _, err := s.do("ZADD", s.prefix+"top:"+it.Sub, rank, it.ID); err != nil {
-			return err
-		}
-	}
-	return nil
+	_, err := s.do("ZADD", s.prefix+it.topFeed(), rank, it.ID)
+	return err
 }

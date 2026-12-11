@@ -543,8 +543,8 @@ func TestDemo(t *testing.T) {
 	must(t, err)
 	stories, err := db.items(ids, "")
 	must(t, err)
-	if len(stories) != 15 {
-		t.Fatalf("demo seeded %d stories", len(stories))
+	if len(stories) != 7 {
+		t.Fatalf("demo seeded %d Home stories", len(stories))
 	}
 	for i, it := range stories {
 		if i > 0 && it.Time > stories[i-1].Time {

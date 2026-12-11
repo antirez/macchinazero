@@ -190,10 +190,8 @@ func (q *request) buildRSS(path string) (*rssDocument, error) {
 		// Readers often sort by pubDate. A late promotion should arrive
 		// with today's stories, even if it was submitted several days ago.
 		published := it.Time
-		if key == "rss:top" {
+		if strings.HasPrefix(key, "rss:top") {
 			published = it.TopAt
-		} else if strings.HasPrefix(key, "rss:top:") {
-			published = it.SubTopAt
 		}
 		feed.Items = append(feed.Items, rssEntry(q.origin, it, published))
 	}

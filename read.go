@@ -28,7 +28,7 @@ type page struct {
 	Fresh                    []*item
 	Story, Target            *item
 	PinID                    int64
-	Pins                     []pinSlot
+	Pin                      *pinSlot
 	Profile                  *account
 	Subs                     []string
 	Proposals                []proposal
