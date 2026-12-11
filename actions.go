@@ -15,7 +15,7 @@ import (
 )
 
 var (
-	communities   = script("community", "ledger")
+	communities   = script("community", "ledger", "holds")
 	accounts      = script("account", "ledger")
 	sessions      = script("session")
 	publish       = script("publish", "front", "ledger")
@@ -27,6 +27,10 @@ var (
 )
 
 type account struct {
+	Serial                           int64
+	Bio, Website                     string
+	ProfileLocked                    bool
+	ProfileVersion                   int64
 	Avatar                           string
 	AvatarLocked                     bool
 	keyHash                          string
@@ -49,7 +53,8 @@ func (s *store) lookup(name string) (*account, error) {
 	if m["created"] == "" {
 		return nil, missing()
 	}
-	return &account{Name: name, Avatar: m["avatar"], AvatarLocked: m["avatar_locked"] == "1", keyHash: m["key"], Created: number(m["created"]),
+	return &account{Name: name, Serial: number(m["serial"]), Bio: m["bio"], Website: m["website"], ProfileLocked: m["profile_locked"] == "1", ProfileVersion: number(m["profile_version"]),
+		Avatar: m["avatar"], AvatarLocked: m["avatar_locked"] == "1", keyHash: m["key"], Created: number(m["created"]),
 		Balance: number(m["balance"]), Held: number(m["held"]), Accepted: number(m["accepted"]),
 		Welcome: m["welcome"] == "42", WelcomePending: m["welcome_pending"] == "1",
 		Headline: m["headline"], NewTab: m["tab"] == "new",
@@ -118,7 +123,7 @@ func (s *store) createFounder(name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	_, err = s.run(accounts, "founder", now[0], name, digest(key))
+	_, err = s.run(accounts, "founder", now[0], name, digest(key), s.retiredID(name))
 	return key, err
 }
 
@@ -152,6 +157,13 @@ func (q *request) prepareSignup(f url.Values) error {
 	if err != nil {
 		return err
 	}
+	if !taken {
+		_, err = redis.String(q.do("ZSCORE", q.prefix+"retired", q.retiredID(name)))
+		if err != nil && err != redis.ErrNil {
+			return err
+		}
+		taken = err == nil
+	}
 	if taken {
 		return bad("That username is taken.")
 	}
@@ -166,6 +178,9 @@ func (q *request) post(path string, f url.Values) error {
 	name := q.viewer()
 	if path == "/recover" || strings.HasPrefix(path, "/telegram/") {
 		return q.telegramAction(path, f)
+	}
+	if path == "/privacy/contact" || path == "/privacy/requests" {
+		return q.privacyAction(path, f)
 	}
 	if path == "/anonymous" {
 		return q.submit(f, true)
@@ -188,6 +203,12 @@ func (q *request) post(path string, f url.Values) error {
 		return &problem{401, "Sign in to continue."}
 	}
 	switch path {
+	case "/account/delete":
+		return q.deleteAccount(f)
+	case "/account/export":
+		return q.exportAccount(f)
+	case "/account/profile":
+		return q.changeProfile(f)
 	case "/account/links":
 		headline, tab := f.Get("headline"), f.Get("tab")
 		if (headline != "external" && headline != "comments") || (tab != "same" && tab != "new") {

@@ -1,0 +1,132 @@
+package main
+
+import (
+	"encoding/json"
+	"net/url"
+	"strings"
+
+	"github.com/gomodule/redigo/redis"
+)
+
+type accountStats struct{ Posts, Saved, Following int64 }
+
+func (p *page) accountCounts() error {
+	for _, v := range []struct {
+		cmd, key string
+		dst      *int64
+	}{
+		{"ZCARD", "by:", &p.Counts.Posts},
+		{"ZCARD", "saved:", &p.Counts.Saved},
+		{"SCARD", "following:", &p.Counts.Following},
+	} {
+		n, err := redis.Int64(p.do(v.cmd, p.prefix+v.key+p.viewer()))
+		if err != nil {
+			return err
+		}
+		*v.dst = n
+	}
+	return nil
+}
+
+// Export an explicit allowlist. In particular, never serialize a Redis
+// account hash, another member's text, login secrets or recovery digests.
+type accountExport struct {
+	Name, Bio, Website, Avatar                             string
+	Created, Balance, Held, ReadingSeconds, NextMiningTime int64
+	TelegramLinked, Moderator, Founder                     bool
+	StoryTitles                                            string
+	NewTab                                                 bool
+	Following                                              []string
+	Bookmarks, UnreadReplies                               []int64
+	Streetcred                                             []transaction
+}
+
+type exportedPost struct {
+	ID, Root, Parent, Time int64
+	Community              string
+	Title, URL, Text       string
+}
+
+func (q *request) exportAccount(f url.Values) error {
+	u := q.User
+	if !u.accepts(strings.TrimSpace(f.Get("key"))) {
+		return bad("Incorrect access key.")
+	}
+	key := q.prefix + "u:" + u.Name
+	fields, err := redis.StringMap(q.do("HGETALL", key))
+	if err != nil {
+		return err
+	}
+	if fields["key"] != u.keyHash {
+		return bad("Sign in again.")
+	}
+	p := &page{request: q}
+	if err = p.subscriptions(); err != nil {
+		return err
+	}
+	if err = p.loadTransactions(ledgerLimit); err != nil {
+		return err
+	}
+	data := accountExport{Name: u.Name, Bio: u.Bio, Website: u.Website, Avatar: u.Avatar,
+		Created: u.Created, Balance: u.Balance, Held: u.Held, ReadingSeconds: number(fields["reading"]), NextMiningTime: number(fields["next"]),
+		TelegramLinked: u.Linked, Moderator: u.Mod, Founder: u.Founder, StoryTitles: u.Headline, NewTab: u.NewTab, Following: p.Followed, Streetcred: p.Transactions}
+	if data.StoryTitles == "" {
+		data.StoryTitles = "external"
+	}
+	data.Bookmarks, err = redis.Int64s(q.do("ZREVRANGE", q.prefix+"saved:"+u.Name, 0, 999))
+	if err != nil {
+		return err
+	}
+	data.UnreadReplies, err = redis.Int64s(q.do("ZREVRANGE", q.prefix+"alerts:"+u.Name, 0, -1))
+	if err != nil {
+		return err
+	}
+
+	// Use a cursor and a streaming encoder. A failed transfer must be
+	// recognizably incomplete, never a plausible partial JSON document.
+	h := q.w.Header()
+	h.Set("Content-Type", "application/json")
+	h.Set("Content-Disposition", `attachment; filename="macchinazero.json"`)
+	enc := json.NewEncoder(q.w)
+	if _, err = q.w.Write([]byte(`{"account":`)); err != nil {
+		return err
+	}
+	if err = enc.Encode(data); err != nil {
+		return err
+	}
+	if _, err = q.w.Write([]byte(`,"posts":[`)); err != nil {
+		return err
+	}
+	before := "+inf"
+	first := true
+	for {
+		ids, err := redis.Int64s(q.do("ZREVRANGEBYSCORE", q.prefix+"by:"+u.Name, before, "-inf", "LIMIT", 0, 64))
+		if err != nil {
+			return err
+		}
+		if len(ids) == 0 {
+			break
+		}
+		items, err := q.items(ids, "")
+		if err != nil {
+			return err
+		}
+		for _, it := range items {
+			before = "(" + num(it.Seq)
+			if it.Status != "live" || it.Author != u.Name {
+				continue
+			}
+			if !first {
+				if _, err = q.w.Write([]byte(",")); err != nil {
+					return err
+				}
+			}
+			first = false
+			if err = enc.Encode(exportedPost{it.ID, it.Root, it.Parent, it.Time, it.Sub, it.Title, it.URL, it.Text}); err != nil {
+				return err
+			}
+		}
+	}
+	_, err = q.w.Write([]byte("]}\n"))
+	return err
+}

@@ -1,0 +1,57 @@
+{{define "privacy"}}
+<section class="guide">
+  <p>Last updated 11 December 2026</p>
+  <p>{{if .Controller}}{{.Controller}} runs this site and is responsible for your data.{{else}}The site operator{{if .HasContact}} ({{.OperatorName}}){{end}} manages your data.{{end}} {{if .HasContact}}You can <a href="#contact">contact the operator privately</a> without signing in.{{end}}</p>
+
+  <h2>Reading and participating</h2>
+  <p>You can read without an account. When you join, we store your username, a digest of your access key, your join time and settings. We use these to sign you in and provide the features you choose. You don’t need an email address or phone number to register.</p>
+  <p>Your username, join date, posts, comments, public profile, avatar, moderator badge and community founder credits can be seen by anyone, including search engines. People can read public posts and comments through RSS.</p>
+  <p>Bookmarks, subscriptions, votes, reactions, reports, reply alerts, balances and the latest 100 streetcred transactions are private account data. Others see vote and reaction totals. Moderators can see reported content and report counts by reason. We track reading time, activity and proof eligibility to award streetcred and limit abuse. <a href="/about#mining">How mining works</a></p>
+  <p>We record the purchase of an anonymous pass separately from its use. Anonymous submissions use a random author name. Writing, timing or details in a post may still identify you.</p>
+
+  <h2>Optional features</h2>
+  <p>You decide whether to publish a bio, website or custom avatar. Clear the fields or reset the drawing in Account to remove them. If you import an image, the original stays on your device. We receive only the small pixel drawing. Following an external link connects you to the other site.</p>
+  {{if .BotName}}<p>If you link Telegram for recovery, the bot processes your numeric chat ID and messages through Telegram. We store a keyed digest of the private chat ID. Pairing invitations expire after ten minutes and codes after five. Disconnect Telegram in Account at any time. Telegram processes data under its <a href="https://telegram.org/privacy" rel="noreferrer">own privacy policy</a> and may process it outside the EEA.</p>
+  <p>Only an operator opting into backup alerts also supplies a delivery chat ID. The monitor may use its last verified copy for up to 24 hours during a database outage.</p>{{end}}
+  {{if .Screening}}<p>An external classification service receives the content of reported submissions for moderation advice. A human moderator makes the decision.</p>{{end}}
+
+  <h2>Cookies and security</h2>
+  <p>The sign-in cookie lasts 30 days. You can have eight sessions. Logging out ends the current one. Guest forms use a one-day security cookie. After account deletion, a random receipt cookie lets you check progress for 30 days. Browser storage remembers preferences and recent reading positions. Clear site data to remove them.</p>
+  <p>We process network addresses to serve requests and prevent abuse. The application uses short-lived rate limits and keyed network identifiers. A warning records the type of activity and a source identifier that changes daily. Routine web access logging is off. Critical proxy errors may include request details and rotate daily for 14 rotations. System diagnostics rotate as the host’s log budget fills.</p>
+
+  <h2>Why we use data</h2>
+  {{if .Confirmed}}<p>We process account and participation data to perform the service you request. Publishing optional profile details and linking Telegram rely on your consent. You can withdraw it at any time without affecting prior processing. We rely on our legitimate interests in keeping the service secure, protecting the community, preventing impersonation and restoring the site after failures. We process rights requests to meet our legal obligations.</p>{{else}}<p>We use account details to operate your account, optional profile details to introduce you to other readers, and security and backup records to protect members and recover from failures.</p>{{end}}
+  <p>Ranking, rate limits and streetcred apply site rules automatically. You can ask the operator to review a problem. We don’t sell your information or use advertising trackers.</p>
+
+  <h2 id="deletion">Retention and deletion</h2>
+  <p>Account records and published contributions generally last until you remove them or delete your account. Moderation can hide a comment while retaining a record. Individual vote and reaction records normally expire about 14 days after posting. Activity in your private streetcred history stays until newer entries replace it or you delete the account. A deletion request removes the associations during cleanup. Aggregate scores remain.</p>
+  <p><a href="/account/delete">Delete account</a> revokes sign-in and recovery immediately. We then erase your profile, private account data, stories and comments, including edits. Other people’s replies stay under a neutral placeholder. Anonymous posts, other people’s quotes, downloads and RSS copies may remain. We keep a keyed digest of the retired username for the life of the site to prevent impersonation.</p>
+  {{if .Mirrored}}<p>Hetzner hosts the service. Encrypted backups rotate across up to three generations at the host and up to 30 on each of two private backup machines. We prune after successful transfers, so offline machines can keep an older copy longer than 30 days. Before restoring a snapshot we replay the signed list of retired names. Deletion is confirmed only after cleanup and both backup machines have acknowledged the reservation.</p>{{end}}
+
+  <h2>Your rights</h2>
+  <p>In <a href="/account">Account</a> you can edit your profile and download a private JSON copy of your data. You can also ask to access, correct, erase, restrict or transfer your data or object to its use. You may complain to the <a href="https://www.garanteprivacy.it/" rel="noreferrer">Italian data protection authority</a> or your local supervisory authority. <a href="https://www.edpb.europa.eu/sme/be-compliant/respect-individuals-rights_en" rel="noreferrer">More about these rights</a></p>
+  {{if .HasContact}}
+  <h2 id="contact">Contact the operator privately</h2>
+  <p>Only the site operator can read these requests in the application. We keep the message and contact details until the request is closed or for 30 days, whichever comes first. The backup rotation above also applies. Never include your access key or a Telegram code.</p>
+  <form class="stack" action="/privacy/contact" method="post">
+    {{template "csrf" .}}
+    <label>How can we reach you privately?<input name="contact" maxlength="200" required placeholder="Email or another contact you choose"></label>
+    <label>Message<textarea rows="5" name="message" maxlength="2000" required></textarea></label>
+    <button>Send private request</button>
+  </form>
+  {{end}}
+</section>
+{{end}}
+
+{{define "privacy-requests"}}
+<p>Private requests expire after 30 days. Verify identity before sharing or changing any personal data.</p>
+{{range .Notes}}
+<article class="private-note">
+  <strong>{{.Contact}}</strong> · {{date .Time}}
+  <p>{{.Text}}</p>
+  <form action="/privacy/requests" method="post">{{template "csrf" $}}
+    <button name="id" value="{{.ID}}" class="secondary">Close and erase request</button>
+  </form>
+</article>
+{{else}}<p>No open privacy requests.</p>{{end}}
+{{end}}

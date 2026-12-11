@@ -144,7 +144,7 @@ func (q *request) buildRSS(path string) (*rssDocument, error) {
 				http.Redirect(q.w, q.r, "/item/"+num(story.Into)+"/rss", http.StatusMovedPermanently)
 				return nil, nil
 			}
-			if !story.Story() || story.Status != "live" {
+			if !story.Story() || (story.Status != "live" && story.Status != "discussion") {
 				return nil, missing()
 			}
 			key, title, pageURL = "thread:"+num(id), "Comments on "+story.Title, story.Link()
@@ -184,7 +184,7 @@ func (q *request) buildRSS(path string) (*rssDocument, error) {
 		if story != nil {
 			it.Source = story
 		}
-		if !it.Story() && (it.Source == nil || it.Source.Status != "live") {
+		if !it.Story() && (it.Source == nil || (it.Source.Status != "live" && it.Source.Status != "discussion")) {
 			continue
 		}
 		// Readers often sort by pubDate. A late promotion should arrive

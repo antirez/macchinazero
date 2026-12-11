@@ -49,3 +49,14 @@ local function recordFront(p, feed, changed, now)
     if added then call('ZREMRANGEBYRANK',p..marker,0,-feedLimit-1) end
     return added
 end
+
+-- A deleted account can leave a discussion behind. Its story must still
+-- disappear from rankings and syndication just like a removed story.
+local function unlistStory(p, sub, id, now)
+    local call, top = redis.call, feedKey('top',sub)
+    if call('HGET',p..'pins',top) == id then call('HDEL',p..'pins',top) end
+    call('ZREM',p..top,id)
+    call('ZREM',p..'rss:'..top,id)
+    call('ZREM',p..feedKey('new',sub),id)
+    recordFront(p,top,id,now)
+end

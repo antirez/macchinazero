@@ -1,0 +1,89 @@
+{{define "public-profile"}}
+{{if or .Bio .Website}}
+<div class="bio">
+  {{if .Bio}}<p dir="auto">{{.Bio}}</p>{{end}}
+  {{if .Website}}<a href="{{.Website}}" dir="ltr" rel="ugc nofollow noopener noreferrer">{{icon "external"}}{{.WebsiteLabel}}</a>{{end}}
+</div>
+{{end}}
+{{end}}
+
+{{define "profile-settings"}}
+<h2 id="public-profile">Public profile{{if eq .Query "profile"}} <small role="status">Saved</small>{{end}}</h2>
+{{if .User.ProfileLocked}}
+<p>Profile editing has been disabled by a moderator.</p>
+{{else}}
+<form class="stack" id="profile-form" method="post" action="/account/profile">
+  {{template "csrf" .}}<input type="hidden" name="version" value="{{.User.ProfileVersion}}">
+  <input type="hidden" name="action" value="save">
+  <label>Bio <small data-bio-count>Up to 160 characters</small>
+    <textarea name="bio" rows="2" maxlength="320" placeholder="A little about you" dir="auto">{{.User.Bio}}</textarea>
+  </label>
+  <label>Website<input name="website" type="url" value="{{.User.Website}}" maxlength="2048" placeholder="https://example.org" autocomplete="off"></label>
+  <small>Both fields are public and optional. Clear either field and save to remove it.</small>
+  <div class="bio" data-profile-preview hidden>
+    <strong>{{.User.Name}}</strong>
+    <p dir="auto"></p><span dir="ltr"></span>
+  </div>
+  <div class="inline"><button>Save profile</button><a href="/u/{{.User.Name}}">View profile</a></div>
+</form>
+{{end}}
+{{end}}
+
+{{define "moderate-profile"}}
+{{if and .User .User.Mod (ne .User.Name .Profile.Name) (or .Profile.Bio .Profile.Website .Profile.ProfileLocked)}}
+<details><summary>Moderate profile</summary>
+  <form method="post" action="/account/profile">
+    {{template "csrf" .}}
+    <input type="hidden" name="name" value="{{.Profile.Name}}">
+    <input type="hidden" name="version" value="{{.Profile.ProfileVersion}}">
+    {{if .Profile.ProfileLocked}}<button name="action" value="unlock">Allow profile editing</button>
+    {{else}}<button name="action" value="lock">Remove bio and link and disable editing</button>{{end}}
+  </form>
+</details>
+{{end}}
+{{end}}
+
+{{define "delete-account"}}
+<div class="danger-zone">
+  <p>You’re signed in as <strong>{{.User.Name}}</strong>. Deleting your account is permanent. Nobody can register this username again.</p>
+  <ul>
+    <li>Your profile{{if .Counts.Posts}} and {{.Counts.Posts}} published {{if eq .Counts.Posts 1}}contribution{{else}}contributions{{end}}{{end}} will be removed. Other people’s replies stay in the thread.</li>
+    <li>You’ll lose {{.User.Balance}} {{template "coin"}}, {{.Counts.Saved}} bookmarks and {{.Counts.Following}} subscriptions.{{if .User.Held}} Your open proposals will be cancelled and other backers refunded. Your backing will be withdrawn.{{end}}</li>
+    <li>You’ll be signed out on every device. Your access key and any linked recovery chat will stop working.</li>
+  </ul>
+  <p>Anonymous posts can’t be linked back to your account. Other people’s quotes, downloads and RSS copies may remain. See <a href="/privacy#deletion">what happens to backups</a>.</p>
+  <details><summary>Download your data first</summary>{{template "export-data" .}}</details>
+  <form method="post" class="stack" action="/account/delete">
+    {{template "csrf" .}}
+    <input type="hidden" name="confirmation" value="{{.Secret}}">
+    <label>Re-enter your access key<input name="key" type="password" maxlength="64" required autocomplete="off"></label>
+    <div class="inline">
+      <button formnovalidate name="decision" value="cancel" class="secondary">Cancel</button>
+      <button name="decision" value="delete" class="danger">Permanently delete my account</button>
+    </div>
+  </form>
+  <small>Confirmation expires in ten minutes. Lost your key? <a href="/privacy#contact">Contact the operator</a>.</small>
+</div>
+{{end}}
+
+{{define "export-data"}}
+<form class="stack" action="/account/export" method="post">
+  {{template "csrf" .}}
+  <p>Get a private JSON file with your profile, settings, published posts and comments, subscriptions, bookmarks, unread reply IDs and recent streetcred history. Timestamps are Unix seconds.</p>
+  <label>Access key<input type="password" name="key" required maxlength="64" autocomplete="off"></label>
+  <button>Download my data</button>
+</form>
+{{end}}
+
+{{define "deleted"}}
+<div data-clear-device>
+  {{if .Message}}
+    <p>Your account has been deleted. You’re signed out on every device.</p>
+  {{else}}
+    <p>You’re signed out. Your account is disabled and your profile is gone. We’re finishing cleanup{{if .Mirrored}} and recording the deletion on both backup receivers{{end}}.</p>
+    <p>You can close this page. <a href="/account/deleted">Check progress</a> in this browser for the next 30 days.</p>
+  {{end}}
+  <p>Clear site data in other browsers to remove their local reading history and preferences.</p>
+  <a href="/">Back to Home</a>
+</div>
+{{end}}

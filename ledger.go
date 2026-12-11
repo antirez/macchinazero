@@ -44,6 +44,8 @@ func (p *page) loadTransactions(limit int) error {
 		ref := f[5]
 		switch {
 		case ref == "":
+		case ref == "[deleted]":
+			t.Label = ref
 		case f[4] == "sent" || f[4] == "received":
 			t.Label, t.Link = ref, "/u/"+ref
 		case number(ref) > 0:

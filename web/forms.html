@@ -6,6 +6,7 @@
     <label>Username<input name="name" autocomplete="username" minlength="3" maxlength="16" required pattern="[a-zA-Z][a-zA-Z0-9_]{2,15}"></label>
     <small>3–16 letters, numbers or underscores. Start with a letter.</small>
     <p>{{if .ShowWelcome}}Our first users are giving away 1,000 welcome gifts of <strong>42 streetcred</strong>, up to three per network in 24 hours.{{else}}You start with 0 streetcred.{{end}} You can <a href="/about#streetcred">earn streetcred by reading</a> right away. Your browser solves a puzzle to slow down bots. Allow a few seconds, or longer on a phone or when several people join from your network.</p>
+    <small>Read how we handle your data in <a href="/privacy">Privacy</a>.</small>
     <button>Get access key</button>
     <output aria-live="polite"></output>
     <noscript>Signup requires JavaScript to solve the puzzle.</noscript>
@@ -59,6 +60,8 @@
   {{if .User.Held}}<p>Another {{.User.Held}} streetcred is held for <a href="/communities">community proposals</a>. It counts toward your earning limits.</p>{{end}}
   {{if .User.Welcome}}<p>You received a one-time welcome gift of 42 streetcred from our first users.</p>{{end}}
   <p class="inline"><a href="/saved">Saved</a> <a href="/replies">Replies</a> <a href="/activity">Your posts</a>{{if .User.Mod}} <a href="/review">To check</a>{{end}}</p>
+  {{template "profile-settings" .}}
+  {{if .PrivacyOperator}}<p><a href="/privacy/requests">Privacy requests ({{.RequestCount}})</a></p>{{end}}
   <h2>Recent streetcred</h2>
   {{template "transactions" .}}
   <p class="inline"><a href="/account/streetcred">View full history →</a><a href="/about#streetcred">How streetcred works</a></p>
@@ -115,7 +118,11 @@
       <button>Get a new key</button>
     </form>
   </details>
-  <form method="post" action="/logout">{{template "csrf" .}}<button class="secondary">Log out</button></form>
+  <details><summary>Download your data</summary>{{template "export-data" .}}</details>
+  <div class="inline account-end">
+    <form method="post" action="/logout">{{template "csrf" .}}<button class="secondary">Log out</button></form>
+    <a href="/account/delete">Delete account…</a>
+  </div>
 {{end}}
 {{define "account-name"}}<a class="author" href="/u/{{.User.Name}}">{{avatar .User.Name .User.Avatar}} <span>{{.User.Name}}</span></a>{{end}}
 

@@ -7,10 +7,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}} · Macchina Zero</title>
 <link rel="icon" href="/static/computer.svg">
-<link rel="stylesheet" href="/static/site.css?v=22">
+<link rel="stylesheet" href="/static/site.css?v=23">
 {{range .Feeds}}<link rel="alternate" type="application/rss+xml" title="{{.Title}}" href="{{.URL}}">
 {{end}}
-<script src="/static/app.js?v=16" defer></script>
+<script src="/static/app.js?v=17" defer></script>
 {{if eq .View "account"}}
 <link rel="stylesheet" href="/static/avatar.css?v=2">
 {{if not .User.AvatarLocked}}<script type="module" src="/static/avatar.js?v=2"></script>{{end}}
@@ -61,6 +61,8 @@
   <h1>{{.Title}}</h1>
   {{if eq .View "error"}}<p class="notice">{{.Message}}</p><p><a href="/" data-back>Go back</a></p>
   {{else if eq .View "message"}}<p>{{.Message}}</p><a href="/">Back to Top</a>
+  {{else if eq .View "privacy"}}{{template "privacy" .}}
+  {{else if eq .View "privacy-requests"}}{{template "privacy-requests" .}}
   {{else if eq .View "about"}}{{template "about" .}}
   {{else if eq .View "report"}}
     <p>{{preview .Target.Text}}</p>
@@ -87,6 +89,8 @@
   {{else if eq .View "edit-comment"}}{{template "edit-comment" .}}
   {{else if or (eq .View "edit") (eq .View "delete")}}{{template "author-form" .}}
   {{else if eq .View "moderate"}}{{template "moderate" .}}
+  {{else if eq .View "delete-account"}}{{template "delete-account" .}}
+  {{else if eq .View "deleted"}}{{template "deleted" .}}
   {{else if eq .View "account"}}{{template "account" .}}
   {{else if eq .View "streetcred"}}
     <p><a href="/account">Account</a> · Available <strong>{{.User.Balance}} {{template "coin"}}</strong>{{if .User.Held}} · {{.User.Held}} held{{end}}</p>
@@ -99,6 +103,7 @@
 </main>
 <footer>
   <a href="/about">About &amp; streetcred</a>
+  <a href="/privacy">Privacy</a>
   <span class="rss-links"><a class="rss" href="/rss" title="Latest stories">{{template "rss-icon"}} RSS</a>
     <a href="/top/rss" title="Front page RSS">Top</a><a href="/comments/rss" title="Latest comments RSS">Comments</a></span>
   {{if .User}}<a href="/saved">Saved</a> <a href="/replies">Replies</a> {{if .User.Mod}}<a href="/review">To check</a>{{end}}{{end}}

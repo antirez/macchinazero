@@ -7,6 +7,7 @@ local function owner(chat) return p..'tg:owner:'..chat end
 local invalid = '!Invalid or expired code. Request a new one in Telegram.'
 
 if op == 'begin' then
+    if not call('HGET',account(who),'created') then return '!Unknown member.' end
     if call('HEXISTS',account(who),'telegram') == 1 then return '!Already linked.' end
     -- Replace any previous invitation. A stolen link alone cannot bind a chat.
     local previous = call('GET',p..'tg:invite:'..who)

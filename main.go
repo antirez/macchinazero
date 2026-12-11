@@ -22,6 +22,10 @@ import (
 var files embed.FS
 
 type app struct {
+	operator   string
+	Controller string
+	Confirmed  bool
+	mirror     bool
 	*store
 	origin   string
 	host     string
@@ -93,6 +97,8 @@ func main() {
 	demo := flag.Bool("demo", false, "serve example content in a separate Redis namespace on loopback")
 	required := flag.Int("backers", 2, "additional paid votes needed to open a proposed community")
 	reports := flag.Int("reports", defaultReports, "distinct reports needed to queue a comment for moderators")
+	index := flag.Bool("index-members", false, "index legacy account keys supplied on stdin and exit")
+	replay := flag.Bool("replay-retirements", false, "offline restore only, apply a verified retirement journal on stdin and exit")
 	flag.Parse()
 	if *reports < 1 || *reports > 1000 {
 		log.Fatal("reports must be between 1 and 1000")
@@ -121,6 +127,20 @@ func main() {
 		log.Fatal(err)
 	}
 	defer db.close()
+	if *index || *replay {
+		if *index {
+			err = db.indexMembers(os.Stdin)
+		} else {
+			if !strings.HasPrefix(endpoint, "/") || *addr == "systemd" {
+				log.Fatal("use a private recovery socket")
+			}
+			err = db.replayRetirements(os.Stdin)
+		}
+		if err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	if *founder != "" {
 		key, err := db.createFounder(strings.ToLower(*founder))
 		if err != nil {
@@ -134,6 +154,13 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	a.operator = os.Getenv("MZ_PRIVACY_OPERATOR")
+	a.Controller = os.Getenv("MZ_PRIVACY_CONTROLLER")
+	a.Confirmed = os.Getenv("MZ_PRIVACY_CONFIRMED") == "1"
+	if a.operator != "" && !username.MatchString(a.operator) {
+		log.Fatal("invalid privacy operator")
+	}
+	a.mirror = os.Getenv("MZ_ERASURE_MIRROR") == "1"
 	a.proxy = *proxy
 	a.Required = *required
 	a.Reports = *reports

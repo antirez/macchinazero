@@ -1,15 +1,3 @@
--- Pending founders have 8 streetcred set aside, never subject to a TTL.
--- The first list member is the creator. Only later entries count as votes.
-local p, op, now, name, sub = ARGV[1], ARGV[2], tonumber(ARGV[3]), ARGV[4], ARGV[5]
-local call = redis.call
-local pending, quorum, versions = p..'proposals', p..'quorum', p..'proposal-versions'
-local cutoff = now - 48*3600
-local price = 8
-
-local function newVersion(community)
-    call('HSET',versions,community,call('INCR',p..'proposal-seq'))
-end
-
 -- Original proposals were debited at creation. Account for those debits
 -- exactly once, without restarting their clocks or taking a second payment.
 if op == 'adopt' then
@@ -29,28 +17,6 @@ if op == 'adopt' then
         end
     end
     return 'ok'
-end
-
-local function release(member, community, reason)
-    local key = p..'u:'..member
-    call('HINCRBY',key,'held',-price)
-    -- Opening consumes the hold. Do not charge the spendable balance twice.
-    change(p,now,member,reason == 'opened' and 0 or price,reason,community)
-end
-
--- A proposal has at most 101 participants. Removing it from the deadline
--- index and settling all its holds is one indivisible operation.
-local function finish(community, reason)
-    local key = p..'founders:'..community
-    for _,member in ipairs(call('LRANGE',key,0,-1)) do release(member,community,reason) end
-    call('ZREM',pending,community)
-    call('HDEL',quorum,community)
-    call('HDEL',versions,community)
-    if reason ~= 'opened' then
-        call('DEL',key)
-    else
-        call('ZADD',p..'subs',now,community)
-    end
 end
 
 if op == 'expire' then
@@ -108,18 +74,7 @@ elseif op == 'back' or op == 'withdraw' then
     local pos = call('LPOS',founders,name)
     if op == 'withdraw' then
         if not pos then return '!You have no streetcred held here.' end
-        if pos == 0 then
-            finish(sub,'cancelled')
-            return 'cancelled'
-        end
-        -- Preserve the order of the remaining founders, including the creator.
-        local members = call('LRANGE',founders,0,-1)
-        table.remove(members,pos+1)
-        call('DEL',founders)
-        call('RPUSH',founders,unpack(members))
-        release(name,sub,'withdrawn')
-        newVersion(sub)
-        return 'withdrawn'
+        return withdraw(sub,name,pos)
     end
     if pos then return '!You are already a founder.' end
     required = tonumber(call('HGET',quorum,sub))

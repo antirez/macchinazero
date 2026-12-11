@@ -394,3 +394,23 @@ dialog.panel [value=cancel] {background:var(--tint);box-shadow:none;color:var(--
 .sub-info p {margin:8px 0}
 .sub-info .author {margin-left:10px;vertical-align:middle}
 .sub-info .author:first-of-type {margin-left:0}
+
+/* The public profile stays out of story and comment rows. */
+.bio {max-width:65ch;overflow-wrap:anywhere}
+.bio p {margin:0 0 3px}
+.bio a,.bio span {color:var(--active);font-size:14px}
+.bio .icon {vertical-align:middle;margin-right:5px}
+.bar.profile+.bio {margin:14px 22px 18px}
+#public-profile small {font:13px var(--mono);color:var(--active)}
+#profile-form {max-width:58ch}
+#profile-form .bio {width:100%;padding:10px 14px;background:var(--tint);border-left:3px solid var(--active)}
+#profile-form .bio p {margin:3px 0}
+#profile-form [data-bio-count] {float:right;font-variant-numeric:tabular-nums}
+.removed-story {margin:0;padding:16px 22px;color:var(--muted)}
+.danger-zone {max-width:65ch}
+.danger-zone li {margin-block:7px}
+.panel button.danger {background:#9e3325;color:white}
+.account-end {margin-top:24px;padding-top:16px;border-top:1px solid var(--border)}
+.account-end a {color:var(--voted)}
+.private-note {border-top:1px solid var(--border);padding:16px 0}
+.private-note p {white-space:pre-wrap}

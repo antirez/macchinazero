@@ -159,6 +159,67 @@ explicitly stores the numeric chat ID for delivery, separately from
 recovery. The linked operator can still remove the destination after
 demotion with `/backupalerts off` or by unlinking.
 
+## Public profile and privacy
+
+Account lets a member publish a 160-character plain-text bio and one HTTPS
+link. Website labels show the destination host. The server never contacts
+that host. Owners can remove either field. A moderator can clear and lock
+the profile, or unlock the empty profile. Updates compare the saved version.
+
+The Privacy link opens `/privacy`. Set MZ_PRIVACY_OPERATOR to the lowercase
+username of the moderator responsible for private requests. The contact
+form works without a login. Only this operator can open `/privacy/requests`
+from Account. Review the inbox regularly. Verify identity independently
+before responding. Never ask for an access key or a recovery code. Close
+completed requests to erase them. Messages expire after 30 days. Change
+the designated operator before retiring or demoting that account.
+
+Each operator must review the notice, retention, providers and legal bases
+for the actual installation. Set MZ_PRIVACY_CONTROLLER to the public
+controller name. MZ_PRIVACY_CONFIRMED=1 includes the reviewed legal bases.
+The notice describes the production logging configuration. Adapt it when
+hosting elsewhere.
+
+### Export and permanent deletion
+
+The JSON export uses a dedicated POST and requires the current key. It
+contains profile and settings, account and reading counters, the last 100
+streetcred entries, subscriptions, bookmark and unread IDs and the member's
+published contributions. It excludes credentials and recovery identifiers.
+
+Before upgrading an existing deployment, index all legacy account keys with
+`macchinazero -index-members`. Supply one Redis key per line from a privileged
+SCAN of `mz:u:*` on stdin. The operation is safe to repeat. Stop older
+writers or repeat after the upgrade. The app itself needs no SCAN privilege.
+New accounts receive a sequence number at registration.
+
+Deletion requires the current key and a ten-minute confirmation bound to
+the member, key generation and session. A Redis script immediately retires
+the name, revokes access, closes pending proposals and queues cleanup.
+The worker uses bounded batches and a durable cursor. It redacts ledger
+counterparties, founders, vote and moderation associations, unlists
+contributions and deletes original bodies on their own shards. Other
+members keep their replies in a read-only discussion. A random receipt
+opens `/account/deleted` for 30 days without identifying the former member.
+
+For deployments with backups, mirror the ordered `retired` sorted set
+independently of snapshots and authenticate it. Its entries are permanent
+HMACs for name reservation. Do not copy the signing secret to receivers.
+MZ_ERASURE_MIRROR=1 makes confirmation wait for the highest contiguous
+sequence acknowledged by both receivers, stored in `retired-synced`.
+Without a mirror the local development setup only checks cleanup.
+
+For recovery, first verify the signed current journal and the backup.
+Load the snapshot into an isolated Redis with a private Unix socket, no
+TCP listener, no web traffic and no bot. Set REDIS_URL to that socket and
+pipe the verified payload to a trusted current build with
+`-replay-retirements`. The first line is the site HMAC, followed by one
+reservation HMAC per line in sequence order. Only the offline process
+needs SCAN. It rejects stale or divergent history, reserves names newer
+than the backup and finishes interrupted erasures. Require a successful
+exit and SAVE before rebuilding persistence. Test recovery from an older
+snapshot before enabling deletion in production.
+
 ## Data layout
 
 The primary holds account hashes, hashed session tokens, metadata, counters,

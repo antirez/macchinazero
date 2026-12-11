@@ -50,7 +50,7 @@ func (q *request) confirmKey(action string, f url.Values) error {
 			rounds = "96" // A confirmation issued before the network pricing change.
 		}
 		daily := q.sign("welcome-network", "", q.networkPrefix())
-		_, err = q.run(accounts, "register", q.Now, name, keyHash, id, q.signupNetwork(), daily, rounds)
+		_, err = q.run(accounts, "register", q.Now, name, keyHash, id, q.signupNetwork(), daily, rounds, q.retiredID(name))
 		next = "/"
 	case "rotate":
 		if q.viewer() != name || q.User.generation() != proof {

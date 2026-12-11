@@ -138,6 +138,15 @@ func (a *app) maintain(ctx context.Context) {
 			if err := a.finishModeration(); err != nil {
 				log.Printf("moderation cleanup interrupted (%T)", err)
 			}
+			for range 16 {
+				more, err := a.eraseStep(now.Unix())
+				if err != nil {
+					log.Printf("account cleanup interrupted (%T)", err)
+				}
+				if !more || err != nil {
+					break
+				}
+			}
 			if _, err := a.run(votes, "settle", now.Unix()); err != nil {
 				log.Printf("settlement interrupted (%T)", err)
 			}

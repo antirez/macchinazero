@@ -14,6 +14,9 @@ const (
 )
 
 type page struct {
+	Notes          []privateNote
+	RequestCount   int
+	Counts         accountStats
 	Founders       []string
 	FounderAvatars []string
 	Opened         int64
@@ -90,6 +93,21 @@ func (q *request) read(path string) error {
 		if p.View == "edit-comment" && args.Get("saved") == num(p.Target.Version) {
 			p.Message = "Saved"
 		}
+	case "/privacy", "/privacy/requests":
+		if err := p.privacyPage(); err != nil {
+			return err
+		}
+	case "/account/deleted":
+		return q.deletionStatus()
+	case "/account/delete":
+		if q.User == nil {
+			return q.loginRedirect()
+		}
+		p.Title, p.View = "Delete your account?", "delete-account"
+		p.Secret = q.issue("delete-account", q.deletionOwner(), q.Now)
+		if err := p.accountCounts(); err != nil {
+			return err
+		}
 	case "/about":
 		p.View, p.Title = "about", "About"
 	case "/recover":
@@ -153,6 +171,14 @@ func (q *request) read(path string) error {
 		switch path {
 		case "/account":
 			p.View, p.Title = "account", "Account"
+			p.Query = args.Get("saved")
+			if q.PrivacyOperator() {
+				count, err := redis.Int(q.do("ZCARD", q.prefix+"privacy"))
+				if err != nil {
+					return err
+				}
+				p.RequestCount = count
+			}
 			if args.Get("saved") == "links" && q.User.Headline != "" {
 				p.Message = "Saved"
 			}
@@ -394,14 +420,14 @@ func (p *page) thread(id, n int64, args url.Values) error {
 		p.Story = root
 		return nil
 	}
-	if !root.Story() || root.Status != "live" {
+	if !root.Story() || (root.Status != "live" && root.Status != "discussion") {
 		return missing()
 	}
 	p.View, p.Title, p.Story = "thread", root.Title, root
 	if err := p.loadPins(root, false); err != nil {
 		return err
 	}
-	p.Closed = p.PinID == 0 && p.Now-root.Time >= 14*86400
+	p.Closed = root.Status == "discussion" || p.PinID == 0 && p.Now-root.Time >= 14*86400
 	key := p.prefix + "thread:" + num(id)
 	p.Latest, err = redis.Int64(p.do("GET", p.prefix+"published"))
 	if err != nil && err != redis.ErrNil {

@@ -1,6 +1,7 @@
 {{define "thread"}}
 <section class="lead">
-  {{template "story" (row . .Story)}}
+  {{if eq .Story.Status "discussion"}}<h1 class="removed-story">Discussion of a deleted story</h1>
+  {{else}}{{template "story" (row . .Story)}}{{end}}
   {{if .Story.Text}}<div class="body">{{body .Story.Text}}</div>{{end}}
 </section>
 <div class="bar thread-tabs" data-thread="{{.Story.ID}}" data-latest="{{.Latest}}" data-since="{{.Since}}">
@@ -35,6 +36,7 @@
   {{else}}
   {{if .Item.Source}}
     {{if eq .Item.Source.Status "deleted"}}<span class="source">↳ [deleted by user]</span>
+    {{else if eq .Item.Source.Status "discussion"}}<a class="source" href="{{.Item.Source.Link}}">{{.Item.Source.Title}}</a>
     {{else if ne .Item.Source.Status "live"}}<span class="source">Parent comment hidden</span>
     {{else if .Story}}
       <a class="source" href="{{.Item.Source.Link}}">↳ {{.Item.Source.Author}} · {{if .Item.Source.Title}}{{.Item.Source.Title}}{{else}}{{preview .Item.Source.Text}}{{end}}</a>
@@ -77,7 +79,7 @@
       {{end}}
       <div class="comment-controls">
         {{template "actions" .}}
-        {{if not .Closed}}
+        {{if and (not .Closed) (not (and .Item.Source (eq .Item.Source.Status "discussion")))}}
           {{if .User}}<details class="composer"><summary><span>Reply for 1</span> {{template "coin"}}</summary>{{template "compose" .}}</details>
           {{else}}<a class="reply" href="/login?next={{.Item.Link}}"><span>Reply for 1</span> {{template "coin"}}</a>{{end}}
         {{end}}

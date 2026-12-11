@@ -6,7 +6,10 @@ local function get(k,f) return call('HGET',k,f) end
 local function visible(k)
     if get(k,'status') ~= 'live' then return false end
     local root = p..'i:'..get(k,'root')
-    return root == k or get(root,'status') == 'live'
+    local status = get(root,'status')
+    local author = get(k,'author')
+    if not author or not (string.match(author,'^ghost%-') or get(p..'u:'..author,'created')) then return false end
+    return status == 'live' or status == 'discussion'
 end
 local function earningLimit(key)
     local cap = get(key,'founder') == '1' and 4096 or 255
@@ -14,6 +17,7 @@ local function earningLimit(key)
 end
 local function credit(name,amount,id,reason,refundTag)
     local key = p..'u:'..name
+    if not get(key,'created') then return end
     local cap = earningLimit(key)
     local current = tonumber(get(key,'balance'))
     -- Refund grants in full, even if the vote crossed the earning limit
@@ -44,6 +48,10 @@ local function settle(tag)
     local vote = get(votes,voter)
     if not vote or string.match(vote,':settled$') then return end
     local direction, cost = string.match(vote,'^(%a+):%d+:(%d+):pending$')
+    if direction and not get(p..'u:'..voter,'created') then
+        call('HDEL',votes,voter)
+        return
+    end
     local pending = direction ~= nil
     if pending then
         local settled = string.gsub(vote,':pending$',':settled')
@@ -86,6 +94,7 @@ end
 
 local item = p..'i:'..id
 local account = p..'u:'..user
+if not get(account,'created') then return '!Sign in first.' end
 local live = visible(item)
 if not live and op ~= 'undo' then return '!Item unavailable.' end
 local author = get(item,'author')

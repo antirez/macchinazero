@@ -20,7 +20,7 @@
   <details class="sub-info"><summary>Community info</summary>
     <p>Opened {{date .Opened}}</p>
     <p>RSS feeds · <a href="/s/{{.Sub}}/rss">New stories</a> · <a href="/s/{{.Sub}}/top/rss">Top stories</a></p>
-    {{range $i, $name := .Founders}}<a class="author" href="/u/{{$name}}">{{avatar $name (index $.FounderAvatars $i)}} <span>{{$name}}</span></a> {{if not $i}}(creator){{else}}(founder){{end}} {{end}}
+    {{range $i, $name := .Founders}}{{if eq $name "[deleted]"}}[deleted]{{else}}<a class="author" href="/u/{{$name}}">{{avatar $name (index $.FounderAvatars $i)}} <span>{{$name}}</span></a>{{end}} {{if not $i}}(creator){{else}}(founder){{end}} {{end}}
   </details>
 {{else if eq .Path "/replies"}}
   <div class="bar" data-replies>
@@ -30,7 +30,8 @@
   </div>
 {{else if .Profile}}
   <div class="bar profile"><h1>{{avatar .Title .Profile.Avatar}} <span>{{.Title}}</span> {{if .Profile.Mod}}{{template "mod-badge"}}{{end}}</h1><span>Joined {{date .Profile.Created}} · {{.Profile.Accepted}} published</span>
-    {{if and .User (eq .User.Name .Profile.Name)}}<a href="/account#story-links">Story links</a>
+    {{if and .User (eq .User.Name .Profile.Name)}}<a href="/account#public-profile">Edit profile</a>
+      <a href="/account#story-links">Story links</a>
       {{if not .Profile.AvatarLocked}}<a href="/account#avatar">Edit avatar</a>{{end}}
     {{else if and .User .User.Mod (ne .User.Name .Profile.Name) (or .Profile.Avatar .Profile.AvatarLocked)}}
     <details><summary>Moderate avatar</summary>
@@ -40,7 +41,9 @@
         {{else}}<button name="action" value="lock">Remove avatar and disable editing</button>{{end}}
       </form>
     </details>{{end}}
+    {{template "moderate-profile" .}}
   </div>
+  {{template "public-profile" .Profile}}
 {{else if and (ne .Path "/") (ne .Path "/new") (ne .Path "/comments")}}
   <div class="bar"><h1>{{.Title}}</h1>{{if eq .Path "/review"}}<span>Comments reported by at least {{.Reports}} members. They stay public until hidden.</span>{{end}}</div>
 {{end}}

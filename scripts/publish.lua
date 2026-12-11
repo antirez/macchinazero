@@ -28,7 +28,7 @@ local function publish(root, parent, sub, author)
         index('thread:'..root, seq)
         index('comments', seq)
         local recipient = get(p..'i:'..parent, 'author')
-        if recipient ~= author and not string.match(recipient, '^ghost%-') then
+        if recipient and recipient ~= author and get(p..'u:'..recipient,'created') then
             index('replies:'..recipient, seq)
             -- The inbox also lists responses to stories. Only direct
             -- replies to a comment light up the envelope.
@@ -57,6 +57,14 @@ else
     if get(p..'i:'..root,'status') ~= 'live' or get(p..'i:'..parent,'root') ~= root
         or get(p..'i:'..parent,'status') ~= 'live' then
         return '!The parent is unavailable.'
+    end
+    -- A stale reply form may arrive while a retired author's work is
+    -- queued for cleanup. Never re-create that member's inbox.
+    for _,target in ipairs({root,parent}) do
+        local by = get(p..'i:'..target,'author')
+        if not by or not (string.match(by,'^ghost%-') or get(p..'u:'..by,'created')) then
+            return '!The parent is unavailable.'
+        end
     end
     sub = get(p..'i:'..root,'sub')
     -- Pinned feedback threads stay open. Check the current placement at

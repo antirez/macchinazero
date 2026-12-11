@@ -415,3 +415,34 @@ if (visit) {
   pulse();
   setInterval(pulse,30000);
 }
+
+// A private draft is text only. Never load a third-party preview.
+const profileForm = $('#profile-form');
+if (profileForm) {
+  const {bio, website} = profileForm.elements;
+  const preview = $('[data-profile-preview]',profileForm);
+  function showProfile() {
+    const text = bio.value.trim().replace(/\s+/gu,' ');
+    const length = Array.from(text).length;
+    $('[data-bio-count]',profileForm).textContent = length + ' / 160';
+    bio.setCustomValidity(length > 160 ? 'Use at most 160 characters.' : '');
+    let label = '';
+    try {
+      const url = new URL(website.value.trim());
+      if (url.protocol === 'https:' && !url.username && !url.password) {
+        const path = url.pathname;
+        label = url.host + (path.length > 35 ? path.slice(0,34)+'…' : path);
+      }
+    } catch { /* An incomplete address is normal while typing. */ }
+    preview.hidden = !(text || label);
+    $('p',preview).textContent = text;
+    $('span',preview).textContent = label;
+  }
+  profileForm.addEventListener('input',showProfile);
+  showProfile();
+}
+
+// Clear this browser even where Clear-Site-Data isn't supported.
+if ($('[data-clear-device]')) {
+  try { localStorage.clear(); sessionStorage.clear(); } catch {}
+}

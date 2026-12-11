@@ -4,7 +4,12 @@ local key = p..'u:'..name
 local function field(f) return call('HGET',key,f) end
 
 if op == 'register' or op == 'founder' then
-    if call('EXISTS',key) == 1 then return '!That username is taken.' end
+    local reserved = ARGV[10]
+    if op == 'founder' then reserved = ARGV[6] end
+    if not reserved and call('ZCARD',p..'retired') > 0 then return '!Missing name check.' end
+    if call('EXISTS',key) == 1 or (reserved and call('ZSCORE',p..'retired',reserved)) then
+        return '!That username is taken.'
+    end
     if op == 'register' then
         -- Count successful creations across workers. The network identifier
         -- is a keyed, hourly digest, never an address or an account attribute.
@@ -49,7 +54,9 @@ if op == 'register' or op == 'founder' then
         change(p,now,name,4096,'founder')
         call('HSET',key,'mod',1,'founder',1)
     end
-    call('HSET',key,'created',now,'key',ARGV[5],'next',now+600)
+    local serial = call('INCR',p..'member-seq')
+    call('ZADD',p..'members',serial,name)
+    call('HSET',key,'created',now,'key',ARGV[5],'next',now+600,'serial',serial)
     return 'ok'
 end
 

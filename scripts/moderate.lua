@@ -6,7 +6,8 @@ local item = p..'i:'..id
 local account = p..'u:'..user
 local function field(name) return call('HGET', item, name) end
 local root, author = field('root'), field('author')
-if field('status') ~= 'live' or call('HGET',p..'i:'..root,'status') ~= 'live' then
+local state = root and call('HGET',p..'i:'..root,'status')
+if field('status') ~= 'live' or (state ~= 'live' and state ~= 'discussion') then
     return '!Item unavailable.'
 end
 
@@ -175,17 +176,13 @@ else
     end
 end
 call('DEL',onVersion)
-if not string.match(author,'^ghost%-') then
+if not string.match(author,'^ghost%-') and call('HGET',p..'u:'..author,'created') then
     if call('ZREM',p..'by:'..author,id) == 1 then
         call('HINCRBY',p..'u:'..author,'accepted',-1)
     end
 end
 if root == id then
-    clearPin()
-    call('ZREM',p..top,id)
-    call('ZREM',p..'rss:'..top,id)
-    call('ZREM',p..feedKey('new',sub),id)
-    recordFront(p,top,id,now)
+    unlistStory(p,sub,id,now)
     unindex()
 else
     call('ZREM',p..'comments',id)

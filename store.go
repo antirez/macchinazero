@@ -317,6 +317,7 @@ func (s *store) checkContext(items []*item) error {
 	var authors []string
 	mods := make(map[string]bool)
 	avatars := make(map[string]string)
+	absent := make(map[string]bool)
 	var ids []int64
 	live := make(map[int64]bool)
 	for _, it := range items {
@@ -340,7 +341,7 @@ func (s *store) checkContext(items []*item) error {
 		}
 	}
 	for _, name := range authors {
-		for _, field := range []string{"mod", "avatar"} {
+		for _, field := range []string{"mod", "avatar", "created"} {
 			if err := c.Send("HGET", s.prefix+"u:"+name, field); err != nil {
 				return err
 			}
@@ -354,7 +355,7 @@ func (s *store) checkContext(items []*item) error {
 		if err != nil && err != redis.ErrNil {
 			return err
 		}
-		live[id] = status == "live"
+		live[id] = status == "live" || status == "discussion"
 	}
 	for _, name := range authors {
 		role, err := redis.String(c.Receive())
@@ -366,9 +367,22 @@ func (s *store) checkContext(items []*item) error {
 		if err != nil && err != redis.ErrNil {
 			return err
 		}
+		_, err = redis.String(c.Receive())
+		absent[name] = err == redis.ErrNil
+		if err != nil && err != redis.ErrNil {
+			return err
+		}
 	}
 	for _, it := range items {
 		it.Mod, it.Avatar = mods[it.Author], avatars[it.Author]
+		// Hide personal content as soon as the account is revoked, even while
+		// a cleanup worker is waiting for a body shard to return.
+		if absent[it.Author] && it.Status == "live" {
+			it.Author, it.Status = "", "deleted"
+			if it.Story() && it.HasComments {
+				it.Status, it.Title = "discussion", "Discussion of a deleted story"
+			}
+		}
 		if !it.Story() && !live[it.Root] {
 			it.Status = "hidden"
 		}
@@ -426,6 +440,9 @@ func (s *store) metadata(ids []int64, viewer string) ([]*item, error) {
 		it.Version, it.replacement = number(m["version"]), m["replacement"]
 		if text, ok := m["story_text"]; ok {
 			it.editedText = &text // An empty string explicitly clears the original.
+		}
+		if it.Status == "discussion" {
+			it.Title = "Discussion of a deleted story"
 		}
 		if it.Status == "deleted" {
 			// Only Redis needs the former author to clean up reply alerts.

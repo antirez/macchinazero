@@ -25,7 +25,7 @@ for _,cid in ipairs(batch) do
         call('HSET',c,'parent',target)
         if oldAuthor ~= newAuthor then
             call('ZREM',p..'replies:'..oldAuthor,cid)
-            if visible and not string.match(newAuthor,'^ghost%-') and call('HGET',c,'author') ~= newAuthor then
+            if visible and call('HGET',p..'u:'..newAuthor,'created') and call('HGET',c,'author') ~= newAuthor then
                 call('ZADD',p..'replies:'..newAuthor,seq,cid)
             end
         end
