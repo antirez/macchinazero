@@ -317,7 +317,9 @@ against the item type and records the amount paid for the 60-second refund.
 Older votes without a recorded price are refunded at their original cost of 2.
 
 The orange envelope opens unread replies to your comments first. All replies
-also includes responses to stories. Opening the inbox in a visible tab
+also includes responses to stories. Both tabs show the story title and
+the direct parent comment above each reply. A hidden or deleted parent
+shows only a placeholder. Opening the inbox in a visible tab
 acknowledges just the IDs on that page. Other views acknowledge individual
 replies after scrolling settles. With JavaScript disabled, use the button
 to mark that page as read. The browser refreshes the count on returning to

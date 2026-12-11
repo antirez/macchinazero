@@ -260,6 +260,9 @@ dialog.panel [value=cancel] {background:var(--tint);box-shadow:none;color:var(--
 .comment .meta a:not(.author) {font-size:12px}
 .source {display:block;font-size:13px;margin:0 0 8px 62px;overflow-wrap:anywhere}
 .body {max-width:76ch;white-space:pre-wrap;overflow-wrap:anywhere;font:16px/1.55 system-ui,sans-serif}
+.reply-parent {border-left:3px solid var(--border);padding-left:12px;margin-bottom:12px;color:var(--muted)}
+.reply-parent>a {font-size:12px;font-weight:600}
+.reply-parent .body {font-size:14px;margin-top:3px}
 .body q {display:block;background:var(--tint);padding:2px 10px;quotes:none;border-left:3px solid var(--border);color:var(--muted)}
 .body code {font:14px/1.5 var(--mono);background:var(--tint);padding:1px 4px}
 .body pre {background:var(--tint);margin:7px 0;padding:9px 12px;overflow-x:auto;tab-size:4;font:14px/1.5 var(--mono)}

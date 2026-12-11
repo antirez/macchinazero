@@ -339,24 +339,27 @@ func liveItems(items []*item) []*item {
 	return out
 }
 
-// Fetch story titles or parent previews in one batch, never per comment.
+// Collect references before loading bodies. An inbox page needs both the
+// story title and the direct parent, often shared by several replies.
 func (p *page) sources(parent bool) error {
 	byID := map[int64]*item{}
 	var ids []int64
-	reference := func(it *item) int64 {
-		if parent {
-			return it.Parent
+	add := func(id int64) {
+		if _, ok := byID[id]; !ok {
+			ids = append(ids, id)
+			byID[id] = nil
 		}
-		return it.Root
 	}
+	inbox := p.Path == "/replies"
 	for _, it := range p.Items {
 		if it.Story() {
 			continue
 		}
-		id := reference(it)
-		if _, ok := byID[id]; !ok {
-			ids = append(ids, id)
-			byID[id] = nil
+		if !parent {
+			add(it.Root)
+		}
+		if parent || inbox {
+			add(it.Parent)
 		}
 	}
 	items, err := p.items(ids, "")
@@ -367,8 +370,16 @@ func (p *page) sources(parent bool) error {
 		byID[it.ID] = it
 	}
 	for _, it := range p.Items {
-		if !it.Story() {
-			it.Source = byID[reference(it)]
+		if it.Story() {
+			continue
+		}
+		if parent {
+			it.Source = byID[it.Parent]
+		} else {
+			it.Source = byID[it.Root]
+		}
+		if inbox && it.Parent != it.Root {
+			it.InReplyTo = byID[it.Parent]
 		}
 	}
 	return nil

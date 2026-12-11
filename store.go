@@ -205,7 +205,7 @@ type item struct {
 	Love, Fun, Insightful, WTF  int
 	Children                    []*item
 	Next                        int64
-	Source                      *item
+	Source, InReplyTo           *item
 }
 
 func (it *item) Story() bool     { return it.ID == it.Root }

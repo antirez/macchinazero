@@ -40,6 +40,16 @@
       <a class="source" href="{{.Item.Source.Link}}">↳ {{.Item.Source.Author}} · {{if .Item.Source.Title}}{{.Item.Source.Title}}{{else}}{{preview .Item.Source.Text}}{{end}}</a>
     {{else}}<a class="source" href="{{.Item.Source.Link}}">{{.Item.Source.Title}}</a>{{end}}
   {{end}}
+  {{with .Item.InReplyTo}}
+    <blockquote class="source reply-parent">
+      {{if eq .Status "deleted"}}[deleted by user]
+      {{else if ne .Status "live"}}Parent comment hidden
+      {{else}}
+        <a href="{{.Link}}" title="{{date .Time}}">Your comment · {{age $.Now .Time}}</a>
+        <div class="body">{{body .Text}}</div>
+      {{end}}
+    </blockquote>
+  {{end}}
   <div class="comment-row">
     {{template "score" .}}
     <div class="comment-content">
@@ -49,7 +59,7 @@
         {{if and .Item.Unread (eq .Path "/replies")}}<span class="unread-label">NEW</span>{{end}}
         <a href="{{.Item.Link}}" title="{{date .Item.Time}}">{{age .Now .Item.Time}}</a>
         {{if and .Story (eq .Item.Author .Story.Author)}}<span class="tag">OP</span>{{end}}
-        {{if ne .Item.Parent .Item.Root}}<a href="/item/{{.Item.Root}}?focus={{.Item.Parent}}#c{{.Item.Parent}}">parent</a>{{end}}
+        {{if and (ne .Item.Parent .Item.Root) (not .Item.InReplyTo)}}<a href="/item/{{.Item.Root}}?focus={{.Item.Parent}}#c{{.Item.Parent}}">parent</a>{{end}}
         {{if .Item.Next}}<a href="#c{{.Item.Next}}">next branch ↓</a>{{end}}
         {{template "author-actions" .}}
         {{if and .User .User.Mod}}<a class="mod-link" href="/review?id={{.Item.ID}}">Hide</a>{{end}}

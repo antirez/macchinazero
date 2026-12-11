@@ -119,3 +119,56 @@ func TestUnreadCursorSurvivesReceipts(t *testing.T) {
 		t.Fatal("receipt cleared an older or newer reply")
 	}
 }
+
+func TestReplyParentContext(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Unix()
+	key := founder(t, s, "reader")
+	founder(t, s, "writer")
+	q := authorRequest(t, s, "reader", now)
+	must(t, q.login("reader", key))
+	session := q.w.(*httptest.ResponseRecorder).Result().Cookies()[0]
+	post := func(author string, parent int64, text string) *item {
+		t.Helper()
+		it := &item{content: content{Title: "The story"}}
+		if parent != 0 {
+			it.Root, it.Parent, it.content = 1, parent, content{Text: text}
+		}
+		_, err := s.insert(it, author, "", "", now)
+		must(t, err)
+		return it
+	}
+	story := post("reader", 0, "")
+	first := post("writer", story.ID, "Direct reply to story")
+	parent := post("reader", first.ID, "Old text")
+	post("writer", parent.ID, "Answer to parent")
+	hidden := post("reader", story.ID, "Private after removal")
+	post("writer", hidden.ID, "Answer to hidden")
+	deleted := post("reader", story.ID, "Private after deletion")
+	post("writer", deleted.ID, "Answer to deleted")
+	_, err := s.run(moderate, "edit", now, "reader", parent.ID, "", 0,
+		strings.Repeat("Long ", 30)+"**complete** <script>example</script>", "")
+	must(t, err)
+	_, err = s.run(moderate, "remove", now, "writer", hidden.ID, "")
+	must(t, err)
+	_, err = s.run(moderate, "delete", now, "reader", deleted.ID, "", 0)
+	must(t, err)
+
+	for _, path := range []string{"/replies?show=unread", "/replies?show=all"} {
+		html := getPage(t, q.app, path, 200, session).Body.String()
+		if strings.Count(html, "reply-parent") != 3 || strings.Count(html, "data-unread=") != 3 ||
+			strings.Contains(html, "Direct reply to story") != strings.HasSuffix(path, "all") {
+			t.Fatal("parent context changed inbox rows or read receipts", path)
+		}
+		for _, want := range []string{"The story", parent.Link(), "<strong>complete</strong> &lt;script&gt;",
+			"Answer to parent", "Parent comment hidden", "Answer to hidden", "[deleted by user]", "Answer to deleted"} {
+			if !strings.Contains(html, want) {
+				t.Errorf("%s missing %q", path, want)
+			}
+		}
+		if strings.Contains(html, "Private after") || strings.Contains(html, "Old text") ||
+			strings.Contains(html, "<script>example") || strings.Index(html, parent.Link()) > strings.Index(html, "Answer to parent") {
+			t.Fatal("parent context out of order or stale", path)
+		}
+	}
+}
