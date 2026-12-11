@@ -55,6 +55,7 @@ local balance = tonumber(field('balance'))
 -- A refundable proposal cannot be used to mine past the limit.
 local held = tonumber(field('held') or 0)
 local miningLimit = 100
+local miningReward = 5
 local founder = field('founder') == '1'
 if op == 'rotate' then
     if field('key') ~= ARGV[5] then return '!Your access key changed. Sign in again.' end
@@ -83,8 +84,10 @@ elseif op == 'visit' then
     -- Read-only accounts replenish progressively more slowly.
     local inactive = now - tonumber(field('active') or created)
     local pause = 600 * 2^math.min(7,math.floor(inactive/86400))
-    call('HSET',key,'next',now+pause,'balance',balance+1,'reading',0,'last',now)
-    return tostring(balance+1)
+    -- Report the actual award. The balance in a browser tab can be stale.
+    local earned = math.min(miningReward, miningLimit - held - balance)
+    call('HSET',key,'next',now+pause,'balance',balance+earned,'reading',0,'last',now)
+    return (balance + earned)..':'..earned
 elseif op == 'pass' then
     if balance < 12 then return '!A pass costs 12 streetcred.' end
     if not call('SET',p..'pass:'..name,1,'NX','EXAT',(math.floor(now/86400)+7)*86400) then return '!One pass is available every seven days.' end

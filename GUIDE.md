@@ -332,9 +332,11 @@ at zero and can earn immediately through reading. Posting,
 voting, anonymous passes and founding a community have no account-age or
 posting-history requirements. Costs and rate limits still apply.
 
-To mine a credit, a signed-in reader needs ten minutes of
-active reading and a separate proof of work bound to their account.
-Mining pauses at a balance of 100 streetcred and resumes below 100.
+A signed-in reader can mine 5 streetcred after ten minutes of active
+reading and a proof of work bound to their account. Redis caps the award
+so the balance plus any community holds stays at or below 100. The browser
+shows the amount confirmed by Redis, even if another tab spent streetcred
+while the proof was running.
 
 An operator can grant a balance above the regular earning limit of 255
 without changing roles. Such a balance is spendable and vote refunds still

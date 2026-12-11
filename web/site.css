@@ -161,6 +161,27 @@ button:disabled {opacity:.65;cursor:progress}
 .notice {border-left:4px solid var(--voted);padding:12px;background:var(--tint)}
 #toast {position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--night);color:white;box-shadow:3px 3px 0 var(--active);padding:12px 20px;max-width:90vw;font-size:14px}
 #toast button {color:var(--sun);margin-left:18px}
+/* A reader may be far below the balance when the proof finishes. */
+#mining-status:not(:empty) {
+  position:fixed;top:max(16px,env(safe-area-inset-top));right:max(16px,50% - 506px);z-index:5;pointer-events:none;
+  display:flex;align-items:center;padding:10px 14px;color:#fff;background:var(--night);white-space:pre;
+  font:700 14px var(--mono);box-shadow:0 0 0 2px var(--sun),5px 5px 0 #16132f66;
+}
+#mining-status:not(:empty)::before {content:"";width:24px;height:24px;margin-right:9px;background:url(/static/coin.svg) center/contain;image-rendering:pixelated}
+#mining-status.earned {color:var(--sun)}
+@media(max-width:480px) {
+  #mining-status:not(:empty) {padding:8px;right:10px;font-size:12px}
+  #mining-status:not(:empty)::before {width:20px;height:20px;margin-right:6px}
+  #mining-status span {position:absolute;clip-path:inset(50%)}
+}
+@media (prefers-reduced-motion:no-preference) {
+  #mining-status:not(:empty):not(.earned)::before {animation:coin-spin .48s steps(4) infinite}
+  #mining-status.earned {animation:credit-rise 4s steps(6) both}
+  #mining-status.earned::before,body:has(#mining-status.earned) .balance .coin {animation:coin-hop .6s steps(5)}
+  @keyframes coin-spin {50% {transform:scaleX(.15)}}
+  @keyframes coin-hop {35% {transform:translateY(-8px)} 70% {transform:translateY(0)} 85% {transform:translateY(-3px)}}
+  @keyframes credit-rise {0% {transform:translateY(8px)} 6%,90% {transform:none;opacity:1} 100% {transform:translateY(-12px);opacity:0}}
+}
 dialog.panel {width:min(410px,calc(100% - 32px));padding:22px;border:1px solid var(--border);background:var(--paper);color:var(--ink);box-shadow:4px 4px var(--active);font-size:15px}
 dialog.panel::backdrop {background:#17142b80}
 dialog.panel h2 {margin:0;font-size:19px}

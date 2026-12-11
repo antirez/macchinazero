@@ -60,7 +60,7 @@
   {{if .User.Welcome}}<p>You received a one-time welcome gift of 42 streetcred from our first users.</p>{{end}}
   <p class="inline"><a href="/saved">Saved</a> <a href="/replies">Replies</a> <a href="/activity">Your posts</a>{{if .User.Mod}} <a href="/review">To check</a>{{end}}</p>
   <p>Your balance is private. <a href="/about#streetcred">How streetcred works</a></p>
-  {{if eq .User.Balance 0}}<p>Read stories and discussions to mine streetcred. After ten minutes of active reading your browser can earn 1 streetcred with a proof of work. That’s enough for a comment.</p>{{end}}
+  {{if eq .User.Balance 0}}<p>Read a feed or discussion to <a href="/about#mining">mine streetcred</a>. After ten minutes of active reading, your browser can earn 5 streetcred. That’s enough to post a story and a comment.</p>{{end}}
   {{if .User.Founder}}
   <details><summary>Send streetcred</summary>
     <form method="post" action="/send" class="stack">
@@ -124,11 +124,12 @@
   <section class="guide">
     <h2 id="streetcred">Streetcred</h2>
     <p>Streetcred is your private balance for posting, voting and opening communities. You can earn and spend it from the moment you join. There’s no waiting period or minimum number of posts.</p>
-    <p>Our earliest users are giving away 1,000 welcome gifts of <strong>42 streetcred</strong>. To slow down automated signups, only three accounts on the same network can receive one in any 24 hours. If you miss out, you start at zero and can earn your first credit by reading.</p>
+    <p>Our earliest users are giving away 1,000 welcome gifts of <strong>42 streetcred</strong>. To slow down automated signups, only three accounts on the same network can receive one in any 24 hours. If you miss out, you start at zero and can earn streetcred by reading.</p>
     <h3 id="mining">Earning by reading</h3>
-    <p>Log in and read a feed or a discussion. After <strong>10 minutes of active reading</strong>, your browser automatically solves a small proof-of-work puzzle to earn 1 streetcred. Reading takes six rounds of work. Signup takes 96 rounds, or 192 after three registrations on the same network in a UTC hour.</p>
-    <p>Time adds up across visits. For example, five minutes in the morning and five in the afternoon can earn you a credit. The browser checks in every 30 seconds. Hidden tabs and long idle periods don’t count. Opening more tabs won’t speed things up.</p>
-    <p>Mining pauses at a <strong>balance of 100</strong>. Spend some streetcred to start mining again. This is a balance limit, so there’s no midnight reset.</p>
+    <p>Log in and read a feed or a discussion. After <strong>10 minutes of active reading</strong>, your browser automatically solves a small proof-of-work puzzle to earn <strong>5 streetcred</strong>. A coin appears while you mine and shows how much you earned when the server confirms the proof.</p>
+    <p>Time adds up across visits. Five minutes in the morning and five in the afternoon count together. The browser checks in every 30 seconds. Hidden tabs and long idle periods don’t count. Opening more tabs won’t speed things up.</p>
+    <p>Mining tops out at <strong>100 streetcred</strong>, including any held for community proposals. If you have 98, you earn 2. Spend some streetcred to start mining again. There’s no midnight reset.</p>
+    <p>Reading takes six rounds of work. Signup takes 96 rounds, or 192 after three registrations on the same network in a UTC hour.</p>
     <p>After each reward, the wait for the next one depends on how long it’s been since you last posted a story, commented or voted. If you haven’t done any of those yet, the clock starts at signup.</p>
     <table>
       <thead><tr><th>Days since participating</th><th>Minimum time to next reward</th></tr></thead>

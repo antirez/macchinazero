@@ -308,15 +308,32 @@ const visit = $('#visit');
 if (visit) {
   // An inline vote can bring the balance back below the limit without a reload.
   const limit = Number(visit.dataset.limit) - Number(visit.dataset.held || 0);
+  const status = $('#mining-status');
   let activity = Date.now(), busy = false;
   for (const event of ['pointerdown','keydown','scroll','visibilitychange']) {
     document.addEventListener(event,() => {activity = Date.now();},{passive:true});
+  }
+  // Keep the award separate from the vote toast so Undo stays available.
+  function finish(earned) {
+    busy = false;
+    if (!earned) {
+      status.textContent = '';
+      return;
+    }
+    status.classList.add('earned');
+    status.textContent = '+'+earned;
+    const unit = document.createElement('span');
+    unit.textContent = ' streetcred';
+    status.append(unit);
+    setTimeout(() => {
+      status.textContent = '';
+      status.classList.remove('earned');
+    },4000);
   }
   async function pulse() {
     if (busy || document.hidden || Date.now()-activity > 90000) return;
     if (+$('[data-balance]').textContent >= limit) return;
     busy = true;
-    const finish = () => {busy = false;};
     try {
       const body = new URLSearchParams({csrf:visit.elements.csrf.value});
       const res = await fetch('/reading',{method:'POST',body});
@@ -325,17 +342,18 @@ if (visit) {
       const ticket = visit.elements.ticket;
       ticket.value = challenge.Ticket;
       Object.assign(ticket.dataset,{seed:challenge.Seed,bits:challenge.Bits,rounds:challenge.Rounds});
+      status.textContent = 'Mining…';
       work(visit,async () => {
+        let earned;
         try {
           const body = new URLSearchParams(new FormData(visit));
           const credit = await fetch('/visit',{method:'POST',body});
           if (credit.ok) {
-            const balance = await credit.text();
-            showBalance(balance);
-            if (balance === '1') toast('You earned 1 streetcred. You can now post a comment.');
+            showBalance(await credit.text());
+            earned = credit.headers.get('X-Streetcred-Earned');
           }
         } catch { /* No retry of an ambiguous payment. */ }
-        finally { finish(); }
+        finally { finish(earned); }
       },finish);
     } catch { finish(); }
   }

@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}} · Macchina Zero</title>
 <link rel="icon" href="/static/computer.svg">
-<link rel="stylesheet" href="/static/site.css?v=16">
-<script src="/static/app.js?v=12" defer></script>
+<link rel="stylesheet" href="/static/site.css?v=17">
+<script src="/static/app.js?v=13" defer></script>
 {{if eq .View "account"}}
 <link rel="stylesheet" href="/static/avatar.css?v=2">
 {{if not .User.AvatarLocked}}<script type="module" src="/static/avatar.js?v=2"></script>{{end}}
@@ -96,6 +96,7 @@
 </footer>
 </div>
 {{if and .User (or (eq .View "feed") (eq .View "thread"))}}
+<output id="mining-status" aria-atomic="true"></output>
 <dialog id="downvote" class="panel" aria-labelledby="confirm-title" aria-describedby="downvote-reason downvote-price">
   <h2 id="confirm-title">Are you sure?</h2>
   {{template "downvote-copy" ""}}

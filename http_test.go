@@ -121,12 +121,21 @@ func TestFirstMinedCredit(t *testing.T) {
 	}
 	balance(t, s, "rookie", 0)
 	form = url.Values{"ticket": {mining.Ticket}, "proof": {"invalid"}}
+	q.w = httptest.NewRecorder()
 	refused(t, q.post("/visit", form))
+	if q.w.Header().Get("X-Streetcred-Earned") != "" {
+		t.Fatal("announced a reward for an invalid proof")
+	}
 	balance(t, s, "rookie", 0)
 	form.Set("proof", solveInWorker(t, mining))
+	w = httptest.NewRecorder()
+	q.w = w
 	must(t, q.post("/visit", form))
+	if w.Body.String() != "5" || w.Header().Get("X-Streetcred-Earned") != "5" {
+		t.Fatal("expected a balance of 5 and a confirmed award of 5")
+	}
 	refused(t, q.post("/visit", form))
-	balance(t, s, "rookie", 1)
+	balance(t, s, "rookie", 5)
 }
 
 func TestLinkSafety(t *testing.T) {

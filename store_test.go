@@ -241,18 +241,18 @@ func TestStreetcredAndSubscriptions(t *testing.T) {
 	must(t, err)
 	_, err = s.run(accounts, "visit", now+1200, "dana", now+600)
 	refused(t, err)
-	balance(t, s, "dana", 1)
+	balance(t, s, "dana", 5)
 	_, err = s.run(accounts, "send", now, "ada", "dana", 11, "nonce")
 	must(t, err)
 	_, err = s.run(accounts, "send", now, "ada", "dana", 11, "nonce")
 	refused(t, err)
 	balance(t, s, "ada", 4085)
-	balance(t, s, "dana", 10)
+	balance(t, s, "dana", 14)
 	_, err = s.run(accounts, "visit", now+1200, "dana", now+1200)
 	refused(t, err)
 	_, err = s.run(communities, "propose", now, "dana", "linux", 2)
 	must(t, err)
-	balance(t, s, "dana", 2)
+	balance(t, s, "dana", 6)
 	for i, name := range []string{"ada", "bob", "charlie"} {
 		op := "back"
 		if i == 0 {

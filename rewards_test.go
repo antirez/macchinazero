@@ -92,9 +92,38 @@ func TestMiningLimit(t *testing.T) {
 	if state != "ready" {
 		t.Fatal("mining did not resume after spending")
 	}
-	_, err = s.run(accounts, "visit", now+1200, "reader", now+1200)
+	result, err := s.run(accounts, "visit", now+1200, "reader", now+1200)
 	must(t, err)
+	if result != "100:1" {
+		t.Fatalf("expected a final one-point reward, got %q", result)
+	}
 	balance(t, s, "reader", 100)
+}
+
+func TestMiningAwardWithHold(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Unix()
+	founder(t, s, "reader")
+	key := s.prefix + "u:reader"
+	_, err := s.do("HSET", key, "balance", 95, "reading", 600)
+	must(t, err)
+	_, err = s.run(communities, "propose", now, "reader", "music", 2)
+	must(t, err)
+	state, err := s.run(accounts, "reading", now+600, "reader")
+	must(t, err)
+	if state != "ready" {
+		t.Fatal("expected a mining challenge")
+	}
+	// Another credit arrives while the proof is running. Count the 8 held
+	// for the proposal and announce only what this proof actually added.
+	_, err = s.do("HINCRBY", key, "balance", 3)
+	must(t, err)
+	result, err := s.run(accounts, "visit", now+601, "reader", now+600)
+	must(t, err)
+	if result != "92:2" {
+		t.Fatalf("expected a two-point reward, got %q", result)
+	}
+	checkFunds(t, s, "reader", 92, 8)
 }
 
 func TestNewAccountPrivileges(t *testing.T) {

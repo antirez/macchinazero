@@ -217,10 +217,13 @@ func (q *request) post(path string, f url.Values) error {
 		if err != nil {
 			return err
 		}
-		balance, err := q.run(accounts, "visit", q.Now, name, stamp)
+		result, err := q.run(accounts, "visit", q.Now, name, stamp)
 		if err != nil {
 			return err
 		}
+		// Already open tabs expect just the new balance in the response body.
+		balance, earned, _ := strings.Cut(result, ":")
+		q.w.Header().Set("X-Streetcred-Earned", earned)
 		q.w.Header().Set("Content-Type", "text/plain")
 		fmt.Fprint(q.w, balance)
 		return nil
