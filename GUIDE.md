@@ -71,7 +71,8 @@ guest cache and bounded request sizes cannot absorb an upstream bandwidth flood.
 
 ### Traffic limits and diagnostics
 
-Each process admits 96 simultaneous requests. At most 12 of these can serve
+Each process admits 96 simultaneous requests. Each Redis pool allows one
+connection per request plus eight for background work. At most 12 requests can serve
 discussion pages, including slow writes. Up to 24 more discussions can wait
 250 ms for a slot without consuming the general pool. The guest cache keeps up to 64 pages
 for five seconds, with a 4 MiB limit per entry and a 16 MiB total budget.
@@ -155,7 +156,8 @@ An optional external backup monitor can send alerts to one operator.
 Set MZ_BACKUP_OPERATOR to the lowercase name of a moderator. Only that
 moderator's linked private chat can opt in with `/backupalerts`. This
 explicitly stores the numeric chat ID for delivery, separately from
-recovery. `/backupalerts off` or unlinking removes the destination.
+recovery. The linked operator can still remove the destination after
+demotion with `/backupalerts off` or by unlinking.
 
 ## Data layout
 
@@ -391,7 +393,8 @@ A signed-in reader can mine 5 streetcred after ten minutes of active
 reading and a proof of work bound to their account. Redis caps the award
 so the balance plus any community holds stays at or below 100. The browser
 shows the amount confirmed by Redis, even if another tab spent streetcred
-while the proof was running.
+while the proof was running. A vote counts toward mining activity only
+when it settles. Pending, undone and refunded votes do not count.
 
 An operator can grant a balance above the regular earning limit of 255
 without changing roles. Such a balance is spendable and vote refunds still

@@ -451,3 +451,72 @@ func TestMissingVoteUndo(t *testing.T) {
 	}
 	balance(t, s, "reader", 4096)
 }
+
+func TestVoteMiningBackoff(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Unix()
+	founder(t, s, "writer")
+	post := &item{content: content{Title: "Activity"}}
+	_, err := s.insert(post, "writer", "", "", now)
+	must(t, err)
+	for _, voter := range []string{"undone", "pending", "paid", "refunded"} {
+		_, err := s.run(accounts, "register", now-7*86400, voter, digest(token()), token(), "local", "local", 192)
+		must(t, err)
+		_, err = s.do("HSET", s.prefix+"u:"+voter, "reading", 600, "balance", 3)
+		must(t, err)
+	}
+	vote := func(op, voter string) {
+		t.Helper()
+		_, err := s.run(votes, op, now, voter, post.ID, 3)
+		must(t, err)
+	}
+	checkWait := func(voter string, at, want int64) {
+		t.Helper()
+		state, err := s.run(accounts, "reading", at, voter)
+		must(t, err)
+		if state != "ready" {
+			t.Fatal("expected a mining challenge", state)
+		}
+		_, err = s.run(accounts, "visit", at, voter, at)
+		must(t, err)
+		next, err := redis.Int64(s.do("HGET", s.prefix+"u:"+voter, "next"))
+		must(t, err)
+		if next-at != want {
+			t.Errorf("%s vote: next mining wait %d, want %d", voter, next-at, want)
+		}
+	}
+	const idle = 600 << 7
+	vote("up", "undone")
+	vote("undo", "undone")
+	balance(t, s, "undone", 3)
+	checkWait("undone", now+1, idle)
+	vote("down", "pending")
+	checkWait("pending", now+59, idle)
+	vote("down", "paid")
+	_, err = s.run(votes, "settle", now+60)
+	must(t, err)
+	checkWait("paid", now+61, 600)
+
+	// A vote refunded because the story disappeared also costs nothing.
+	vote("up", "refunded")
+	_, err = s.run(moderate, "remove", now+61, "writer", post.ID, "")
+	must(t, err)
+	_, err = s.run(votes, "settle", now+62)
+	must(t, err)
+	balance(t, s, "refunded", 3)
+	checkWait("refunded", now+63, idle)
+}
+
+func TestRedisRequestBudget(t *testing.T) {
+	s := testStore(t)
+	a, err := newApp(s, "https://example.test")
+	must(t, err)
+	// Hold one connection per admitted request, plus a maintenance job.
+	for i := 0; i <= cap(a.slots); i++ {
+		c := s.primary.Get()
+		defer c.Close()
+		if err := c.Err(); err != nil {
+			t.Fatalf("connection %d: %v", i+1, err)
+		}
+	}
+}

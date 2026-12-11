@@ -413,7 +413,7 @@ func TestModerationAndAnonymity(t *testing.T) {
 	calls := 0
 	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
-		fmt.Fprint(w, `{"choices":[{"message":{"content":"ok"}}]}`)
+		fmt.Fprint(w, `{"choices":[{"message":{"content":" ok\n"}}]}`)
 	}))
 	defer mock.Close()
 	a := &app{store: s, Reports: 1, model: &moderator{endpoint: mock.URL, client: *mock.Client()}}

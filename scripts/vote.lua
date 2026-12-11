@@ -61,7 +61,13 @@ local function settle(tag)
         credit(voter,tonumber(cost),id,'refund',tag)
         return
     end
-    if pending then adjust(item,id,direction == 'up' and 1 or -1) end
+    if pending then
+        adjust(item,id,direction == 'up' and 1 or -1)
+        -- Only a paid, public vote counts as participation for mining.
+        -- Never recreate a retired account while draining the queue.
+        local account = p..'u:'..voter
+        if get(account,'created') then call('HSET',account,'active',now) end
+    end
     local author = get(item,'author')
     if direction ~= 'up' or string.match(author,'^ghost%-') then return end
     local pair = p..'pair:'..voter..':'..author..':'..math.floor(now/86400)
@@ -156,7 +162,6 @@ elseif op == 'up' or op == 'down' then
     -- a full refund only through the undo window, without changing roles.
     if balance > earningLimit(account) then call('SET',p..'grant-refund:'..tag,1,'EX',120) end
     change(p,now,user,-cost,op,id)
-    call('HSET',account,'active',now)
     call('HSET',votes,user,op..':'..now..':'..cost..':pending')
     call('EXPIREAT',votes,posted+1209720)
     call('ZADD',p..'due',now+60,tag)

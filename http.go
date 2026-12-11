@@ -154,12 +154,12 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		// www is a second spelling of the main site, even when the proxy
 		// passes wildcard hosts through to the community router.
 		if r.Host == "www."+a.host {
-			http.Redirect(w, r, a.origin+r.URL.RequestURI(), http.StatusPermanentRedirect)
+			http.Redirect(w, r, a.origin+localPath(r.URL.RequestURI()), http.StatusPermanentRedirect)
 			return
 		}
 		// Wildcard DNS is optional. Never share a login cookie with subdomains.
 		sub, ok := strings.CutSuffix(r.Host, "."+a.host)
-		if ok && communityName.MatchString(sub) && r.URL.Path == "/" && r.Method == "GET" {
+		if ok && validCommunity(sub) && r.URL.Path == "/" && r.Method == "GET" {
 			http.Redirect(w, r, a.origin+"/s/"+sub, 302)
 		} else {
 			http.Error(w, "Invalid host", 421)

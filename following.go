@@ -35,23 +35,34 @@ func (p *page) following() error {
 		}
 		max = "(" + num(n)
 	}
+	ids, err := p.followingIDs(max)
+	if err != nil {
+		return err
+	}
+	p.Items, err = p.items(ids, p.viewer())
+	p.Items = liveItems(p.Items)
+	return err
+}
+
+// Release the pipeline connection before loading the stories.
+func (p *page) followingIDs(max string) ([]int64, error) {
 	c := p.primary.Get()
 	defer c.Close()
 	for _, sub := range p.Followed {
 		err := c.Send("ZREVRANGEBYSCORE", p.prefix+"new:"+sub, max, "-inf", "WITHSCORES", "LIMIT", 0, feedSize+1)
 		if err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if err := c.Flush(); err != nil {
-		return err
+		return nil, err
 	}
 	type entry struct{ id, seq int64 }
 	var posts []entry
 	for range p.Followed {
 		records, err := redis.Int64s(c.Receive())
 		if err != nil {
-			return err
+			return nil, err
 		}
 		for i := 0; i < len(records); i += 2 {
 			posts = append(posts, entry{records[i], records[i+1]})
@@ -66,8 +77,5 @@ func (p *page) following() error {
 	for i, post := range posts {
 		ids[i] = post.id
 	}
-	var err error
-	p.Items, err = p.items(ids, p.viewer())
-	p.Items = liveItems(p.Items)
-	return err
+	return ids, nil
 }

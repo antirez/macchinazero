@@ -255,7 +255,15 @@ func TestBrowserBoundary(t *testing.T) {
 			t.Errorf("www failed to route %s to the main site", path)
 		}
 	}
-	for host, want := range map[string]int{"apple.example.test": 302, "attacker.test": 421} {
+	// Even a non-path request target must stay on the canonical origin.
+	opaque := httptest.NewRequest("GET", "https://www.example.test/", nil)
+	opaque.URL = &url.URL{Scheme: "x", Opaque: ".invalid"}
+	redirect := httptest.NewRecorder()
+	a.ServeHTTP(redirect, opaque)
+	if redirect.Code != 308 || redirect.Header().Get("Location") != origin+"/" {
+		t.Error("non-path www redirect escaped the main site")
+	}
+	for host, want := range map[string]int{"apple.example.test": 302, "attacker.test": 421, "admin.example.test": 421} {
 		r := httptest.NewRequest("GET", "https://"+host+"/", nil)
 		w := httptest.NewRecorder()
 		a.ServeHTTP(w, r)

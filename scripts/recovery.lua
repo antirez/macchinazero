@@ -41,9 +41,17 @@ local user = account(who)
 -- a destination supplied in the message or infer one from a username.
 local alerts = p..'backup:chat:'..who
 if op == 'alerts' then
-    if call('HGET',user,'mod') ~= '1' or call('HGET',user,'telegram') ~= proof
-       or call('GET',owner(proof)) ~= who then return 'invalid' end
-    if value == '' then call('DEL',alerts) else call('SET',alerts,value) end
+    if call('HGET',user,'telegram') ~= proof or call('GET',owner(proof)) ~= who then
+        return 'invalid'
+    end
+    -- The verified owner can still withdraw consent after demotion.
+    if value == '' then
+        call('DEL',alerts)
+    elseif call('HGET',user,'mod') == '1' then
+        call('SET',alerts,value)
+    else
+        return 'invalid'
+    end
     return 'ok'
 end
 if op == 'unlink' then

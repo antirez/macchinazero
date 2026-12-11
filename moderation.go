@@ -78,7 +78,7 @@ func (m *moderator) classify(ctx context.Context, it *item) (string, error) {
 		return "", err
 	}
 	if len(reply.Choices) == 1 {
-		label := reply.Choices[0].Message.Content
+		label := strings.TrimSpace(reply.Choices[0].Message.Content)
 		switch label {
 		case "ok", "spam", "harassment", "private-data", "off-topic", "unsure":
 			return label, nil

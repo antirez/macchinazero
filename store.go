@@ -29,7 +29,9 @@ type shard struct {
 
 func pool(endpoint string) *redis.Pool {
 	return &redis.Pool{
-		MaxIdle: 16, MaxActive: 64, IdleTimeout: time.Minute,
+		// One connection per admitted request, plus room for maintenance,
+		// moderation and the Telegram workers. Keep exhaustion fail-fast.
+		MaxIdle: 16, MaxActive: requestLimit + 8, IdleTimeout: time.Minute,
 		Dial: func() (redis.Conn, error) {
 			options := []redis.DialOption{
 				redis.DialConnectTimeout(2 * time.Second),
