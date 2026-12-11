@@ -43,10 +43,19 @@ a password manager. There is no email recovery. The server never prints login
 keys. A signed-in user can replace a key using the current key. This revokes all
 previous sessions. Log in at /login and check reported comments at /review.
 
-An account can keep eight sessions. A ninth login signs out the oldest one.
-Redis orders session digests by a sequence number and expires the index after
-30 days without a login. Signing out removes both the session and its index
-entry. The session script also checks for key rotation before issuing a cookie.
+Sign-in persists across browser restarts. A successful signed-in HTML page
+view after at least a day renews the browser cookie and Redis record for up
+to 400 days. There is no fixed end date for returning readers. Background
+requests, feeds and anonymous redemption never extend a session. Existing
+30-day sessions upgrade on their next page view before they expire.
+
+Renewal preserves the CSRF token for open forms and the original login order.
+The browser can retry a lost response with its old cookie until that cookie's
+original expiry. Once the new token is presented, the old one has at most
+two minutes for concurrent requests. Both require the current session record.
+Only digests of bearer tokens are stored. A ninth login evicts the oldest
+of eight sessions. Account offers sign-out here or everywhere. Replacing or
+recovering the access key revokes all previous sessions.
 
 For a public instance behind a local TLS proxy, preserve Host, overwrite
 X-Real-IP with the actual client address and keep the Go listener private.
@@ -273,7 +282,8 @@ address and Open button on a discussion always lead to the article.
 
 Just posted gives the two newest submissions up to ten minutes of extra
 visibility on Top. It skips negative scores and stories already in the first
-six positions. Click × to dismiss the strip in this browser until a newer
+six positions. Its links always open the discussion, honoring the tab
+preference. Click × to dismiss the strip in this browser until a newer
 submission qualifies. A shortcut never changes the ranking or qualifies for Top RSS.
 
 Public RSS 2.0 feeds each hold up to 50 entries. They ignore sessions, use

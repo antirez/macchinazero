@@ -103,9 +103,8 @@
 {{define "fresh"}}
   {{if .Fresh}}<div class="fresh just-posted"><b>Just posted</b>
     {{range .Fresh}}
-      {{/* Preserve the discussion shortcut until a reader chooses a destination. */}}
       <span data-fresh-for="{{$.FreshSeconds .}}" data-published="{{.Seq}}">
-        {{if and $.User $.User.Headline}}{{template "headline" (row $ .)}}{{else}}<a href="{{.Link}}">{{.Title}}</a>{{end}}
+        <a href="{{.Link}}" title="Open discussion"{{if and $.User $.User.NewTab}} target="_blank" rel="noopener"{{end}}>{{.Title}}</a>
       </span>
     {{end}}
     <button type="button" aria-label="Dismiss just posted stories" title="Dismiss these stories" hidden>×</button>

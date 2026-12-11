@@ -88,6 +88,7 @@ else
     -- Preview does not consume the code or extend its original lifetime.
     if op == 'verify' then return 'ok' end
     call('HSET',user,'key',value)
+    revokeSessions(p,who)
 end
 call('DEL',challenge)
 return 'ok'

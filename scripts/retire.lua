@@ -25,10 +25,8 @@ if chat and call('GET',p..'tg:owner:'..chat) == name then
 end
 local invite = call('GET',p..'tg:invite:'..name)
 if invite then call('DEL',p..'tg:start:'..invite) end
-for _,sid in ipairs(call('ZRANGE',p..'sessions:'..name,0,-1)) do
-    call('DEL',p..'session:'..sid)
-end
-for _,prefix in ipairs({'sessions:','tg:invite:','tg:pair:','tg:recover:','backup:chat:',
+revokeSessions(p,name)
+for _,prefix in ipairs({'tg:invite:','tg:pair:','tg:recover:','backup:chat:',
         'by:','following:','saved:','replies:','direct:','unread:','alerts:','ledger:','edits:',
         'cool:story:','cool:comment:','pass:','avatar-saves:','profile-saves:'}) do
     call('DEL',p..prefix..name)

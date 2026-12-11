@@ -76,6 +76,7 @@ type request struct {
 	Now      int64
 	User     *account
 	CSRF     string
+	renew    bool
 	Work     *challenge
 	cacheKey string
 	ip       net.IP
@@ -277,27 +278,29 @@ func (q *request) handle() error {
 		}
 	}
 	if sid != "" && path != "/anonymous" {
-		user, err := q.session(sid)
+		session, err := q.session(sid)
 		if err != nil {
 			return err
 		}
-		q.User = user
+		if session != nil {
+			q.User, q.CSRF = session.account, session.csrf
+			q.renew = r.Method == "GET" && q.Now >= session.renewAt
+		}
 	}
 	if r.Method != "POST" && path == "/following.opml" {
 		return q.opml()
 	}
 	// A guest form uses its own browser nonce. Anonymous redemption never
 	// queries the account or includes its identifier in a Redis command.
-	owner := sid
 	if q.User == nil && q.cacheKey == "" {
-		owner = q.cookie("guest")
+		owner := q.cookie("guest")
 		if owner == "" && r.Method != "POST" {
 			owner = token()
 			q.setCookie("guest", owner, 86400)
 		}
-	}
-	if owner != "" {
-		q.CSRF = q.sign("form", owner, "")
+		if owner != "" {
+			q.CSRF = q.sign("form", owner, "")
+		}
 	}
 	if r.Method == "POST" {
 		if r.Header.Get("Origin") != q.origin || r.Header.Get("Sec-Fetch-Site") == "cross-site" {
@@ -338,6 +341,11 @@ func (q *request) render(code int, p *page) error {
 		log.Printf("template error: %v", err)
 		http.Error(q.w, "Rendering error", 500)
 		return nil
+	}
+	if code == http.StatusOK && q.renew {
+		if err := q.renewSession(); err != nil {
+			return err
+		}
 	}
 	if code == 200 && q.cacheKey != "" {
 		q.cache.put(q.cacheKey, q.Now, buf.Bytes())

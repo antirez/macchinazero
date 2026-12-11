@@ -16,8 +16,8 @@ import (
 
 var (
 	communities   = script("community", "ledger", "holds")
-	accounts      = script("account", "ledger")
-	sessions      = script("session")
+	accounts      = script("account", "ledger", "revoke")
+	sessions      = script("session", "revoke")
 	publish       = script("publish", "front", "ledger")
 	moderate      = script("moderate", "front", "ledger", "inbox", "authority")
 	mergeBatch    = script("merge")
@@ -63,25 +63,6 @@ func (s *store) lookup(name string) (*account, error) {
 		Founder: m["founder"] == "1", Linked: m["telegram"] != ""}, nil
 }
 
-func (s *store) session(sid string) (*account, error) {
-	name, err := redis.String(s.do("GET", s.prefix+"session:"+digest(sid)))
-	if err == redis.ErrNil {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	name, generation, _ := strings.Cut(name, ":")
-	user, err := s.lookup(name)
-	if err != nil {
-		return nil, err
-	}
-	if generation != user.generation() {
-		return nil, nil
-	}
-	return user, nil
-}
-
 // A short fingerprint binds sessions to the key that authorized them. A
 // rotation invalidates every existing session without scanning session keys.
 func (u *account) generation() string { return digest(u.keyHash)[:24] }
@@ -102,18 +83,6 @@ func (q *request) login(name, key string) error {
 		return bad("Incorrect username or access key.")
 	}
 	return q.startSession(user)
-}
-
-func (q *request) startSession(user *account) error {
-	const ttl = 30 * 86400
-	sid := token()
-	if _, err := q.run(sessions, "login", user.Name, digest(sid), user.keyHash, user.generation(), ttl); err != nil {
-		return err
-	}
-	q.setCookie("session", sid, ttl)
-	q.CSRF = q.sign("form", sid, "")
-	q.User = user
-	return nil
 }
 
 func (s *store) createFounder(name string) (string, error) {
@@ -231,7 +200,14 @@ func (q *request) post(path string, f url.Values) error {
 	case "/rotate/confirm":
 		return q.confirmKey("rotate", f)
 	case "/logout":
-		if _, err := q.run(sessions, "logout", name, digest(q.cookie("session"))); err != nil {
+		op := "logout"
+		if f.Get("scope") == "all" {
+			if !q.User.accepts(strings.TrimSpace(f.Get("key"))) {
+				return bad("Incorrect access key.")
+			}
+			op = "logout-all"
+		}
+		if _, err := q.run(sessions, op, name, digest(q.cookie("session")), q.User.keyHash); err != nil {
 			return err
 		}
 		q.setCookie("session", "", -1)

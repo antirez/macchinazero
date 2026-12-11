@@ -274,3 +274,28 @@ func TestHomeUpgrade(t *testing.T) {
 	}
 	readRSS(t, q.app, "/s/design/top/rss", rssLimit)
 }
+
+func TestJustPostedAlwaysOpensDiscussion(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Unix()
+	founder(t, s, "reader")
+	q := authorRequest(t, s, "reader", now)
+	for i := 0; i < 8; i++ {
+		_, err := s.insert(&item{content: content{Title: "Story " + num(int64(i)), URL: "https://example.org/article"}}, "reader", "", "", now-int64(i))
+		must(t, err)
+	}
+	for _, headline := range []string{"", "external", "comments"} {
+		for _, blank := range []bool{false, true} {
+			q.User.Headline, q.User.NewTab = headline, blank
+			w := httptest.NewRecorder()
+			q.w = w
+			must(t, q.read("/"))
+			_, rest, ok := strings.Cut(w.Body.String(), `class="fresh just-posted"`)
+			strip, _, _ := strings.Cut(rest, "</div>")
+			if !ok || !strings.Contains(strip, `href="/item/8"`) || strings.Contains(strip, "example.org") ||
+				strings.Contains(strip, `target="_blank"`) != blank || strings.Contains(strip, `rel="noopener"`) != blank {
+				t.Errorf("wrong Just posted destination with %q, new tab %t", headline, blank)
+			}
+		}
+	}
+}

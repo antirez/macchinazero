@@ -74,6 +74,7 @@ if op == 'links' then
 elseif op == 'rotate' then
     if field('key') ~= ARGV[5] then return '!Your access key changed. Sign in again.' end
     call('HSET',key,'key',ARGV[6])
+    revokeSessions(p,name)
     call('DEL',p..'tg:recover:'..name,p..'tg:pair:'..name)
 elseif op == 'reading' then
     -- Count time only between nearby signals. Parallel tabs share one clock.

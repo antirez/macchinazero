@@ -6,7 +6,7 @@
     <label>Username<input name="name" autocomplete="username" minlength="3" maxlength="16" required pattern="[a-zA-Z][a-zA-Z0-9_]{2,15}"></label>
     <small>3–16 letters, numbers or underscores. Start with a letter.</small>
     <p>{{if .ShowWelcome}}Our first users are giving away 1,000 welcome gifts of <strong>42 streetcred</strong>, up to three per network in 24 hours.{{else}}You start with 0 streetcred.{{end}} You can <a href="/about#streetcred">earn streetcred by reading</a> right away. Your browser solves a puzzle to slow down bots. Allow a few seconds, or longer on a phone or when several people join from your network.</p>
-    <small>Read how we handle your data in <a href="/privacy">Privacy</a>.</small>
+    <small>You’ll stay signed in on this browser after signup. <a href="/privacy#sign-in">Privacy and cookies</a></small>
     <button>Get access key</button>
     <output aria-live="polite"></output>
     <noscript>Signup requires JavaScript to solve the puzzle.</noscript>
@@ -17,7 +17,8 @@
     {{template "csrf" .}}<input type="hidden" name="next" value="{{.Return}}">
     <label>Username<input name="name" autocomplete="username" maxlength="16" required></label>
     <label>Access key<input name="key" type="password" autocomplete="current-password" maxlength="64" required></label>
-    <button>Log in</button>
+    <small>We use a <a href="/privacy#sign-in">cookie</a> to keep you signed in across visits. Log out on shared devices.</small>
+    <button>Log in and stay signed in</button>
   </form>
   <div class="inline"><a href="/join">Create an account</a>{{if .BotName}}<a href="/recover">Recover via Telegram</a>{{end}}</div>
 {{end}}
@@ -35,7 +36,8 @@
   <form id="confirm-key" method="post" action="/{{.Offer.Action}}/confirm" autocomplete="off">
     {{template "csrf" .}}<input type="hidden" name="confirmation" value="{{.Offer.Confirmation}}">
     <label><input type="checkbox" name="saved" value="yes" required> I’ve saved my access key</label>
-    <button>Continue</button>
+    <p><small>A cookie keeps you signed in across visits. Log out on shared devices.</small></p>
+    <button>{{if eq .Offer.Action "join"}}Join{{else}}Save key{{end}} and stay signed in</button>
   </form>
   {{if eq .Offer.Action "join"}}<small>Confirm within 15 minutes to create your account.</small>
   {{else}}<small>Continue to replace your current key and sign out other sessions. {{if eq .Offer.Action "recover"}}Your Telegram code must still be valid.{{else}}Confirm within 15 minutes.{{end}}</small>{{end}}
@@ -121,6 +123,14 @@
     </form>
   </details>
   <details><summary>Download your data</summary>{{template "export-data" .}}</details>
+  <details><summary>Log out everywhere</summary>
+    <form method="post" action="/logout" class="stack">
+      {{template "csrf" .}}<input type="hidden" name="scope" value="all">
+      <small>End every session, including this one. Your access key will still work.</small>
+      <label>Current access key<input type="password" name="key" required autocomplete="current-password"></label>
+      <button class="secondary">Log out everywhere</button>
+    </form>
+  </details>
   <div class="inline account-end">
     <form method="post" action="/logout">{{template "csrf" .}}<button class="secondary">Log out</button></form>
     <a href="/account/delete">Delete account…</a>
