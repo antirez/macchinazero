@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}} · Macchina Zero</title>
 <link rel="icon" href="/static/computer.svg">
-<link rel="stylesheet" href="/static/site.css?v=23">
+<link rel="stylesheet" href="/static/site.css?v=24">
 {{range .Feeds}}<link rel="alternate" type="application/rss+xml" title="{{.Title}}" href="{{.URL}}">
 {{end}}
 <script src="/static/app.js?v=17" defer></script>
@@ -89,6 +89,7 @@
   {{else if eq .View "edit-comment"}}{{template "edit-comment" .}}
   {{else if or (eq .View "edit") (eq .View "delete")}}{{template "author-form" .}}
   {{else if eq .View "moderate"}}{{template "moderate" .}}
+  {{else if eq .View "moderators"}}{{template "moderators" .}}
   {{else if eq .View "delete-account"}}{{template "delete-account" .}}
   {{else if eq .View "deleted"}}{{template "deleted" .}}
   {{else if eq .View "account"}}{{template "account" .}}
@@ -106,7 +107,7 @@
   <a href="/privacy">Privacy</a>
   <span class="rss-links"><a class="rss" href="/rss" title="Latest stories">{{template "rss-icon"}} RSS</a>
     <a href="/top/rss" title="Front page RSS">Top</a><a href="/comments/rss" title="Latest comments RSS">Comments</a></span>
-  {{if .User}}<a href="/saved">Saved</a> <a href="/replies">Replies</a> {{if .User.Mod}}<a href="/review">To check</a>{{end}}{{end}}
+  {{if .User}}<a href="/saved">Saved</a> <a href="/replies">Replies</a> {{if .User.Reviewer}}<a href="/review">To check</a>{{end}}{{end}}
   <button type="button" data-theme-toggle hidden>Dark mode</button>
   <a class="to-top" href="#">Back to top ↑</a>
 </footer>

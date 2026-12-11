@@ -14,6 +14,7 @@ end
 -- A pending report survives edits. A checked report prevents repeats
 -- only until the author changes the comment. Neither set grows per edit.
 local queue, reports = p..'check', p..'reports:'..id
+local sub = field('sub')
 local onVersion = p..'reported-version:'..id
 local reasons = p..'reasons:'..id
 if op == 'report' then
@@ -39,6 +40,7 @@ if op == 'report' then
     call('HINCRBY',reasons,ARGV[8] or 'other',1)
     local count = call('HINCRBY',item,'reports',1)
     if count >= tonumber(ARGV[6]) and call('ZADD',queue,'NX',now,id) == 1 then
+        call('ZADD',queue..':'..sub,now,id)
         if ARGV[7] == '1' then call('ZADD',p..'screen',now,id) end
     end
     return 'reported'
@@ -46,7 +48,6 @@ end
 
 -- A story can only be pinned on the feed it was submitted to.
 local pins = p..'pins'
-local sub = field('sub')
 local top = feedKey('top',sub)
 local function clearPin()
     if call('HGET',pins,top) == id then
@@ -112,7 +113,7 @@ if op == 'edit' or deleting then
     if root == id and call('ZCARD',p..'thread:'..id) > 0 then
         return '!A story with comments cannot be deleted.'
     end
-elseif call('HGET',account,'mod') ~= '1' then
+elseif not moderates(account,sub) then
     return '!Moderator access required.'
 end
 
@@ -144,6 +145,9 @@ if op == 'merge' then
     local target = p..'i:'..ARGV[7]
     if root ~= id or ARGV[7] == id or call('HGET',target,'root') ~= ARGV[7]
        or call('HGET',target,'status') ~= 'live' then return '!Choose a different live story.' end
+    if call('HGET',target,'sub') ~= sub and not siteAdmin(account) then
+        return '!Choose a story in the same community.'
+    end
     if call('HGET',target,'incoming') then return '!A merge is in progress. Try again shortly.' end
 elseif op == 'keep' then
     if not call('ZSCORE',queue,id) then return '!Already checked.' end
@@ -152,6 +156,7 @@ elseif op ~= 'remove' and not deleting then
 end
 if field('incoming') then return '!A merge is in progress. Try again shortly.' end
 call('ZREM',queue,id)
+call('ZREM',queue..':'..sub,id)
 call('ZREM',p..'screen',id)
 if not deleting then call('HSET',item,'checked_by',user,'checked_at',now,'decision',op) end
 call('HDEL',item,'review','reports')

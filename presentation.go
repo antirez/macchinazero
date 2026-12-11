@@ -15,6 +15,7 @@ const themeInit = `try{if(localStorage.getItem('theme')==='dark'){document.docum
 var helpers = template.FuncMap{
 	"themeInit":     func() template.JS { return themeInit },
 	"age":           age,
+	"day":           func(t int64) string { return time.Unix(t, 0).UTC().Format("2 Jan 2006") },
 	"date":          func(t int64) string { return time.Unix(t, 0).UTC().Format("2 Jan 2006, 15:04 UTC") },
 	"avatar":        avatar,
 	"defaultAvatar": defaultAvatar,

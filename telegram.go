@@ -20,7 +20,7 @@ import (
 )
 
 var (
-	recovery   = script("recovery")
+	recovery   = script("recovery", "authority")
 	botName    = regexp.MustCompile(`^[a-zA-Z0-9_]{5,32}$`)
 	invitation = regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`)
 )

@@ -14,13 +14,16 @@ const (
 )
 
 type page struct {
-	Notes          []privateNote
-	RequestCount   int
-	Counts         accountStats
-	Founders       []string
-	FounderAvatars []string
-	Opened         int64
-	Followed       []string
+	Board           *moderatorList
+	NominationCount int
+	ScopedReview    bool
+	Notes           []privateNote
+	RequestCount    int
+	Counts          accountStats
+	Founders        []string
+	FounderAvatars  []string
+	Opened          int64
+	Followed        []string
 	*request
 	View, Title, Message     string
 	Draft                    string
@@ -164,7 +167,7 @@ func (q *request) read(path string) error {
 		if path == "/anonymous" {
 			p.Title = "Submit anonymously"
 		}
-	case "/account", "/account/streetcred", "/activity", "/saved", "/replies", "/review":
+	case "/account", "/account/streetcred", "/activity", "/saved", "/replies", "/review", "/moderators":
 		if q.User == nil {
 			return q.loginRedirect()
 		}
@@ -205,8 +208,12 @@ func (q *request) read(path string) error {
 			}
 		case "/activity":
 			p.Title, key = "Your posts", "by:"+q.viewer()
+		case "/moderators":
+			if err := p.moderatorPage(args); err != nil {
+				return err
+			}
 		case "/review":
-			if !q.User.Mod {
+			if !q.User.Reviewer() {
 				return missing()
 			}
 			p.Title, key = "To check", "check"
@@ -215,6 +222,16 @@ func (q *request) read(path string) error {
 					return err
 				}
 				key = ""
+			} else if !q.User.Mod || args.Has("sub") {
+				p.ScopedReview = true
+				p.Sub = args.Get("sub")
+				if !args.Has("sub") {
+					p.Sub = q.User.Moderates[0]
+				}
+				if (p.Sub != "" && !validCommunity(p.Sub)) || !q.User.CanModerate(p.Sub) {
+					return missing()
+				}
+				key = "check:" + p.Sub
 			}
 		}
 	default:
@@ -241,6 +258,11 @@ func (q *request) read(path string) error {
 			if p.Sub == "" {
 				break
 			}
+			nominations, err := p.nominations()
+			if err != nil {
+				return err
+			}
+			p.NominationCount = len(nominations)
 			key = "top:" + p.Sub
 			if args.Get("show") == "new" {
 				p.Mode, key = "new", "new:"+p.Sub
@@ -316,7 +338,7 @@ func (p *page) feed(key string, n int64) error {
 	switch {
 	case key == "top" || strings.HasPrefix(key, "top:"):
 		ids, err = p.topIDs(key, start)
-	case key == "check":
+	case key == "check" || strings.HasPrefix(key, "check:"):
 		ids, err = redis.Int64s(p.do("ZRANGE", p.prefix+key, start, start+feedSize))
 	default:
 		ids, err = redis.Int64s(p.do("ZREVRANGE", p.prefix+key, start, start+feedSize))

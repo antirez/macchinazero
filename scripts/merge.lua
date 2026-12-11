@@ -30,6 +30,16 @@ for _,cid in ipairs(batch) do
             end
         end
     end
+    -- Only a site founder can move a discussion across communities.
+    -- Hand off pending reports in the same step as the comment.
+    local oldSub = call('HGET',c,'sub')
+    if oldSub ~= sub then
+        local score = call('ZSCORE',p..'check',cid)
+        if score then
+            call('ZREM',p..'check:'..oldSub,cid)
+            call('ZADD',p..'check:'..sub,score,cid)
+        end
+    end
     call('HSET',c,'root',target,'sub',sub)
     call('ZADD',to,seq,cid)
     call('ZREM',from,cid)

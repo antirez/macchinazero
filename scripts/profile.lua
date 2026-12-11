@@ -14,7 +14,7 @@ if op == 'save' then
     if n == 1 then call('EXPIRE',rate,60) end
     if n > 12 then return '!Give it a minute before editing again.' end
     call('HSET',key,'bio',bio,'website',website)
-elseif actor == name or call('HGET',p..'u:'..actor,'mod') ~= '1' then
+elseif actor == name or not siteAdmin(p..'u:'..actor) then
     return '!Moderator access required.'
 elseif op == 'lock' and not locked then
     call('HDEL',key,'bio','website')

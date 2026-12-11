@@ -17,7 +17,7 @@ const (
 
 var (
 	avatarPalettes = map[byte][]string{'c': strings.Fields(c64), 'z': strings.Fields(zx)}
-	avatarChange   = script("avatar")
+	avatarChange   = script("avatar", "authority")
 )
 
 // A palette byte and one hex digit per pixel. No image decoder, user

@@ -11,7 +11,7 @@ func (a *app) OperatorName() string { return a.operator }
 func (a *app) HasContact() bool     { return a.operator != "" }
 func (a *app) Screening() bool      { return a.model != nil }
 
-var privacyMail = script("privacy")
+var privacyMail = script("privacy", "authority")
 
 type privateNote struct {
 	ID, Contact, Text string

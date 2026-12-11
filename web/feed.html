@@ -11,14 +11,23 @@
   </form>
 {{else if eq .Path "/following"}}<div class="bar"><h1>Following</h1><span>Newest stories from your communities</span>
   {{if .Followed}}<a href="/following.opml" download title="Download your community feeds for a news reader">Export OPML</a>{{end}}</div>
+{{else if eq .Path "/review"}}
+  <div class="bar">
+    <h1>To check</h1>
+    {{if .User.Mod}}<a href="/review">All communities</a>{{if .ScopedReview}}<strong>{{template "scope" .Sub}}</strong>{{end}}
+    {{else}}{{range .User.Moderates}}<a href="/review?sub={{.}}" {{if eq . $.Sub}}aria-current="page"{{end}}>{{template "scope" .}}</a>{{end}}{{end}}
+    <span>Comments reported by at least {{.Reports}} members. They stay public until hidden.</span>
+  </div>
 {{else if .Sub}}
   <div class="bar"><h1>{{.Title}}</h1><a href="/s/{{.Sub}}" {{if not .Mode}}aria-current="page"{{end}}>Top</a><a href="/s/{{.Sub}}?show=new" {{if .Mode}}aria-current="page"{{end}}>New</a>
   <a class="rss" href="/s/{{.Sub}}/rss" title="Latest stories in #{{.Sub}}">{{template "rss-icon"}} RSS</a>
+  {{if .CanManageModerators}}<a href="/moderators?sub={{.Sub}}">Moderators{{if .NominationCount}} · {{.NominationCount}} pending{{end}}</a>{{end}}
   {{if .User}}<form class="subscribe" method="post" action="/subscribe">{{template "csrf" .}}<input type="hidden" name="sub" value="{{.Sub}}">
     {{if .Follows .Sub}}<button name="action" value="unsubscribe">Unsubscribe</button>{{else}}<button name="action" value="subscribe">Subscribe</button>{{end}}
   </form>{{else}}<a class="subscribe" href="/login?next={{.Return}}">Log in to subscribe</a>{{end}}</div>
   <details class="sub-info"><summary>Community info</summary>
     <p>Opened {{date .Opened}}</p>
+    <p><a href="/moderators?sub={{.Sub}}">Community moderators</a></p>
     <p>RSS feeds · <a href="/s/{{.Sub}}/rss">New stories</a> · <a href="/s/{{.Sub}}/top/rss">Top stories</a></p>
     {{range $i, $name := .Founders}}{{if eq $name "[deleted]"}}[deleted]{{else}}<a class="author" href="/u/{{$name}}">{{avatar $name (index $.FounderAvatars $i)}} <span>{{$name}}</span></a>{{end}} {{if not $i}}(creator){{else}}(founder){{end}} {{end}}
   </details>
@@ -30,23 +39,31 @@
     <a href="/replies?show=all" {{if eq .Mode "all"}}aria-current="page"{{end}}>All replies</a>
   </div>
 {{else if .Profile}}
-  <div class="bar profile"><h1>{{avatar .Title .Profile.Avatar}} <span>{{.Title}}</span> {{if .Profile.Mod}}{{template "mod-badge"}}{{end}}</h1><span>Joined {{date .Profile.Created}} · {{.Profile.Accepted}} published</span>
-    {{if and .User (eq .User.Name .Profile.Name)}}<a href="/account#public-profile">Edit profile</a>
-      <a href="/account#story-links">Story links</a>
-      {{if not .Profile.AvatarLocked}}<a href="/account#avatar">Edit avatar</a>{{end}}
-    {{else if and .User .User.Mod (ne .User.Name .Profile.Name) (or .Profile.Avatar .Profile.AvatarLocked)}}
-    <details><summary>Moderate avatar</summary>
-      <form method="post" class="inline" action="/account/avatar">{{template "csrf" .}}
-        <input type="hidden" name="name" value="{{.Profile.Name}}"><input type="hidden" name="previous" value="{{.Profile.Avatar}}">
-        {{if .Profile.AvatarLocked}}<button name="action" value="unlock">Allow custom avatars again</button>
-        {{else}}<button name="action" value="lock">Remove avatar and disable editing</button>{{end}}
-      </form>
-    </details>{{end}}
-    {{template "moderate-profile" .}}
+  <div class="bar profile">
+    {{avatar .Title .Profile.Avatar}}
+    <div>
+      <div class="inline">
+        <h1><span>{{.Title}}</span> {{if .Profile.Mod}}{{template "mod-badge" "Site founder"}}{{end}}</h1>
+        <span>Joined <time title="{{date .Profile.Created}}">{{day .Profile.Created}}</time> · {{.Profile.Accepted}}&nbsp;published</span>
+        {{if and .User (eq .User.Name .Profile.Name)}}<a href="/account#public-profile">Edit profile</a>
+          <a href="/account#story-links">Story links</a>
+          {{if not .Profile.AvatarLocked}}<a href="/account#avatar">Edit avatar</a>{{end}}
+        {{else if and .User .User.Mod (ne .User.Name .Profile.Name) (or .Profile.Avatar .Profile.AvatarLocked)}}
+        <details><summary>Moderate avatar</summary>
+          <form method="post" class="inline" action="/account/avatar">{{template "csrf" .}}
+            <input type="hidden" name="name" value="{{.Profile.Name}}"><input type="hidden" name="previous" value="{{.Profile.Avatar}}">
+            {{if .Profile.AvatarLocked}}<button name="action" value="unlock">Allow custom avatars again</button>
+            {{else}}<button name="action" value="lock">Remove avatar and disable editing</button>{{end}}
+          </form>
+        </details>{{end}}
+        {{template "moderate-profile" .}}
+      </div>
+      {{template "public-profile" .Profile}}
+      {{if .Profile.Moderates}}<div class="profile-roles">Moderates {{range .Profile.Moderates}}<a href="{{if .}}/s/{{.}}{{else}}/{{end}}">{{template "scope" .}}</a> {{end}}</div>{{end}}
+    </div>
   </div>
-  {{template "public-profile" .Profile}}
 {{else if and (ne .Path "/") (ne .Path "/new") (ne .Path "/comments")}}
-  <div class="bar"><h1>{{.Title}}</h1>{{if eq .Path "/review"}}<span>Comments reported by at least {{.Reports}} members. They stay public until hidden.</span>{{end}}</div>
+  <div class="bar"><h1>{{.Title}}</h1></div>
 {{end}}
 {{if not .PinID}}{{template "fresh" .}}{{end}}
 {{if and (eq .Path "/replies") .HasUnreadOnPage}}
@@ -95,9 +112,10 @@
   </div>{{end}}
 {{end}}
 
-{{define "mod-badge"}}<span class="mod-badge" title="Site moderator">MOD</span>{{end}}
+{{define "scope"}}{{if .}}#{{.}}{{else}}Home{{end}}{{end}}
+{{define "mod-badge"}}<span class="mod-badge" title="{{.}}">MOD</span>{{end}}
 
-{{define "author"}}{{if .Anonymous}}<span class="author">{{avatar .Author .Avatar}} <span>{{.Author}}</span></span>{{else}}<a class="author" href="/u/{{.Author}}">{{avatar .Author .Avatar}} <span>{{.Author}}</span>{{if .Mod}}{{template "mod-badge"}}{{end}}</a>{{end}}{{end}}
+{{define "author"}}{{if .Anonymous}}<span class="author">{{avatar .Author .Avatar}} <span>{{.Author}}</span></span>{{else}}<a class="author" href="/u/{{.Author}}">{{avatar .Author .Avatar}} <span>{{.Author}}</span>{{if .Mod}}{{template "mod-badge" "Moderator in this community"}}{{end}}</a>{{end}}{{end}}
 
 {{define "vote-fields"}}
 {{template "csrf" .}}<input type="hidden" name="id" value="{{.Item.ID}}"><input type="hidden" name="next" value="{{.Return}}">
@@ -160,7 +178,7 @@
       <a href="{{.Item.Link}}" title="{{date .Item.Time}}">{{age .Now .Item.Time}}</a>
       {{if .Item.Sub}}<span class="dot">·</span><a class="tag" href="/s/{{.Item.Sub}}">#{{.Item.Sub}}</a>{{end}}
       {{template "author-actions" .}}
-      {{if and .User .User.Mod}}<a class="mod-link" href="/review?id={{.Item.ID}}">Moderate</a>{{end}}
+      {{if .User.CanModerate .Item.Sub}}<a class="mod-link" href="/review?id={{.Item.ID}}">Moderate</a>{{end}}
     </div>
   </div>
   <a class="discussion" href="{{.Item.Link}}" title="Discussion" aria-label="{{.Item.Count}} comments">{{icon "bubble"}} <span>{{.Item.Count}}</span></a>

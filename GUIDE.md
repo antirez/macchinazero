@@ -356,9 +356,32 @@ would display obsolete content. Keep readers and writers on compatible builds.
 
 ## Moderation
 
-Moderator profiles and public bylines carry a MOD badge based on the
-current account role. Registration reserves staff and site names, ignoring
-case and underscores. Existing accounts keep their names.
+Open **Account → Moderators** to manage Home or choose a community.
+Home has no founding group, so site founders appoint its moderators
+directly. A site founder can revoke a local role in any community.
+Both actions have a separate confirmation showing the member and scope.
+
+In a community, open **Moderators** beside Top and New. The original
+creator, founding backers and current moderators can nominate a member.
+The creator and backers have one vote each. Two distinct founding votes
+appoint the nominee immediately. A founder’s nomination counts as a vote.
+Self-nominations and self-votes are excluded. Pending votes can be withdrawn
+and nominations expire after seven days. Each community can have up to 16
+pending nominations and 64 appointed moderators. If fewer than two founders
+are available, appointments pause. Site founders can still moderate.
+
+Bylines show MOD only where the author can moderate. Profiles list the
+communities a member moderates. **To check** and individual report details
+are restricted to the same scope. Even moderators of two communities
+cannot move discussions between them. Site founders retain oversight of
+all queues, cross-community merges, profiles and avatars. Only the named
+operators can use the separate privacy and backup features.
+
+The user hash stores one local grant per community. The empty suffix in
+`mod:` means Home. The original `mod` field works only with `founder=1`.
+Use the forms so roster indexes, permissions and guest caches stay in sync.
+The first startup indexes existing reports in batches of 128. Stop older
+writers before upgrading. No member receives new privileges during upgrade.
 
 All submissions publish immediately, including anonymous stories. A named
 story costs 4 streetcred and a comment costs 1. Posting limits, cooldowns,

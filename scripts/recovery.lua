@@ -48,7 +48,7 @@ if op == 'alerts' then
     -- The verified owner can still withdraw consent after demotion.
     if value == '' then
         call('DEL',alerts)
-    elseif call('HGET',user,'mod') == '1' then
+    elseif siteAdmin(user) then
         call('SET',alerts,value)
     else
         return 'invalid'

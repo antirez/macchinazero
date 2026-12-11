@@ -316,14 +316,24 @@ func (s *store) items(ids []int64, viewer string) ([]*item, error) {
 func (s *store) checkContext(items []*item) error {
 	var authors []string
 	mods := make(map[string]bool)
+	type byline struct{ name, sub string }
+	var bylines []byline
+	local := make(map[byline]bool)
 	avatars := make(map[string]string)
 	absent := make(map[string]bool)
 	var ids []int64
 	live := make(map[int64]bool)
 	for _, it := range items {
-		if _, seen := mods[it.Author]; !seen && it.Status == "live" && !it.Anonymous() {
-			mods[it.Author] = false
-			authors = append(authors, it.Author)
+		if it.Status == "live" && !it.Anonymous() {
+			if _, seen := mods[it.Author]; !seen {
+				mods[it.Author] = false
+				authors = append(authors, it.Author)
+			}
+			b := byline{it.Author, it.Sub}
+			if _, seen := local[b]; !seen {
+				local[b] = false
+				bylines = append(bylines, b)
+			}
 		}
 		if _, seen := live[it.Root]; !it.Story() && !seen {
 			live[it.Root] = false
@@ -341,10 +351,15 @@ func (s *store) checkContext(items []*item) error {
 		}
 	}
 	for _, name := range authors {
-		for _, field := range []string{"mod", "avatar", "created"} {
+		for _, field := range []string{"mod", "founder", "avatar", "created"} {
 			if err := c.Send("HGET", s.prefix+"u:"+name, field); err != nil {
 				return err
 			}
+		}
+	}
+	for _, b := range bylines {
+		if err := c.Send("HEXISTS", s.prefix+"u:"+b.name, "mod:"+b.sub); err != nil {
+			return err
 		}
 	}
 	if err := c.Flush(); err != nil {
@@ -362,7 +377,11 @@ func (s *store) checkContext(items []*item) error {
 		if err != nil && err != redis.ErrNil {
 			return err
 		}
-		mods[name] = role == "1"
+		founder, err := redis.String(c.Receive())
+		if err != nil && err != redis.ErrNil {
+			return err
+		}
+		mods[name] = role == "1" && founder == "1"
 		avatars[name], err = redis.String(c.Receive())
 		if err != nil && err != redis.ErrNil {
 			return err
@@ -373,8 +392,16 @@ func (s *store) checkContext(items []*item) error {
 			return err
 		}
 	}
+	for _, b := range bylines {
+		hasRole, err := redis.Bool(c.Receive())
+		if err != nil {
+			return err
+		}
+		local[b] = hasRole
+	}
 	for _, it := range items {
-		it.Mod, it.Avatar = mods[it.Author], avatars[it.Author]
+		it.Mod = mods[it.Author] || local[byline{it.Author, it.Sub}]
+		it.Avatar = avatars[it.Author]
 		// Hide personal content as soon as the account is revoked, even while
 		// a cleanup worker is waiting for a body shard to return.
 		if absent[it.Author] && it.Status == "live" {

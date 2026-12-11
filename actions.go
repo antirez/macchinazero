@@ -19,7 +19,7 @@ var (
 	accounts      = script("account", "ledger")
 	sessions      = script("session")
 	publish       = script("publish", "front", "ledger")
-	moderate      = script("moderate", "front", "ledger", "inbox")
+	moderate      = script("moderate", "front", "ledger", "inbox", "authority")
 	mergeBatch    = script("merge")
 	votes         = script("vote", "front", "ledger")
 	username      = regexp.MustCompile("^[a-z][a-z0-9_]{2,15}$")
@@ -37,6 +37,7 @@ type account struct {
 	Name                             string
 	Balance, Held, Created, Accepted int64
 	Founder, Mod, Linked             bool
+	Moderates                        []string
 	Headline                         string
 	NewTab                           bool
 	Welcome, WelcomePending          bool
@@ -58,7 +59,8 @@ func (s *store) lookup(name string) (*account, error) {
 		Balance: number(m["balance"]), Held: number(m["held"]), Accepted: number(m["accepted"]),
 		Welcome: m["welcome"] == "42", WelcomePending: m["welcome_pending"] == "1",
 		Headline: m["headline"], NewTab: m["tab"] == "new",
-		Mod: m["mod"] == "1", Founder: m["founder"] == "1", Linked: m["telegram"] != ""}, nil
+		Mod: m["founder"] == "1" && m["mod"] == "1", Moderates: moderatedCommunities(m),
+		Founder: m["founder"] == "1", Linked: m["telegram"] != ""}, nil
 }
 
 func (s *store) session(sid string) (*account, error) {
@@ -293,6 +295,8 @@ func (q *request) post(path string, f url.Values) error {
 		return q.founding(path, f)
 	case "/review":
 		return q.decide(f)
+	case "/moderators":
+		return q.changeModerator(f)
 	}
 	return missing()
 }

@@ -1,0 +1,71 @@
+{{define "role-fields"}}
+  {{template "csrf" .}}
+  <input type="hidden" name="sub" value="{{.Sub}}">
+  <input type="hidden" name="version" value="{{.Board.Version}}">
+{{end}}
+
+{{define "moderators"}}
+{{if .Profile}}
+  <p class="identity"><a class="author" href="/u/{{.Profile.Name}}">{{avatar .Profile.Name .Profile.Avatar}} <span>{{.Profile.Name}}</span></a>
+    <small>Joined {{date .Profile.Created}} · {{.Profile.Accepted}} published</small></p>
+  {{if eq .Mode "remove"}}
+    <p>Remove <strong>{{.Profile.Name}}</strong> as a moderator of <strong>{{template "scope" .Sub}}</strong>? Their roles elsewhere will stay the same.</p>
+  {{else}}
+    <p>Moderators can review reports, hide comments, pin, merge and remove stories in <strong>{{template "scope" .Sub}}</strong> only.</p>
+    {{if .Sub}}<p>{{if .Board.CanVote}}Your nomination counts as the first vote. One other original founder must approve.{{else}}Two original founders must approve the nomination.{{end}}</p>{{end}}
+  {{end}}
+  <form method="post" action="/moderators" class="inline">
+    {{template "role-fields" .}}<input type="hidden" name="name" value="{{.Profile.Name}}">
+    <button name="action" value="{{.Mode}}" {{if eq .Mode "remove"}}class="danger"{{end}}>{{if eq .Mode "remove"}}Remove moderator{{else if .Sub}}Nominate {{.Profile.Name}}{{else}}Appoint {{.Profile.Name}}{{end}}</button>
+    <a href="/moderators?sub={{.Sub}}">Cancel</a>
+  </form>
+{{else}}
+  {{if .User.Mod}}
+    <form method="get" action="/moderators" class="role-picker">
+      <label>Community<select name="sub"><option value="">Home</option>
+        {{range .Subs}}<option value="{{.}}" {{if eq . $.Sub}}selected{{end}}>#{{.}}</option>{{end}}
+      </select></label>
+      <button class="secondary">Show</button>
+    </form>
+  {{else if gt (len .User.Moderates) 1}}
+    <p class="inline">{{range .User.Moderates}}<a href="/moderators?sub={{.}}">{{template "scope" .}}</a>{{end}}</p>
+  {{end}}
+  {{if .Sub}}
+    <p>Two original founders must approve each appointment in <a href="/s/{{.Sub}}">#{{.Sub}}</a>. Founders and moderators can nominate a member. Nominations expire after seven days.</p>
+    <p class="inline">Founders {{range .Founders}}{{if eq . "[deleted]"}}[deleted]{{else}}<a href="/u/{{.}}">{{.}}</a>{{end}}{{end}}</p>
+  {{else}}<p>Site founders appoint Home moderators directly. Their authority covers Home only.</p>{{end}}
+  {{if .Board.CanNominate}}
+    <form method="get" action="/moderators" class="role-picker">
+      <input type="hidden" name="sub" value="{{.Sub}}">
+      <label>Username<input name="name" required minlength="3" maxlength="16" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+      <button>Review {{if .Sub}}nomination{{else}}appointment{{end}}</button>
+    </form>
+  {{end}}
+  {{if .Board.Pending}}
+  <h2>Nominations</h2>
+  {{range .Board.Pending}}
+    <div class="proposal">
+      <div>
+        <strong><a href="/u/{{.Name}}">{{.Name}}</a></strong> · {{if .Voter}}1/2 votes · {{.Voter}} voted{{else}}0/2 votes{{end}}
+        <small>Nominated by {{.Proposer}} · Expires {{date .Expires}}</small>
+      </div>
+      {{if ne .Name $.User.Name}}
+        <form class="role-actions" method="post" action="/moderators">
+          {{template "role-fields" $}}<input type="hidden" name="name" value="{{.Name}}">
+          {{if $.Board.CanVote}}{{if eq .Voter $.User.Name}}<button name="action" value="withdraw" class="secondary">Withdraw vote</button>
+            {{else}}<button name="action" value="approve">{{if .Voter}}Approve and appoint{{else}}Approve{{end}}</button>{{end}}{{end}}
+          {{if or $.User.Mod (eq $.User.Name .Proposer)}}<button class="secondary" name="action" value="cancel">Cancel nomination</button>{{end}}
+        </form>
+      {{end}}
+    </div>
+  {{end}}
+  {{end}}
+  <h2>Current moderators</h2>
+  {{range .Board.Names}}
+    <div class="proposal"><strong><a href="/u/{{.}}">{{.}}</a></strong>
+      {{if $.User.Mod}}<a href="/moderators?sub={{$.Sub}}&amp;name={{.}}&amp;remove=1">Remove…</a>{{end}}
+    </div>
+  {{else}}<p>No community moderators yet.</p>{{end}}
+  {{if .User.CanModerate .Sub}}<p><a href="/review?sub={{.Sub}}">Review reports for {{template "scope" .Sub}} →</a></p>{{end}}
+{{end}}
+{{end}}

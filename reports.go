@@ -35,6 +35,9 @@ func (p *page) reportCounts(items []*item) error {
 	c := p.primary.Get()
 	defer c.Close()
 	for _, it := range items {
+		if !p.User.CanModerate(it.Sub) {
+			return missing()
+		}
 		if err := c.Send("HGETALL", p.prefix+"reasons:"+num(it.ID)); err != nil {
 			return err
 		}

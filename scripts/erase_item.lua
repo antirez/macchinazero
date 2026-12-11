@@ -24,6 +24,7 @@ else
     call('HSET',item,'status','deleted')
 end
 call('ZREM',p..'check',id)
+call('ZREM',p..'check:'..get('sub'),id)
 call('ZREM',p..'screen',id)
 call('DEL',p..'reports:'..id,p..'reported-version:'..id,p..'reasons:'..id,item..':reactions')
 call('HDEL',item,'author','terms','story_text','replacement','duplicate','review','reports')

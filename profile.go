@@ -9,7 +9,7 @@ import (
 	"unicode/utf8"
 )
 
-var profileChange = script("profile")
+var profileChange = script("profile", "authority")
 
 // Keep the visible host unambiguous. Use ASCII DNS names (including
 // punycode) or canonical IP literals. Never resolve or fetch the address.

@@ -64,7 +64,7 @@
         {{if and (ne .Item.Parent .Item.Root) (not .Item.InReplyTo)}}<a href="/item/{{.Item.Root}}?focus={{.Item.Parent}}#c{{.Item.Parent}}">parent</a>{{end}}
         {{if .Item.Next}}<a href="#c{{.Item.Next}}">next branch ↓</a>{{end}}
         {{template "author-actions" .}}
-        {{if and .User .User.Mod}}<a class="mod-link" href="/review?id={{.Item.ID}}">Hide</a>{{end}}
+        {{if .User.CanModerate .Item.Sub}}<a class="mod-link" href="/review?id={{.Item.ID}}">Hide</a>{{end}}
         {{if .Mode}}<a href="{{.Item.Link}}">context</a>{{end}}
         {{if .Story}}<button type="button" class="fold link" hidden aria-expanded="true" aria-label="Collapse branch">[−]</button>{{end}}
       </div>

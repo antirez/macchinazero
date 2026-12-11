@@ -8,7 +8,7 @@ local locked = call('HEXISTS',key,'avatar_locked') == 1
 if op == 'save' then
     if actor ~= name or locked then return '!Avatar editing is disabled.' end
 else
-    if call('HGET',p..'u:'..actor,'mod') ~= '1' or actor == name then
+    if not siteAdmin(p..'u:'..actor) or actor == name then
         return '!Moderator access required.'
     end
 end

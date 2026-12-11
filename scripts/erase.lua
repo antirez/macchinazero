@@ -36,8 +36,11 @@ if nextID then return nextID end
 -- Community names are never removed. Replace a name in place, retaining
 -- the order and which entry was the creator.
 local offset = get('subs')
+if offset == 0 then call('ZREM',p..'mods:',name) end
 local subs = call('ZRANGE',p..'subs',offset,offset+31)
 for _,sub in ipairs(subs) do
+    call('ZREM',p..'mods:'..sub,name)
+    cleanBallots(p,sub,now,name)
     local key = p..'founders:'..sub
     local pos = call('LPOS',key,name)
     if pos then

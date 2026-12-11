@@ -2,7 +2,7 @@
 -- Bound both the mailbox and how long each private message can survive.
 local p, op, now, owner, actor, id, contact, text = unpack(ARGV)
 local call, queue = redis.call, p..'privacy'
-if owner == '' or call('HGET',p..'u:'..owner,'mod') ~= '1' then
+if owner == '' or not siteAdmin(p..'u:'..owner) then
     return '!The privacy inbox is unavailable. Please try again later.'
 end
 local ttl = 30*86400

@@ -9,6 +9,10 @@ local batch = call('ZRANGE',p..'thread:'..id,offset,offset+127)
 for _,cid in ipairs(batch) do
     local parent = call('HGET',p..'i:'..cid,'parent')
     call('ZREM',p..'comments',cid)
+    if call('ZREM',p..'check',cid) == 1 then
+        call('ZREM',p..'check:'..call('HGET',story,'sub'),cid)
+        call('ZREM',p..'screen',cid)
+    end
     removeReply(p,parent,cid)
 end
 if #batch == 128 then

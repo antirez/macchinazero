@@ -182,7 +182,7 @@ func (p *page) moderationPreview(args url.Values) error {
 	if err != nil {
 		return err
 	}
-	if p.Story.Status != "live" {
+	if p.Story.Status != "live" || !p.User.CanModerate(p.Story.Sub) {
 		return missing()
 	}
 	p.View, p.Title = "moderate", "Hide comment"
@@ -204,12 +204,15 @@ func (p *page) moderationPreview(args url.Values) error {
 	if target == id || !p.Target.Story() || p.Target.Status != "live" {
 		return bad("Choose a different live story.")
 	}
+	if !p.User.Mod && p.Target.Sub != p.Story.Sub {
+		return bad("Choose a story in the same community.")
+	}
 	p.Title = "Merge stories"
 	return nil
 }
 
 func (q *request) decide(f url.Values) error {
-	if !q.User.Mod {
+	if !q.User.Reviewer() {
 		return missing()
 	}
 	id, err := parseID(f.Get("id"))
@@ -232,7 +235,7 @@ func (q *request) decide(f url.Values) error {
 	if err != nil {
 		return err
 	}
-	if it.Status != "live" {
+	if it.Status != "live" || !q.User.CanModerate(it.Sub) {
 		return missing()
 	}
 	if op == "pin" || op == "unpin" {
@@ -253,12 +256,18 @@ func (q *request) decide(f url.Values) error {
 		if err := q.purgeBody(id); err != nil {
 			return err
 		}
+		if it.Sub != "" {
+			return q.redirect("/s/" + it.Sub)
+		}
 		return q.redirect("/")
 	}
 	if op == "remove" {
 		return q.redirect(it.Link())
 	}
-	return q.redirect("/review")
+	if q.User.Mod {
+		return q.redirect("/review")
+	}
+	return q.redirect("/review?sub=" + it.Sub)
 }
 
 var purgeBatch = script("purge", "inbox")
