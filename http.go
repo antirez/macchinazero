@@ -217,6 +217,22 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	if r.Method != "POST" {
+		switch r.URL.Path {
+		case "/.well-known/security.txt":
+			b, _ := files.ReadFile("web/security.txt")
+			if a.secure {
+				b = append(bytes.Clone(b), "Canonical: "+a.origin+"/.well-known/security.txt\n"...)
+			}
+			h.Set("Cache-Control", "public, max-age=3600")
+			h.Set("Content-Type", "text/plain; charset=utf-8")
+			w.Write(b)
+			return
+		case "/security.txt":
+			http.Redirect(w, r, "/.well-known/security.txt", http.StatusPermanentRedirect)
+			return
+		}
+	}
 
 	q := &request{app: a, w: w, r: r, Now: now, ip: ip, source: source}
 	if err := q.handle(); err != nil {
