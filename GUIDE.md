@@ -186,6 +186,54 @@ Body storage precedes publication. An ambiguous timeout can leave an orphan.
 Never retry an uncertain payment blindly. Use separate standalone Redis
 instances, since the multi-key scripts are not Redis Cluster scripts.
 
+### Private streetcred history
+
+The account page shows the three most recent changes. Open
+`/account/streetcred` for the latest 100. The balance column tracks available
+streetcred after each change. A proposal hold reduces it immediately.
+Opening the community consumes that hold with zero further debit. Cancelling,
+withdrawing or expiring a proposal returns the held amount.
+
+The Lua script changing a balance appends the actual signed amount, resulting
+balance, time, reason and a short reference to a per-account sorted set.
+A sequence orders changes within one second. Upvote rewards omit the voter.
+The purchase of an anonymous pass has no reference to its redemption.
+History starts at rollout. Direct administrative edits outside the app
+bypass this log. Keep it private when handling backups or retiring accounts.
+
+## Reading and syndication
+
+Under `/account#story-links`, choose whether a title opens the article or the
+discussion and whether to open a new tab. Link stories default to the article
+in the current tab. Text stories always lead to the discussion. The source
+address and Open button on a discussion always lead to the article.
+
+Just posted gives the two newest submissions up to ten minutes of extra
+visibility on Top. It skips negative scores and stories already in the first
+six positions. A shortcut never changes the ranking or qualifies for Top RSS.
+
+Public RSS 2.0 feeds each hold up to 50 entries. They ignore sessions, use
+stable IDs and support conditional GET with ETags. The site advertises them
+via HTML alternate links. A reader may retain its own copy after removal.
+
+| Feed | URL |
+| --- | --- |
+| New stories | `/rss` |
+| First appearances on Top | `/top/rss` |
+| Recent comments | `/comments/rss` |
+| Community New and Top | `/s/NAME/rss` and `/s/NAME/top/rss` |
+| Replies to one story | `/item/ID/rss` |
+
+The first run seeds each Top feed from its current ranked page and keeps
+original publication dates. Later entries use the time they first reach
+the top 25, including pins. A per-story timestamp prevents repeats even
+after the entry leaves the feed. A comment keeps its ID through a merge.
+The original discussion feed redirects to the destination.
+
+Following offers an authenticated OPML download at `/following.opml`.
+It lists only the public New feeds of subscribed communities. Anyone with
+the file can see which communities the member follows.
+
 ## Pixel avatars
 
 Open `/account#avatar` to edit the current drawing. The editor uses pointer
@@ -265,12 +313,18 @@ The downvote confirmation shows the fee before submitting. Redis checks it
 against the item type and records the amount paid for the 60-second refund.
 Older votes without a recorded price are refunded at their original cost of 2.
 
-The envelope turns orange for unread replies to your comments. Responses
-to a story still appear in Replies. Redis holds a set of unread comment IDs
-for each recipient. The browser acknowledges only visible replies after
-scrolling settles, and refreshes the count on returning to a tab and once
-a minute while visible. Without JavaScript, the Replies page has a button
-to mark that page as read.
+The orange envelope opens unread replies to your comments first. All replies
+also includes responses to stories. Opening the inbox in a visible tab
+acknowledges just the IDs on that page. Other views acknowledge individual
+replies after scrolling settles. With JavaScript disabled, use the button
+to mark that page as read. The browser refreshes the count on returning to
+a tab and once a minute while visible.
+
+Redis orders unread replies by publication sequence. The next page starts
+before the last sequence shown, so reading a page cannot skip older replies.
+On first startup the app upgrades the old unread sets and removes obsolete
+inbox entries in batches of 128 comments. Stop older writers before upgrading.
+Keep all processes on the same inbox format.
 
 Report opens a reason picker. Only an explicit confirmation for the displayed
 comment version counts. Cancel sends nothing. Moderators see reason totals

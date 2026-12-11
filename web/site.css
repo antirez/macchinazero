@@ -68,6 +68,20 @@ nav a:hover {color:white;text-decoration:none}
 .story h2 {font-size:16px;font-weight:600;letter-spacing:-.012em}
 .headline {color:var(--ink)}
 .headline:visited {color:var(--muted)}
+.story-main {min-width:0}
+.story-source {display:flex;align-items:center;gap:10px;width:fit-content;max-width:100%;margin:7px 0;font-size:13px}
+.story-source span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:64ch}
+.story-source b {flex:none;background:var(--active);color:var(--paper);font:600 13px var(--mono);padding:5px 9px;box-shadow:2px 2px var(--ink)}
+.link-settings {align-items:flex-end;font-size:14px}
+.link-settings select {margin-top:5px}
+.ledger {width:100%;border-collapse:collapse;font-size:14px}
+.ledger :is(th,td) {text-align:left;padding:7px 5px;border-bottom:1px solid var(--line)}
+.ledger td:nth-child(2) {overflow-wrap:anywhere}
+.ledger th,.ledger td:first-child {font-size:12px;color:var(--muted)}
+.ledger :is(th,td):nth-last-child(-n+2) {text-align:right;font-family:var(--mono)}
+.ledger .gain {color:#137053}
+:root[data-theme=dark] .ledger .gain {color:#8ce4bb}
+.ledger .spent {color:var(--voted)}
 .domain {font-size:12px;color:var(--muted);font-weight:400;letter-spacing:0;margin-left:5px;white-space:normal;overflow-wrap:anywhere}
 .meta,.author,.discussion,.bookmark,.inline,.bar,.pager,footer {display:flex;align-items:center}
 .meta {gap:8px;flex-wrap:wrap;font-size:12.5px;line-height:1.35;color:var(--muted);margin-top:5px}
@@ -91,12 +105,16 @@ nav a:hover {color:white;text-decoration:none}
 .story .score {margin-block:-9px}
 .score .down-arrow:hover {color:var(--active)}
 .fresh {display:flex;align-items:center;gap:16px;background:var(--highlight);font-size:13px;padding:9px 24px;border-bottom:1px solid var(--line)}
+.fresh [data-fresh-for] {display:contents}
 .fresh b {font:600 12px var(--mono);white-space:nowrap}
 .fresh a {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 footer,.pager {gap:24px;padding:17px 25px;flex-wrap:wrap;font:13px var(--mono)}
 footer {color:var(--muted);background:var(--tint);border-top:1px solid var(--line)}
 footer a {color:inherit}
 .to-top {margin-left:auto}
+.rss-links,.rss {display:inline-flex;align-items:center;gap:12px}
+.rss {gap:5px;font:600 13px var(--mono)}
+.thread-tabs .rss {margin-left:auto}
 .empty {padding:56px 24px;text-align:center;color:var(--muted)}
 .empty h1 {margin-bottom:10px}
 

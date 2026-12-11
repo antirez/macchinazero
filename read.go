@@ -24,6 +24,7 @@ type page struct {
 	Path, Next, Prev, Return string
 	Secret, Sub, Mode, Query string
 	Items                    []*item
+	Transactions             []transaction
 	Fresh                    []*item
 	Story, Target            *item
 	PinID                    int64
@@ -145,20 +146,34 @@ func (q *request) read(path string) error {
 		if path == "/anonymous" {
 			p.Title = "Submit anonymously"
 		}
-	case "/account", "/activity", "/saved", "/replies", "/review":
+	case "/account", "/account/streetcred", "/activity", "/saved", "/replies", "/review":
 		if q.User == nil {
 			return q.loginRedirect()
 		}
 		switch path {
 		case "/account":
 			p.View, p.Title = "account", "Account"
+			if err := p.loadTransactions(3); err != nil {
+				return err
+			}
 			if q.User.Founder {
 				p.Secret = q.issue("transfer", q.User.Name, q.Now)
 			}
 		case "/saved":
 			p.Title, key = "Saved", "saved:"+q.viewer()
 		case "/replies":
-			p.Title, key = "Replies", "replies:"+q.viewer()
+			p.Title = "Replies"
+			if err := p.replies(pageNo, args); err != nil {
+				return err
+			}
+			if pageNo > 1 && len(p.Items) == 0 {
+				return q.redirect("/replies?show=all")
+			}
+		case "/account/streetcred":
+			p.View, p.Title = "streetcred", "Streetcred history"
+			if err := p.loadTransactions(ledgerLimit); err != nil {
+				return err
+			}
 		case "/activity":
 			p.Title, key = "Your posts", "by:"+q.viewer()
 		case "/review":
@@ -255,6 +270,12 @@ func (p *page) paginate(ids []int64, limit int, n int64) []int64 {
 	return ids
 }
 
+// Send the remaining lifetime, so an already open tab can retire each
+// shortcut without polling or depending on the reader's clock.
+func (p *page) FreshSeconds(it *item) int64 {
+	return it.Time + 10*60 - p.Now
+}
+
 func (p *page) feed(key string, n int64) error {
 	start := (n - 1) * feedSize
 	var ids []int64
@@ -296,7 +317,7 @@ func (p *page) feed(key string, n int64) error {
 			if err != nil {
 				return err
 			}
-			if it.Status == "live" && p.Now-it.Time < 3600 && it.Score >= 0 {
+			if it.Status == "live" && p.FreshSeconds(it) > 0 && it.Score >= 0 {
 				p.Fresh = append(p.Fresh, it)
 			}
 		}

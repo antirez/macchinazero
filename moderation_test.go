@@ -195,7 +195,7 @@ func TestMergeAcrossShards(t *testing.T) {
 	}
 	unread := func(want int) {
 		t.Helper()
-		n, err := redis.Int(s.do("SCARD", s.prefix+"unread:editor"))
+		n, err := redis.Int(s.do("ZCARD", s.prefix+"alerts:editor"))
 		must(t, err)
 		if n != want {
 			t.Fatalf("got %d unread replies, want %d", n, want)

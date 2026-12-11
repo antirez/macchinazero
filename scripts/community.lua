@@ -31,21 +31,22 @@ if op == 'adopt' then
     return 'ok'
 end
 
-local function release(member, refund)
+local function release(member, community, reason)
     local key = p..'u:'..member
     call('HINCRBY',key,'held',-price)
-    if refund then call('HINCRBY',key,'balance',price) end
+    -- Opening consumes the hold. Do not charge the spendable balance twice.
+    change(p,now,member,reason == 'opened' and 0 or price,reason,community)
 end
 
 -- A proposal has at most 101 participants. Removing it from the deadline
 -- index and settling all its holds is one indivisible operation.
-local function finish(community, refund)
+local function finish(community, reason)
     local key = p..'founders:'..community
-    for _,member in ipairs(call('LRANGE',key,0,-1)) do release(member,refund) end
+    for _,member in ipairs(call('LRANGE',key,0,-1)) do release(member,community,reason) end
     call('ZREM',pending,community)
     call('HDEL',quorum,community)
     call('HDEL',versions,community)
-    if refund then
+    if reason ~= 'opened' then
         call('DEL',key)
     else
         call('ZADD',p..'subs',now,community)
@@ -55,7 +56,7 @@ end
 if op == 'expire' then
     -- Limit catch-up work after downtime. All workers may run the sweep.
     for _,community in ipairs(call('ZRANGEBYSCORE',pending,'-inf',cutoff,'LIMIT',0,8)) do
-        finish(community,true)
+        finish(community,'expired')
     end
     return 'ok'
 end
@@ -80,7 +81,7 @@ local founders = p..'founders:'..sub
 local started = tonumber(call('ZSCORE',pending,sub))
 -- A late vote must never beat the sweep, even if the worker is offline.
 if started and started <= cutoff then
-    finish(sub,true)
+    finish(sub,'expired')
     started = nil
 end
 local required, daily
@@ -108,7 +109,7 @@ elseif op == 'back' or op == 'withdraw' then
     if op == 'withdraw' then
         if not pos then return '!You have no streetcred held here.' end
         if pos == 0 then
-            finish(sub,true)
+            finish(sub,'cancelled')
             return 'cancelled'
         end
         -- Preserve the order of the remaining founders, including the creator.
@@ -116,7 +117,7 @@ elseif op == 'back' or op == 'withdraw' then
         table.remove(members,pos+1)
         call('DEL',founders)
         call('RPUSH',founders,unpack(members))
-        release(name,true)
+        release(name,sub,'withdrawn')
         newVersion(sub)
         return 'withdrawn'
     end
@@ -129,7 +130,7 @@ if tonumber(call('HGET',account,'balance')) < price then return '!Founding costs
 if op == 'propose' and ARGV[7] and not call('SET',p..'proposed:'..ARGV[7],1,'NX','EX',3601) then
     return '!This proposal form was already used. Reload before continuing.'
 end
-call('HINCRBY',account,'balance',-price)
+change(p,now,name,-price,op,sub)
 call('HINCRBY',account,'held',price)
 local count = call('RPUSH',founders,name)
 if op == 'propose' then
@@ -139,7 +140,7 @@ if op == 'propose' then
     call('ZADD',pending,now,sub)
     newVersion(sub)
 elseif count-1 >= required then
-    finish(sub,false)
+    finish(sub,'opened')
     return 'open'
 end
 return 'pending'

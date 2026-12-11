@@ -1,0 +1,17 @@
+{{define "transactions"}}
+{{if .Transactions}}
+<table class="ledger" aria-label="Private streetcred transactions">
+  <thead><tr><th>When</th><th>Activity</th><th>Change</th><th>After</th></tr></thead>
+  <tbody>
+  {{range .Transactions}}
+    <tr>
+      <td title="{{date .Time}}">{{age $.Now .Time}}</td>
+      <td>{{.Reason}} {{if .Link}}<a href="{{.Link}}">{{.Label}}</a>{{else}}{{.Label}}{{end}}</td>
+      <td>{{if gt .Amount 0}}<b class="gain">+{{.Amount}}</b>{{else if lt .Amount 0}}<b class="spent">{{.Amount}}</b>{{else}}0{{end}}</td>
+      <td>{{.Balance}}</td>
+    </tr>
+  {{end}}
+  </tbody>
+</table>
+{{else}}<p>No transactions recorded yet.</p>{{end}}
+{{end}}

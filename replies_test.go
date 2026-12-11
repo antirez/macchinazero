@@ -1,0 +1,121 @@
+package main
+
+import (
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gomodule/redigo/redis"
+)
+
+func TestRepliesAfterStoryRemoval(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Unix()
+	key := founder(t, s, "writer")
+	founder(t, s, "reader")
+	q := authorRequest(t, s, "writer", now)
+	must(t, q.login("writer", key))
+	session := q.w.(*httptest.ResponseRecorder).Result().Cookies()[0]
+	post := func(author string, root, parent int64) int64 {
+		t.Helper()
+		it := &item{Root: root, Parent: parent, content: content{Text: "Reply"}}
+		_, err := s.insert(it, author, "", "", now)
+		must(t, err)
+		return it.ID
+	}
+	// Four older responses to a removed story once created an empty
+	// second page, despite exactly 25 visible replies.
+	old := post("writer", 0, 0)
+	for i := 0; i < 4; i++ {
+		post("reader", old, old)
+	}
+	_, err := s.run(moderate, "remove", now, "writer", old, "")
+	must(t, err)
+	root := post("writer", 0, 0)
+	parent := post("writer", root, root)
+	for i := feedSize; i >= 1; i-- {
+		if i == 10 || i == 19 {
+			id := post("reader", root, parent)
+			// Recover the old unordered unread set without marking it read.
+			_, err = s.do("SADD", s.prefix+"unread:writer", id)
+			must(t, err)
+			_, err = s.do("ZREM", s.prefix+"alerts:writer", id)
+			must(t, err)
+		} else {
+			post("reader", root, root)
+		}
+	}
+	must(t, s.upgradeInbox())
+	must(t, s.upgradeInbox())
+	body := getPage(t, q.app, "/replies", 200, session).Body.String()
+	if strings.Count(body, `data-unread="`) != 2 || strings.Count(body, `class="comment"`) != 2 || !strings.Contains(body, "data-mark-read") {
+		t.Fatal("unread replies were buried under story responses")
+	}
+	body = getPage(t, q.app, "/replies?show=all", 200, session).Body.String()
+	if strings.Count(body, `class="comment"`) != feedSize || strings.Contains(body, `class="pager"`) {
+		t.Fatal("removed replies created a phantom page")
+	}
+	getPage(t, q.app, "/replies?page=2", 303, session)
+	n, err := q.unreadReplies()
+	must(t, err)
+	if n != 2 {
+		t.Fatal("a GET or upgrade acknowledged replies")
+	}
+	// Subsequent story removals must also drop both kinds of inbox rows.
+	_, err = s.run(moderate, "remove", now, "writer", root, "")
+	must(t, err)
+	must(t, s.finishModeration())
+	for _, index := range []string{"replies:writer", "alerts:writer", "comments"} {
+		count, err := redis.Int(s.do("ZCARD", s.prefix+index))
+		must(t, err)
+		if count != 0 {
+			t.Fatalf("removed thread left %d rows in %s", count, index)
+		}
+	}
+}
+
+func TestUnreadCursorSurvivesReceipts(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Unix()
+	founder(t, s, "writer")
+	founder(t, s, "reader")
+	q := authorRequest(t, s, "writer", now)
+	for i := 0; i < feedSize+3; i++ {
+		it := &item{content: content{Text: "Reply"}}
+		author := "writer"
+		if i > 0 {
+			it.Root, it.Parent = 1, 1
+		}
+		if i > 1 {
+			it.Parent, author = 2, "reader"
+		}
+		_, err := s.insert(it, author, "", "", now)
+		must(t, err)
+	}
+	first := &page{request: q}
+	must(t, first.replies(1, url.Values{}))
+	if len(first.Items) != feedSize || first.Next == "" {
+		t.Fatal("missing next page")
+	}
+	form := url.Values{}
+	for _, it := range first.Items {
+		form.Add("id", num(it.ID))
+	}
+	_, err := s.insert(&item{Root: 1, Parent: 2, content: content{Text: "Later"}}, "reader", "", "", now)
+	must(t, err)
+	must(t, q.readReplies(form))
+	cursor, err := url.Parse(first.Next)
+	must(t, err)
+	second := &page{request: q}
+	must(t, second.replies(1, cursor.Query()))
+	if len(second.Items) != 1 || second.Items[0].ID != 3 || second.Next != "" {
+		t.Fatal("older unread reply skipped")
+	}
+	n, err := q.unreadReplies()
+	must(t, err)
+	if n != 2 {
+		t.Fatal("receipt cleared an older or newer reply")
+	}
+}

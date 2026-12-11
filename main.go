@@ -170,6 +170,19 @@ func main() {
 	if _, err := db.run(communities, "adopt", time.Now().Unix()); err != nil {
 		log.Fatal(err)
 	}
+	if err := db.upgradeInbox(); err != nil {
+		log.Fatal(err)
+	}
+	// Existing installations have no record of earlier front pages.
+	for offset := 0; ; offset += 32 {
+		state, err := db.run(topStories, "seed", offset)
+		if err != nil {
+			log.Fatal(err)
+		}
+		if state == "done" {
+			break
+		}
+	}
 	go a.maintain(ctx)
 	srv := &http.Server{Handler: a, MaxHeaderBytes: 16 << 10,
 		ReadHeaderTimeout: 4 * time.Second, ReadTimeout: 10 * time.Second,

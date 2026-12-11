@@ -173,3 +173,24 @@ func TestPinGuardsAndCleanup(t *testing.T) {
 		t.Fatal("pin outlived its story")
 	}
 }
+
+func TestJustPostedExpiry(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Unix()
+	founder(t, s, "writer")
+	q := authorRequest(t, s, "writer", now)
+	for _, age := range []int64{0, 1, 2, 3, 4, 5, 600, 599} {
+		_, err := s.insert(&item{content: content{Title: "Story " + num(age)}}, "writer", "", "", now-age)
+		must(t, err)
+	}
+	for i := 0; i <= 1; i++ {
+		w := httptest.NewRecorder()
+		q.w = w
+		must(t, q.read("/"))
+		html := w.Body.String()
+		if strings.Count(html, `data-fresh-for="1"`) != 1-i || strings.Count(html, "Just posted") != 1-i || strings.Count(html, `class="story"`) != 8 {
+			t.Fatal("shortcut lifetime or regular ranking changed")
+		}
+		q.Now++
+	}
+}

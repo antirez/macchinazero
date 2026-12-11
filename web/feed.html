@@ -9,19 +9,29 @@
     <input aria-label="One keyword from a title" name="q" value="{{.Query}}" placeholder="One keyword" maxlength="48" required>
     <button>Search recent titles</button>
   </form>
-{{else if eq .Path "/following"}}<div class="bar"><h1>Following</h1><span>Newest stories from your communities</span></div>
+{{else if eq .Path "/following"}}<div class="bar"><h1>Following</h1><span>Newest stories from your communities</span>
+  {{if .Followed}}<a href="/following.opml" download title="Download your community feeds for a news reader">Export OPML</a>{{end}}</div>
 {{else if .Sub}}
   <div class="bar"><h1>{{.Title}}</h1><a href="/s/{{.Sub}}" {{if not .Mode}}aria-current="page"{{end}}>Top</a><a href="/s/{{.Sub}}?show=new" {{if .Mode}}aria-current="page"{{end}}>New</a>
+  <a class="rss" href="/s/{{.Sub}}/rss" title="Latest stories in #{{.Sub}}">{{template "rss-icon"}} RSS</a>
   {{if .User}}<form class="subscribe" method="post" action="/subscribe">{{template "csrf" .}}<input type="hidden" name="sub" value="{{.Sub}}">
     {{if .Follows .Sub}}<button name="action" value="unsubscribe">Unsubscribe</button>{{else}}<button name="action" value="subscribe">Subscribe</button>{{end}}
   </form>{{else}}<a class="subscribe" href="/login?next={{.Return}}">Log in to subscribe</a>{{end}}</div>
   <details class="sub-info"><summary>Community info</summary>
     <p>Opened {{date .Opened}}</p>
+    <p>RSS feeds · <a href="/s/{{.Sub}}/rss">New stories</a> · <a href="/s/{{.Sub}}/top/rss">Top stories</a></p>
     {{range $i, $name := .Founders}}<a class="author" href="/u/{{$name}}">{{avatar $name (index $.FounderAvatars $i)}} {{$name}}</a> {{if not $i}}(creator){{else}}(founder){{end}} {{end}}
   </details>
+{{else if eq .Path "/replies"}}
+  <div class="bar" data-replies>
+    <h1>Replies</h1>
+    <a href="/replies?show=unread" {{if .Mode}}aria-current="page"{{end}}>Unread</a>
+    <a href="/replies?show=all" {{if not .Mode}}aria-current="page"{{end}}>All replies</a>
+  </div>
 {{else if .Profile}}
   <div class="bar profile"><h1>{{avatar .Title .Profile.Avatar}} {{.Title}} {{if .Profile.Mod}}{{template "mod-badge"}}{{end}}</h1><span>Joined {{date .Profile.Created}} · {{.Profile.Accepted}} published</span>
-    {{if and .User (eq .User.Name .Profile.Name) (not .Profile.AvatarLocked)}}<a href="/account#avatar">Edit avatar</a>
+    {{if and .User (eq .User.Name .Profile.Name)}}<a href="/account#story-links">Story links</a>
+      {{if not .Profile.AvatarLocked}}<a href="/account#avatar">Edit avatar</a>{{end}}
     {{else if and .User .User.Mod (ne .User.Name .Profile.Name) (or .Profile.Avatar .Profile.AvatarLocked)}}
     <details><summary>Moderate avatar</summary>
       <form method="post" class="inline" action="/account/avatar">{{template "csrf" .}}
@@ -36,11 +46,11 @@
 {{end}}
 {{if not .PinID}}{{template "fresh" .}}{{end}}
 {{if and (eq .Path "/replies") .UnreadReplies}}
-  <noscript><form class="bar" method="post" action="/replies/read">
-    {{template "csrf" .}}<input type="hidden" name="next" value="{{.Return}}">
+  <form class="bar" method="post" action="/replies/read" data-mark-read>
+    {{template "csrf" .}}<input type="hidden" name="next" value="/replies">
     {{range .Items}}{{if .Unread}}<input type="hidden" name="id" value="{{.ID}}">{{end}}{{end}}
     <button>Mark replies on this page as read</button>
-  </form></noscript>
+  </form>
 {{end}}
 {{range .Items}}
   {{if .Story}}{{template "story" (row $ .)}}
@@ -51,6 +61,7 @@
     {{if eq .Path "/search"}}{{if .Query}}No recent titles match “{{.Query}}”.{{else}}Enter one word to find up to 500 matching stories, newest first.{{end}}
     {{else if eq .Path "/following"}}No stories here yet. <a href="/communities">Browse communities</a>
     {{else if eq .Path "/saved"}}No bookmarks yet. Use the bookmark beside a story or comment to save it here.
+    {{else if and (eq .Path "/replies") .Mode}}You’re caught up. <a href="/replies?show=all">See all replies</a>
     {{else if eq .Path "/replies"}}Replies to your stories and comments will appear here.
     {{else if eq .Path "/review"}}No comments to check.
     {{else if eq .Path "/activity"}}You haven’t posted yet.
@@ -61,8 +72,21 @@
 {{template "pager" .}}
 {{end}}
 
+{{define "headline"}}
+  {{$external := and .Item.URL (not (and .User (eq .User.Headline "comments")))}}
+  {{$blank := and .User .User.NewTab}}
+  <a class="headline" {{if $external}}rel="ugc nofollow noreferrer noopener" href="{{.Item.URL}}"{{else}}href="{{.Item.Link}}"{{if $blank}} rel="noopener"{{end}}{{end}}{{if $blank}} target="_blank"{{end}}>{{.Item.Title}}</a>
+{{end}}
+
 {{define "fresh"}}
-  {{if .Fresh}}<div class="fresh"><b>Just posted</b>{{range .Fresh}}<a href="{{.Link}}">{{.Title}}</a>{{end}}</div>{{end}}
+  {{if .Fresh}}<div class="fresh"><b>Just posted</b>
+    {{range .Fresh}}
+      {{/* Preserve the discussion shortcut until a reader chooses a destination. */}}
+      <span data-fresh-for="{{$.FreshSeconds .}}">
+        {{if and $.User $.User.Headline}}{{template "headline" (row $ .)}}{{else}}<a href="{{.Link}}">{{.Title}}</a>{{end}}
+      </span>
+    {{end}}
+  </div>{{end}}
 {{end}}
 
 {{define "mod-badge"}}<span class="mod-badge" title="Site moderator">MOD</span>{{end}}
@@ -115,7 +139,16 @@
 <article class="story{{if $pinned}} pinned{{end}}" id="i{{.Item.ID}}">
   {{template "score" .}}
   <div class="story-main">
-    <h2>{{if $pinned}}<span class="pin-badge" title="Pinned by a moderator">{{icon "pin"}}Pinned</span> {{end}}{{if .Item.URL}}<a class="headline" rel="ugc nofollow noreferrer" href="{{.Item.URL}}">{{.Item.Title}}</a> <span class="domain">{{domain .Item.URL}}</span>{{else}}<a class="headline" href="{{.Item.Link}}">{{.Item.Title}}</a>{{end}}</h2>
+    {{$blank := and .User .User.NewTab}}
+    <h2>{{if $pinned}}<span class="pin-badge" title="Pinned by a moderator">{{icon "pin"}}Pinned</span> {{end -}}
+      {{template "headline" .}}
+      {{if and .Item.URL (not .Story)}}<span class="domain">{{domain .Item.URL}}</span>{{end}}
+    </h2>
+    {{if and .Story .Item.URL}}
+    <a class="story-source" href="{{.Item.URL}}" rel="ugc nofollow noreferrer noopener"{{if $blank}} target="_blank"{{end}} title="{{.Item.URL}}">
+      <span dir="ltr">{{.Item.URL}}</span><b>Open ↗</b>
+    </a>
+    {{end}}
     <div class="meta">
       {{template "author" .Item}}<span class="dot">·</span>
       <a href="{{.Item.Link}}" title="{{date .Item.Time}}">{{age .Now .Item.Time}}</a>

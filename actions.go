@@ -15,13 +15,13 @@ import (
 )
 
 var (
-	communities   = script("community")
-	accounts      = script("account")
+	communities   = script("community", "ledger")
+	accounts      = script("account", "ledger")
 	sessions      = script("session")
-	publish       = script("publish")
-	moderate      = script("moderate")
+	publish       = script("publish", "front", "ledger")
+	moderate      = script("moderate", "front", "ledger")
 	mergeBatch    = script("merge")
-	votes         = script("vote")
+	votes         = script("vote", "front", "ledger")
 	username      = regexp.MustCompile("^[a-z][a-z0-9_]{2,15}$")
 	communityName = regexp.MustCompile("^[a-z][a-z0-9]{1,19}$")
 )
@@ -33,6 +33,8 @@ type account struct {
 	Name                             string
 	Balance, Held, Created, Accepted int64
 	Founder, Mod, Linked             bool
+	Headline                         string
+	NewTab                           bool
 	Welcome, WelcomePending          bool
 }
 
@@ -50,6 +52,7 @@ func (s *store) lookup(name string) (*account, error) {
 	return &account{Name: name, Avatar: m["avatar"], AvatarLocked: m["avatar_locked"] == "1", keyHash: m["key"], Created: number(m["created"]),
 		Balance: number(m["balance"]), Held: number(m["held"]), Accepted: number(m["accepted"]),
 		Welcome: m["welcome"] == "42", WelcomePending: m["welcome_pending"] == "1",
+		Headline: m["headline"], NewTab: m["tab"] == "new",
 		Mod: m["mod"] == "1", Founder: m["founder"] == "1", Linked: m["telegram"] != ""}, nil
 }
 
@@ -185,6 +188,15 @@ func (q *request) post(path string, f url.Values) error {
 		return &problem{401, "Sign in to continue."}
 	}
 	switch path {
+	case "/account/links":
+		headline, tab := f.Get("headline"), f.Get("tab")
+		if (headline != "external" && headline != "comments") || (tab != "same" && tab != "new") {
+			return bad("Choose how to open story links.")
+		}
+		if _, err := q.run(accounts, "links", q.Now, name, headline, tab); err != nil {
+			return err
+		}
+		return q.redirect("/account#story-links")
 	case "/account/avatar":
 		return q.changeAvatar(f)
 	case "/rotate":
@@ -381,7 +393,7 @@ func (q *request) comment(f url.Values) error {
 }
 
 func (q *request) unreadReplies() (int, error) {
-	return redis.Int(q.do("SCARD", q.prefix+"unread:"+q.viewer()))
+	return redis.Int(q.do("ZCARD", q.prefix+"alerts:"+q.viewer()))
 }
 
 // Acknowledge only IDs seen by this reader. A reply arriving while a
@@ -390,7 +402,7 @@ func (q *request) readReplies(f url.Values) error {
 	if len(f["id"]) > threadSize {
 		return bad("Too many replies.")
 	}
-	args := redis.Args{}.Add(q.prefix + "unread:" + q.viewer())
+	args := redis.Args{}.Add(q.prefix + "alerts:" + q.viewer())
 	for _, raw := range f["id"] {
 		id, err := parseID(raw)
 		if err != nil {
@@ -399,7 +411,7 @@ func (q *request) readReplies(f url.Values) error {
 		args = args.Add(id)
 	}
 	if len(args) > 1 {
-		if _, err := q.do("SREM", args...); err != nil {
+		if _, err := q.do("ZREM", args...); err != nil {
 			return err
 		}
 	}

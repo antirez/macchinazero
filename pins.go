@@ -6,12 +6,12 @@ import (
 	"github.com/gomodule/redigo/redis"
 )
 
-var topStories = script("top")
+var topStories = script("top", "front")
 
 func (p *page) topIDs(feed string, start int64) ([]int64, error) {
 	c := p.primary.Get()
 	defer c.Close()
-	ids, err := redis.Int64s(topStories.Do(c, p.prefix, feed, start, feedSize))
+	ids, err := redis.Int64s(topStories.Do(c, p.prefix, feed, start))
 	if err != nil {
 		return nil, err
 	}

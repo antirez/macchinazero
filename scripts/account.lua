@@ -22,6 +22,8 @@ if op == 'register' or op == 'founder' then
         -- Both the proof and the subsequent save-key confirmation can
         -- live for 15 minutes. Cover even the last second of both windows.
         if not call('SET',p..'signup:'..ARGV[6],1,'NX','EX',1801) then return '!This proof was already used.' end
+        -- A retired name must never inherit its previous owner's history.
+        call('DEL',p..'ledger:'..name)
         call('INCR',net)
         call('EXPIRE',net,3600)
         -- Claim a welcome gift only after all signup checks pass. Redis
@@ -37,12 +39,15 @@ if op == 'register' or op == 'founder' then
             call('ZADD',recent,now,serial)
             call('ZREMRANGEBYRANK',recent,0,-4)
             call('EXPIRE',recent,86400)
-            call('HSET',key,'balance',42,'welcome',42,'welcome_pending',1)
+            change(p,now,name,42,'welcome')
+            call('HSET',key,'welcome',42,'welcome_pending',1)
         else
             call('HSET',key,'balance',0)
         end
     else
-        call('HSET',key,'balance',4096,'mod',1,'founder',1)
+        call('DEL',p..'ledger:'..name)
+        change(p,now,name,4096,'founder')
+        call('HSET',key,'mod',1,'founder',1)
     end
     call('HSET',key,'created',now,'key',ARGV[5],'next',now+600)
     return 'ok'
@@ -57,7 +62,9 @@ local held = tonumber(field('held') or 0)
 local miningLimit = 100
 local miningReward = 5
 local founder = field('founder') == '1'
-if op == 'rotate' then
+if op == 'links' then
+    call('HSET',key,'headline',ARGV[5],'tab',ARGV[6])
+elseif op == 'rotate' then
     if field('key') ~= ARGV[5] then return '!Your access key changed. Sign in again.' end
     call('HSET',key,'key',ARGV[6])
     call('DEL',p..'tg:recover:'..name,p..'tg:pair:'..name)
@@ -86,12 +93,12 @@ elseif op == 'visit' then
     local pause = 600 * 2^math.min(7,math.floor(inactive/86400))
     -- Report the actual award. The balance in a browser tab can be stale.
     local earned = math.min(miningReward, miningLimit - held - balance)
-    call('HSET',key,'next',now+pause,'balance',balance+earned,'reading',0,'last',now)
-    return (balance + earned)..':'..earned
+    call('HSET',key,'next',now+pause,'reading',0,'last',now)
+    return change(p,now,name,earned,'mined')..':'..earned
 elseif op == 'pass' then
     if balance < 12 then return '!A pass costs 12 streetcred.' end
     if not call('SET',p..'pass:'..name,1,'NX','EXAT',(math.floor(now/86400)+7)*86400) then return '!One pass is available every seven days.' end
-    call('HINCRBY',key,'balance',-12)
+    change(p,now,name,-12,'pass')
 elseif op == 'send' then
     local recipient, amount, nonce = ARGV[5], tonumber(ARGV[6]), ARGV[7]
     if not founder then return '!Only founders can send streetcred.' end
@@ -102,8 +109,8 @@ elseif op == 'send' then
     local cap = call('HGET',to,'founder') == '1' and 4096 or 255
     if tonumber(call('HGET',to,'balance')) + tonumber(call('HGET',to,'held') or 0) + net > cap then return '!This would exceed their balance limit.' end
     if not call('SET',p..'sent:'..nonce,1,'NX','EX',3600) then return '!Already sent.' end
-    call('HINCRBY',key,'balance',-amount)
-    call('HINCRBY',to,'balance',net)
+    change(p,now,name,-amount,'sent',recipient)
+    change(p,now,recipient,net,'received',name)
     return tostring(net)
 else
     return '!Unknown operation.'

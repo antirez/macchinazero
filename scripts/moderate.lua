@@ -30,7 +30,7 @@ if op == 'report' then
     if tonumber(call('HGET',account,'balance')) < 1 then return '!Reporting costs 1 streetcred.' end
     -- Charge only the first accepted report of this version. Never affect
     -- the author's balance or the public score.
-    call('HINCRBY',account,'balance',-1)
+    change(p,now,user,-1,'report',id)
     call('INCR',daily)
     call('EXPIRE',daily,86400)
     call('SADD',reports,user)
@@ -48,7 +48,10 @@ end
 local pins = p..'pins'
 local function clearPins()
     local function clear(feed)
-        if call('HGET',pins,feed) == id then call('HDEL',pins,feed) end
+        if call('HGET',pins,feed) == id then
+            call('HDEL',pins,feed)
+            recordFront(p,feed,id,now)
+        end
     end
     clear('top')
     local sub = field('sub')
@@ -136,6 +139,7 @@ if op == 'pin' or op == 'unpin' then
         call('HDEL',pins,feed)
     end
     call('HSET',item,'pin_by',user,'pin_at',now,'pin_action',op,'pin_feed',feed)
+    recordFront(p,feed,id,now)
     call('INCR',p..'revision')
     return op
 end
@@ -184,10 +188,14 @@ end
 if root == id then
     clearPins()
     call('ZREM',p..'top',id)
+    call('ZREM',p..'rss:top',id)
+    recordFront(p,'top',id,now)
     call('ZREM',p..'new',id)
     local sub = field('sub')
     if sub and sub ~= '' then
         call('ZREM',p..'top:'..sub,id)
+        call('ZREM',p..'rss:top:'..sub,id)
+        recordFront(p,'top:'..sub,id,now)
         call('ZREM',p..'new:'..sub,id)
     end
     unindex()
@@ -197,7 +205,7 @@ else
     local parent = call('HGET',p..'i:'..field('parent'),'author')
     if parent then
         call('ZREM',p..'replies:'..parent,id)
-        call('SREM',p..'unread:'..parent,id)
+        call('ZREM',p..'alerts:'..parent,id)
     end
 end
 call('INCR',p..'revision')

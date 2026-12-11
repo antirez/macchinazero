@@ -5,8 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}} · Macchina Zero</title>
 <link rel="icon" href="/static/computer.svg">
-<link rel="stylesheet" href="/static/site.css?v=17">
-<script src="/static/app.js?v=13" defer></script>
+<link rel="stylesheet" href="/static/site.css?v=18">
+{{range .Feeds}}<link rel="alternate" type="application/rss+xml" title="{{.Title}}" href="{{.URL}}">
+{{end}}
+<script src="/static/app.js?v=14" defer></script>
 {{if eq .View "account"}}
 <link rel="stylesheet" href="/static/avatar.css?v=2">
 {{if not .User.AvatarLocked}}<script type="module" src="/static/avatar.js?v=2"></script>{{end}}
@@ -84,12 +86,19 @@
   {{else if or (eq .View "edit") (eq .View "delete")}}{{template "author-form" .}}
   {{else if eq .View "moderate"}}{{template "moderate" .}}
   {{else if eq .View "account"}}{{template "account" .}}
+  {{else if eq .View "streetcred"}}
+    <p><a href="/account">Account</a> · Available <strong>{{.User.Balance}} {{template "coin"}}</strong>{{if .User.Held}} · {{.User.Held}} held{{end}}</p>
+    <p>Only you can see your last 100 transactions. A hold reduces your available balance immediately. Opening the community spends that hold without charging you again.</p>
+    {{template "transactions" .}}
+    <p><a href="/about#streetcred">How streetcred works</a></p>
   {{else if eq .View "pass"}}{{template "secret" .}}
   {{else}}{{template "access" .}}{{end}}
 </section>{{end}}
 </main>
 <footer>
   <a href="/about">About &amp; streetcred</a>
+  <span class="rss-links"><a class="rss" href="/rss" title="Latest stories">{{template "rss-icon"}} RSS</a>
+    <a href="/top/rss" title="Front page RSS">Top</a><a href="/comments/rss" title="Latest comments RSS">Comments</a></span>
   {{if .User}}<a href="/saved">Saved</a> <a href="/replies">Replies</a> {{if .User.Mod}}<a href="/review">To check</a>{{end}}{{end}}
   <button type="button" data-theme-toggle hidden>Dark mode</button>
   <a class="to-top" href="#">Back to top ↑</a>
@@ -138,6 +147,10 @@
 {{end}}
 
 {{define "coin"}}<img class="coin" src="/static/coin.svg" width="16" height="16" alt="streetcred" title="Streetcred">{{end}}
+{{define "rss-icon"}}<svg class="icon" aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges">
+  <path fill="#ed6b19" d="M0 0h16v16H0z"/>
+  <path fill="white" d="M2 11h3v3H2zM2 6h3v1h2v1h1v1h1v2h1v3H8v-3H7v-1H6V9H5V8H2zM2 2h4v1h2v1h2v1h1v1h1v2h1v2h1v4h-2v-4h-1V8h-1V7H9V6H8V5H6V4H2z"/>
+</svg>{{end}}
 {{define "csrf"}}<input type="hidden" name="csrf" value="{{.CSRF}}">{{end}}
 {{define "proof"}}{{template "csrf" .}}<input type="hidden" name="ticket" value="{{.Work.Ticket}}" data-seed="{{.Work.Seed}}" data-bits="{{.Work.Bits}}" data-rounds="{{.Work.Rounds}}"><input type="hidden" name="proof">{{end}}
 {{define "pager"}}{{if or .Next .Prev}}<div class="pager">{{if .Prev}}<a href="{{.Prev}}">← Previous</a>{{end}}{{if .Next}}<a href="{{.Next}}">More →</a>{{end}}</div>{{end}}{{end}}

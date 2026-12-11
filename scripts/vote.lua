@@ -12,15 +12,16 @@ local function earningLimit(key)
     local cap = get(key,'founder') == '1' and 4096 or 255
     return cap - tonumber(get(key,'held') or 0)
 end
-local function credit(key,amount,refundTag)
+local function credit(name,amount,id,reason,refundTag)
+    local key = p..'u:'..name
     local cap = earningLimit(key)
     local current = tonumber(get(key,'balance'))
     -- Refund grants in full, even if the vote crossed the earning limit
     -- or the gift arrived while the vote was pending.
     if refundTag and (call('GETDEL',p..'grant-refund:'..refundTag) or current > cap) then
-        call('HINCRBY',key,'balance',amount)
+        change(p,now,name,amount,reason,id)
     elseif current < cap then
-        call('HSET',key,'balance',math.min(current+amount,cap))
+        change(p,now,name,math.min(cap-current,amount),reason,id)
     end
 end
 
@@ -31,8 +32,13 @@ local function adjust(item,id,delta)
         -- Compare exponentially decaying scores without a periodic rerank.
         local rank = posted + 28800 * math.log(1+math.abs(score)) * (score < 0 and -1 or 1)
         call('ZADD',p..'top',rank,id)
+        local entered = recordFront(p,'top',id,now)
         local sub = get(item,'sub')
-        if sub ~= '' then call('ZADD',p..'top:'..sub,rank,id) end
+        if sub ~= '' then
+            call('ZADD',p..'top:'..sub,rank,id)
+            entered = recordFront(p,'top:'..sub,id,now) or entered
+        end
+        if entered then call('INCR',p..'revision') end
     end
 end
 
@@ -52,7 +58,7 @@ local function settle(tag)
         direction, cost = 'up', '2'
     end
     if not visible(item) then
-        credit(p..'u:'..voter,tonumber(cost),tag)
+        credit(voter,tonumber(cost),id,'refund',tag)
         return
     end
     if pending then adjust(item,id,direction == 'up' and 1 or -1) end
@@ -64,7 +70,7 @@ local function settle(tag)
         call('INCR',pair)
         call('EXPIRE',pair,86400)
         call('HINCRBY',item,'paid',1)
-        credit(p..'u:'..author,1)
+        credit(author,1,id,'reward')
     end
 end
 
@@ -131,7 +137,7 @@ if op == 'undo' then
     if state == '' then adjust(item,id,direction == 'up' and -1 or 1) end
     call('HDEL',votes,user)
     call('SET',p..'undo:'..tag..':'..direction,1,'EX',120)
-    credit(account,tonumber(paid) or 2,tag)
+    credit(user,tonumber(paid) or 2,id,'undo',tag)
 elseif op == 'up' or op == 'down' then
     if old then return '!You already voted.' end
     if call('EXISTS',p..'undo:'..tag..':'..op) == 1 then
@@ -149,7 +155,7 @@ elseif op == 'up' or op == 'down' then
     -- A vote can cross the cap (256 -> 254). Remember its eligibility for
     -- a full refund only through the undo window, without changing roles.
     if balance > earningLimit(account) then call('SET',p..'grant-refund:'..tag,1,'EX',120) end
-    call('HINCRBY',account,'balance',-cost)
+    change(p,now,user,-cost,op,id)
     call('HSET',account,'active',now)
     call('HSET',votes,user,op..':'..now..':'..cost..':pending')
     call('EXPIREAT',votes,posted+1209720)

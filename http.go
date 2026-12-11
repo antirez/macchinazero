@@ -188,7 +188,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	// Include writes to slow readers in this bound. A discussion flood
 	// cannot occupy the entire pool, even on a cold or personalized page.
-	if r.Method != "POST" && strings.HasPrefix(r.URL.Path, "/item/") {
+	if r.Method != "POST" && (strings.HasPrefix(r.URL.Path, "/item/") || isRSS(r.URL.Path)) {
 		if !a.acquireThread(r) {
 			h.Set("Retry-After", "1")
 			http.Error(w, "Discussions are busy. Please retry.", 503)
@@ -247,6 +247,9 @@ func (q *request) handle() error {
 	}
 	r := q.r
 	path := r.URL.Path
+	if r.Method != "POST" && isRSS(path) {
+		return q.rss()
+	}
 	sid := q.cookie("session")
 	if r.Method != "POST" && sid == "" && r.URL.RawQuery == "" &&
 		(path == "/" || path == "/new" || path == "/comments" || strings.HasPrefix(path, "/item/")) {
@@ -269,6 +272,9 @@ func (q *request) handle() error {
 			return err
 		}
 		q.User = user
+	}
+	if r.Method != "POST" && path == "/following.opml" {
+		return q.opml()
 	}
 	// A guest form uses its own browser nonce. Anonymous redemption never
 	// queries the account or includes its identifier in a Redis command.

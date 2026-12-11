@@ -59,8 +59,27 @@
   {{if .User.Held}}<p>Another {{.User.Held}} streetcred is held for <a href="/communities">community proposals</a>. It counts toward your earning limits.</p>{{end}}
   {{if .User.Welcome}}<p>You received a one-time welcome gift of 42 streetcred from our first users.</p>{{end}}
   <p class="inline"><a href="/saved">Saved</a> <a href="/replies">Replies</a> <a href="/activity">Your posts</a>{{if .User.Mod}} <a href="/review">To check</a>{{end}}</p>
-  <p>Your balance is private. <a href="/about#streetcred">How streetcred works</a></p>
+  <h2>Recent streetcred</h2>
+  {{template "transactions" .}}
+  <p class="inline"><a href="/account/streetcred">View full history →</a><a href="/about#streetcred">How streetcred works</a></p>
   {{if eq .User.Balance 0}}<p>Read a feed or discussion to <a href="/about#mining">mine streetcred</a>. After ten minutes of active reading, your browser can earn 5 streetcred. That’s enough to post a story and a comment.</p>{{end}}
+  <h2 id="story-links">Story links</h2>
+  <form method="post" action="/account/links" class="inline link-settings">
+    {{template "csrf" .}}
+    <label>Clicking a title
+      <select name="headline">
+        <option value="external"{{if ne .User.Headline "comments"}} selected{{end}}>Open external link</option>
+        <option value="comments"{{if eq .User.Headline "comments"}} selected{{end}}>Open comments section</option>
+      </select>
+    </label>
+    <label>Titles and source links
+      <select name="tab">
+        <option value="same"{{if not .User.NewTab}} selected{{end}}>Same tab</option>
+        <option value="new"{{if .User.NewTab}} selected{{end}}>New tab</option>
+      </select>
+    </label>
+    <button>Save</button>
+  </form>
   {{if .User.Founder}}
   <details><summary>Send streetcred</summary>
     <form method="post" action="/send" class="stack">
@@ -124,6 +143,7 @@
   <section class="guide">
     <h2 id="streetcred">Streetcred</h2>
     <p>Streetcred is your private balance for posting, voting and opening communities. You can earn and spend it from the moment you join. There’s no waiting period or minimum number of posts.</p>
+    <p>Your <a href="/account/streetcred">private history</a> shows your last 100 transactions, including refunds and mining rewards. The After column shows how much you could spend after each change.</p>
     <p>Our earliest users are giving away 1,000 welcome gifts of <strong>42 streetcred</strong>. To slow down automated signups, only three accounts on the same network can receive one in any 24 hours. If you miss out, you start at zero and can earn streetcred by reading.</p>
     <h3 id="mining">Earning by reading</h3>
     <p>Log in and read a feed or a discussion. After <strong>10 minutes of active reading</strong>, your browser automatically solves a small proof-of-work puzzle to earn <strong>5 streetcred</strong>. A coin appears while you mine and shows how much you earned when the server confirms the proof.</p>
@@ -164,6 +184,10 @@
     <p>An upvote can pay the author 1 after the undo window. Each voter can reward the same author twice a day. A story can earn back up to 4. Anonymous posts never earn credit.</p>
     <p>Regular earnings stop at 255 streetcred. A one-time grant can put you above that limit. Site founders can transfer streetcred for a 10% fee rounded up.</p>
     <p>Use React on someone else’s comment to choose Love, Fun, Insightful or WTF. Pick another to switch, or the same one to remove it. Reactions are free and don’t affect ranking.</p>
+    <h2 id="rss">RSS feeds</h2>
+    <p>Follow <a href="/rss">new stories</a>, <a href="/top/rss">stories reaching the front page</a> or <a href="/comments/rss">recent comments</a> in a feed reader. Top records a story once, when it first enters the top 25. Each feed holds up to 50 entries.</p>
+    <p>The RSS link in a community follows new stories. Community info also links to its Top feed. In a discussion, RSS follows just that thread. Feed readers can keep copies even after a post or comment is deleted.</p>
+    <p>From <a href="/following">Following</a>, export your subscriptions as an OPML file and import it into your reader. The file lists your communities and their public feeds. It contains no login keys.</p>
     <h2 id="avatars">Avatars</h2>
     <p>In <a href="/account#avatar">Account</a>, choose Edit avatar. Draw on the 16 × 16 grid, generate a character or crop a PNG or JPEG. Tap a generator again for a different drawing. You can edit any result before saving.</p>
     <p>Your original photo stays on your device. The public drawing uses the C64 or ZX Spectrum palette. Keep it suitable for everyone. Moderators can remove an avatar and disable editing.</p>
@@ -179,7 +203,7 @@
     <p>Top ranks stories by age and net votes. New shows every published story in order. Moderators can pin one story to the main Top page and one in each community. Editing a pinned story removes the pin.</p>
     <p>Discussions close 14 days after publication unless pinned. Removing the last pin restores the original deadline. Voting always closes 14 days after each story or comment is posted.</p>
     <p>Use Newest to read replies across branches. Since last visit remembers a position in this browser only.</p>
-    <p>The envelope turns orange for unread replies to your comments. Opening a thread leaves offscreen replies unread. The Replies page also includes responses to your stories.</p>
+    <p>An orange envelope opens unread replies to your comments first. Opening Replies in a visible tab marks that page as read. All replies includes responses to your stories. In a discussion, only replies you scroll into view are marked as read.</p>
   </section>
 {{end}}
 

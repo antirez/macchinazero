@@ -24,6 +24,15 @@ if (keyForm) {
 const back = $('[data-back]');
 if (back && history.length > 1) back.onclick = e => { e.preventDefault(); history.back(); };
 
+// Only the "Just posted" shortcuts expire. The ranked stories stay put.
+for (const shortcut of document.querySelectorAll('[data-fresh-for]')) {
+  const bar = shortcut.parentElement;
+  setTimeout(() => {
+    shortcut.remove();
+    if (!bar.querySelector('[data-fresh-for]')) bar.remove();
+  },Number(shortcut.dataset.freshFor)*1000);
+}
+
 // Keep drafts in the textarea. Only warn while leaving would lose text.
 const editor = $('#edit-comment');
 if (editor) {
@@ -53,10 +62,12 @@ if (copy) {
   };
 }
 
-// Only direct replies already marked unread by the server are observed.
-// Loading a long discussion in a background tab must not clear its alerts.
+// Opening the inbox acknowledges that page. Elsewhere only acknowledge
+// replies that came into view. Neither should clear alerts in a hidden tab.
 const inbox = $('#inbox');
 if (inbox) {
+  const repliesPage = $('[data-replies]');
+  const manual = $('[data-mark-read]');
   const visible = new Set();
   let busy = false, timer;
   async function syncReplies() {
@@ -66,26 +77,33 @@ if (inbox) {
     const seen = [...visible];
     for (const el of seen) body.append('id',el.dataset.unread);
     try {
-      const res = await fetch('/replies/read',{method:'POST',body});
-      if (!res.ok) return;
+      const res = await fetch('/replies/read',{method:'POST',body,keepalive:true});
+      if (!res.ok) throw new Error();
       const count = Number(await res.text());
+      if (!Number.isSafeInteger(count) || count < 0) throw new Error();
       const label = count === 0 ? 'Replies' : count === 1 ? '1 unread reply' : count+' unread replies';
       inbox.classList.toggle('unread',count > 0);
       inbox.title = label;
       inbox.setAttribute('aria-label',label);
       for (const el of seen) {
         visible.delete(el);
-        observer.unobserve(el);
+        observer?.unobserve(el);
+        el.removeAttribute('data-unread');
+        el.closest('.comment')?.querySelector('.unread-label')?.remove();
       }
+      if (manual) manual.hidden = true;
       if (visible.size) schedule();
-    } catch { /* The next refresh can safely retry the same IDs. */ }
+    } catch {
+      // Keep the server-rendered receipt form usable if the request failed.
+      if (manual && visible.size) manual.hidden = false;
+    }
     finally { busy = false; }
   }
   function schedule() {
     clearTimeout(timer);
     timer = setTimeout(syncReplies,750);
   }
-  const observer = new IntersectionObserver(entries => {
+  const observer = repliesPage ? null : new IntersectionObserver(entries => {
     for (const entry of entries) {
       if (entry.isIntersecting) visible.add(entry.target);
       else visible.delete(entry.target);
@@ -93,8 +111,17 @@ if (inbox) {
     // Let quick scrolling settle before acknowledging the visible batch.
     if (visible.size) schedule();
   },{rootMargin:'-8px 0px'});
-  for (const el of document.querySelectorAll('[data-unread]')) observer.observe(el);
-  document.addEventListener('visibilitychange',() => {if (!document.hidden) schedule();});
+  for (const el of document.querySelectorAll('[data-unread]')) {
+    if (repliesPage) visible.add(el);
+    else observer.observe(el);
+  }
+  if (manual) manual.hidden = true;
+  if (repliesPage && visible.size) syncReplies();
+  document.addEventListener('visibilitychange',() => {
+    if (document.hidden) return;
+    if (repliesPage) syncReplies();
+    else schedule();
+  });
   window.addEventListener('pageshow',e => {if (e.persisted) schedule();});
   setInterval(schedule,60000);
 }

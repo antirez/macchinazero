@@ -125,12 +125,29 @@ func (s *store) do(cmd string, args ...any) (any, error) {
 	return c.Do(cmd, args...)
 }
 
-func script(name string) *redis.Script {
+func luaSource(name string) string {
 	src, err := files.ReadFile("scripts/" + name + ".lua")
 	if err != nil {
 		panic(err)
 	}
-	return redis.NewScript(0, string(src))
+	return string(src)
+}
+
+// Include shared helpers in the script that owns each atomic mutation.
+func script(name string, helpers ...string) *redis.Script {
+	var src strings.Builder
+	for _, helper := range helpers {
+		switch helper {
+		case "front":
+			fmt.Fprintf(&src, "local frontSize, feedLimit = %d, %d\n", feedSize, rssLimit)
+		case "ledger":
+			fmt.Fprintf(&src, "local ledgerLimit = %d\n", ledgerLimit)
+		}
+		src.WriteString(luaSource(helper))
+		src.WriteByte('\n')
+	}
+	src.WriteString(luaSource(name))
+	return redis.NewScript(0, src.String())
 }
 
 // Script results are either a value or a user-facing refusal prefixed with !.
@@ -161,6 +178,7 @@ type item struct {
 	Author, Sub, Status, Review string
 	Avatar                      string
 	Time, Seq, Version          int64
+	TopAt, SubTopAt             int64
 	replacement                 string
 	editedText                  *string
 	HasComments                 bool
@@ -369,7 +387,7 @@ func (s *store) metadata(ids []int64, viewer string) ([]*item, error) {
 					return nil, err
 				}
 			}
-			if err := c.Send("SISMEMBER", s.prefix+"unread:"+viewer, id); err != nil {
+			if err := c.Send("ZSCORE", s.prefix+"alerts:"+viewer, id); err != nil {
 				return nil, err
 			}
 		}
@@ -401,7 +419,10 @@ func (s *store) metadata(ids []int64, viewer string) ([]*item, error) {
 			// Only Redis needs the former author to clean up reply alerts.
 			it.Author = ""
 		}
-		if !it.Story() {
+		if it.Story() {
+			it.TopAt = number(m["rss:top"])
+			it.SubTopAt = number(m["rss:top:"+it.Sub])
+		} else {
 			it.Love, it.Fun = int(number(m["love"])), int(number(m["fun"]))
 			it.Insightful, it.WTF = int(number(m["insightful"])), int(number(m["wtf"]))
 		}
@@ -442,7 +463,8 @@ func (s *store) metadata(ids []int64, viewer string) ([]*item, error) {
 				return nil, err
 			}
 			it.Reported = pending || reported
-			it.Unread, err = redis.Bool(c.Receive())
+			alert, err := c.Receive()
+			it.Unread = alert != nil
 			if err != nil {
 				return nil, err
 			}

@@ -16,6 +16,7 @@ local function publish(root, parent, sub, author)
         if link then call('SET',p..'url:'..link,id,'EX',604800) end
         index('new', seq)
         index('top', now)
+        recordFront(p,'top',id,now)
         for word in string.gmatch(get(item,'terms') or '', '%S+') do
             index('word:'..word, seq)
             call('ZREMRANGEBYRANK',p..'word:'..word,0,-501)
@@ -24,6 +25,7 @@ local function publish(root, parent, sub, author)
         if sub ~= '' then
             index('new:'..sub, seq)
             index('top:'..sub, now)
+            recordFront(p,'top:'..sub,id,now)
         end
     else
         call('HINCRBY', p..'i:'..root, 'count', 1)
@@ -34,7 +36,7 @@ local function publish(root, parent, sub, author)
             index('replies:'..recipient, seq)
             -- The inbox also lists responses to stories. Only direct
             -- replies to a comment light up the envelope.
-            if parent ~= root then call('SADD',p..'unread:'..recipient,id) end
+            if parent ~= root then index('alerts:'..recipient,seq) end
         end
     end
     if not string.match(author, '^ghost%-') then
@@ -94,7 +96,7 @@ else
         call('INCR', daily)
         call('EXPIRE', daily, 86400)
     end
-    call('HINCRBY', account, 'balance', -cost)
+    change(p,now,user,-cost,story and 'story' or 'comment',id)
     call('HSET', account, 'active', now)
 end
 if duplicate ~= '' then
