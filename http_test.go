@@ -454,3 +454,61 @@ func TestLongThreadNewest(t *testing.T) {
 		t.Fatal("expected one personal comment and ten other replies on the destination page")
 	}
 }
+
+func TestEarlyTheme(t *testing.T) {
+	a, err := newApp(testStore(t), "https://example.test")
+	must(t, err)
+	w := getPage(t, a, "/", 200, nil)
+	head, _, ok := strings.Cut(w.Body.String(), "rel=\"stylesheet\"")
+	_, rest, found := strings.Cut(head, "<script>")
+	script, _, closed := strings.Cut(rest, "</script>")
+	if !ok || !found || !closed || script != themeInit {
+		t.Fatal("saved theme must be applied before the stylesheet")
+	}
+	csp := w.Header().Get("Content-Security-Policy")
+	if !strings.Contains(csp, scriptHash(script)) || strings.Contains(csp, "'unsafe-inline'") {
+		t.Fatal("theme script must be allowed by its exact hash")
+	}
+}
+
+func TestInboxReplyHighlight(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no JavaScript runtime")
+	}
+	// The tab last saw this thread at 1. Another tab has read through
+	// sequence 80, then we post from Replies without opening the thread.
+	const test = `
+const assert = require("node:assert/strict");
+const app = require("node:fs").readFileSync("web/app.js", "utf8");
+function visit(search) {
+  const highlights = [];
+  const link = {};
+  const elements = {
+    "[data-thread]": {dataset:{thread:"33", latest:"83", since:"0"}},
+    "[data-since-link]": link,
+    "[data-jump]": {}
+  };
+  const comments = ["75", "82"].map(seq => ({
+    dataset:{seq}, classList:{add(){ highlights.push(seq); }}
+  }));
+  require("node:vm").runInNewContext(app, {
+    URLSearchParams, location:{pathname:"/item/33", search},
+    sessionStorage:{getItem:()=>"1", setItem(){}},
+    localStorage:{getItem:()=>'{"33":80}', setItem(){}},
+    document:{
+      querySelector:s=>elements[s] || null,
+      querySelectorAll:s=>s===".comment[data-seq]" ? comments : [],
+      getElementById:id=>id==="c83" ? {hasAttribute:k=>k==="data-own"} : null,
+      addEventListener(){}
+    }
+  });
+  assert.equal(link.href, "/item/33?show=new&since=80");
+  return highlights;
+}
+assert.deepEqual(visit("?focus=83"), []);
+assert.deepEqual(visit(""), ["82"]);
+`
+	if out, err := exec.Command("node", "-e", test).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+}

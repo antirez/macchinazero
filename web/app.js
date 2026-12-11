@@ -2,16 +2,17 @@
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const theme = $('[data-theme-toggle]');
-function setTheme(dark) {
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  if (theme) theme.textContent = dark ? 'Light mode' : 'Dark mode';
-}
-try { setTheme(localStorage.getItem('theme') === 'dark'); } catch {}
 if (theme) {
+  // The head script applies the saved theme before the first paint.
+  const root = document.documentElement;
+  const updateLabel = () => { theme.textContent = root.dataset.theme === 'dark' ? 'Light mode' : 'Dark mode'; };
+  updateLabel();
   theme.hidden = false;
   theme.onclick = () => {
-    setTheme(document.documentElement.dataset.theme !== 'dark');
-    try { localStorage.setItem('theme', document.documentElement.dataset.theme); } catch {}
+    root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    $('meta[name=color-scheme]').content = root.dataset.theme;
+    updateLabel();
+    try { localStorage.setItem('theme',root.dataset.theme); } catch {}
   };
 }
 const keyForm = $('#confirm-key');
@@ -155,7 +156,11 @@ function markReplies(bar) {
   const previous = history[thread] || 0;
   const key = 'visit-' + thread;
   const params = new URLSearchParams(location.search);
-  const changingView = params.has('show') || params.has('page') || params.has('focus');
+  // A post from Replies also redirects to ?focus. It starts a fresh
+  // visit, even when this tab was used to read the thread long ago.
+  const focus = params.get('focus');
+  const ownFocus = focus && document.getElementById('c'+focus)?.hasAttribute('data-own');
+  const changingView = params.has('show') || params.has('page') || (focus && !ownFocus);
   const start = +since || (changingView && +sessionStorage.getItem(key)) || previous;
   sessionStorage.setItem(key, start);
   delete history[thread];
@@ -166,9 +171,11 @@ function markReplies(bar) {
   const link = $('[data-since-link]');
   link.href = location.pathname + '?show=new&since=' + start;
   link.hidden = false;
+  // On return from posting, highlight only the targeted comment.
+  if (ownFocus || params.has('show')) return;
   // Only live comments from other readers have a publication marker.
   const fresh = [...document.querySelectorAll('.comment[data-seq]')].filter(el => +el.dataset.seq > start);
-  if (!fresh.length || params.has('show')) return;
+  if (!fresh.length) return;
   fresh.forEach(el => el.classList.add('new-reply'));
   const jump = $('[data-jump]');
   jump.hidden = false;

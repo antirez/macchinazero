@@ -117,7 +117,7 @@
   </details>
   <form method="post" action="/logout">{{template "csrf" .}}<button class="secondary">Log out</button></form>
 {{end}}
-{{define "account-name"}}<a class="author" href="/u/{{.User.Name}}">{{avatar .User.Name .User.Avatar}} {{.User.Name}}</a>{{end}}
+{{define "account-name"}}<a class="author" href="/u/{{.User.Name}}">{{avatar .User.Name .User.Avatar}} <span>{{.User.Name}}</span></a>{{end}}
 
 {{define "submit"}}
 {{if eq .Path "/submit"}}

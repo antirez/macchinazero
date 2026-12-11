@@ -268,8 +268,8 @@ func TestComposerAndModeratorControls(t *testing.T) {
 	// Live balance updates replace the numeric text. Keep the currency
 	// outside that node and include it in the accessible reply price.
 	if !strings.Contains(page, `data-balance>`+num(q.User.Balance)+`</span> <img class="coin"`) ||
-		!strings.Contains(page, `Reply for 1 <img class="coin"`) ||
-		strings.Count(page, `Post comment for 1 <img class="coin"`) != 2 || !strings.Contains(page, `Send report for 1 <img class="coin"`) {
+		!strings.Contains(page, `Reply for 1</span> <img class="coin"`) ||
+		strings.Count(page, `Post comment for 1</span> <img class="coin"`) != 2 || !strings.Contains(page, `Send report for 1 <img class="coin"`) {
 		t.Fatal("balance or reply price missing its streetcred icon")
 	}
 	for _, text := range []string{"Hello", "mod-link", `class="reaction-picker"`, `value="love"`, `value="fun"`, `value="insightful"`, `value="wtf"`} {

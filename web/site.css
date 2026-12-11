@@ -3,7 +3,7 @@
   --line:#e4e3e8; --tint:#f5f4fa; --active:#5245a8; --highlight:#fff6ce;
   --night:#1f1b48; --sun:#ffdc76; --border:#c6c5d6; --voted:#b24c2b;
   --mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;
-  color-scheme:light;
+  color-scheme:light;background:var(--outer);
 }
 :root[data-theme=dark] {
   --outer:#14142a; --paper:#211f38; --ink:#f4f2e9; --muted:#b9b7cf;
@@ -51,8 +51,12 @@ nav a:hover {color:white;text-decoration:none}
 #inbox.unread {color:#ff983d}
 .comment .unread-label {color:var(--voted);font:600 11px var(--mono)}
 .login {min-width:0}
-.login>span {overflow:hidden;text-overflow:ellipsis}
-.coin {flex:none;image-rendering:pixelated}
+/* Center the letters alongside pixel art without font-specific offsets.
+   Leave room for descenders where long account names are clipped. */
+.submit span,.login>span,.balance [data-balance],.author>span:not(.mod-badge),.profile h1>span:first-of-type,
+.discussion span,.composer button>span,.composer summary>span,.reply>span {text-box:trim-both cap alphabetic}
+.login>span {overflow:hidden;text-overflow:ellipsis;padding-block:.3em}
+.coin {flex:none;vertical-align:middle;image-rendering:pixelated}
 .balance,.composer button,.composer summary,.reply {display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .balance {flex:none;color:#8ce4bb;font-variant-numeric:tabular-nums}
 .search {justify-content:center;min-width:28px}

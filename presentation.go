@@ -8,7 +8,12 @@ import (
 	"unicode/utf8"
 )
 
+// Render these same fixed bytes before the stylesheet and hash them for
+// the CSP. No request data enters the script, including on cached pages.
+const themeInit = `try{if(localStorage.getItem('theme')==='dark'){document.documentElement.dataset.theme='dark';document.querySelector('meta[name=color-scheme]').content='dark'}}catch{}`
+
 var helpers = template.FuncMap{
+	"themeInit":     func() template.JS { return themeInit },
 	"age":           age,
 	"date":          func(t int64) string { return time.Unix(t, 0).UTC().Format("2 Jan 2006, 15:04 UTC") },
 	"avatar":        avatar,
@@ -69,7 +74,7 @@ var icons = map[string]string{
 	"plus":     "M7 2h2v5h5v2H9v5H7V9H2V7h5z",
 	"search":   "M3 1h7v2h2v7h-1v1h2v2h2v2h-3v-2h-2v-2H3V9H1V3h2zM4 3v1H3v4h1v1h5V8h1V4H9V3z",
 	"react":    "M5 1h6v1h2v1h1v2h1v6h-1v2h-1v1h-2v1H5v-1H3v-1H2v-2H1V5h1V3h1V2h2zM5 2v1H3v2H2v6h1v2h2v1h6v-1h2v-2h1V5h-1V3h-2V2zM5 5h2v2H5zM9 5h2v2H9zM4 9h2v1h4V9h2v1h-1v1h-1v1H6v-1H5v-1H4z",
-	"mail":     "M1 3h14v11H1zM3 5v1h2v2h2v2h2V8h2V6h2V5zM3 8v4h10V8h-1v2h-2v1H6v-1H4V8z",
+	"mail":     "M1 2h14v12H1zM3 4v2h2v2h2v2h2V8h2V6h2V4zM3 8v4h10V8h-1v2h-2v1H6v-1H4V8z",
 	"user":     "M6 1h4v1h1v5h-1v1H6V7H5V2h1zM4 9h8v1h2v5H2v-5h2z",
 }
 

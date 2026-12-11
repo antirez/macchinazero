@@ -20,7 +20,7 @@
   <details class="sub-info"><summary>Community info</summary>
     <p>Opened {{date .Opened}}</p>
     <p>RSS feeds · <a href="/s/{{.Sub}}/rss">New stories</a> · <a href="/s/{{.Sub}}/top/rss">Top stories</a></p>
-    {{range $i, $name := .Founders}}<a class="author" href="/u/{{$name}}">{{avatar $name (index $.FounderAvatars $i)}} {{$name}}</a> {{if not $i}}(creator){{else}}(founder){{end}} {{end}}
+    {{range $i, $name := .Founders}}<a class="author" href="/u/{{$name}}">{{avatar $name (index $.FounderAvatars $i)}} <span>{{$name}}</span></a> {{if not $i}}(creator){{else}}(founder){{end}} {{end}}
   </details>
 {{else if eq .Path "/replies"}}
   <div class="bar" data-replies>
@@ -29,7 +29,7 @@
     <a href="/replies?show=all" {{if not .Mode}}aria-current="page"{{end}}>All replies</a>
   </div>
 {{else if .Profile}}
-  <div class="bar profile"><h1>{{avatar .Title .Profile.Avatar}} {{.Title}} {{if .Profile.Mod}}{{template "mod-badge"}}{{end}}</h1><span>Joined {{date .Profile.Created}} · {{.Profile.Accepted}} published</span>
+  <div class="bar profile"><h1>{{avatar .Title .Profile.Avatar}} <span>{{.Title}}</span> {{if .Profile.Mod}}{{template "mod-badge"}}{{end}}</h1><span>Joined {{date .Profile.Created}} · {{.Profile.Accepted}} published</span>
     {{if and .User (eq .User.Name .Profile.Name)}}<a href="/account#story-links">Story links</a>
       {{if not .Profile.AvatarLocked}}<a href="/account#avatar">Edit avatar</a>{{end}}
     {{else if and .User .User.Mod (ne .User.Name .Profile.Name) (or .Profile.Avatar .Profile.AvatarLocked)}}
@@ -92,7 +92,7 @@
 
 {{define "mod-badge"}}<span class="mod-badge" title="Site moderator">MOD</span>{{end}}
 
-{{define "author"}}{{if .Anonymous}}<span class="author">{{avatar .Author .Avatar}} {{.Author}}</span>{{else}}<a class="author" href="/u/{{.Author}}">{{avatar .Author .Avatar}} {{.Author}}{{if .Mod}}{{template "mod-badge"}}{{end}}</a>{{end}}{{end}}
+{{define "author"}}{{if .Anonymous}}<span class="author">{{avatar .Author .Avatar}} <span>{{.Author}}</span></span>{{else}}<a class="author" href="/u/{{.Author}}">{{avatar .Author .Avatar}} <span>{{.Author}}</span>{{if .Mod}}{{template "mod-badge"}}{{end}}</a>{{end}}{{end}}
 
 {{define "vote-fields"}}
 {{template "csrf" .}}<input type="hidden" name="id" value="{{.Item.ID}}"><input type="hidden" name="next" value="{{.Return}}">
@@ -158,7 +158,7 @@
       {{if and .User .User.Mod}}<a class="mod-link" href="/review?id={{.Item.ID}}">Moderate</a>{{end}}
     </div>
   </div>
-  <a class="discussion" href="{{.Item.Link}}" title="Discussion" aria-label="{{.Item.Count}} comments">{{icon "bubble"}} {{.Item.Count}}</a>
+  <a class="discussion" href="{{.Item.Link}}" title="Discussion" aria-label="{{.Item.Count}} comments">{{icon "bubble"}} <span>{{.Item.Count}}</span></a>
   {{template "bookmark" .}}
 </article>
 {{end}}
