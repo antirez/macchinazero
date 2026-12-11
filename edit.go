@@ -65,9 +65,10 @@ func (q *request) afterEdit(it *item) error {
 	return q.redirect("/edit?id=" + num(it.ID) + "&saved=" + num(it.Version))
 }
 
-// Keep the URL, community, author and publication time from the original.
-// Older story forms post only the title. Missing text must preserve the
-// existing body, while an explicit empty value can clear it on a link.
+// Keep the community, author and publication time from the original.
+// Older story forms post only the title, or the title and text. A missing
+// field must preserve the existing link or body, while an explicit empty
+// value clears it. A story still needs one of the two.
 func (q *request) changeItem(path string, f url.Values) error {
 	id, err := parseID(f.Get("id"))
 	if err != nil {
@@ -103,15 +104,33 @@ func (q *request) changeItem(path string, f url.Values) error {
 			}
 			args = append(args, title, strings.Join(terms(title), " "))
 			unchanged = title == it.Title
+			link, text := it.URL, it.Text
+			if f.Has("url") {
+				link = strings.TrimSpace(f.Get("url"))
+			}
 			if f.Has("text") {
-				text, err := storyText(f.Get("text"), it.URL)
-				if err != nil {
+				text = f.Get("text")
+			}
+			if f.Has("text") || link != it.URL {
+				if text, err = storyText(text, link); err != nil {
 					return err
 				}
-				if text != it.Text {
-					args = append(args, text)
-					unchanged = false
+			}
+			// Name only the fields that changed. Redis compares the new
+			// link with those published in the past seven days.
+			if link != it.URL {
+				duplicate := ""
+				if link != "" {
+					if duplicate, err = linkKey(link); err != nil {
+						return err
+					}
 				}
+				args = append(args, "url", link, "duplicate", duplicate)
+				unchanged = false
+			}
+			if text != it.Text {
+				args = append(args, "text", text)
+				unchanged = false
 			}
 		} else {
 			text, err := commentText(f)

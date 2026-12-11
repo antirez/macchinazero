@@ -28,7 +28,7 @@ func checkBodyGone(t *testing.T, s *store, it *item) {
 	if _, err := redis.Bytes(c.Do(d.get, key, slot)); err != redis.ErrNil {
 		t.Fatalf("original body still readable for %d: %v", it.ID, err)
 	}
-	for _, field := range []string{"replacement", "story_text"} {
+	for _, field := range []string{"replacement", "story_text", "story_url"} {
 		present, err := redis.Bool(s.do("HEXISTS", s.prefix+"i:"+num(it.ID), field))
 		must(t, err)
 		if present {
@@ -52,7 +52,7 @@ func TestAuthorStoryChanges(t *testing.T) {
 	must(t, err)
 	_, err = s.run(votes, "up", now, "moderator", post.ID)
 	must(t, err)
-	form := url.Values{"id": {"1"}, "version": {"0"}, "title": {"New\nline"}, "text": {"Updated introduction"}, "url": {"https://invalid.test"}}
+	form := url.Values{"id": {"1"}, "version": {"0"}, "title": {"New\nline"}, "text": {"Updated introduction"}}
 	refused(t, q.post("/edit", form))
 	form.Set("title", "Città nuova")
 	refused(t, other.post("/edit", form))
@@ -276,8 +276,147 @@ func TestStoryTextEdits(t *testing.T) {
 
 	_, err = s.insert(&item{content: content{Title: "Text only", Text: "Keep me"}}, "writer", "", "", now)
 	must(t, err)
-	// A forged URL cannot make an otherwise empty text post valid.
-	refused(t, q.post("/edit", url.Values{"id": {"2"}, "title": {"Text only"}, "text": {""}, "url": {"https://example.org/"}, "version": {"0"}}))
+	// A text post needs a body unless the same edit adds a link.
+	refused(t, q.post("/edit", url.Values{"id": {"2"}, "title": {"Text only"}, "text": {""}, "version": {"0"}}))
+	must(t, q.decide(url.Values{"decision": {"remove"}, "id": {"1"}}))
+	checkBodyGone(t, s, story)
+}
+
+func TestStoryLinkEdits(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Unix()
+	founder(t, s, "writer")
+	founder(t, s, "reader")
+	q := authorRequest(t, s, "writer", now)
+	const first, taken, second = "https://example.test/article", "https://example.org/taken", "https://Example.net/new?utm_source=mz"
+	publish := func(author, title, link, text string) (*item, error) {
+		t.Helper()
+		it := &item{content: content{Title: title, URL: link, Text: text}}
+		duplicate := ""
+		if link != "" {
+			var err error
+			duplicate, err = linkKey(link)
+			must(t, err)
+		}
+		_, err := s.insert(it, author, duplicate, "", now)
+		return it, err
+	}
+	story, err := publish("writer", "News", first, "")
+	must(t, err)
+	_, err = publish("reader", "Elsewhere", taken, "")
+	must(t, err)
+	form := url.Values{"id": {"1"}, "version": {"0"}, "title": {"News"}, "text": {""}}
+	edit := func(link string) error {
+		t.Helper()
+		form.Set("url", link)
+		return q.post("/edit", form)
+	}
+	check := func(id int64, link, text string, version int64) {
+		t.Helper()
+		got, err := s.get(id, "")
+		must(t, err)
+		if got.URL != link || got.Text != text || got.Version != version || got.Time != now {
+			t.Fatalf("story %d has link %q, text %q and version %d", id, got.URL, got.Text, got.Version)
+		}
+	}
+	// The reservation follows the current link and keeps the original deadline.
+	reserved := func(link string, id int64) {
+		t.Helper()
+		key, err := linkKey(link)
+		must(t, err)
+		owner, err := redis.Int64(s.do("GET", s.prefix+"url:"+key))
+		if err != nil && err != redis.ErrNil {
+			t.Fatal(err)
+		}
+		ttl, err := redis.Int64(s.do("TTL", s.prefix+"url:"+key))
+		must(t, err)
+		if owner != id || id != 0 && (ttl <= 604800-editWindow || ttl > 604800) {
+			t.Fatalf("%s is reserved for story %d with TTL %d, want %d", link, owner, ttl, id)
+		}
+	}
+	must(t, q.decide(pinForm("pin", "top", 1, 0)))
+	must(t, edit(first))
+	check(1, first, "", 0)
+	for _, link := range []string{taken, taken + "?utm_medium=feed#top", "ftp://example.net/file",
+		"https://user@example.net/", "javascript:alert(1)", "example.net", ""} {
+		refused(t, edit(link))
+	}
+	check(1, first, "", 0)
+	refused(t, q.decide(pinForm("pin", "top", 1, 0)))
+	edits, err := redis.Int(s.do("ZCARD", s.prefix+"edits:writer"))
+	must(t, err)
+	if edits != 0 {
+		t.Fatal("a refused link consumed the edit quota")
+	}
+	// Another anchor is the same link for the duplicate check.
+	q.Now += 3600
+	must(t, edit(first+"#summary"))
+	check(1, first+"#summary", "", 1)
+	reserved(first, 1)
+	must(t, q.decide(url.Values{"decision": {"pin"}, "feed": {"top"}, "id": {"1"}, "previous": {"0"}, "version": {"1"}}))
+	refused(t, edit(second))
+	form.Set("version", "1")
+	must(t, edit(second))
+	check(1, second, "", 2)
+	reserved(second, 1)
+	reserved(first, 0)
+	must(t, q.decide(url.Values{"decision": {"pin"}, "feed": {"top"}, "id": {"1"}, "previous": {"0"}, "version": {"2"}}))
+	_, err = publish("reader", "Repost", "https://example.net/new", "")
+	refused(t, err)
+	_, err = publish("reader", "Released", first, "")
+	must(t, err)
+	refused(t, edit(first))
+
+	w := httptest.NewRecorder()
+	q.ServeHTTP(w, httptest.NewRequest("GET", q.origin+"/item/1", nil))
+	if page := w.Body.String(); !strings.Contains(page, `href="`+second+`"`) || strings.Contains(page, first) {
+		t.Fatal("the discussion does not show the edited link")
+	}
+	q.r = httptest.NewRequest("GET", "/edit?id=1", nil)
+	w = httptest.NewRecorder()
+	q.w = w
+	must(t, q.read("/edit"))
+	if !strings.Contains(w.Body.String(), `name="url" value="`+second+`"`) {
+		t.Fatal("the edit form does not offer the current link")
+	}
+	q.r = httptest.NewRequest("POST", "/edit", nil)
+
+	// A link can become a text post and a text post can gain a link.
+	form.Set("version", "2")
+	form.Set("text", "Now a discussion")
+	must(t, edit(""))
+	check(1, "", "Now a discussion", 3)
+	reserved(second, 0)
+	if present, err := redis.Bool(s.do("HEXISTS", s.prefix+"i:1", "duplicate")); err != nil || present {
+		t.Fatal("a cleared link kept its duplicate key", err)
+	}
+	question, err := publish("writer", "Question", "", "Details")
+	must(t, err)
+	form = url.Values{"id": {num(question.ID)}, "version": {"0"}, "title": {"Question"}, "text": {""}}
+	refused(t, edit(""))
+	refused(t, edit(first))
+	check(question.ID, "", "Details", 0)
+	// Without a text field the body stays, as for the title-only form.
+	form.Del("text")
+	must(t, edit(second))
+	check(question.ID, second, "Details", 1)
+	reserved(second, question.ID)
+	form.Set("version", "1")
+	form.Set("text", "")
+	must(t, edit(second))
+	check(question.ID, second, "", 2)
+	// A browser with the older form must never drop the link.
+	form.Del("url")
+	form.Set("version", "2")
+	form.Set("title", "Answer")
+	q.Now += 600
+	must(t, q.post("/edit", form))
+	check(question.ID, second, "", 3)
+	form.Set("version", "3")
+	form.Set("confirm", "yes")
+	must(t, q.post("/delete", form))
+	reserved(second, 0)
+	checkBodyGone(t, s, question)
 	must(t, q.decide(url.Values{"decision": {"remove"}, "id": {"1"}}))
 	checkBodyGone(t, s, story)
 }
