@@ -276,7 +276,7 @@ func (q *request) handle() error {
 			return err
 		}
 	}
-	if sid != "" && path != "/anonymous" {
+	if sid != "" && path != "/anonymous" && path != "/anonymous/preview" {
 		user, err := q.session(sid)
 		if err != nil {
 			return err
@@ -307,7 +307,12 @@ func (q *request) handle() error {
 		if media != "application/x-www-form-urlencoded" {
 			return &problem{415, "Use the site form."}
 		}
-		r.Body = http.MaxBytesReader(q.w, r.Body, 32<<10)
+		limit := int64(32 << 10)
+		switch path {
+		case "/submit", "/anonymous", "/edit", "/submit/preview", "/anonymous/preview":
+			limit = 72 << 10
+		}
+		r.Body = http.MaxBytesReader(q.w, r.Body, limit)
 		if err := r.ParseForm(); err != nil {
 			return bad("Invalid or oversized form.")
 		}

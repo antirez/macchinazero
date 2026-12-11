@@ -72,6 +72,47 @@ if (editor) {
   if (editor.hasAttribute('data-draft')) check();
 }
 
+const previewButton = $('[data-preview-story]');
+if (previewButton) {
+  const form = previewButton.form;
+  const panel = $('#draft-preview');
+  let pending;
+  form.addEventListener('input',() => {
+    pending?.abort();
+    panel.hidden = true;
+  });
+  form.addEventListener('submit',async event => {
+    if (event.submitter !== previewButton) return;
+    event.preventDefault();
+    pending?.abort();
+    const request = pending = new AbortController();
+    const body = new URLSearchParams();
+    for (const name of ['csrf','title','url','text']) {
+      const field = form.elements.namedItem(name);
+      if (field) body.set(name,field.value);
+    }
+    panel.hidden = false;
+    panel.textContent = 'Loading preview…';
+    try {
+      const response = await fetch(previewButton.formAction,{
+        method:'POST',body,signal:request.signal,headers:{'X-Fragment':'story-preview'}
+      });
+      const doc = new DOMParser().parseFromString(await response.text(),'text/html');
+      const story = $('[data-story-preview]',doc);
+      if (!response.ok || !story) throw new Error($('.notice',doc)?.textContent || 'Preview unavailable.');
+      if (request.signal.aborted) return;
+      panel.replaceChildren(story);
+    } catch (error) {
+      if (request.signal.aborted) return;
+      const notice = document.createElement('p');
+      notice.className = 'notice';
+      notice.textContent = error instanceof TypeError ? 'Could not load the preview. Try again.' : error.message;
+      panel.replaceChildren(notice);
+    }
+    panel.focus();
+  });
+}
+
 const copy = $('[data-copy]');
 if (copy) {
   copy.hidden = false;
