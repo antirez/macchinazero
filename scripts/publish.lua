@@ -16,6 +16,7 @@ local function publish(root, parent, sub, author)
         if link then call('SET',p..'url:'..link,id,'EX',604800) end
         local top = feedKey('top',sub)
         index(feedKey('new',sub),seq)
+        if sub ~= '' then call('ZADD',p..'directory','GT',now,sub) end
         index(top,now)
         recordFront(p,top,id,now)
         for word in string.gmatch(get(item,'terms') or '', '%S+') do

@@ -1,14 +1,16 @@
 {{define "communities"}}
-  <p><a href="/">Home</a> is a community of its own. Its Top and New feeds only show stories posted to Home. Every other community has its own separate feeds.</p>
+  <p><strong>Each community is completely separate from <a href="/">Home</a>. Stories posted in a community never appear on Home.</strong></p>
+  <p><strong>After 30 days without a new story, a community automatically leaves this list. Nothing is deleted. The next story brings it back.</strong></p>
+  <p><strong>Start a community only if you have a group of people ready to run it and keep the discussion going.</strong></p>
   <p>Subscribe to add a shortcut under Top and see stories from your communities together in <a href="/following">Following</a>.</p>
-  <div class="inline">{{range .Subs}}<a href="/s/{{.}}">#{{.}}</a>{{else}}No communities are open yet.{{end}}</div>
+  <div class="inline">{{range .Subs}}<a href="/s/{{.}}">#{{.}}</a>{{else}}No active communities to list.{{end}}</div>
   <h2>Proposals</h2>
   {{template "founding-rules" .Required}}
   {{range .Proposals}}
     <div class="proposal">
       <div>
         <strong><a href="/s/{{.Name}}">#{{.Name}}</a></strong> by <a href="/u/{{.Creator}}">{{.Creator}}</a>
-        <small>{{.Count}}/{{.Required}} votes · <span title="{{date .Expires}}">{{.Remaining}}</span></small>
+        <small>{{len .Founders}}/{{plus .Required 1}} votes · <span title="{{date .Expires}}">{{.Remaining}}</span></small>
       </div>
       {{if .User}}
         <form method="post" action="{{if .Backed}}/withdraw{{else}}/back{{end}}">
@@ -23,7 +25,7 @@
 {{end}}
 
 {{define "founding-rules"}}
-  <p>A proposal needs {{.}} {{if eq . 1}}backer{{else}}backers{{end}} within 48 hours. The creator and each backer set aside 8 streetcred.</p>
+  <p>Opening a community takes <strong>{{plus . 1}} votes within 48 hours</strong>. The proposer casts the first vote and needs {{.}} {{if eq . 1}}backer{{else}}backers{{end}}. Each person sets aside 8 streetcred.</p>
   <p>You can have three proposals open at a time and start five per UTC day, including cancellations.</p>
   <p>Backers can withdraw for a refund. If the creator cancels or time runs out, everyone gets a refund. Once the community opens, payments are final and all founders are listed.</p>
 {{end}}
@@ -36,7 +38,7 @@
     {{else}}<p><a href="/login?next={{.Path}}">Log in to propose #{{.Proposal.Name}}</a></p>{{end}}
   {{else}}
     {{with .Proposal}}
-      <p>Proposed by <a href="/u/{{.Creator}}">{{.Creator}}</a> · <strong>{{.Count}}/{{.Required}} votes</strong> · <span class="time-left">{{.Remaining}}</span></p>
+      <p>Proposed by <a href="/u/{{.Creator}}">{{.Creator}}</a> · <strong>{{len .Founders}}/{{plus .Required 1}} votes</strong> · <span class="time-left">{{.Remaining}}</span></p>
       {{if .Count}}<p>Backed by {{range $i, $name := .Founders}}{{if $i}}<a href="/u/{{$name}}">{{$name}}</a> {{end}}{{end}}</p>{{end}}
       <p>Voting closes on {{date .Expires}}.</p>
       {{if .Backed}}<p>You have 8 streetcred held here. {{if .IsCreator}}Cancel to refund everyone.{{else}}Withdraw your vote for a refund.{{end}}</p>{{end}}

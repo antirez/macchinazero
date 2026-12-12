@@ -63,7 +63,7 @@ func newApp(db *store, origin string) (*app, error) {
 		return nil, err
 	}
 	return &app{store: db, origin: origin, host: u.Host, secure: u.Scheme == "https",
-		pages: pages, Required: 2, Reports: defaultReports,
+		pages: pages, Required: defaultBackers, Reports: defaultReports,
 		slots: make(chan struct{}, requestLimit), threads: make(chan struct{}, 12), waiters: make(chan struct{}, 24)}, nil
 }
 
@@ -95,7 +95,7 @@ func main() {
 	proxy := flag.Bool("proxy", false, "trust a loopback or Unix socket proxy that overwrites X-Real-IP")
 	founder := flag.String("founder", "", "create a founder and moderator, print their key, then exit")
 	demo := flag.Bool("demo", false, "serve example content in a separate Redis namespace on loopback")
-	required := flag.Int("backers", 2, "additional paid votes needed to open a proposed community")
+	required := flag.Int("backers", defaultBackers, "additional paid votes needed to open a proposed community")
 	reports := flag.Int("reports", defaultReports, "distinct reports needed to queue a comment for moderators")
 	index := flag.Bool("index-members", false, "index legacy account keys supplied on stdin and exit")
 	replay := flag.Bool("replay-retirements", false, "offline restore only, apply a verified retirement journal on stdin and exit")
@@ -198,6 +198,9 @@ func main() {
 	}
 	// Convert any pre-hold proposals before accepting requests.
 	if _, err := db.run(communities, "adopt", time.Now().Unix()); err != nil {
+		log.Fatal(err)
+	}
+	if err := db.upgrade(communityUpgrade, a.Required); err != nil {
 		log.Fatal(err)
 	}
 	if err := db.upgrade(inboxUpgrade); err != nil {

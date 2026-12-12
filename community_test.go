@@ -57,6 +57,7 @@ func TestCommunityInvitation(t *testing.T) {
 		founder(t, s, name)
 	}
 	q := authorRequest(t, s, "alice", now)
+	q.Required = 2 // Custom target for this proposal.
 	q.CSRF = token()
 	view := func(path string, status int) string {
 		t.Helper()
@@ -93,7 +94,7 @@ func TestCommunityInvitation(t *testing.T) {
 	must(t, b.post("/back", vote))
 	refused(t, b.post("/back", vote))
 	checkFunds(t, s, "bob", 4088, 8)
-	if !strings.Contains(view("/communities", 200), "1/2 votes") {
+	if !strings.Contains(view("/communities", 200), "2/3 votes") {
 		t.Fatal("directory missing vote")
 	}
 	must(t, b.post("/withdraw", vote))
@@ -210,4 +211,116 @@ func TestHeldStreetcredLimits(t *testing.T) {
 	_, err = s.run(communities, "expire", now+proposalLifetime)
 	must(t, err)
 	checkFunds(t, s, "alice", 255, 0)
+}
+
+func TestTenFoundingVotes(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Unix()
+	founder(t, s, "alice")
+	q := authorRequest(t, s, "alice", now)
+	q.CSRF = token()
+	must(t, q.post("/propose", url.Values{"sub": {"music"}, "nonce": {q.issue("propose", q.CSRF, now)}}))
+	for i := 1; i <= 9; i++ {
+		body := getPage(t, q.app, "/s/music", 200, nil).Body.String()
+		if !strings.Contains(body, num(int64(i))+"/10 votes") {
+			t.Fatalf("wrong count with %d founders", i)
+		}
+		name := "member" + num(int64(i))
+		founder(t, s, name)
+		state, err := s.run(communities, "back", now, name, "music", q.Required)
+		must(t, err)
+		if (state == "open") != (i == 9) {
+			t.Fatalf("unexpected state %s after %d backers", state, i)
+		}
+	}
+	checkFunds(t, s, "alice", 4088, 0)
+	checkFunds(t, s, "member9", 4088, 0)
+	body := getPage(t, q.app, "/communities", 200, nil).Body.String()
+	for _, want := range []string{"<strong>Each community is completely separate", "never appear on Home", "30 days", "10 votes within 48 hours", "/s/music"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("missing %q", want)
+		}
+	}
+}
+
+func TestDirectoryUpgrade(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Unix()
+	for _, name := range []string{"alice", "bob", "carlo"} {
+		founder(t, s, name)
+	}
+	p := &page{request: authorRequest(t, s, "alice", now)}
+	for _, op := range []string{"propose", "back"} {
+		name := "alice"
+		if op == "back" {
+			name = "bob"
+		}
+		_, err := s.run(communities, op, now-300, name, "music", 2)
+		must(t, err)
+	}
+	before, err := p.communityRows("music")
+	must(t, err)
+	must(t, s.upgrade(communityUpgrade, defaultBackers))
+	must(t, s.upgrade(communityUpgrade, defaultBackers))
+	rows, err := p.communityRows("music")
+	must(t, err)
+	if len(rows) != 1 || rows[0].Required != 9 || rows[0].Count != 1 || rows[0].Expires() != before[0].Expires() {
+		t.Fatal("upgrade changed existing votes or deadline")
+	}
+	_, err = s.run(communities, "back", now, "carlo", "music", 9, before[0].Version)
+	refused(t, err)
+	checkFunds(t, s, "carlo", 4096, 0)
+	checkFunds(t, s, "bob", 4088, 8)
+	_, err = s.run(communities, "expire", rows[0].Expires())
+	must(t, err)
+	checkFunds(t, s, "alice", 4096, 0)
+	checkFunds(t, s, "bob", 4096, 0)
+}
+
+func TestDirectoryActivity(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Unix()
+	opened := now - directoryLifetime - 86400
+	founder(t, s, "alice")
+	founder(t, s, "bob")
+	_, err := s.run(communities, "propose", opened, "alice", "music", 1)
+	must(t, err)
+	_, err = s.run(communities, "back", opened, "bob", "music", 1)
+	must(t, err)
+	_, err = s.run(communities, "subscribe", opened, "alice", "music")
+	must(t, err)
+	q := authorRequest(t, s, "alice", now)
+	listed := func(at int64) bool {
+		t.Helper()
+		w := httptest.NewRecorder()
+		q.Now, q.w, q.r = at, w, httptest.NewRequest("GET", "/communities", nil)
+		must(t, q.read("/communities"))
+		return strings.Contains(w.Body.String(), `href="/s/music"`)
+	}
+	if !listed(opened+1) || listed(opened+directoryLifetime) {
+		t.Fatal("wrong initial listing window")
+	}
+	getPage(t, q.app, "/s/music", 200, nil)
+	story := &item{Sub: "music", content: content{Title: "New music"}}
+	_, err = s.insert(story, "bob", "", "", now)
+	must(t, err)
+	if !listed(now) {
+		t.Fatal("new story did not relist community")
+	}
+	// Simulate an existing installation with a story but no activity index.
+	_, err = s.do("DEL", s.prefix+"directory")
+	must(t, err)
+	must(t, s.upgrade(communityUpgrade, defaultBackers))
+	_, err = s.insert(&item{Root: story.ID, Parent: story.ID, content: content{Text: "A reply"}}, "alice", "", "", now+86400)
+	must(t, err)
+	if !listed(now+directoryLifetime-1) || listed(now+directoryLifetime) {
+		t.Fatal("only a story should refresh the directory")
+	}
+	subscribed, err := redis.Bool(s.do("SISMEMBER", s.prefix+"following:alice", "music"))
+	must(t, err)
+	rows, err := (&page{request: q}).communityRows("music")
+	must(t, err)
+	if !subscribed || len(rows) != 1 || rows[0].Opened != opened {
+		t.Fatal("unlisting changed the subscription or opening date")
+	}
 }

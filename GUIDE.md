@@ -60,7 +60,7 @@ recovering the access key revokes all previous sessions.
 For a public instance behind a local TLS proxy, preserve Host, overwrite
 X-Real-IP with the actual client address and keep the Go listener private.
 
-    ./macchinazero -origin https://macchinazero.com -proxy -backers 2
+    ./macchinazero -origin https://macchinazero.com -proxy -backers 9
 
 For systemd socket activation, add `-listen systemd` and pass a single Unix
 stream socket. Restrict its permissions to the reverse proxy. The proxy must
@@ -534,9 +534,18 @@ pins and rankings. Following combines the latest stories from up to 32
 subscriptions. Search and recent comments span all communities.
 
 A valid /s/name shows the community, its pending proposal or an invitation.
+The public directory lists communities for 30 days after opening or their
+latest story. Replies and edits do not restart the clock. Unlisted communities
+keep their URLs, subscriptions and submission forms. A new story relists them.
+
+Opening a community takes ten votes by default. The creator casts the first
+vote and needs nine other members (`-backers 9`). Upgrading with the new
+default raises outstanding three-person proposals to ten without changing
+votes, holds or deadlines. Other targets stay as proposed.
+
 Each member can have three open proposals and start five per UTC day,
-including cancellations. The creator and each backer reserve 8 streetcred. The required number of
-additional votes is fixed when proposed (default two). The creator can cancel
+including cancellations. The creator and each backer reserve 8 streetcred.
+The creator can cancel
 and refund everyone. Backers can withdraw their own vote. If the threshold is
 reached before 48 hours, the community opens, the payments become final and
 the ordered list of founders stays public.

@@ -29,6 +29,7 @@ local function finish(community, reason)
         call('DEL',key)
     else
         call('ZADD',p..'subs',now,community)
+        call('ZADD',p..'directory',now,community)
     end
 end
 

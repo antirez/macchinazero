@@ -168,9 +168,9 @@ func (s *store) run(sc *redis.Script, args ...any) (string, error) {
 }
 
 // Each upgrade persists its cursor atomically with the batch it processes.
-func (s *store) upgrade(sc *redis.Script) error {
+func (s *store) upgrade(sc *redis.Script, args ...any) error {
 	for {
-		cursor, err := s.run(sc)
+		cursor, err := s.run(sc, args...)
 		if err != nil || cursor == "done" {
 			return err
 		}

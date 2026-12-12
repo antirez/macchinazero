@@ -159,7 +159,13 @@ func (q *request) read(path string) error {
 		}
 		p.Sub = args.Get("sub")
 		var err error
-		p.Subs, err = redis.Strings(q.do("ZREVRANGE", q.prefix+"subs", 0, 499))
+		if path == "/communities" {
+			// Inactivity only affects discovery. Members can still submit a
+			// story to any open community and bring it back to this list.
+			p.Subs, err = redis.Strings(q.do("ZREVRANGEBYSCORE", q.prefix+"directory", "+inf", "("+num(q.Now-directoryLifetime), "LIMIT", 0, 500))
+		} else {
+			p.Subs, err = redis.Strings(q.do("ZREVRANGE", q.prefix+"subs", 0, 499))
+		}
 		if err != nil {
 			return err
 		}

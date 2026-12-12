@@ -8,9 +8,16 @@ import (
 	"github.com/gomodule/redigo/redis"
 )
 
-var communityInfo = script("community_info")
+var (
+	communityInfo    = script("community_info")
+	communityUpgrade = script("community_upgrade")
+)
 
-const proposalLifetime = 48 * 60 * 60
+const (
+	proposalLifetime  = 48 * 60 * 60
+	directoryLifetime = 30 * 86400
+	defaultBackers    = 9 // The proposer casts the first of ten votes.
+)
 
 // The same rules gate the invitation and the paid operation.
 func validCommunity(name string) bool {
