@@ -161,6 +161,17 @@ func TestLinkSafety(t *testing.T) {
 	if strings.Contains(html, "<script") || strings.Contains(html, "<img") || !strings.Contains(html, `rel="ugc nofollow noreferrer"`) {
 		t.Fatal(html)
 	}
+	// Lookalike hosts are neither accepted nor autolinked; xn-- names are.
+	for _, raw := range []string{"https://аррӏе.com/", "https://ｅｘａｍｐｌｅ.com/"} {
+		if _, err := linkKey(raw); err == nil {
+			t.Errorf("accepted %q", raw)
+		}
+		if html := string(body(raw)); strings.Contains(html, "<a") {
+			t.Errorf("linked %q: %s", raw, html)
+		}
+	}
+	_, err = linkKey("https://xn--80ak6aa92e.com/")
+	must(t, err)
 }
 
 func TestProxyAddress(t *testing.T) {

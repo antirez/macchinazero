@@ -574,7 +574,8 @@ stream once they exceed the 4 MiB guest cache limit.
 
 Story text, comments and their previews share a small Go renderer. HTML
 is escaped. The first 16 HTTP(S) link candidates per body are checked for
-automatic linking. Further URLs stay visible as plain text.
+automatic linking. Further URLs stay visible as plain text. International
+domains in story URLs and comments must use their xn-- form.
 
 * Use `**bold**` and `*italic*` on one line. Unmatched stars, multiplication
   and stars inside words stay literal. Escape punctuation with a backslash
