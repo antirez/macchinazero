@@ -55,21 +55,84 @@ if (justPosted) {
   };
 }
 
-// Keep drafts in the textarea. Only warn while leaving would lose text.
+// The server renders the same fragment for previews and the initial editor.
+// Only the regular form submission can publish an edit.
 const editor = $('#edit-comment');
 if (editor) {
   const field = editor.elements.text;
   const status = $('[role=status]',editor);
+  const heading = $('#preview-title');
+  const initial = $('#comment-preview');
+  let timer, pending, next = 0;
+  heading.textContent = 'Live preview';
+  $('[data-preview-help]',editor).hidden = false;
+
+  function show(node) {
+    const old = $('#comment-preview');
+    const top = old.scrollTop;
+    old.replaceWith(node);
+    // Keep the tail visible when typing at the end of a long comment.
+    node.scrollTop = field.selectionStart === field.value.length ? node.scrollHeight : top;
+    heading.textContent = 'Live preview';
+  }
+  async function preview() {
+    timer = null;
+    pending?.abort();
+    pending = new AbortController();
+    const {signal} = pending;
+    next = Date.now() + 400;
+    try {
+      const res = await fetch('/edit/preview', {
+        method:'POST', body:new URLSearchParams(new FormData(editor)), signal, redirect:'error'
+      });
+      if (signal.aborted) return;
+      if (res.status === 429) {
+        clearTimeout(timer);
+        next = Date.now() + 1000 * Number(res.headers.get('Retry-After') || 60);
+        heading.textContent = 'Preview paused · retrying shortly';
+        timer = setTimeout(preview,next - Date.now());
+        return;
+      }
+      if (res.status === 401 || res.status === 403) {
+        heading.textContent = 'Preview paused · sign in again';
+        return;
+      }
+      if (!res.ok) throw new Error();
+      const html = await res.text();
+      if (signal.aborted) return;
+      const node = new DOMParser().parseFromString(html,'text/html').getElementById('comment-preview');
+      if (!node) throw new Error();
+      show(node);
+    } catch {
+      if (!signal.aborted) heading.textContent = 'Preview out of date · edit to retry';
+    }
+  }
+  function cancelPreview() {
+    clearTimeout(timer);
+    timer = null;
+    pending?.abort();
+  }
   const warn = e => { e.preventDefault(); e.returnValue = true; };
   const check = () => {
     const changed = field.value !== field.defaultValue || editor.hasAttribute('data-draft');
     status.textContent = changed ? 'Unsaved changes' : '';
     if (changed) window.addEventListener('beforeunload', warn);
     else window.removeEventListener('beforeunload', warn);
+
+    if (field.value === field.defaultValue || !field.value.trim()) {
+      cancelPreview();
+      show(field.value === field.defaultValue ? initial : initial.cloneNode(false));
+    } else if (!timer) {
+      // Sample the latest draft even during continuous typing.
+      timer = setTimeout(preview, Math.max(180, next - Date.now()));
+    }
   };
   field.addEventListener('input',check);
-  editor.addEventListener('submit',() => window.removeEventListener('beforeunload',warn));
-  if (editor.hasAttribute('data-draft')) check();
+  editor.addEventListener('submit',() => {
+    cancelPreview();
+    window.removeEventListener('beforeunload',warn);
+  });
+  if (editor.hasAttribute('data-draft') || field.value !== field.defaultValue) check();
 }
 
 const copy = $('[data-copy]');

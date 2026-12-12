@@ -224,6 +224,8 @@ func TestBrowserBoundary(t *testing.T) {
 		t.Fatal("unsafe login redirect")
 	}
 	session := good.Result().Cookies()[0]
+	send("POST", "/edit/preview", origin, guest, form, 401)
+	send("POST", "/edit/preview", origin, session, form, 403)
 	send("POST", "/replies/read", origin, session, form, 403)
 	if session.Domain != "" || !session.Secure || !session.HttpOnly || !strings.HasPrefix(session.Name, "__Host-") || session.SameSite != http.SameSiteLaxMode {
 		t.Fatal("weak session cookie")

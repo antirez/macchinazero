@@ -266,12 +266,18 @@
 
 {{define "inline-help"}}<strong>**bold**</strong> · <em>*italic*</em> · <code>`code`</code> · <code>\*</code> literal star{{end}}
 
+{{define "comment-preview"}}<div id="comment-preview" class="body">{{body .}}</div>{{end}}
+
 {{define "edit-comment"}}
-<div class="edit-columns">
-  <form method="post" action="/edit" class="stack" id="edit-comment" {{if .Draft}}data-draft{{end}}>
-    {{template "csrf" .}}<input type="hidden" name="id" value="{{.Target.ID}}">
-    <input type="hidden" name="version" value="{{.Target.Version}}">
-    <label>Comment<textarea name="text" rows="9" maxlength="4000" required aria-describedby="format-help">{{or .Draft .Target.Text}}</textarea></label>
+<form method="post" action="/edit" class="stack" id="edit-comment" {{if .Draft}}data-draft{{end}}>
+  {{template "csrf" .}}<input type="hidden" name="id" value="{{.Target.ID}}">
+  <input type="hidden" name="version" value="{{.Target.Version}}">
+  <label>Comment<textarea name="text" rows="9" maxlength="4000" required aria-describedby="format-help">{{or .Draft .Target.Text}}</textarea></label>
+  <section aria-labelledby="preview-title">
+    <h2 id="preview-title">{{if .Draft}}Draft preview{{else}}Saved comment{{end}}</h2>
+    {{template "comment-preview" (or .Draft .Target.Text)}}
+  </section>
+  <div class="stack">
     <div id="format-help">
       <small>{{template "inline-help"}}</small>
       <small><code>[label](https://example.com)</code> for a link</small>
@@ -282,13 +288,9 @@
       <a href="{{.Target.Link}}">Back to thread</a>
       <span role="status">{{.Message}}</span>
     </div>
-    <small>Saving updates the public comment. You can edit for 24 hours after posting.</small>
-  </form>
-  <section>
-    <h2>Saved comment</h2>
-    <div class="body">{{body .Target.Text}}</div>
-  </section>
-</div>
+    <small><span data-preview-help hidden>The server previews drafts without saving them. </span>Only Save publishes your changes. You can edit for 24 hours after posting.</small>
+  </div>
+</form>
 {{end}}
 
 {{define "author-form"}}

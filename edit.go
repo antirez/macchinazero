@@ -80,21 +80,25 @@ func (q *request) changeItem(path string, f url.Values) error {
 	if it.Status != "live" || it.Author != q.viewer() {
 		return missing()
 	}
+	// A separate URL keeps live previews read-only even if the request
+	// loses a field. Older forms posted an explicit Preview action to /edit.
+	if path == "/edit/preview" || path == "/edit" && f.Get("action") == "preview" {
+		if it.Story() || f.Get("version") != num(it.Version) || q.Now-it.Time >= editWindow {
+			return bad("This draft is out of date. Reload the comment before editing.")
+		}
+		text, err := commentText(f)
+		if err != nil {
+			return err
+		}
+		if path == "/edit/preview" {
+			q.w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			return q.pages.ExecuteTemplate(q.w, "comment-preview", text)
+		}
+		return q.render(200, &page{request: q, Target: it, View: "edit-comment",
+			Title: "Edit comment", Draft: text, Message: "Unsaved changes"})
+	}
 	args := []any{path[1:], q.Now, q.viewer(), id, strings.Join(terms(it.Title), " "), f.Get("version")}
 	if path == "/edit" {
-		// An older open tab can still submit Preview. Keep its draft in
-		// the textarea without treating that submission as a save.
-		if f.Get("action") == "preview" {
-			if it.Story() || f.Get("version") != num(it.Version) || q.Now-it.Time >= editWindow {
-				return bad("This draft is out of date. Reload the comment before editing.")
-			}
-			text, err := commentText(f)
-			if err != nil {
-				return err
-			}
-			return q.render(200, &page{request: q, Target: it, View: "edit-comment",
-				Title: "Edit comment", Draft: text, Message: "Unsaved changes"})
-		}
 		unchanged := false
 		if it.Story() {
 			title, err := storyTitle(f)

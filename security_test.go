@@ -223,13 +223,24 @@ func TestSharedAddress(t *testing.T) {
 	if a.allow(source, httptest.NewRequest("POST", "/reading", nil), now) {
 		t.Fatal("no background limit")
 	}
+	preview := httptest.NewRequest("POST", "/edit/preview", nil)
+	for i := 0; i <= 600; i++ {
+		if a.allow(source, preview, now) != (i < 600) {
+			t.Fatal("wrong preview budget for shared address", i)
+		}
+	}
+	for i := 0; i <= 180; i++ {
+		if a.allowReader("reader", "/edit/preview", now) != (i < 180) {
+			t.Fatal("wrong preview budget for reader", i)
+		}
+	}
 	for i := 0; i < 46; i++ {
 		if a.allow(source, httptest.NewRequest("POST", "/vote", nil), now) != (i < 45) {
 			t.Fatal("wrong foreground budget", i)
 		}
 	}
 	for i := 0; i < 61; i++ {
-		if a.allowReader("reader", now) != (i < 60) {
+		if a.allowReader("reader", "/reading", now) != (i < 60) {
 			t.Fatal("wrong reader budget", i)
 		}
 	}

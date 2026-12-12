@@ -92,7 +92,8 @@ avatar invalidates the cache immediately.
 Each IPv4 address (or IPv6 /48) gets 300 ordinary requests per minute, including up
 to 45 POSTs and four signup proofs. Background reading, mining and inbox
 updates use a separate budget of 600 per address and 60 per signed-in
-reader. Each process tracks up to 16,384 exact sources and as many readers
+reader. Live previews have their own limits of 600 per address and 180
+per editor per minute. Each process tracks up to 16,384 exact sources and as many readers
 per minute. Further sources share an anonymous overflow budget that never
 produces a source alert. Further readers wait for the next minute.
 
@@ -372,11 +373,12 @@ Deleted comments disappear from the thread unless a reply needs the
 explains the deletion above the comments. Anonymous stories
 have no account owner and therefore no author controls.
 
-The comment editor shows the public rendering next to the source, or
-below it on a narrow screen. Save publishes the comment and redirects
-back to the same editor with the new version. Back to thread returns to
-that comment in context. The browser warns before leaving an unsaved edit
-when JavaScript is enabled.
+The comment editor previews changes beside the source, or below it on
+a narrow screen. With JavaScript enabled, the browser sends drafts to
+`POST /edit/preview` and warns before leaving an unsaved edit. The server
+checks the author, version and edit window, renders the draft and discards
+it. Previews never consume an edit. Without JavaScript the editor shows
+the saved comment. Save publishes changes and returns to the editor.
 
 The primary stores the latest title or comment in `replacement` and an
 edited story body in `story_text`, with one version for the whole edit.

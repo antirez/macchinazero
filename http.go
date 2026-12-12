@@ -321,7 +321,7 @@ func (q *request) handle() error {
 		}
 		// A slow body must not extend an undo window or a signed ticket.
 		q.Now = time.Now().Unix()
-		if background(r) && q.User != nil && !q.allowReader(q.viewer(), q.Now) {
+		if background(r) && q.User != nil && !q.allowReader(q.viewer(), path, q.Now) {
 			q.w.Header().Set("Retry-After", "60")
 			return &problem{429, "Please slow down."}
 		}

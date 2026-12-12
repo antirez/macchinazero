@@ -242,7 +242,7 @@ func (q *request) post(path string, f url.Values) error {
 		return q.submit(f, false)
 	case "/comment":
 		return q.comment(f)
-	case "/edit", "/delete":
+	case "/edit", "/delete", "/edit/preview":
 		return q.changeItem(path, f)
 	case "/replies/read":
 		return q.readReplies(f)

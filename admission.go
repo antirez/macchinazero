@@ -17,17 +17,22 @@ type admission struct {
 	minute   int64
 	sources  map[string]*bucket
 	overflow bucket
-	readers  map[string]int
+	readers  map[string]*readerBudget
 }
 
 type bucket struct {
-	requests, posts, signups, logins, votes, pulses int
+	requests, posts, signups, logins, votes int
+	pulses, previews                        int
+}
+
+type readerBudget struct {
+	pulses, previews int
 }
 
 func (l *admission) reset(minute int64) {
 	if l.sources == nil {
 		l.sources = make(map[string]*bucket)
-		l.readers = make(map[string]int)
+		l.readers = make(map[string]*readerBudget)
 	}
 	if minute > l.minute {
 		l.minute = minute
@@ -48,7 +53,11 @@ func (a *app) sourceID(ip net.IP, now int64) string {
 }
 
 func background(r *http.Request) bool {
-	return r.Method == "POST" && (r.URL.Path == "/reading" || r.URL.Path == "/visit" || r.URL.Path == "/replies/read")
+	switch r.URL.Path {
+	case "/reading", "/visit", "/replies/read", "/edit/preview":
+		return r.Method == "POST"
+	}
+	return false
 }
 
 // Background traffic from a shared address must not use the foreground
@@ -77,6 +86,10 @@ func (a *app) allow(source string, r *http.Request, now int64) bool {
 // Emit an alert once at each threshold, even if the client keeps trying.
 func (b *bucket) count(r *http.Request) (bool, string) {
 	if background(r) {
+		if r.URL.Path == "/edit/preview" {
+			b.previews++
+			return threshold(b.previews, 600, "previews")
+		}
 		b.pulses++
 		return threshold(b.pulses, 600, "background")
 	}
@@ -114,16 +127,25 @@ func threshold(n, limit int, reason string) (bool, string) {
 }
 
 // Count only authenticated, CSRF-checked signals against a reader.
-func (a *app) allowReader(name string, now int64) bool {
+func (a *app) allowReader(name, path string, now int64) bool {
 	l := &a.limit
 	l.Lock()
 	defer l.Unlock()
 	l.reset(now / 60)
-	if len(l.readers) >= admissionCap && l.readers[name] == 0 {
-		return false
+	b := l.readers[name]
+	if b == nil {
+		if len(l.readers) >= admissionCap {
+			return false
+		}
+		b = &readerBudget{}
+		l.readers[name] = b
 	}
-	l.readers[name]++
-	return l.readers[name] <= 60
+	if path == "/edit/preview" {
+		b.previews++
+		return b.previews <= 180
+	}
+	b.pulses++
+	return b.pulses <= 60
 }
 
 // Allow short bursts to drain without tying up slots reserved for the

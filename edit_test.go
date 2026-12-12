@@ -306,17 +306,30 @@ func TestCommentSaveAndContinue(t *testing.T) {
 	must(t, err)
 	q := authorRequest(t, s, "writer", now)
 	other := authorRequest(t, s, "reader", now)
-	form := url.Values{"id": {"2"}, "version": {"0"}, "text": {"**new** </textarea><script>"}, "action": {"preview"}}
+	form := url.Values{"id": {"2"}, "version": {"0"}, "text": {"**new** [foo](https://example.org) </textarea><script>"}}
+	refused(t, other.post("/edit/preview", form))
+	refused(t, other.post("/edit/preview", url.Values{"id": {"1"}, "version": {"0"}, "text": {"story"}}))
+	refused(t, q.post("/edit/preview", url.Values{"id": {"2"}, "version": {"0"}, "text": {strings.Repeat("x", 4001)}}))
+	fragment := `<div id="comment-preview" class="body">` + string(body(form.Get("text"))) + "</div>"
+	for range 6 {
+		w := httptest.NewRecorder()
+		q.w = w
+		must(t, q.post("/edit/preview", form))
+		if w.Body.String() != fragment {
+			t.Fatal("live preview differs from published rendering", w.Body.String())
+		}
+	}
+	form.Set("action", "preview")
 	refused(t, other.post("/edit", form))
 	for i := 0; i < 6; i++ {
 		q.w = httptest.NewRecorder()
 		must(t, q.post("/edit", form))
 	}
 	draft := q.w.(*httptest.ResponseRecorder).Body.String()
-	if !strings.Contains(draft, "**new** &lt;/textarea&gt;&lt;script&gt;") ||
+	if !strings.Contains(draft, "&lt;/textarea&gt;&lt;script&gt;") ||
 		strings.Contains(draft, "</textarea><script>") || !strings.Contains(draft, "Unsaved changes") ||
-		!strings.Contains(draft, `<div class="body">Original</div>`) {
-		t.Fatal("legacy preview did not preserve the unsaved draft and the saved comment separately")
+		!strings.Contains(draft, fragment) {
+		t.Fatal("legacy preview did not preserve and render the unsaved draft")
 	}
 	item, err := s.get(2, "reader")
 	must(t, err)
@@ -340,12 +353,13 @@ func TestCommentSaveAndContinue(t *testing.T) {
 		if !strings.Contains(html, `role="status">Saved`) || !strings.Contains(html, string(body(form.Get("text")))) ||
 			!strings.Contains(html, "Back to thread") || !strings.Contains(html, "format-help") ||
 			!strings.Contains(html, "<button>Save</button>") || strings.Contains(html, ">Preview<") ||
-			!strings.Contains(html, "Saved comment") {
+			!strings.Contains(html, `id="comment-preview"`) || !strings.Contains(html, "[label](https://example.com)") {
 			t.Fatal("saved comment did not reopen with one Save button and formatting help")
 		}
 		q.r = httptest.NewRequest("POST", "/edit", nil)
 	}
 	save("/edit?id=2&saved=1")
+	refused(t, q.post("/edit/preview", form))
 	form.Set("action", "preview")
 	refused(t, q.post("/edit", form))
 	form.Set("version", "1")
@@ -357,4 +371,5 @@ func TestCommentSaveAndContinue(t *testing.T) {
 	form.Set("version", "2")
 	q.Now += editWindow
 	refused(t, q.post("/edit", form))
+	refused(t, q.post("/edit/preview", form))
 }

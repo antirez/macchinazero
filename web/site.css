@@ -184,17 +184,19 @@ label input,label select,label textarea {margin-top:5px}
   .link-settings span,.link-settings button {min-height:44px}
 }
 .panel.editor {max-width:none}
-.edit-columns {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+#edit-comment {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto 1fr;column-gap:32px;max-width:none}
+#edit-comment section {grid-area:1/2/3/3;min-width:0}
 .editor .stack,.editor .inline {margin:0}
 .editor .inline {gap:12px;font-size:14px}
-.editor h2 {margin:0 0 5px;font-size:14px}
+.editor h2 {margin:0 0 5px;font-size:14px;line-height:1.5}
 .editor [role=status] {font:600 12px var(--mono);color:var(--active)}
 .editor textarea {font-family:var(--mono);font-size:15px;tab-size:4}
 #format-help {display:grid;gap:6px}
-.editor .body {border-top:1px solid var(--border);padding-top:10px}
+.editor .body {border-top:1px solid var(--border);padding-top:10px;max-height:60vh;overflow:auto}
 @media(max-width:850px) {
-  .edit-columns {grid-template-columns:minmax(0,1fr);gap:20px}
-  .editor .stack {max-width:none}
+  #edit-comment {grid-template-columns:minmax(0,1fr);grid-template-rows:auto}
+  #edit-comment section {grid-area:auto}
+  .editor .body {max-height:12em}
   .editor textarea {font-size:16px;height:10em}
 }
 .key-screen {max-width:540px;width:calc(100% - 32px);margin:clamp(16px,10vh,95px) auto;background:var(--paper);border:1px solid var(--border);box-shadow:4px 4px var(--night)}
