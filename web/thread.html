@@ -99,7 +99,7 @@
   {{template "csrf" .}}<input type="hidden" name="root" value="{{.Item.Root}}"><input type="hidden" name="parent" value="{{.Item.ID}}">
   <textarea name="text" aria-label="Comment" rows="3" maxlength="4000" required {{if lt .User.Balance 1}}disabled{{end}} placeholder="Add to the discussion…"></textarea>
   <small data-locked {{if ge .User.Balance 1}}hidden{{end}}>You need 1 streetcred to comment. Keep reading to earn it.</small>
-  <small data-hint {{if lt .User.Balance 1}}hidden{{end}}><strong>**bold**</strong> · <em>*italic*</em> · <code>`code`</code> · <code>&gt;</code> quote · <code>```</code> code block · <code>\*</code> literal star</small>
+  <small data-hint {{if lt .User.Balance 1}}hidden{{end}}>{{template "inline-help"}} · <code>[label](https://example.com)</code> · <code>&gt;</code> quote · <code>```</code> code block</small>
   <button {{if lt .User.Balance 1}}disabled{{end}}><span>Post comment for 1</span> {{template "coin"}}</button>
 </form>
 {{end}}

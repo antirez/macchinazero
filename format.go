@@ -67,11 +67,14 @@ func body(text string) template.HTML {
 	return template.HTML(f.out.String())
 }
 
-// Scan escapes, inline code and URLs as whole tokens so that stars inside
-// them cannot open or close emphasis. No recursive parsing or HTML input.
+// Consume a labelled link as one token, before looking for bare URLs or
+// emphasis inside it. Allow a balanced pair of parentheses in a URL path.
+const urlChar = "[^\\s<>\"'`()]"
+
 var inlineToken = regexp.MustCompile(
 	"\\\\[\\\\*>`]|" +
 		"`[^`]+`|" +
+		`\[[^\[\]]+\]\(https?://(?:` + urlChar + `|\(` + urlChar + `*\))+\)|` +
 		"https?://[^\\s<>\"'`]+|" +
 		`\*+`)
 
@@ -134,28 +137,38 @@ func (f *formatter) inline(line string) {
 			} else {
 				f.literal(token)
 			}
+		case '[':
+			label, raw, _ := strings.Cut(token[1:len(token)-1], "](")
+			if !f.link(raw, label) {
+				f.literal(token)
+			}
 		default:
-			f.link(token)
+			raw := strings.TrimRight(token, ".,;!)")
+			if f.link(raw, raw) {
+				token = token[len(raw):]
+			}
+			f.literal(token)
 		}
 		last = end
 	}
 	f.literal(line[last:])
 }
 
-func (f *formatter) link(token string) {
-	if f.links > 0 {
-		f.links--
-		raw := strings.TrimRight(token, ".,;!)")
-		if _, err := linkKey(raw); err == nil {
-			f.out.WriteString(`<a rel="ugc nofollow noreferrer" href="`)
-			f.literal(raw)
-			f.out.WriteString(`">`)
-			f.literal(raw)
-			f.out.WriteString("</a>")
-			token = token[len(raw):]
-		}
+// Both link styles share the same validation, escaping and per-body limit.
+func (f *formatter) link(raw, label string) bool {
+	if f.links == 0 {
+		return false
 	}
-	f.literal(token)
+	f.links--
+	if _, err := linkKey(raw); err != nil || strings.TrimSpace(label) == "" {
+		return false
+	}
+	f.out.WriteString(`<a rel="ugc nofollow noreferrer" href="`)
+	f.literal(raw)
+	f.out.WriteString(`">`)
+	f.literal(label)
+	f.out.WriteString("</a>")
+	return true
 }
 
 // Small lexical highlighter for explicit C fences. Strings and comments

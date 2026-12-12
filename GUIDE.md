@@ -575,9 +575,12 @@ stream once they exceed the 4 MiB guest cache limit.
 ### Text formatting
 
 Story text, comments and their previews share a small Go renderer. HTML
-is escaped. The first 16 HTTP(S) link candidates per body are checked for
-automatic linking. Further URLs stay visible as plain text.
+is escaped. The first 16 link candidates per body share a validation
+budget. Further links stay visible as plain text.
 
+* Use `[label](https://example.com)` for a named link. Labels are plain
+  text. Bare HTTP and HTTPS URLs also become links. Links inside code
+  stay literal.
 * Use `**bold**` and `*italic*` on one line. Unmatched stars, multiplication
   and stars inside words stay literal. Escape punctuation with a backslash
   before a star, greater-than sign, backtick or another backslash.

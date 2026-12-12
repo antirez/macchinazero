@@ -32,6 +32,32 @@ func TestCommentFormatting(t *testing.T) {
 	}
 }
 
+func TestCommentLinks(t *testing.T) {
+	const anchor = `<a rel="ugc nofollow noreferrer" href="`
+	for _, tc := range []struct{ text, html string }{
+		{"[foo](https://example.org).", anchor + `https://example.org">foo</a>.`},
+		{"**[Go docs](http://example.org/a_(b)#c)**", "<strong>" + anchor + `http://example.org/a_(b)#c">Go docs</a></strong>`},
+		{"> [<b> & *x*](https://example.org/?a=1&b=2)", "<q>" + anchor + `https://example.org/?a=1&amp;b=2">&lt;b&gt; &amp; *x*</a></q>`},
+		{"[one](https://a.org)[two](https://b.org/!)", anchor + `https://a.org">one</a>` + anchor + `https://b.org/!">two</a>`},
+		{"(https://example.org/).", "(" + anchor + `https://example.org/">https://example.org/</a>).`},
+		{"`[foo](https://example.org)`", "<code>[foo](https://example.org)</code>"},
+		{"[bad](javascript:alert(1))", "[bad](javascript:alert(1))"},
+		{"[bad](https://a.org@b.org)", "[bad](https://a.org@b.org)"},
+		{"[ ](https://a.org)", "[ ](https://a.org)"},
+	} {
+		if got := string(body(tc.text)); got != tc.html {
+			t.Errorf("%q => %q, want %q", tc.text, got, tc.html)
+		}
+	}
+	// A labelled link uses the same budget as a plain URL. Beyond the
+	// limit preserve the entire source, including the destination.
+	last := "[last](https://b.org)"
+	got := string(body(strings.Repeat("[a](https://a.org) https://b.org ", 8) + last))
+	if strings.Count(got, anchor) != 16 || !strings.HasSuffix(got, last) {
+		t.Fatal("link limit or literal fallback failed")
+	}
+}
+
 func TestCommentCode(t *testing.T) {
 	for _, lang := range []string{"C", "c"} {
 		src := fence + lang + "\r\nint *p = 12; /* int\nreturn */\n\"https://a.com\" // <script>\n" + fence + "\n**after**"
@@ -58,6 +84,7 @@ func TestCommentCode(t *testing.T) {
 // An untrusted string must never manufacture a tag or an attribute.
 func FuzzCommentMarkup(f *testing.F) {
 	for _, s := range []string{"*<script>**", fence + "c\n/*</code>*/\n" + fence,
+		`[</a><script>](https://a.org/x_(y))`, `[x](https://a.org/" onmouseover="evil)`,
 		"`\\` *x", fence + "\" onclick=\"alert(1)\n<script>", "> https://example.org/a?b=1&c=2"} {
 		f.Add(s)
 	}

@@ -213,6 +213,7 @@
     <p>In <a href="/account#avatar">Account</a>, choose Edit avatar. Draw on the 16 × 16 grid, generate a character or crop a PNG or JPEG. Tap a generator again for a different drawing. You can edit any result before saving.</p>
     <p>Your original photo stays on your device. The public drawing uses the C64 or ZX Spectrum palette. Keep it suitable for everyone. Site founders can remove an avatar and disable editing.</p>
     <h2>Posting and moderation</h2>
+    <p>In comments and story text, use <code>[label](https://example.com)</code> to give a link a name. Plain HTTP and HTTPS addresses also become links.</p>
     <p>Stories and comments appear as soon as you post them. Members can post up to 4 stories and 60 comments per UTC day. Leave 10 minutes between stories and 30 seconds between comments. You can buy one anonymous pass per week.</p>
     <p>For 24 hours after posting, you can edit a story’s title and text or edit a comment. The original URL stays fixed. You can make five edits in ten minutes and 20 in 24 hours across all your posts. You can also delete a story during that time if it has never received a comment. Anonymous stories aren’t linked to an account, so these controls are unavailable.</p>
     <p>You can delete a comment at any time. Your name and text disappear. Only comments with replies leave a <strong>[deleted by user]</strong> placeholder. Deleting a post or comment doesn’t refund streetcred.</p>
@@ -263,6 +264,8 @@
 {{end}}
 {{define "otp"}}<label>Telegram code<input name="code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="one-time-code" required></label><small>Eight digits. The code expires in five minutes.</small>{{end}}
 
+{{define "inline-help"}}<strong>**bold**</strong> · <em>*italic*</em> · <code>`code`</code> · <code>\*</code> literal star{{end}}
+
 {{define "edit-comment"}}
 <div class="edit-columns">
   <form method="post" action="/edit" class="stack" id="edit-comment" {{if .Draft}}data-draft{{end}}>
@@ -270,7 +273,8 @@
     <input type="hidden" name="version" value="{{.Target.Version}}">
     <label>Comment<textarea name="text" rows="9" maxlength="4000" required aria-describedby="format-help">{{or .Draft .Target.Text}}</textarea></label>
     <div id="format-help">
-      <small><strong>**bold**</strong> · <em>*italic*</em> · <code>`code`</code> · <code>\*</code> for a literal star</small>
+      <small>{{template "inline-help"}}</small>
+      <small><code>[label](https://example.com)</code> for a link</small>
       <small>Start a line with <code>&gt;</code> to quote or four spaces for code. For a block, put <code>```</code> on a line before and after the code. Start with <code>```C</code> for C highlighting.</small>
     </div>
     <div class="inline">
