@@ -67,7 +67,7 @@ func TestFirstMinedCredit(t *testing.T) {
 	q := &request{app: a, Now: now, CSRF: token(), ip: net.ParseIP("192.0.2.1"),
 		r: httptest.NewRequest("POST", "/join", nil), w: w}
 	signup := s.challenge("join", q.CSRF, now)
-	form := url.Values{"name": {"rookie"}, "ticket": {signup.Ticket}, "proof": {solveInWorker(t, signup)}}
+	form := url.Values{"name": {"3rookie"}, "ticket": {signup.Ticket}, "proof": {solveInWorker(t, signup)}}
 	must(t, q.post("/join", form))
 	body := w.Body.String()
 	if q.User != nil || len(w.Result().Cookies()) != 0 || strings.Contains(body, "<nav") || strings.Contains(body, "<a ") {
@@ -93,9 +93,9 @@ func TestFirstMinedCredit(t *testing.T) {
 	q.CSRF, q.Now = guest, now+901
 	refused(t, q.post("/join/confirm", f))
 	q.Now = now
-	f.Set("confirmation", strings.Replace(confirm[1], "rookie.", "hijack.", 1))
+	f.Set("confirmation", strings.Replace(confirm[1], "3rookie.", "hijack.", 1))
 	refused(t, q.post("/join/confirm", f))
-	_, err = s.lookup("rookie")
+	_, err = s.lookup("3rookie")
 	refused(t, err)
 	f.Set("confirmation", confirm[1])
 	q.w = httptest.NewRecorder()
@@ -105,7 +105,7 @@ func TestFirstMinedCredit(t *testing.T) {
 	}
 	replay := &request{app: a, Now: now, CSRF: guest, ip: q.ip}
 	refused(t, replay.post("/join/confirm", f))
-	balance(t, s, "rookie", 0)
+	balance(t, s, "3rookie", 0)
 	refused(t, q.post("/visit", form))
 
 	var mining challenge
@@ -119,14 +119,14 @@ func TestFirstMinedCredit(t *testing.T) {
 			t.Fatal("reading challenge issued early")
 		}
 	}
-	balance(t, s, "rookie", 0)
+	balance(t, s, "3rookie", 0)
 	form = url.Values{"ticket": {mining.Ticket}, "proof": {"invalid"}}
 	q.w = httptest.NewRecorder()
 	refused(t, q.post("/visit", form))
 	if q.w.Header().Get("X-Streetcred-Earned") != "" {
 		t.Fatal("announced a reward for an invalid proof")
 	}
-	balance(t, s, "rookie", 0)
+	balance(t, s, "3rookie", 0)
 	form.Set("proof", solveInWorker(t, mining))
 	w = httptest.NewRecorder()
 	q.w = w
@@ -135,7 +135,7 @@ func TestFirstMinedCredit(t *testing.T) {
 		t.Fatal("expected a balance of 5 and a confirmed award of 5")
 	}
 	refused(t, q.post("/visit", form))
-	balance(t, s, "rookie", 5)
+	balance(t, s, "3rookie", 5)
 }
 
 func TestLinkSafety(t *testing.T) {

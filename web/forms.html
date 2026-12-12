@@ -3,8 +3,8 @@
   <p>Pick a username. You’ll get a private access key. There’s no email. {{if .BotName}}You can link Telegram later for recovery.{{else}}Keep the key safe. It’s your only way back in.{{end}}</p>
   <form id="join" method="post" action="/join" class="stack">
     {{template "proof" .}}
-    <label>Username<input name="name" autocomplete="username" minlength="3" maxlength="16" required pattern="[a-zA-Z][a-zA-Z0-9_]{2,15}"></label>
-    <small>3–16 letters, numbers or underscores. Start with a letter.</small>
+    <label>Username<input name="name" autocomplete="username" minlength="3" maxlength="16" required pattern="[a-zA-Z0-9][a-zA-Z0-9_]{2,15}"></label>
+    <small>3–16 letters, digits or underscores. Start with a letter or digit.</small>
     <p>{{if .ShowWelcome}}Our first users are giving away 1,000 welcome gifts of <strong>42 streetcred</strong>, up to three per network in 24 hours.{{else}}You start with 0 streetcred.{{end}} You can <a href="/about#streetcred">earn streetcred by reading</a> right away. Your browser solves a puzzle to slow down bots. Allow a few seconds, or longer on a phone or when several people join from your network.</p>
     <small>You’ll stay signed in on this browser after signup. <a href="/privacy#sign-in">Privacy and cookies</a></small>
     <button>Get access key</button>

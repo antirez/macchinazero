@@ -20,6 +20,36 @@ func checkFunds(t *testing.T, s *store, name string, available, held int64) {
 	}
 }
 
+func TestNumericNames(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Unix()
+	for _, name := range []string{"3d_artist", "007"} {
+		key := founder(t, s, name)
+		q := authorRequest(t, s, name, now)
+		must(t, q.login(name, key))
+		getPage(t, q.app, "/u/"+name, 200, nil)
+	}
+	if username.MatchString("_abc") || validCommunity("1") || validCommunity("3-d") || !validCommunity("3d") {
+		t.Fatal("invalid character or length rules")
+	}
+	q := authorRequest(t, s, "007", now)
+	q.Required, q.CSRF = 1, token()
+	must(t, q.post("/propose", url.Values{"sub": {"6502"}, "nonce": {q.issue("propose", q.CSRF, now)}}))
+	p := &page{request: q}
+	rows, err := p.communityRows("6502")
+	must(t, err)
+	backer := authorRequest(t, s, "3d_artist", now)
+	must(t, backer.post("/back", url.Values{"sub": {"6502"}, "version": {num(rows[0].Version)}}))
+	body := getPage(t, q.app, "/s/6502", 200, nil).Body.String()
+	if !strings.Contains(body, "/u/007") || !strings.Contains(body, "/u/3d_artist") {
+		t.Fatal("lost numeric founders")
+	}
+	must(t, p.loadTransactions(ledgerLimit))
+	if len(p.Transactions) < 2 || p.Transactions[0].Link != "/s/6502" || p.Transactions[1].Link != "/s/6502" {
+		t.Fatal("numeric community must not be resolved as a story")
+	}
+}
+
 func TestCommunityInvitation(t *testing.T) {
 	s := testStore(t)
 	now := time.Now().Unix()

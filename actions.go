@@ -22,8 +22,8 @@ var (
 	moderate      = script("moderate", "front", "ledger", "inbox", "authority")
 	mergeBatch    = script("merge")
 	votes         = script("vote", "front", "ledger")
-	username      = regexp.MustCompile("^[a-z][a-z0-9_]{2,15}$")
-	communityName = regexp.MustCompile("^[a-z][a-z0-9]{1,19}$")
+	username      = regexp.MustCompile("^[a-z0-9][a-z0-9_]{2,15}$")
+	communityName = regexp.MustCompile("^[a-z0-9]{2,20}$")
 )
 
 type account struct {
@@ -87,7 +87,7 @@ func (q *request) login(name, key string) error {
 
 func (s *store) createFounder(name string) (string, error) {
 	if !username.MatchString(name) {
-		return "", bad("Use 3–16 lowercase letters, digits or underscores, starting with a letter.")
+		return "", bad("Use 3–16 lowercase letters, digits or underscores. Start with a letter or digit.")
 	}
 	key := "mz_" + token()
 	now, err := redis.Strings(s.do("TIME"))
@@ -115,7 +115,7 @@ func reservedUsername(name string) bool {
 func (q *request) prepareSignup(f url.Values) error {
 	name := strings.ToLower(strings.TrimSpace(f.Get("name")))
 	if !username.MatchString(name) {
-		return bad("Use 3–16 letters, digits or underscores, starting with a letter.")
+		return bad("Use 3–16 letters, digits or underscores. Start with a letter or digit.")
 	}
 	if reservedUsername(name) {
 		return bad("That username is reserved.")

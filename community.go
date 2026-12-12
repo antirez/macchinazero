@@ -107,7 +107,7 @@ func (p *page) community(name string) error {
 func (q *request) founding(path string, f url.Values) error {
 	sub := strings.ToLower(strings.TrimSpace(f.Get("sub")))
 	if !validCommunity(sub) {
-		return bad("Choose an available name with 2–20 letters or digits, starting with a letter.")
+		return bad("Choose an available name with 2–20 letters or digits.")
 	}
 	guard := f.Get("version")
 	if path == "/propose" {

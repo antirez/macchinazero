@@ -57,7 +57,7 @@
     <form method="post" action="/propose" class="stack">
       {{template "csrf" .}}<input type="hidden" name="nonce" value="{{.Secret}}">
       {{if .Proposal}}<input type="hidden" name="sub" value="{{.Proposal.Name}}">
-      {{else}}<label>New community<input name="sub" maxlength="20" required pattern="[a-z][a-z0-9]{1,19}" placeholder="lowercase letters and digits"></label>{{end}}
+      {{else}}<label>New community<input name="sub" minlength="2" maxlength="20" required pattern="[a-z0-9]{2,20}" placeholder="lowercase letters and digits"></label>{{end}}
       <button>Propose{{if .Proposal}} #{{.Proposal.Name}}{{end}} for 8 {{template "coin"}}</button>
     </form>
   {{end}}

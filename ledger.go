@@ -48,11 +48,16 @@ func (p *page) loadTransactions(limit int) error {
 			t.Label = ref
 		case f[4] == "sent" || f[4] == "received":
 			t.Label, t.Link = ref, "/u/"+ref
-		case number(ref) > 0:
-			ids = append(ids, number(ref))
-			indexes = append(indexes, len(p.Transactions))
 		default:
-			t.Label, t.Link = "#"+ref, "/s/"+ref
+			// A numeric community name is indistinguishable from an
+			// item ID without the transaction type.
+			switch f[4] {
+			case "propose", "back", "expired", "cancelled", "withdrawn", "opened":
+				t.Label, t.Link = "#"+ref, "/s/"+ref
+			default:
+				ids = append(ids, number(ref))
+				indexes = append(indexes, len(p.Transactions))
+			}
 		}
 		p.Transactions = append(p.Transactions, t)
 	}
