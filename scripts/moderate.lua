@@ -71,9 +71,18 @@ if op == 'edit' or deleting then
     end
     if (field('version') or '0') ~= ARGV[7] then return '!This item changed. Reload before continuing.' end
     if op == 'edit' then
-        local body = ARGV[10] -- Present only for a changed story body, including a clear.
-        if field('replacement') == ARGV[8] and (not body or body == field('story_text')) then
+        -- Go names only the story fields that changed, including a clear.
+        local changed = {}
+        for i = 10, #ARGV, 2 do changed[ARGV[i]] = ARGV[i+1] end
+        local body, link, key = changed.text, changed.url, changed.duplicate
+        if field('replacement') == ARGV[8] and (not body or body == field('story_text'))
+            and (not link or link == field('story_url')) then
             return 'unchanged'
+        end
+        -- Refuse before spending the quota. The same link with another
+        -- anchor or tracking parameter keeps this story's reservation.
+        if link and link ~= '' and (call('GET',p..'url:'..key) or id) ~= id then
+            return '!This link was already published in the past seven days.'
         end
         -- A real edit invalidates guest pages immediately. Bound this work
         -- per author across all posts, without ever limiting deletion.
@@ -90,6 +99,21 @@ if op == 'edit' or deleting then
         if root == id then
             clearPin()
             if body then call('HSET',item,'story_text',body) end
+            if link then
+                -- Release the previous link. Reserve the new one until
+                -- seven days after publication, like a submission.
+                local old = field('duplicate')
+                if old and old ~= key and call('GET',p..'url:'..old) == id then
+                    call('DEL',p..'url:'..old)
+                end
+                if link == '' then
+                    call('HDEL',item,'duplicate')
+                else
+                    call('HSET',item,'duplicate',key)
+                    call('SET',p..'url:'..key,id,'EXAT',tonumber(field('time'))+604800)
+                end
+                call('HSET',item,'story_url',link)
+            end
             if oldWords ~= ARGV[9] then
                 unindex()
                 for word in string.gmatch(ARGV[9],'%S+') do
@@ -184,7 +208,7 @@ if op == 'merge' then
 else
     call('HSET',item,'status',deleting and 'deleted' or 'removed')
     if root == id or deleting then
-        call('HDEL',item,'replacement','story_text','terms')
+        call('HDEL',item,'replacement','story_text','story_url','terms')
         call('ZADD',p..'purge',now,id)
     end
     local link = field('duplicate')

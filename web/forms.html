@@ -214,7 +214,7 @@
     <p>Your original photo stays on your device. The public drawing uses the C64 or ZX Spectrum palette. Keep it suitable for everyone. Site founders can remove an avatar and disable editing.</p>
     <h2>Posting and moderation</h2>
     <p>Stories and comments appear as soon as you post them. Members can post up to 4 stories and 60 comments per UTC day. Leave 10 minutes between stories and 30 seconds between comments. You can buy one anonymous pass per week.</p>
-    <p>For 24 hours after posting, you can edit a story’s title and text or edit a comment. The original URL stays fixed. You can make five edits in ten minutes and 20 in 24 hours across all your posts. You can also delete a story during that time if it has never received a comment. Anonymous stories aren’t linked to an account, so these controls are unavailable.</p>
+    <p>For 24 hours after posting, you can edit a story’s title, link and text or edit a comment. A new link can’t repeat one posted in the past seven days. You can make five edits in ten minutes and 20 in 24 hours across all your posts. You can also delete a story during that time if it has never received a comment. Anonymous stories aren’t linked to an account, so these controls are unavailable.</p>
     <p>You can delete a comment at any time. Your name and text disappear, and replies stay under <strong>[deleted by user]</strong>. Deleting a post or comment doesn’t refund streetcred.</p>
     <h3><a href="/communities">Community proposals</a></h3>
     {{template "founding-rules" .Required}}
@@ -293,9 +293,9 @@
     <input type="hidden" name="version" value="{{.Target.Version}}">
     {{if eq .View "edit"}}
       <label>Title<input name="title" value="{{.Target.Title}}" maxlength="140" required></label>
-      {{if .Target.URL}}<small>{{.Target.URL}}</small>{{end}}
-      <label>Text{{if .Target.URL}} <small>optional</small>{{end}}<textarea name="text" rows="7" maxlength="5000" {{if not .Target.URL}}required{{end}}>{{.Target.Text}}</textarea></label>
-      {{if .PinID}}<small>Changing the title or text will unpin this story.</small>{{end}}
+      <label>URL <small>optional for text posts</small><input type="url" name="url" value="{{.Target.URL}}" placeholder="https://" maxlength="2048"></label>
+      <label>Text<textarea name="text" rows="7" maxlength="5000">{{.Target.Text}}</textarea></label>
+      {{if .PinID}}<small>Changing the title, link or text will unpin this story.</small>{{end}}
       <small>You can edit for 24 hours after posting. Changes are marked as edited.</small>
       <div class="inline"><button>Save changes</button><a href="{{.Target.Link}}">Cancel</a></div>
     {{else}}

@@ -361,8 +361,11 @@ The size limit reduces detail but cannot prevent abusive pixel art.
 
 ## Author controls
 
-For 24 hours after publication, authors can edit the title and text of
-a story, or the text of a comment. A story keeps its URL and community.
+For 24 hours after publication, authors can edit the title, link and text
+of a story, or the text of a comment. A story keeps its community. A new
+link passes the same checks as a submission, including the seven-day
+duplicate rule, and releases the previous one. An author can also remove
+the link or add one to a text story.
 A link may have an empty body. Text-only stories require some text. Each author can make five changes in ten minutes and 20 in
 24 hours across all items. Unchanged text consumes no quota and leaves the
 guest cache intact. Story deletion has the same deadline and requires an empty
@@ -376,9 +379,10 @@ back to the same editor with the new version. Back to thread returns to
 that comment in context. The browser warns before leaving an unsaved edit
 when JavaScript is enabled.
 
-The primary stores the latest title or comment in `replacement` and an
-edited story body in `story_text`, with one version for the whole edit.
-An absent body field preserves the original. An empty field clears it. The immutable original stays on its shard. Redis
+The primary stores the latest title or comment in `replacement`, an
+edited story body in `story_text` and an edited link in `story_url`, with
+one version for the whole edit. An absent body or link field preserves the
+original. An empty field clears it. The immutable original stays on its shard. Redis
 checks the author, publication time and version in the same script that
 changes search results and invalidates caches. Deletion drops the replacement
 and queues removal of the original body. The site removes the public byline
@@ -485,7 +489,7 @@ The Redis `pins` hash maps Top feed names to story IDs. A single script
 reads the pin and rank, moving the story to the first position across
 pages without rewriting the sorted set. The moderation script checks the
 current role, story version and previous pin before committing. Editing
-the title or text, removing, deleting or merging away a story clears its pin.
+the title, link or text, removing, deleting or merging away a story clears its pin.
 A discussion stays open while pinned. Removing the pin
 restores the original deadline, 14 days after publication. Voting on
 each story or comment still closes 14 days after that item was posted.

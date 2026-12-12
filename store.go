@@ -194,7 +194,7 @@ type item struct {
 	Time, Seq, Version          int64
 	TopAt                       int64
 	replacement                 string
-	editedText                  *string
+	editedText, editedURL       *string
 	HasComments                 bool
 	Score, Count                int
 	Vote, Reaction              string
@@ -471,6 +471,9 @@ func (s *store) metadata(ids []int64, viewer string) ([]*item, error) {
 		if text, ok := m["story_text"]; ok {
 			it.editedText = &text // An empty string explicitly clears the original.
 		}
+		if link, ok := m["story_url"]; ok {
+			it.editedURL = &link
+		}
 		if it.Status == "discussion" {
 			it.Title = "Discussion of a deleted story"
 		}
@@ -553,9 +556,12 @@ func (s *store) loadBodies(d *shard, items []*item) error {
 			return err
 		}
 		// Apply the latest edits from the primary over the immutable body.
-		// Old title-only edits have no story_text field.
+		// Old title-only edits have no story_text or story_url field.
 		if it.editedText != nil {
 			it.Text = *it.editedText
+		}
+		if it.editedURL != nil {
+			it.URL = *it.editedURL
 		}
 		if it.replacement != "" {
 			if it.Story() {
