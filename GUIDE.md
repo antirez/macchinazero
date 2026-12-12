@@ -551,7 +551,9 @@ cancellations. Keep all writers on this version or newer.
 
 Newest puts deep replies first by publication order and links to their context.
 Since last visit uses a browser-local publication sequence, without a server
-read-history table. Thread pages contain at most 100 comments.
+read-history table. Story and comment permalinks show the entire discussion
+in one page. Redis reads use batches of 100 comments. Large responses
+stream once they exceed the 4 MiB guest cache limit.
 
 ### Text formatting
 

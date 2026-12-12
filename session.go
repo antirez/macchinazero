@@ -88,7 +88,7 @@ func (s *store) session(sid string) (*loginSession, error) {
 	return session, nil
 }
 
-// Renew only after rendering a successful page. Polls, static assets,
+// Renew just before committing a successful page. Polls, static assets,
 // feed readers and rejected requests never keep a device signed in.
 func (q *request) renewSession() error {
 	sid := q.cookie("session")

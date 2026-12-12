@@ -28,6 +28,8 @@ func (p *problem) Error() string { return p.message }
 func bad(msg string) error       { return &problem{400, msg} }
 func missing() error             { return &problem{404, "Page not found."} }
 
+const maxCachedPage = 4 << 20
+
 type cacheEntry struct {
 	body  []byte
 	until int64
@@ -51,7 +53,7 @@ func (pc *pageCache) lookup(path string, now int64) []byte {
 // responses pin arbitrary buffer capacity. Cached slices are immutable.
 func (pc *pageCache) put(path string, now int64, body []byte) {
 	const budget = 16 << 20
-	if len(body) > 4<<20 {
+	if len(body) > maxCachedPage {
 		return
 	}
 	pc.Lock()
@@ -336,24 +338,68 @@ func (q *request) render(code int, p *page) error {
 		}
 		p.UnreadReplies = n
 	}
-	var buf bytes.Buffer
-	if err := q.pages.ExecuteTemplate(&buf, "layout", p); err != nil {
+	out := pageOutput{q: q, code: code}
+	if err := q.pages.ExecuteTemplate(&out, "layout", p); err != nil {
+		if out.started {
+			// Headers are already on the wire. Never append an error page.
+			panic(http.ErrAbortHandler)
+		}
+		if out.err != nil {
+			return out.err
+		}
 		log.Printf("template error: %v", err)
 		http.Error(q.w, "Rendering error", 500)
 		return nil
 	}
-	if code == http.StatusOK && q.renew {
-		if err := q.renewSession(); err != nil {
+	if out.started {
+		return nil
+	}
+	if err := out.start(); err != nil {
+		return err
+	}
+	if code == http.StatusOK && q.cacheKey != "" {
+		q.cache.put(q.cacheKey, q.Now, out.buf.Bytes())
+	}
+	q.w.Write(out.buf.Bytes())
+	return nil
+}
+
+// Buffer normal pages for the guest cache and clean template errors.
+// Beyond the cache limit, release the buffer and stream the rest directly.
+type pageOutput struct {
+	q       *request
+	code    int
+	buf     bytes.Buffer
+	started bool
+	err     error
+}
+
+func (out *pageOutput) start() error {
+	if out.code == http.StatusOK && out.q.renew {
+		if err := out.q.renewSession(); err != nil {
 			return err
 		}
 	}
-	if code == 200 && q.cacheKey != "" {
-		q.cache.put(q.cacheKey, q.Now, buf.Bytes())
-	}
-	q.w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	q.w.WriteHeader(code)
-	q.w.Write(buf.Bytes())
+	out.q.w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	out.q.w.WriteHeader(out.code)
+	out.started = true
 	return nil
+}
+
+func (out *pageOutput) Write(b []byte) (int, error) {
+	if !out.started {
+		if out.buf.Len()+len(b) <= maxCachedPage {
+			return out.buf.Write(b)
+		}
+		if out.err = out.start(); out.err != nil {
+			return 0, out.err
+		}
+		if _, err := out.buf.WriteTo(out.q.w); err != nil {
+			return 0, err
+		}
+		out.buf = bytes.Buffer{}
+	}
+	return out.q.w.Write(b)
 }
 
 func parseID(raw string) (int64, error) {

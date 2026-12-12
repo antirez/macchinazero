@@ -419,12 +419,16 @@ func TestLongThreadNewest(t *testing.T) {
 		must(t, err)
 		parent = it.ID
 	}
-	for path, count := range map[string]int{"/item/1": 100, "/item/1?focus=111": 10, "/item/1?show=new&since=108": 3} {
+	for path, count := range map[string]int{
+		"/item/1": 110, "/item/1?focus=111": 110, "/item/1?page=2": 110,
+		"/item/1?show=new": 110, "/item/1?show=new&since=5": 106,
+		"/item/1?show=new&since=108": 3,
+	} {
 		r := httptest.NewRequest("GET", "https://example.test"+path, nil)
 		w := httptest.NewRecorder()
 		a.ServeHTTP(w, r)
 		html := w.Body.String()
-		if w.Code != 200 || strings.Count(html, `class="comment"`) != count {
+		if w.Code != 200 || strings.Count(html, `class="comment"`) != count || strings.Contains(html, `class="pager"`) {
 			t.Fatal(path, w.Code, "unexpected comment count")
 		}
 		if count == 3 && (strings.Index(html, `id="c111"`) > strings.Index(html, `id="c110"`) || strings.Contains(html, `id="c108"`)) {
@@ -432,8 +436,9 @@ func TestLongThreadNewest(t *testing.T) {
 		}
 	}
 
-	// Replying to a parent on page one must land on the newly created
-	// comment on page two. Only other readers' replies enter "Next new".
+	getPage(t, a, "/item/1?focus=999", 404, nil)
+	// Replying to an early parent lands on the new comment. Only other
+	// readers' replies enter "Next new".
 	founder(t, s, "reader")
 	reader, err := s.lookup("reader")
 	must(t, err)
@@ -450,8 +455,8 @@ func TestLongThreadNewest(t *testing.T) {
 	must(t, q.read(q.r.URL.Path))
 	html := w.Body.String()
 	if !strings.Contains(html, `id="c112" data-own`) || strings.Count(html, "data-own") != 1 ||
-		strings.Count(html, "data-seq=") != 10 || !strings.Contains(html, "My reply") {
-		t.Fatal("expected one personal comment and ten other replies on the destination page")
+		strings.Count(html, "data-seq=") != 110 || !strings.Contains(html, "My reply") {
+		t.Fatal("expected one personal comment and 110 other replies on the destination page")
 	}
 }
 
@@ -510,5 +515,30 @@ assert.deepEqual(visit(""), ["82"]);
 `
 	if out, err := exec.Command("node", "-e", test).CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, out)
+	}
+}
+
+func TestLargeDiscussion(t *testing.T) {
+	s := testStore(t)
+	a, err := newApp(s, "https://example.test")
+	must(t, err)
+	founder(t, s, "writer")
+	now := time.Now().Unix()
+	story := &item{content: content{Title: "Large discussion"}}
+	_, err = s.insert(story, "writer", "", "", now)
+	must(t, err)
+	// Each comment expands to nearly 20 KB when escaped. Cross the
+	// cache boundary mid-comment and finish at an exact batch boundary.
+	for i := 1; i <= 300; i++ {
+		body := strings.Repeat("&", 3950) + " end of reply " + num(int64(i))
+		_, err = s.insert(&item{Root: story.ID, Parent: story.ID, content: content{Text: body}}, "writer", "", "", now)
+		must(t, err)
+	}
+	w := getPage(t, a, "/item/1", 200, nil)
+	html := w.Body.String()
+	if len(html) <= maxCachedPage || strings.Count(html, "end of reply ") != 300 ||
+		!strings.Contains(html, "end of reply 300") || !strings.Contains(html, "</html>") ||
+		strings.Contains(html, `class="pager"`) || a.cache.size != 0 {
+		t.Fatal("oversized discussion was incomplete or cached", len(html), a.cache.size)
 	}
 }

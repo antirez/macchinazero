@@ -400,7 +400,7 @@ func (q *request) unreadReplies() (int, error) {
 // Acknowledge only IDs seen by this reader. A reply arriving while a
 // page is open must survive the acknowledgement, even in another tab.
 func (q *request) readReplies(f url.Values) error {
-	if len(f["id"]) > threadSize {
+	if len(f["id"]) > commentBatch {
 		return bad("Too many replies.")
 	}
 	args := redis.Args{}.Add(q.prefix + "alerts:" + q.viewer())

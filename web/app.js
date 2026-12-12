@@ -96,7 +96,7 @@ if (inbox) {
     if (busy || document.hidden) return;
     busy = true;
     const body = new URLSearchParams({csrf:inbox.dataset.csrf});
-    const seen = [...visible];
+    const seen = [...visible].slice(0,100);
     for (const el of seen) body.append('id',el.dataset.unread);
     try {
       const res = await fetch('/replies/read',{method:'POST',body,keepalive:true});
@@ -149,7 +149,7 @@ if (inbox) {
 }
 
 // Thread navigation uses a separate publication boundary in this browser.
-// Keep the previous boundary across view changes and pagination in this tab.
+// Keep the previous boundary across view changes in this tab.
 function markReplies(bar) {
   const {thread, latest, since} = bar.dataset;
   const history = JSON.parse(localStorage.getItem('threads') || '{}');
@@ -160,7 +160,7 @@ function markReplies(bar) {
   // visit, even when this tab was used to read the thread long ago.
   const focus = params.get('focus');
   const ownFocus = focus && document.getElementById('c'+focus)?.hasAttribute('data-own');
-  const changingView = params.has('show') || params.has('page') || (focus && !ownFocus);
+  const changingView = params.has('show') || (focus && !ownFocus);
   const start = +since || (changingView && +sessionStorage.getItem(key)) || previous;
   sessionStorage.setItem(key, start);
   delete history[thread];

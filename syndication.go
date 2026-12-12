@@ -160,7 +160,7 @@ func (q *request) buildRSS(path string) (*rssDocument, error) {
 	// replies without ever scanning an entire discussion.
 	limit := rssLimit
 	if story != nil || key == "comments" {
-		limit = threadSize
+		limit = commentBatch
 	}
 	ids, err := redis.Int64s(q.do("ZREVRANGE", q.prefix+key, 0, limit-1))
 	if err != nil {

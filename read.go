@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 
@@ -9,8 +10,8 @@ import (
 )
 
 const (
-	feedSize   = 25
-	threadSize = 100
+	feedSize     = 25
+	commentBatch = 100
 )
 
 type page struct {
@@ -54,7 +55,7 @@ func (q *request) read(path string) error {
 	if pageNo < 1 {
 		pageNo = 1
 	}
-	if pageNo > 10000 {
+	if pageNo > 10000 && !strings.HasPrefix(path, "/item/") {
 		return missing()
 	}
 	if q.User != nil && (path == "/" || path == "/following" || path == "/communities" || strings.HasPrefix(path, "/s/")) {
@@ -246,7 +247,7 @@ func (q *request) read(path string) error {
 			if err != nil {
 				return err
 			}
-			if err = p.thread(id, pageNo, args); err != nil {
+			if err = p.thread(id, args); err != nil {
 				return err
 			}
 			if p.Story.Into != 0 {
@@ -406,6 +407,14 @@ func liveItems(items []*item) []*item {
 // story title and the direct parent, often shared by several replies.
 func (p *page) sources(parent bool) error {
 	byID := map[int64]*item{}
+	// Newest already has most parents. Only fetch missing context, e.g.
+	// for a reply whose parent predates the "Since last visit" boundary.
+	if parent {
+		byID[p.Story.ID] = p.Story
+		for _, it := range p.Items {
+			byID[it.ID] = it
+		}
+	}
 	var ids []int64
 	add := func(id int64) {
 		if _, ok := byID[id]; !ok {
@@ -425,12 +434,14 @@ func (p *page) sources(parent bool) error {
 			add(it.Parent)
 		}
 	}
-	items, err := p.items(ids, "")
-	if err != nil {
-		return err
-	}
-	for _, it := range items {
-		byID[it.ID] = it
+	for batch := range slices.Chunk(ids, commentBatch) {
+		items, err := p.items(batch, "")
+		if err != nil {
+			return err
+		}
+		for _, it := range items {
+			byID[it.ID] = it
+		}
 	}
 	for _, it := range p.Items {
 		if it.Story() {
@@ -448,7 +459,7 @@ func (p *page) sources(parent bool) error {
 	return nil
 }
 
-func (p *page) thread(id, n int64, args url.Values) error {
+func (p *page) thread(id int64, args url.Values) error {
 	root, err := p.get(id, p.viewer())
 	if err != nil {
 		return err
@@ -470,42 +481,51 @@ func (p *page) thread(id, n int64, args url.Values) error {
 	if err != nil && err != redis.ErrNil {
 		return err
 	}
-	// A permalink always locates its chronological page, including in
-	// threads that have grown since the link was copied.
+	// Keep old ?page= links working and reject anchors in other stories.
 	if raw := args.Get("focus"); raw != "" {
 		focus, err := parseID(raw)
 		if err != nil {
 			return err
 		}
-		rank, err := redis.Int64(p.do("ZRANK", key, focus))
-		if err == redis.ErrNil {
+		if _, err := redis.Int64(p.do("ZRANK", key, focus)); err == redis.ErrNil {
 			return missing()
-		}
-		if err != nil {
+		} else if err != nil {
 			return err
 		}
-		n = 1 + rank/threadSize
 	}
-	start := (n - 1) * threadSize
-	var ids []int64
 	if args.Get("show") == "new" {
 		p.Mode = "new"
 		p.Since = number(args.Get("since"))
 		if p.Since < 0 {
 			return missing()
 		}
-		ids, err = redis.Int64s(p.do("ZREVRANGEBYSCORE", key, "+inf", "("+num(p.Since), "LIMIT", start, threadSize+1))
-	} else {
-		ids, err = redis.Int64s(p.do("ZRANGE", key, start, start+threadSize))
 	}
-	if err != nil {
-		return err
-	}
-	p.Items, err = p.items(p.paginate(ids, threadSize, n), p.viewer())
-	if err != nil {
-		return err
+
+	// One document, bounded Redis pipelines. The publication sequence
+	// freezes the upper bound even if replies keep arriving as we read.
+	for after := p.Since; after < p.Latest; {
+		if err := p.r.Context().Err(); err != nil {
+			return err
+		}
+		ids, err := redis.Int64s(p.do("ZRANGEBYSCORE", key, "("+num(after), p.Latest, "LIMIT", 0, commentBatch))
+		if err != nil {
+			return err
+		}
+		if len(ids) == 0 {
+			break
+		}
+		batch, err := p.items(ids, p.viewer())
+		if err != nil {
+			return err
+		}
+		p.Items = append(p.Items, batch...)
+		if len(ids) < commentBatch {
+			break
+		}
+		after = batch[len(batch)-1].Seq
 	}
 	if p.Mode == "new" {
+		slices.Reverse(p.Items)
 		p.Items = liveItems(p.Items)
 		return p.sources(true)
 	}
@@ -513,8 +533,8 @@ func (p *page) thread(id, n int64, args url.Values) error {
 	return nil
 }
 
-// Replies whose parent is on an earlier page remain reachable as roots with
-// a parent link. Sort siblings only; the stable page boundaries never move.
+// Assemble the entire tree before sorting siblings. A child can be
+// hundreds of replies away from its parent in publication order.
 func branches(items []*item) []*item {
 	byID := make(map[int64]*item, len(items))
 	var roots []*item
