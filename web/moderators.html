@@ -5,6 +5,7 @@
 {{end}}
 
 {{define "moderators"}}
+<p><a href="/modlog{{if .Sub}}?sub={{.Sub}}{{end}}">Public moderation log</a></p>
 {{if .Profile}}
   <p class="identity"><a class="author" href="/u/{{.Profile.Name}}">{{avatar .Profile.Name .Profile.Avatar}} <span>{{.Profile.Name}}</span></a>
     <small>Joined {{date .Profile.Created}} · {{.Profile.Accepted}} published</small></p>

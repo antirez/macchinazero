@@ -409,6 +409,12 @@ cannot move discussions between them. Site founders retain oversight of
 all queues, cross-community merges, profiles and avatars. Only the named
 operators can use the separate privacy and backup features.
 
+Home and each community have a public **Moderation log**. From the
+introduction of the log, the latest 500 decisions per community include
+the actor, time, action and affected item or moderator. Cross-community
+merges appear in both logs. Reports, nominations and removed text stay
+private. Names are resolved by member ID and disappear on account deletion.
+
 The user hash stores one local grant per community. The empty suffix in
 `mod:` means Home. The original `mod` field works only with `founder=1`.
 Use the forms so roster indexes, permissions and guest caches stay in sync.

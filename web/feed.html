@@ -27,7 +27,7 @@
   </form>{{else}}<a class="subscribe" href="/login?next={{.Return}}">Log in to subscribe</a>{{end}}</div>
   <details class="sub-info"><summary>Community info</summary>
     <p>Opened {{date .Opened}}</p>
-    <p><a href="/moderators?sub={{.Sub}}">Community moderators</a></p>
+    <p><a href="/moderators?sub={{.Sub}}">Community moderators</a> · <a href="/modlog?sub={{.Sub}}">Moderation log</a></p>
     <p>RSS feeds · <a href="/s/{{.Sub}}/rss">New stories</a> · <a href="/s/{{.Sub}}/top/rss">Top stories</a></p>
     {{range $i, $name := .Founders}}{{if eq $name "[deleted]"}}[deleted]{{else}}<a class="author" href="/u/{{$name}}">{{avatar $name (index $.FounderAvatars $i)}} <span>{{$name}}</span></a>{{end}} {{if not $i}}(creator){{else}}(founder){{end}} {{end}}
   </details>

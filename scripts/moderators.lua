@@ -30,6 +30,7 @@ local function grant()
     call('HSET',target,'mod:'..sub,1)
     call('ZADD',roster,now,name)
     call('HDEL',ballots,name)
+    logDecision(p,sub,now,user,'appoint',call('HGET',target,'serial') or 0)
     call('INCR',p..'revision')
     return changed()
 end
@@ -37,6 +38,7 @@ if op == 'remove' then
     if not admin or call('HEXISTS',target,'mod:'..sub) == 0 then return '!Only site founders can remove a moderator.' end
     call('HDEL',target,'mod:'..sub)
     call('ZREM',roster,name)
+    logDecision(p,sub,now,user,'dismiss',call('HGET',target,'serial') or 0)
     call('INCR',p..'revision')
     return changed()
 end

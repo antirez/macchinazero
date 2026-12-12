@@ -9,7 +9,7 @@ import (
 )
 
 var (
-	changeRole    = script("moderators", "authority", "ballots")
+	changeRole    = script("moderators", "authority", "ballots", "modlog")
 	reviewUpgrade = script("review_upgrade")
 )
 

@@ -15,6 +15,7 @@ const (
 
 type page struct {
 	Board           *moderatorList
+	Decisions       []moderationEntry
 	NominationCount int
 	ScopedReview    bool
 	Notes           []privateNote
@@ -77,6 +78,10 @@ func (q *request) read(path string) error {
 		p.Title, key = "New", "new"
 	case "/comments":
 		p.Title, key = "Comments", "comments"
+	case "/modlog":
+		if err := p.moderationLog(pageNo); err != nil {
+			return err
+		}
 	case "/search":
 		p.Title, p.Query = "Search recent titles", strings.TrimSpace(args.Get("q"))
 		if p.Query != "" {
@@ -307,6 +312,11 @@ func (q *request) loginRedirect() error {
 }
 
 func (p *page) paginate(ids []int64, limit int, n int64) []int64 {
+	p.pageLinks(len(ids) > limit, n)
+	return ids[:min(len(ids), limit)]
+}
+
+func (p *page) pageLinks(more bool, n int64) {
 	vals := p.r.URL.Query()
 	vals.Del("focus")
 	if p.Path == "/replies" {
@@ -317,12 +327,10 @@ func (p *page) paginate(ids []int64, limit int, n int64) []int64 {
 		vals.Set("page", num(n-1))
 		p.Prev = p.Path + "?" + vals.Encode()
 	}
-	if len(ids) > limit {
+	if more {
 		vals.Set("page", num(n+1))
 		p.Next = p.Path + "?" + vals.Encode()
-		ids = ids[:limit]
 	}
-	return ids
 }
 
 // Send the remaining lifetime, so an already open tab can retire each

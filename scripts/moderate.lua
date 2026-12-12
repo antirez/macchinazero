@@ -136,6 +136,7 @@ if op == 'pin' or op == 'unpin' then
         call('HDEL',pins,feed)
     end
     call('HSET',item,'pin_by',user,'pin_at',now,'pin_action',op,'pin_feed',feed)
+    logDecision(p,sub,now,user,op,id,op == 'pin' and current or 0)
     recordFront(p,feed,id,now)
     call('INCR',p..'revision')
     return op
@@ -158,7 +159,18 @@ if field('incoming') then return '!A merge is in progress. Try again shortly.' e
 call('ZREM',queue,id)
 call('ZREM',queue..':'..sub,id)
 call('ZREM',p..'screen',id)
-if not deleting then call('HSET',item,'checked_by',user,'checked_at',now,'decision',op) end
+if not deleting then
+    call('HSET',item,'checked_by',user,'checked_at',now,'decision',op)
+    if op == 'merge' then
+        local destination = call('HGET',p..'i:'..ARGV[7],'sub')
+        logDecision(p,sub,now,user,op,id,ARGV[7])
+        if destination ~= sub then logDecision(p,destination,now,user,op,id,ARGV[7]) end
+    elseif root == id then
+        logDecision(p,sub,now,user,'remove',id)
+    else
+        logDecision(p,sub,now,user,op == 'keep' and 'keep' or 'hide',id,root)
+    end
+end
 call('HDEL',item,'review','reports')
 call('DEL',reports,reasons)
 if op == 'keep' then return 'kept' end

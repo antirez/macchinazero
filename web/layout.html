@@ -90,6 +90,7 @@
   {{else if or (eq .View "edit") (eq .View "delete")}}{{template "author-form" .}}
   {{else if eq .View "moderate"}}{{template "moderate" .}}
   {{else if eq .View "moderators"}}{{template "moderators" .}}
+  {{else if eq .View "modlog"}}{{template "modlog" .}}
   {{else if eq .View "delete-account"}}{{template "delete-account" .}}
   {{else if eq .View "deleted"}}{{template "deleted" .}}
   {{else if eq .View "account"}}{{template "account" .}}
@@ -105,6 +106,7 @@
 <footer>
   <a href="/about">About &amp; streetcred</a>
   <a href="/privacy">Privacy</a>
+  <a href="/modlog{{if .Sub}}?sub={{.Sub}}{{else if and .Story .Story.Sub}}?sub={{.Story.Sub}}{{end}}">Moderation log</a>
   <span class="rss-links"><a class="rss" href="/rss" title="Latest stories">{{template "rss-icon"}} RSS</a>
     <a href="/top/rss" title="Front page RSS">Top</a><a href="/comments/rss" title="Latest comments RSS">Comments</a></span>
   {{if .User}}<a href="/saved">Saved</a> <a href="/replies">Replies</a> {{if .User.Reviewer}}<a href="/review">To check</a>{{end}}{{end}}

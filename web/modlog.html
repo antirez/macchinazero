@@ -1,0 +1,27 @@
+{{define "log-user"}}{{if .}}<a href="/u/{{.}}">{{.}}</a>{{else}}[deleted]{{end}}{{end}}
+
+{{define "modlog"}}
+  <div class="inline">
+    {{if .Sub}}<a href="/s/{{.Sub}}">#{{.Sub}}</a><a href="/modlog">Home log</a>
+    {{else}}<a href="/">Home</a>{{end}}
+    <a href="/communities">Communities</a>
+  </div>
+  <p>Latest 500 decisions, newest first. Reports and removed text stay private.</p>
+  {{range .Decisions}}
+    <div class="proposal">
+      <div><strong>{{template "log-user" .By}}</strong>
+        {{if eq .Action "keep"}}kept <a href="/item/{{.Other}}?focus={{.ID}}#c{{.ID}}">comment #{{.ID}}</a> visible
+        {{else if eq .Action "hide"}}hid <a href="/item/{{.Other}}?focus={{.ID}}#c{{.ID}}">comment #{{.ID}}</a>
+        {{else if eq .Action "pin"}}pinned <a href="/item/{{.ID}}">story #{{.ID}}</a>{{if .Other}}, replacing #{{.Other}}{{end}}
+        {{else if eq .Action "unpin"}}unpinned <a href="/item/{{.ID}}">story #{{.ID}}</a>
+        {{else if eq .Action "remove"}}removed story #{{.ID}}
+        {{else if eq .Action "merge"}}merged story #{{.ID}} into <a href="/item/{{.Other}}">story #{{.Other}}</a>
+        {{else if eq .Action "appoint"}}appointed {{template "log-user" .Target}} as moderator
+        {{else if eq .Action "dismiss"}}removed {{template "log-user" .Target}} as moderator
+        {{end}}
+      </div>
+      <small>{{date .Time}}</small>
+    </div>
+  {{else}}<p>No decisions recorded here yet.</p>{{end}}
+  {{template "pager" .}}
+{{end}}
