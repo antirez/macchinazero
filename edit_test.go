@@ -162,14 +162,15 @@ func TestAuthorCommentDeletion(t *testing.T) {
 	f.Set("confirm", "yes")
 	must(t, q.post("/delete", f))
 	checkBodyGone(t, s, parent)
-	for _, path := range []string{"/item/1", "/item/1?show=new"} {
+	for _, path := range []string{"/item/1", "/item/1?focus=2", "/item/1?show=new"} {
 		page := view(path)
 		for _, hidden := range []string{"commenter", "Private original", "Changed", "hidden by a moderator"} {
 			if strings.Contains(page, hidden) {
 				t.Fatal("deleted content or author leaked", path, hidden)
 			}
 		}
-		if !strings.Contains(page, "[deleted by user]") || !strings.Contains(page, "Surviving child") {
+		if !strings.Contains(page, "[deleted by user]") || !strings.Contains(page, "Surviving child") ||
+			strings.Contains(page, `class="notice" id="c2"`) {
 			t.Fatal("missing tombstone or reply", path)
 		}
 	}
@@ -183,6 +184,18 @@ func TestAuthorCommentDeletion(t *testing.T) {
 	f.Set("id", "3")
 	f.Set("version", "0")
 	must(t, story.post("/delete", f))
+	// The last reply is gone. Neither deleted comment belongs in the
+	// thread, but old permalinks still explain what happened.
+	if page := view("/item/1"); !strings.Contains(page, "No comments yet.") || strings.Contains(page, `class="tombstone"`) {
+		t.Fatal("empty deleted branch still visible")
+	}
+	for _, id := range []string{"2", "3"} {
+		page := view("/item/1?focus=" + id)
+		if !strings.Contains(page, `class="notice" id="c`+id+`"`) ||
+			strings.Contains(page, `class="tombstone"`) || strings.Contains(page, "commenter") {
+			t.Fatal("incorrect deleted comment permalink", id)
+		}
+	}
 	// Even a zero visible count must not allow thread deletion.
 	refused(t, story.post("/delete", deletion))
 	refused(t, p.authorForm("/delete", "1"))

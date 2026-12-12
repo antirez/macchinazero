@@ -275,6 +275,24 @@ func TestCommentRanking(t *testing.T) {
 	}
 }
 
+func TestDeletedBranches(t *testing.T) {
+	items := []*item{
+		{ID: 2, Parent: 1, Status: "live"},
+		{ID: 3, Parent: 1, Status: "deleted"},
+		{ID: 4, Parent: 1, Status: "deleted"},
+		{ID: 5, Parent: 2, Status: "deleted"},
+		{ID: 6, Parent: 4, Status: "deleted"},
+		{ID: 7, Parent: 6, Status: "live"},
+	}
+	roots, target := branches(items, 0, 3)
+	if len(roots) != 2 || roots[0].Next != 4 || len(roots[0].Children) != 0 || target != items[1] {
+		t.Fatal("deleted leaves should be skipped by branch navigation")
+	}
+	if roots[1] != items[2] || !slices.Equal(roots[1].Children, items[4:5]) || !slices.Equal(items[4].Children, items[5:]) {
+		t.Fatal("live grandchild lost its ancestors")
+	}
+}
+
 func BenchmarkCommentRanking(b *testing.B) {
 	// All siblings so a single sort spans the entire discussion.
 	for _, n := range []int{1000, 2000} {
@@ -285,7 +303,7 @@ func BenchmarkCommentRanking(b *testing.B) {
 			}
 			b.ReportAllocs()
 			for b.Loop() {
-				branches(items, int64(n*60))
+				branches(items, int64(n*60), 0)
 			}
 		})
 	}

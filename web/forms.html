@@ -215,7 +215,7 @@
     <h2>Posting and moderation</h2>
     <p>Stories and comments appear as soon as you post them. Members can post up to 4 stories and 60 comments per UTC day. Leave 10 minutes between stories and 30 seconds between comments. You can buy one anonymous pass per week.</p>
     <p>For 24 hours after posting, you can edit a story’s title and text or edit a comment. The original URL stays fixed. You can make five edits in ten minutes and 20 in 24 hours across all your posts. You can also delete a story during that time if it has never received a comment. Anonymous stories aren’t linked to an account, so these controls are unavailable.</p>
-    <p>You can delete a comment at any time. Your name and text disappear, and replies stay under <strong>[deleted by user]</strong>. Deleting a post or comment doesn’t refund streetcred.</p>
+    <p>You can delete a comment at any time. Your name and text disappear. Only comments with replies leave a <strong>[deleted by user]</strong> placeholder. Deleting a post or comment doesn’t refund streetcred.</p>
     <h3><a href="/communities">Community proposals</a></h3>
     {{template "founding-rules" .Required}}
     <p>Streetcred held for a proposal counts toward your mining and earning limits. Your balance shows what you can spend.</p>
@@ -304,7 +304,7 @@
         <p>You can only delete a story before its first comment. This can’t be undone.</p>
       {{else}}
         <div class="body">{{body .Target.Text}}</div>
-        <p>Your name and comment will be replaced with <strong>[deleted by user]</strong>. Replies will stay in place. This can’t be undone.</p>
+        <p>Your name and comment will disappear. Any replies will stay under <strong>[deleted by user]</strong>. This can’t be undone.</p>
       {{end}}
       <div class="inline"><button name="confirm" value="yes">{{.Title}}</button><a href="{{.Target.Link}}">Cancel</a></div>
     {{end}}

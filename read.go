@@ -489,8 +489,9 @@ func (p *page) thread(id int64, args url.Values) error {
 		return err
 	}
 	// Keep old ?page= links working and reject anchors in other stories.
+	var focus int64
 	if raw := args.Get("focus"); raw != "" {
-		focus, err := parseID(raw)
+		focus, err = parseID(raw)
 		if err != nil {
 			return err
 		}
@@ -536,7 +537,7 @@ func (p *page) thread(id int64, args url.Values) error {
 		p.Items = liveItems(p.Items)
 		return p.sources(true)
 	}
-	p.Items = branches(p.Items, p.Now)
+	p.Items, p.Target = branches(p.Items, p.Now, focus)
 	return nil
 }
 
@@ -551,11 +552,14 @@ func commentRank(score int, ageSeconds int64) float64 {
 	return (float64(score) + 1) / math.Pow(hours+24, 1.2)
 }
 
+func (it *item) deletedLeaf() bool {
+	return it.Status == "deleted" && len(it.Children) == 0
+}
+
 // Assemble the entire tree before sorting siblings. A child can be
 // hundreds of replies away from its parent in publication order.
-func branches(items []*item, now int64) []*item {
+func branches(items []*item, now, focus int64) (roots []*item, deletedTarget *item) {
 	byID := make(map[int64]*item, len(items))
-	var roots []*item
 	for _, it := range items {
 		byID[it.ID] = it
 		if parent := byID[it.Parent]; parent != nil {
@@ -564,9 +568,10 @@ func branches(items []*item, now int64) []*item {
 			roots = append(roots, it)
 		}
 	}
-	sortGroup := func(group []*item) {
+	sortGroup := func(group []*item) []*item {
+		group = slices.DeleteFunc(group, (*item).deletedLeaf)
 		if len(group) < 2 {
-			return
+			return group
 		}
 		// Use a single clock for the whole discussion and evaluate the
 		// power once per comment. Exact ties keep publication order.
@@ -576,11 +581,14 @@ func branches(items []*item, now int64) []*item {
 		slices.SortStableFunc(group, func(a, b *item) int {
 			return cmp.Compare(b.rank, a.rank)
 		})
+		return group
 	}
-	sortGroup(roots)
-	for _, it := range items {
-		sortGroup(it.Children)
+	// Children follow parents in publication order. Work backwards so
+	// deleting the last reply also removes any now-empty ancestors.
+	for _, it := range slices.Backward(items) {
+		it.Children = sortGroup(it.Children)
 	}
+	roots = sortGroup(roots)
 	for i, root := range roots {
 		if i+1 == len(roots) {
 			break
@@ -592,5 +600,9 @@ func branches(items []*item, now int64) []*item {
 			it.Next = roots[i+1].ID
 		}
 	}
-	return roots
+	// An old permalink still needs a destination outside the discussion.
+	if it := byID[focus]; it != nil && it.deletedLeaf() {
+		deletedTarget = it
+	}
+	return roots, deletedTarget
 }

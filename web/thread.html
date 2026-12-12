@@ -1,4 +1,5 @@
 {{define "thread"}}
+{{with .Target}}<p class="notice" id="c{{.ID}}">The linked comment was deleted by its author.</p>{{end}}
 <section class="lead">
   {{if eq .Story.Status "discussion"}}<h1 class="removed-story">Discussion of a deleted story</h1>
   {{else}}{{template "story" (row . .Story)}}{{end}}
