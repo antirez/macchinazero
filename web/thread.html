@@ -10,6 +10,7 @@
   <a href="{{.Path}}?show=new" {{if and .Mode (not .Since)}}aria-current="page"{{end}}>Newest</a>
   <a data-since-link {{if .Since}}aria-current="page"{{else}}hidden{{end}} href="{{.Path}}?show=new&amp;since={{.Since}}">Since last visit</a>
   <button type="button" class="link" data-jump hidden>Next new ↓</button>
+  <button type="button" class="link" data-open-all hidden>Open all threads</button>
   <a class="rss" href="{{.Path}}/rss" title="Follow replies to this story">{{template "rss-icon"}} RSS</a>
 </div>
 <div class="thread-compose">

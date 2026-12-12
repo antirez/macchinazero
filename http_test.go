@@ -431,6 +431,9 @@ func TestLongThreadNewest(t *testing.T) {
 		if w.Code != 200 || strings.Count(html, `class="comment"`) != count || strings.Contains(html, `class="pager"`) {
 			t.Fatal(path, w.Code, "unexpected comment count")
 		}
+		if strings.Count(html, `data-open-all hidden>Open all threads</button>`) != 1 {
+			t.Fatal(path, "expected one initially hidden control for reopening threads")
+		}
 		if count == 3 && (strings.Index(html, `id="c111"`) > strings.Index(html, `id="c110"`) || strings.Contains(html, `id="c108"`)) {
 			t.Fatal("newest filter incorrect")
 		}

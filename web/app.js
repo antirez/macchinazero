@@ -195,14 +195,27 @@ const bar = $('[data-thread]');
 if (bar) {
   try { markReplies(bar); } catch { /* Storage is optional. Newest always works. */ }
 }
-for (const button of document.querySelectorAll('.fold')) {
-  button.hidden = false;
-  button.onclick = () => {
+const openAll = $('[data-open-all]');
+if (openAll) {
+  function fold(button, closed) {
     const branch = button.closest('.comment');
-    const closed = branch.classList.toggle('collapsed');
+    branch.classList.toggle('collapsed',closed);
     button.setAttribute('aria-expanded',!closed);
     button.setAttribute('aria-label',closed ? 'Expand branch' : 'Collapse branch');
     button.textContent = closed ? '[+ ' + (branch.querySelectorAll('.comment').length+1) + ']' : '[−]';
+  }
+  for (const button of document.querySelectorAll('.fold')) {
+    button.hidden = false;
+    button.onclick = () => {
+      fold(button,button.getAttribute('aria-expanded') === 'true');
+      openAll.hidden = !$('.comment.collapsed');
+    };
+  }
+  openAll.onclick = () => {
+    // Include folded replies hidden inside another closed branch.
+    for (const button of document.querySelectorAll('.fold[aria-expanded="false"]')) fold(button,false);
+    openAll.hidden = true;
+    $('[aria-current="page"]',bar).focus({preventScroll:true});
   };
 }
 
