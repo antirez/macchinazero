@@ -541,17 +541,17 @@ keep their URLs, subscriptions and submission forms. A new story relists them.
 Opening a community takes ten votes by default. The creator casts the first
 vote and needs nine other members (`-backers 9`). Upgrading with the new
 default raises outstanding three-person proposals to ten without changing
-votes, holds or deadlines. Other targets stay as proposed.
+votes, holds or start times. Other targets stay as proposed.
 
 Each member can have three open proposals and start five per UTC day,
 including cancellations. The creator and each backer reserve 8 streetcred.
-The creator can cancel
-and refund everyone. Backers can withdraw their own vote. If the threshold is
-reached before 48 hours, the community opens, the payments become final and
-the ordered list of founders stays public.
+The creator can cancel and refund everyone. Backers can withdraw their own
+vote. If the threshold is reached within seven days, the community opens,
+the payments become final and the ordered list of founders stays public.
 
-Pending funds count toward earning and transfer limits. The deadline runs
-from creation, even when votes are withdrawn. Redis stores the membership
+Pending funds count toward earning and transfer limits. The seven days run
+from the original proposal time, including for pending proposals at upgrade.
+Withdrawing a vote does not reset the clock. Redis stores the membership
 without a TTL so a restart cannot lose a refund. The maintenance loop refunds
 expired proposals in batches. The same deadline check also runs on writes.
 At startup, older proposals retain their original times and past payments

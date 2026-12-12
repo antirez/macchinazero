@@ -1,9 +1,9 @@
 -- Pending founders have 8 streetcred set aside, never subject to a TTL.
--- The first list member is the creator. Only later entries count as votes.
+-- The creator casts the first vote. The quorum counts additional backers.
 local p, op, now, name, sub = ARGV[1], ARGV[2], tonumber(ARGV[3]), ARGV[4], ARGV[5]
 local call = redis.call
 local pending, quorum, versions = p..'proposals', p..'quorum', p..'proposal-versions'
-local cutoff = now - 48*3600
+local cutoff = now - proposalLifetime
 local price = 8
 
 local function newVersion(community)

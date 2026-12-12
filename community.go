@@ -14,7 +14,7 @@ var (
 )
 
 const (
-	proposalLifetime  = 48 * 60 * 60
+	proposalLifetime  = 7 * 86400
 	directoryLifetime = 30 * 86400
 	defaultBackers    = 9 // The proposer casts the first of ten votes.
 )
@@ -42,6 +42,12 @@ func (pr proposal) Expires() int64 { return pr.Started + proposalLifetime }
 
 func (pr proposal) Remaining() string {
 	minutes := (pr.Expires() - pr.Now + 59) / 60
+	if hours := minutes / 60; hours >= 24 {
+		if hours%24 == 0 {
+			return fmt.Sprintf("%dd left", hours/24)
+		}
+		return fmt.Sprintf("%dd %dh left", hours/24, hours%24)
+	}
 	if minutes%60 == 0 {
 		return fmt.Sprintf("%dh left", minutes/60)
 	}

@@ -85,7 +85,7 @@ func TestCommunityInvitation(t *testing.T) {
 	rows, err := p.communityRows("fitness")
 	must(t, err)
 	pr := rows[0]
-	if !pr.IsCreator() || !pr.Backed || pr.Count != 0 || pr.Required != 2 || pr.Expires() != now+48*3600 {
+	if !pr.IsCreator() || !pr.Backed || pr.Count != 0 || pr.Required != 2 || pr.Expires() != now+7*86400 || pr.Remaining() != "7d left" {
 		t.Fatal("invalid proposal state")
 	}
 	b := authorRequest(t, s, "bob", now)
@@ -112,8 +112,16 @@ func TestCommunityInvitation(t *testing.T) {
 	q.Required = 1
 	must(t, q.post("/propose", f))
 	refused(t, b.post("/back", vote)) // same name and timestamp, different proposal
+	// A sweep past the old deadline must leave the vote open and funded.
+	q.Now = now + 2*86400 + 3600
+	_, err = s.run(communities, "expire", q.Now)
+	must(t, err)
 	rows, err = p.communityRows("fitness")
 	must(t, err)
+	if len(rows) != 1 || rows[0].Remaining() != "4d 23h left" {
+		t.Fatal("proposal did not survive the old deadline")
+	}
+	checkFunds(t, s, "alice", 4088, 8)
 	vote.Set("version", num(rows[0].Version))
 	b.Now = now + proposalLifetime - 1
 	must(t, b.post("/back", vote))
@@ -142,7 +150,7 @@ func TestLegacyProposalRefund(t *testing.T) {
 	must(t, err)
 	_, err = s.do("EXPIRE", s.prefix+"founders:fitness", 30*86400)
 	must(t, err)
-	_, err = s.do("ZADD", s.prefix+"proposals", now-48*3600+1, "fitness")
+	_, err = s.do("ZADD", s.prefix+"proposals", now-proposalLifetime+1, "fitness")
 	must(t, err)
 	_, err = s.do("HSET", s.prefix+"quorum", "fitness", 2)
 	must(t, err)
@@ -240,7 +248,7 @@ func TestTenFoundingVotes(t *testing.T) {
 	if !strings.Contains(intro, "keep the discussion going") || strings.Count(intro, "<strong>") != 1 {
 		t.Fatal("expected one introductory paragraph with selective emphasis")
 	}
-	for _, want := range []string{"Each community is completely separate", "never appear on Home.</strong>", "30 days", "10 votes within 48 hours", "/s/music"} {
+	for _, want := range []string{"Each community is completely separate", "never appear on Home.</strong>", "30 days", "10 votes within 7 days", "/s/music"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("missing %q", want)
 		}
