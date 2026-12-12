@@ -313,7 +313,6 @@ dialog.panel [value=cancel] {background:var(--tint);box-shadow:none;color:var(--
 .branch .comment {padding:15px 0 0;border-bottom:0}
 .fold {margin-left:auto;min-width:38px;min-height:30px;font:14px var(--mono);color:var(--muted)}
 .collapsed>.branch,.collapsed>.comment-row>.comment-content>:not(.meta) {display:none}
-.new-reply>.comment-row {background:var(--highlight)}
 .new-reply>.comment-row>.comment-content>.meta:after {content:"NEW";font:600 11px var(--mono);color:var(--voted)}
 .comment:target>.comment-row {background:var(--tint);box-shadow:inset 4px 0 var(--active)}
 .own-label {display:none}
