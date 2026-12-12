@@ -33,7 +33,8 @@ small {font-size:13px;color:var(--muted);font-weight:400}
 .profile details form {margin-top:10px}
 .skip {position:absolute;left:8px;top:-100px;background:var(--paper);padding:8px;z-index:5}
 .skip:focus {top:8px}
-.mast {display:flex;align-items:center;gap:15px;height:100px;padding:0 25px;background:#372f81 url(/static/sky.svg) center bottom / 100% 100% no-repeat;image-rendering:pixelated}
+.mast {position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;gap:15px;height:100px;padding:0 25px;background:#372f81 url(/static/sky.svg) center bottom / 100% 100% no-repeat;image-rendering:pixelated}
+.mast canvas {position:absolute;inset:0;z-index:-1;width:100%;height:100%;image-rendering:pixelated}
 .mast:hover {text-decoration:none}
 .mast img {display:block;image-rendering:pixelated}
 .mast small {display:block;font:13px/1 var(--mono);letter-spacing:.015em;margin-top:3px;color:#e3ddfa}

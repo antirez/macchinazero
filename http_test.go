@@ -465,6 +465,27 @@ func TestLongThreadNewest(t *testing.T) {
 	}
 }
 
+func TestMasthead(t *testing.T) {
+	a, err := newApp(testStore(t), "https://example.test")
+	must(t, err)
+	page := getPage(t, a, "/", 200, nil).Body.String()
+	if !strings.Contains(page, `<canvas aria-hidden="true"`) || !strings.Contains(page, `src="/static/sky.js`) {
+		t.Fatal("missing decorative sky")
+	}
+	// Browsers enforce module MIME types, including on imported artwork.
+	for _, file := range []string{"sky.js", "landscape.js"} {
+		w := getPage(t, a, "/static/"+file, 200, nil)
+		if !strings.Contains(w.Header().Get("Content-Type"), "javascript") || w.Body.Len() == 0 {
+			t.Errorf("unusable sky module %s", file)
+		}
+	}
+	css := getPage(t, a, "/static/site.css", 200, nil).Body.String()
+	if !strings.Contains(css, "/static/sky.svg") {
+		t.Fatal("missing static sky fallback")
+	}
+	getPage(t, a, "/static/sky.svg", 200, nil)
+}
+
 func TestEarlyTheme(t *testing.T) {
 	a, err := newApp(testStore(t), "https://example.test")
 	must(t, err)

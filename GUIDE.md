@@ -6,9 +6,15 @@ Redis is the only database. Redigo is the only non-standard Go runtime dependenc
 
 ## Header artwork
 
-Run `python3 scripts/art.py` to redraw the skyline, wordmark and computer
-icon in `web/`. Run `python3 scripts/art.py --check` to compare all three
-SVGs byte for byte without changing them. The generator uses the Python
+The header follows the approximate daylight hours in Rome. While the tab
+is visible, `web/sky.js` redraws the sky once a minute. Cloud shapes and
+positions come from the time, so they continue across page loads without
+cookies or server requests. The original sunset SVG stays in place if
+JavaScript or canvas is unavailable.
+
+Run `python3 scripts/art.py` to regenerate the three SVGs and the star
+and skyline data in `web/landscape.js`. Add `--check` to compare all four
+files byte for byte without writing them. The generator uses the Python
 standard library. Go embeds the checked-in files directly.
 
 ## Try it locally
