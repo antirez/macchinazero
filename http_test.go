@@ -190,6 +190,55 @@ func TestProxyAddress(t *testing.T) {
 	}
 }
 
+func TestSecurityTxt(t *testing.T) {
+	a, err := newApp(&store{secret: []byte(token())}, "https://example.test")
+	must(t, err)
+	w := httptest.NewRecorder()
+	a.ServeHTTP(w, httptest.NewRequest("GET", a.origin+"/.well-known/security.txt", nil))
+	if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "text/plain; charset=utf-8" ||
+		w.Header().Get("Cache-Control") != "public, max-age=3600" || w.Header().Get("Set-Cookie") != "" {
+		t.Fatalf("unexpected security.txt headers: %d %+v", w.Code, w.Header())
+	}
+	body := w.Body.String()
+	for _, want := range []string{"Contact: ", "Expires: ", "Preferred-Languages: it, en\n",
+		"Canonical: https://example.test/.well-known/security.txt\n"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("missing %q in security.txt:\n%s", want, body)
+		}
+	}
+	expires := regexp.MustCompile(`(?m)^Expires: (.+)$`).FindStringSubmatch(body)
+	if len(expires) != 2 {
+		t.Fatal("missing Expires field")
+	}
+	if _, err := time.Parse(time.RFC3339, expires[1]); err != nil {
+		t.Fatalf("invalid RFC 9116 Expires timestamp %q: %v", expires[1], err)
+	}
+	head := httptest.NewRecorder()
+	a.ServeHTTP(head, httptest.NewRequest("HEAD", a.origin+"/.well-known/security.txt", nil))
+	if head.Code != http.StatusOK || head.Header().Get("Content-Type") != "text/plain; charset=utf-8" ||
+		head.Header().Get("Set-Cookie") != "" {
+		t.Fatalf("unexpected HEAD security.txt response: %d", head.Code)
+	}
+	legacy := httptest.NewRecorder()
+	a.ServeHTTP(legacy, httptest.NewRequest("GET", a.origin+"/security.txt", nil))
+	if legacy.Code != http.StatusPermanentRedirect || legacy.Header().Get("Location") != "/.well-known/security.txt" ||
+		legacy.Header().Get("Set-Cookie") != "" {
+		t.Fatalf("unexpected legacy /security.txt redirect: %d %+v", legacy.Code, legacy.Header())
+	}
+	static := httptest.NewRecorder()
+	a.ServeHTTP(static, httptest.NewRequest("GET", a.origin+"/static/security.txt", nil))
+	if static.Code != http.StatusNotFound {
+		t.Fatalf("security.txt exposed under /static/: %d", static.Code)
+	}
+	local, err := newApp(&store{secret: []byte(token())}, "http://127.0.0.1:8080")
+	must(t, err)
+	lw := httptest.NewRecorder()
+	local.ServeHTTP(lw, httptest.NewRequest("GET", local.origin+"/.well-known/security.txt", nil))
+	if lw.Code != http.StatusOK || strings.Contains(lw.Body.String(), "Canonical:") {
+		t.Fatalf("HTTP origin should not emit Canonical: %d\n%s", lw.Code, lw.Body.String())
+	}
+}
+
 func TestBrowserBoundary(t *testing.T) {
 	s := testStore(t)
 	key := founder(t, s, "editor")
