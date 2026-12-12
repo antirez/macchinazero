@@ -186,6 +186,55 @@ func TestUnreadCursorSurvivesReceipts(t *testing.T) {
 	}
 }
 
+func TestCommentContextLinks(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Unix()
+	key := founder(t, s, "writer")
+	founder(t, s, "reader")
+	q := authorRequest(t, s, "writer", now)
+	must(t, q.login("writer", key))
+	session := q.w.(*httptest.ResponseRecorder).Result().Cookies()[0]
+	story := &item{content: content{Title: "The story"}}
+	_, err := s.insert(story, "reader", "", "", now)
+	must(t, err)
+	parent := story.ID
+	var comments []*item
+	for _, text := range []string{"Top level", "A reply"} {
+		it := &item{Root: story.ID, Parent: parent, content: content{Text: text}}
+		_, err := s.insert(it, "writer", "", "", now)
+		must(t, err)
+		_, err = s.run(votes, "save", now, "writer", it.ID)
+		must(t, err)
+		_, err = s.run(moderate, "report", now, "reader", it.ID, 1, false, "spam")
+		must(t, err)
+		comments = append(comments, it)
+		parent = it.ID
+	}
+
+	for _, path := range []string{"/comments", "/u/writer", "/activity", "/saved", "/review"} {
+		html := getPage(t, q.app, path, 200, session).Body.String()
+		for _, it := range comments {
+			if !strings.Contains(html, `href="`+it.Link()+`">context</a>`) {
+				t.Errorf("%s missing context for %q", path, it.Text)
+			}
+		}
+		if strings.Count(html, ">parent</a>") != 1 || !strings.Contains(html, `href="`+comments[0].Link()+`">parent</a>`) {
+			t.Errorf("%s should link only the reply to its parent", path)
+		}
+	}
+	for _, path := range []string{story.Link(), story.Link() + "?show=new", story.Link() + "?show=new&since=1"} {
+		html := getPage(t, q.app, path, 200, nil).Body.String()
+		if strings.Contains(html, ">context</a>") || strings.Count(html, `class="comment-row"`) != 2 {
+			t.Errorf("%s should show both comments without redundant context links", path)
+		}
+		for _, it := range comments {
+			if !strings.Contains(html, `href="`+it.Link()+`"`) {
+				t.Errorf("%s missing timestamp permalink for %q", path, it.Text)
+			}
+		}
+	}
+}
+
 func TestReplyParentContext(t *testing.T) {
 	s := testStore(t)
 	now := time.Now().Unix()
@@ -222,6 +271,9 @@ func TestReplyParentContext(t *testing.T) {
 
 	for _, path := range []string{"/replies?show=unread", "/replies?show=comments", "/replies?show=all"} {
 		html := getPage(t, q.app, path, 200, session).Body.String()
+		if strings.Count(html, ">context</a>") != strings.Count(html, `class="comment-row"`) {
+			t.Errorf("%s missing reply context", path)
+		}
 		if strings.Count(html, "reply-parent") != 3 || strings.Count(html, "data-unread=") != 3 ||
 			strings.Contains(html, "Direct reply to story") != strings.HasSuffix(path, "all") {
 			t.Fatal("parent context changed inbox rows or read receipts", path)

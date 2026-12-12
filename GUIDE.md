@@ -574,7 +574,9 @@ using settled votes. Negative scores sort last by net score. Exact ties
 preserve publication order. Reactions and votes on descendants have no
 effect on a parent's rank. Redis keeps the original publication sequence.
 
-Newest lists replies in reverse publication order and links to their context.
+Outside the discussion, each comment has a **context** link that opens
+the full thread at that comment. Timestamps link there in every view.
+Newest lists replies in reverse publication order.
 Since last visit uses a browser-local publication sequence, without a server
 read-history table. Story and comment permalinks show the entire discussion
 in one page. Redis reads use batches of 100 comments. Large responses
