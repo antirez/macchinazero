@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}} · Macchina Zero</title>
 <link rel="icon" href="/static/computer.svg">
-<link rel="stylesheet" href="/static/site.css?v=26">
+<link rel="stylesheet" href="/static/site.css?v=27">
 {{range .Feeds}}<link rel="alternate" type="application/rss+xml" title="{{.Title}}" href="{{.URL}}">
 {{end}}
 <script src="/static/app.js?v=19" defer></script>
@@ -103,15 +103,29 @@
   {{else}}{{template "access" .}}{{end}}
 </section>{{end}}
 </main>
-<footer>
-  <a href="/about">About &amp; streetcred</a>
-  <a href="/privacy">Privacy</a>
-  <a href="/modlog{{if .Sub}}?sub={{.Sub}}{{else if and .Story .Story.Sub}}?sub={{.Story.Sub}}{{end}}">Moderation log</a>
-  <span class="rss-links"><a class="rss" href="/rss" title="Latest stories">{{template "rss-icon"}} RSS</a>
-    <a href="/top/rss" title="Front page RSS">Top</a><a href="/comments/rss" title="Latest comments RSS">Comments</a></span>
-  {{if .User}}<a href="/saved">Saved</a> <a href="/replies">Replies</a> {{if .User.Reviewer}}<a href="/review">To check</a>{{end}}{{end}}
-  <button type="button" data-theme-toggle hidden>Dark mode</button>
-  <a class="to-top" href="#">Back to top ↑</a>
+<footer id="footer">
+  <div>
+    <a href="/about">Site guide</a>
+    <a href="/privacy">Privacy</a>
+    <a href="/modlog{{if .Sub}}?sub={{.Sub}}{{else if and .Story .Story.Sub}}?sub={{.Story.Sub}}{{end}}">Moderation log</a>
+  </div>
+  {{if .User}}
+  <div class="footer-account">
+    <a href="/saved">Saved</a>
+    <a href="/replies">Replies</a>
+    {{if .User.Reviewer}}<a href="/review">To check</a>{{end}}
+  </div>
+  {{end}}
+  <div class="rss-links">
+    <span class="rss">{{template "rss-icon"}} RSS</span>
+    <a href="/rss" aria-label="New stories RSS">New</a>
+    <a href="/top/rss" aria-label="Top stories RSS">Top</a>
+    <a href="/comments/rss" aria-label="Comments RSS">Comments</a>
+  </div>
+  <div class="footer-controls">
+    <button class="link" type="button" data-theme-toggle hidden>Dark mode</button>
+    <a href="#">Back to top ↑</a>
+  </div>
 </footer>
 </div>
 {{if and .User (or (eq .View "feed") (eq .View "thread"))}}
