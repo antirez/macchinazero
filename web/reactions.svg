@@ -31,4 +31,13 @@
     <path fill="#302446" d="M2 4h1V3h3v1H4v1H2zM9 5h2V4h3v1h-2v1H9zM4 6h2v3H4zM10 7h2v2h-2zM6 11h4v1h1v2H5v-2h1z"/>
     <path fill="#ff819a" d="M7 13h2v1H7z"/>
   </symbol>
+  <symbol id="sad" viewBox="0 0 16 16">
+    <path fill="#302446" d="M5 0h6v1h2v1h1v1h1v2h1v6h-1v2h-1v1h-1v1h-2v1H5v-1H3v-1H2v-1H1v-2H0V5h1V3h1V2h1V1h2z"/>
+    <path fill="#5086d5" d="M5 1h6v1h2v1h1v2h1v6h-1v2h-1v1h-2v1H5v-1H3v-1H2v-2H1V5h1V3h1V2h2z"/>
+    <path fill="#92d7ff" d="M5 1h6v1h2v1h1v7h-1v2h-2v1H4v-1H3v-1H2V9H1V5h1V3h1V2h2z"/>
+    <path fill="#302446" d="M2 5h2V4h2v1H5v1H2zM10 4h2v1h2v1h-3V5h-1zM4 6h2v2H4zM10 6h2v2h-2zM5 11h1v-1h4v1h1v2h-1v-1H9v-1H7v1H6v1H5z"/>
+    <path fill="#2150a0" d="M12 8h1v1h1v1h1v3h-1v1h-2v-1h-1v-3h1z"/>
+    <path fill="#59f2ff" d="M12 10h1v1h1v2h-2z"/>
+    <path fill="#fff" d="M5 2h4v1H5zM12 10h1v2h-1z"/>
+  </symbol>
 </svg>

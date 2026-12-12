@@ -204,7 +204,8 @@ type item struct {
 	Unread                      bool
 	Reports                     int
 	ReportCounts                []string
-	Love, Fun, Insightful, WTF  int
+	Love, Fun, Insightful       int
+	WTF, Sad                    int
 	rank                        float64 // Only used while rendering a thread.
 	Children                    []*item
 	Next                        int64
@@ -483,6 +484,7 @@ func (s *store) metadata(ids []int64, viewer string) ([]*item, error) {
 		} else {
 			it.Love, it.Fun = int(number(m["love"])), int(number(m["fun"]))
 			it.Insightful, it.WTF = int(number(m["insightful"])), int(number(m["wtf"]))
+			it.Sad = int(number(m["sad"]))
 		}
 		if viewer != "" {
 			var fields [3]string

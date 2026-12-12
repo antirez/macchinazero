@@ -117,7 +117,7 @@ func TestCommentReactions(t *testing.T) {
 		_, err := s.run(votes, "love", now, user, comment.ID)
 		refused(t, err)
 	}
-	for _, op := range []string{"love", "fun", "insightful", "wtf"} {
+	for _, op := range []string{"love", "fun", "insightful", "wtf", "sad"} {
 		_, err = s.run(votes, op, now, "reader", story.ID)
 		refused(t, err)
 		_, err = s.run(votes, op, now, "reader", comment.ID)
@@ -133,12 +133,12 @@ func TestCommentReactions(t *testing.T) {
 	}
 	// Removing a reaction must leave another reader's identical choice intact.
 	for _, user := range []string{"other", "reader"} {
-		_, err = s.run(votes, "wtf", now, user, comment.ID)
+		_, err = s.run(votes, "sad", now, user, comment.ID)
 		must(t, err)
 	}
 	got, err := s.get(comment.ID, "reader")
 	must(t, err)
-	if got.Reaction != "" || got.WTF != 1 || got.ReactionCount() != 1 {
+	if got.Reaction != "" || got.Sad != 1 || got.ReactionCount() != 1 {
 		t.Fatal("removing one reader's selection changed another's")
 	}
 	_, err = s.run(votes, "love", now+14*86400, "reader", comment.ID)

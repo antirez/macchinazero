@@ -293,8 +293,8 @@ dialog.panel [value=cancel] {background:var(--tint);box-shadow:none;color:var(--
 .reaction-picker b {font:600 12px var(--mono)}
 .reaction-icon,.reaction-picker .icon {width:16px;height:16px;shape-rendering:crispEdges}
 .reaction-options {
-  position:absolute;z-index:3;left:0;bottom:100%;width:270px;max-width:100%;display:grid;
-  grid-template-columns:repeat(4,1fr);padding:4px;background:var(--paper);color:var(--ink);
+  position:absolute;z-index:3;left:0;bottom:100%;width:330px;max-width:100%;display:grid;
+  grid-auto-flow:column;grid-auto-columns:1fr;padding:4px;background:var(--paper);color:var(--ink);
   border:1px solid var(--border);box-shadow:3px 3px var(--active);font-size:12px;
 }
 .reaction-picker.below .reaction-options {bottom:auto}

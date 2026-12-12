@@ -272,7 +272,7 @@ func TestComposerAndModeratorControls(t *testing.T) {
 		strings.Count(page, `Post comment for 1</span> <img class="coin"`) != 2 || !strings.Contains(page, `Send report for 1 <img class="coin"`) {
 		t.Fatal("balance or reply price missing its streetcred icon")
 	}
-	for _, text := range []string{"Hello", "mod-link", `class="reaction-picker"`, `value="love"`, `value="fun"`, `value="insightful"`, `value="wtf"`} {
+	for _, text := range []string{"Hello", "mod-link", `class="reaction-picker"`, `value="love"`, `value="fun"`, `value="insightful"`, `value="wtf"`, `value="sad"`} {
 		if !strings.Contains(page, text) {
 			t.Errorf("missing %s", text)
 		}
@@ -361,7 +361,7 @@ func TestReportConfirmation(t *testing.T) {
 func TestVisibleReactionCounts(t *testing.T) {
 	s := testStore(t)
 	now := time.Now().Unix()
-	for _, name := range []string{"writer", "reader", "first", "second", "third"} {
+	for _, name := range []string{"writer", "reader", "first", "second", "third", "fourth"} {
 		founder(t, s, name)
 	}
 	story := &item{content: content{Title: "Reactions"}}
@@ -387,7 +387,7 @@ func TestVisibleReactionCounts(t *testing.T) {
 	if strings.Contains(view("reader"), "reaction-counts") {
 		t.Fatal("empty reactions row")
 	}
-	for user, op := range map[string]string{"first": "love", "second": "love", "third": "insightful"} {
+	for user, op := range map[string]string{"first": "love", "second": "love", "third": "insightful", "fourth": "sad"} {
 		_, err = s.run(votes, op, now, user, comment.ID)
 		must(t, err)
 	}
@@ -399,7 +399,8 @@ func TestVisibleReactionCounts(t *testing.T) {
 		}
 		if strings.Count(visible, `class="reaction-counts"`) != 1 ||
 			!strings.Contains(visible, `aria-label="Love, 2`) || !strings.Contains(visible, `aria-label="Insightful, 1"`) ||
-			strings.Contains(visible, "reactions.svg#fun") || strings.Contains(visible, "reactions.svg#wtf") ||
+			!strings.Contains(visible, `aria-label="Sad, 1"`) || !strings.Contains(visible, `#sad"`) ||
+			strings.Contains(visible, `#fun"`) || strings.Contains(visible, `#wtf"`) ||
 			strings.Contains(visible, `class="mine"`) != (user == "first") {
 			t.Fatalf("incorrect reactions outside the picker for %q", user)
 		}

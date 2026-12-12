@@ -452,7 +452,7 @@ func (q *request) vote(f url.Values) error {
 				Return: localPath(f.Get("next")), Target: it})
 		}
 		result, err = q.run(votes, op, q.Now, name, id, f.Get("cost"))
-	case "up", "undo", "save", "love", "fun", "insightful", "wtf":
+	case "up", "undo", "save", "love", "fun", "insightful", "wtf", "sad":
 		result, err = q.run(votes, op, q.Now, name, id)
 	case "report":
 		// Old forms and browsers without dialog support take a full-page
