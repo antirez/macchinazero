@@ -1,11 +1,6 @@
 {{define "log-user"}}{{if .}}<a href="/u/{{.}}">{{.}}</a>{{else}}[deleted]{{end}}{{end}}
 
 {{define "modlog"}}
-  <div class="inline">
-    {{if .Sub}}<a href="/s/{{.Sub}}">#{{.Sub}}</a><a href="/modlog">Home log</a>
-    {{else}}<a href="/">Home</a>{{end}}
-    <a href="/communities">Communities</a>
-  </div>
   <p>Latest 500 decisions, newest first. Reports and removed text stay private.</p>
   {{range .Decisions}}
     <div class="proposal">
