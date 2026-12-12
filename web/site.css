@@ -306,11 +306,11 @@ dialog.panel [value=cancel] {background:var(--tint);box-shadow:none;color:var(--
 .thread-compose .composer {margin:0}
 .composer textarea:disabled {background:var(--tint);color:var(--muted);resize:none}
 .composer :disabled {cursor:not-allowed}
-.branch {margin-left:39px;border-left:2px solid #aaa3d8}
-.branch .branch {border-color:#72afaa}
-.branch .branch .branch {border-color:#e4ab83}
-.branch .branch .branch .branch {border-color:#bd87ae;margin-left:0}
-.branch .comment {padding-right:0;padding-bottom:0;border-bottom:0}
+/* Keep one indent per level. Only exceptionally deep discussions need
+   horizontal scrolling, confined to the comments. */
+.comments {overflow-x:auto}
+.branch {margin-left:32px;min-width:28rem}
+.branch .comment {padding:15px 0 0;border-bottom:0}
 .fold {margin-left:auto;min-width:38px;min-height:30px;font:14px var(--mono);color:var(--muted)}
 .collapsed>.branch,.collapsed>.comment-row>.comment-content>:not(.meta) {display:none}
 .new-reply>.comment-row {background:var(--highlight)}
@@ -319,9 +319,10 @@ dialog.panel [value=cancel] {background:var(--tint);box-shadow:none;color:var(--
 .own-label {display:none}
 .comment:target>.comment-row .own-label {display:inline;color:var(--active);font:600 11px var(--mono);text-transform:uppercase}
 /* Leave room for the native fragment jump even at the end of the thread.
-   Extend the scroll range without pushing later comments or the footer down. */
-.comment[data-own]:target {position:relative;scroll-margin-top:40vh}
-.comment[data-own]:target::after {content:"";position:absolute;top:0;left:0;width:1px;height:60vh;pointer-events:none}
+   Use the static position of the spacer so it extends the page scroll range
+   without making the comments scroll vertically inside the page. */
+.comment[data-own]:target {scroll-margin-top:40vh}
+.comment[data-own]:target::before {content:"";position:absolute;left:0;width:1px;height:60vh;pointer-events:none}
 .link {color:var(--active)}
 @media(max-width:850px) {
   .shell {margin:0 auto;width:100%;box-shadow:none}
@@ -365,10 +366,9 @@ dialog.panel [value=cancel] {background:var(--tint);box-shadow:none;color:var(--
   .thread-compose {padding-top:14px}
   .lead .story {margin:0 -14px}
   .lead .story h2 {font-size:17px}
-  .comment,.branch .comment {padding:12px 8px 7px 1px}
-  .branch .comment {padding-right:0}
-  .branch {margin-left:11px}
-  .branch .branch .branch {margin-left:0}
+  .comment {padding:12px 8px 7px 1px}
+  .branch .comment {padding:12px 0 7px}
+  .branch {margin-left:10px;min-width:15rem}
   .body {font-size:15.5px}
   .comment-row {grid-template-columns:35px minmax(0,1fr);gap:5px}
   .comment .meta {gap:8px}
