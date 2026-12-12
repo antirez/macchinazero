@@ -236,7 +236,11 @@ func TestTenFoundingVotes(t *testing.T) {
 	checkFunds(t, s, "alice", 4088, 0)
 	checkFunds(t, s, "member9", 4088, 0)
 	body := getPage(t, q.app, "/communities", 200, nil).Body.String()
-	for _, want := range []string{"<strong>Each community is completely separate", "never appear on Home", "30 days", "10 votes within 48 hours", "/s/music"} {
+	intro, _, _ := strings.Cut(body, "</p>")
+	if !strings.Contains(intro, "keep the discussion going") || strings.Count(intro, "<strong>") != 1 {
+		t.Fatal("expected one introductory paragraph with selective emphasis")
+	}
+	for _, want := range []string{"Each community is completely separate", "never appear on Home.</strong>", "30 days", "10 votes within 48 hours", "/s/music"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("missing %q", want)
 		}
