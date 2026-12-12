@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"math"
 	"sort"
 	"time"
 
@@ -94,9 +93,6 @@ func (s *store) seed() error {
 			if _, err := s.do("HSET", s.prefix+"i:"+num(it.ID), "score", story.score); err != nil {
 				return err
 			}
-			if err := s.rankDemo(it, story.score, event.at); err != nil {
-				return err
-			}
 			roots[i], parents[i] = it.ID, it.ID
 			continue
 		}
@@ -115,10 +111,4 @@ func (s *store) seed() error {
 		}
 	}
 	return nil
-}
-
-func (s *store) rankDemo(it *item, score int, ts int64) error {
-	rank := float64(ts) + 28800*math.Log1p(float64(score))
-	_, err := s.do("ZADD", s.prefix+it.topFeed(), rank, it.ID)
-	return err
 }

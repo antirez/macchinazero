@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/url"
+	"strings"
 
 	"github.com/gomodule/redigo/redis"
 )
@@ -9,10 +10,25 @@ import (
 var homeUpgrade = script("home_upgrade", "front")
 var topStories = script("top", "front")
 
+// New and RSS readers also keep their community's Top index current.
+// The Top HTML path does this in the same script that selects the page.
+func (q *request) refreshTop(key string) error {
+	switch {
+	case key == "new" || strings.HasPrefix(key, "new:"):
+		key = "top" + strings.TrimPrefix(key, "new")
+	case key == "rss:top" || strings.HasPrefix(key, "rss:top:"):
+		key = strings.TrimPrefix(key, "rss:")
+	default:
+		return nil
+	}
+	_, err := q.run(topStories, key, "refresh", q.Now)
+	return err
+}
+
 func (p *page) topIDs(feed string, start int64) ([]int64, error) {
 	c := p.primary.Get()
 	defer c.Close()
-	ids, err := redis.Int64s(topStories.Do(c, p.prefix, feed, start))
+	ids, err := redis.Int64s(topStories.Do(c, p.prefix, feed, start, p.Now))
 	if err != nil {
 		return nil, err
 	}

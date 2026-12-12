@@ -153,6 +153,9 @@ func (q *request) buildRSS(path string) (*rssDocument, error) {
 		}
 	}
 
+	if err := q.refreshTop(key); err != nil {
+		return nil, err
+	}
 	// Threads retain tombstones. Look past a bounded number of hidden
 	// replies without ever scanning an entire discussion.
 	limit := rssLimit

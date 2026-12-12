@@ -33,10 +33,8 @@ local function adjust(item,id,delta)
     local score = call('HINCRBY',item,'score',delta)
     if get(item,'root') == id and visible(item) then
         local posted = tonumber(get(item,'time'))
-        -- Compare exponentially decaying scores without a periodic rerank.
-        local rank = posted + 28800 * math.log(1+math.abs(score)) * (score < 0 and -1 or 1)
         local feed = feedKey('top',get(item,'sub'))
-        call('ZADD',p..feed,rank,id)
+        call('ZADD',p..feed,storyRank(posted,score,now),id)
         if recordFront(p,feed,id,now) then call('INCR',p..'revision') end
     end
 end

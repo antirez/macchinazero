@@ -308,6 +308,26 @@ Following offers an authenticated OPML download at `/following.opml`.
 It lists only the public New feeds of subscribed communities. Anyone with
 the file can see which communities the member follows.
 
+### How Top ages stories
+
+Each community ranks its stories independently, with one optional pin
+above the ranked list. For age in hours and settled net score `s`, Top
+orders by decreasing `weight / (age + 5)^3`. The weight starts at 1.
+It is `1 + 4s` for nonnegative scores and `1 / (1 + 4|s|)` for negative
+scores. A zero-score submission can surface on a quiet day. Downvotes
+reduce its weight without making the story rise as it gets older.
+
+Redis stores the equivalent timestamp `now + 5h - (age + 5h) / cbrt(weight)`
+in seconds. At score zero this is exactly the publication time, so these
+stories need no refresh writes. Settling a vote updates its story immediately.
+
+Top, New, their RSS feeds and changes to Top refresh the community at most
+once per 30 seconds. Each pass considers the first 100 by rank, the latest
+100 and another 100 older stories in publication order. The cursor advances
+by sequence number and wraps at the end. Deep pages can lag a full sweep.
+Redis applies the changes before selecting the page and recording any new
+front-page appearances. Idle communities require no scheduled work.
+
 ## Pixel avatars
 
 Open `/account#avatar` to edit the current drawing. The editor uses pointer

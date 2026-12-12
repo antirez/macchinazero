@@ -341,6 +341,9 @@ func (p *page) feed(key string, n int64) error {
 	case key == "check" || strings.HasPrefix(key, "check:"):
 		ids, err = redis.Int64s(p.do("ZRANGE", p.prefix+key, start, start+feedSize))
 	default:
+		if err := p.refreshTop(key); err != nil {
+			return err
+		}
 		ids, err = redis.Int64s(p.do("ZREVRANGE", p.prefix+key, start, start+feedSize))
 	}
 	if err != nil {
