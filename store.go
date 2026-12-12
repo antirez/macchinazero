@@ -205,6 +205,7 @@ type item struct {
 	Reports                     int
 	ReportCounts                []string
 	Love, Fun, Insightful, WTF  int
+	rank                        float64 // Only used while rendering a thread.
 	Children                    []*item
 	Next                        int64
 	Source, InReplyTo           *item

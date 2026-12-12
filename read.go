@@ -1,9 +1,10 @@
 package main
 
 import (
+	"cmp"
+	"math"
 	"net/url"
 	"slices"
-	"sort"
 	"strings"
 
 	"github.com/gomodule/redigo/redis"
@@ -169,7 +170,7 @@ func (q *request) read(path string) error {
 		if err != nil {
 			return err
 		}
-		sort.Strings(p.Subs)
+		slices.Sort(p.Subs)
 		if path == "/communities" {
 			p.View, p.Title = "communities", "Communities"
 			if p.Proposals, err = p.communityRows(""); err != nil {
@@ -535,13 +536,24 @@ func (p *page) thread(id int64, args url.Values) error {
 		p.Items = liveItems(p.Items)
 		return p.sources(true)
 	}
-	p.Items = branches(p.Items)
+	p.Items = branches(p.Items, p.Now)
 	return nil
+}
+
+// Give late replies a chance to be seen even before their first vote.
+// Decaying a negative score would reward it for getting older, so keep
+// downvoted comments below the others in net score order.
+func commentRank(score int, ageSeconds int64) float64 {
+	if score < 0 {
+		return float64(score)
+	}
+	hours := float64(max(0, ageSeconds)) / 3600
+	return (float64(score) + 1) / math.Pow(hours+24, 1.2)
 }
 
 // Assemble the entire tree before sorting siblings. A child can be
 // hundreds of replies away from its parent in publication order.
-func branches(items []*item) []*item {
+func branches(items []*item, now int64) []*item {
 	byID := make(map[int64]*item, len(items))
 	var roots []*item
 	for _, it := range items {
@@ -553,7 +565,17 @@ func branches(items []*item) []*item {
 		}
 	}
 	sortGroup := func(group []*item) {
-		sort.SliceStable(group, func(i, j int) bool { return group[i].Score > group[j].Score })
+		if len(group) < 2 {
+			return
+		}
+		// Use a single clock for the whole discussion and evaluate the
+		// power once per comment. Exact ties keep publication order.
+		for _, it := range group {
+			it.rank = commentRank(it.Score, now-it.Time)
+		}
+		slices.SortStableFunc(group, func(a, b *item) int {
+			return cmp.Compare(b.rank, a.rank)
+		})
 	}
 	sortGroup(roots)
 	for _, it := range items {

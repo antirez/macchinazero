@@ -558,7 +558,13 @@ At startup, older proposals retain their original times and past payments
 become holds once. Older binaries cannot settle holds or safely process
 cancellations. Keep all writers on this version or newer.
 
-Newest puts deep replies first by publication order and links to their context.
+Thread ranks top-level comments and each group of replies independently.
+Go computes `(score + 1) / (age in hours + 24)^1.2` when rendering the page,
+using settled votes. Negative scores sort last by net score. Exact ties
+preserve publication order. Reactions and votes on descendants have no
+effect on a parent's rank. Redis keeps the original publication sequence.
+
+Newest lists replies in reverse publication order and links to their context.
 Since last visit uses a browser-local publication sequence, without a server
 read-history table. Story and comment permalinks show the entire discussion
 in one page. Redis reads use batches of 100 comments. Large responses

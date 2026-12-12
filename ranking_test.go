@@ -2,6 +2,7 @@ package main
 
 import (
 	"math"
+	"net/url"
 	"slices"
 	"testing"
 	"time"
@@ -201,5 +202,91 @@ func TestRankSweep(t *testing.T) {
 	must(t, err)
 	if home != 17 {
 		t.Fatal("community refresh changed Home")
+	}
+}
+
+// A new comment can pass an older +1, then fall behind as the relative
+// age difference shrinks. Both renders read exactly the same Redis data.
+func TestCommentRanking(t *testing.T) {
+	s := testStore(t)
+	founder(t, s, "writer")
+	now := time.Now().Unix()
+	q := authorRequest(t, s, "writer", now)
+	_, err := s.insert(&item{content: content{Title: "Discussion"}}, "writer", "", "", now-86400)
+	must(t, err)
+	for _, c := range []struct {
+		parent, at int64
+		score      int
+	}{
+		{1, now - 86400, 1},  // 2
+		{1, now - 86400, 2},  // 3
+		{2, now - 86400, 1},  // 4
+		{1, now - 86400, -2}, // 5
+		{1, now, 0},          // 6
+		{2, now, 0},          // 7
+		{1, now, -1},         // 8
+		{1, now, 0},          // 9, same second as 6
+	} {
+		it := &item{Root: 1, Parent: c.parent, content: content{Text: "Reply"}}
+		_, err = s.insert(it, "writer", "", "", c.at)
+		must(t, err)
+		_, err = s.do("HSET", s.prefix+"i:"+num(it.ID), "score", c.score)
+		must(t, err)
+	}
+	_, err = s.do("HSET", s.prefix+"i:9", "love", 100)
+	must(t, err)
+	index := func() []int64 {
+		t.Helper()
+		rows, err := redis.Int64s(s.do("ZRANGE", s.prefix+"thread:1", 0, -1, "WITHSCORES"))
+		must(t, err)
+		return rows
+	}
+	before := index()
+	check := func(items []*item, want ...int64) {
+		t.Helper()
+		var ids []int64
+		for _, it := range items {
+			ids = append(ids, it.ID)
+		}
+		if !slices.Equal(ids, want) {
+			t.Fatalf("got %v, want %v", ids, want)
+		}
+	}
+	p := page{request: q}
+	must(t, p.thread(1, nil))
+	check(p.Items, 3, 6, 9, 2, 8, 5)
+	check(p.Items[3].Children, 7, 4)
+	if p.Items[3].Children[0].Next != 8 {
+		t.Fatal("next branch link must follow the ranked roots")
+	}
+	q.Now += 86400
+	p = page{request: q}
+	must(t, p.thread(1, nil))
+	check(p.Items, 3, 2, 6, 9, 8, 5)
+	check(p.Items[1].Children, 4, 7)
+	p = page{request: q}
+	must(t, p.thread(1, url.Values{"show": {"new"}}))
+	check(p.Items, 9, 8, 7, 6, 5, 4, 3, 2)
+	p = page{request: q}
+	must(t, p.thread(1, url.Values{"show": {"new"}, "since": {"6"}}))
+	check(p.Items, 9, 8, 7)
+	if !slices.Equal(before, index()) {
+		t.Fatal("reading a ranked thread changed its publication index")
+	}
+}
+
+func BenchmarkCommentRanking(b *testing.B) {
+	// All siblings so a single sort spans the entire discussion.
+	for _, n := range []int{1000, 2000} {
+		b.Run(num(int64(n)), func(b *testing.B) {
+			items := make([]*item, n)
+			for i := range items {
+				items[i] = &item{ID: int64(i + 2), Parent: 1, Time: int64(i * 60), Score: (i*17)%23 - 2}
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				branches(items, int64(n*60))
+			}
+		})
 	}
 }
