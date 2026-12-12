@@ -312,12 +312,14 @@ the file can see which communities the member follows.
 
 Each community ranks its stories independently, with one optional pin
 above the ranked list. For age in hours and settled net score `s`, Top
-orders by decreasing `weight / (age + 5)^3`. The weight starts at 1.
+orders by decreasing `weight / (age + padding)^3`. The weight starts at 1.
 It is `1 + 4s` for nonnegative scores and `1 / (1 + 4|s|)` for negative
-scores. A zero-score submission can surface on a quiet day. Downvotes
-reduce its weight without making the story rise as it gets older.
+scores. Padding starts at 29 hours. Each of the first eight net points
+reduces it by three hours, down to a minimum of five. This lets a few
+votes give a new story visibility while limiting its advantage over
+established discussions. Small communities can still show unvoted stories.
 
-Redis stores the equivalent timestamp `now + 5h - (age + 5h) / cbrt(weight)`
+Redis stores the equivalent timestamp `now + 29h - (age + padding) / cbrt(weight)`
 in seconds. At score zero this is exactly the publication time, so these
 stories need no refresh writes. Settling a vote updates its story immediately.
 

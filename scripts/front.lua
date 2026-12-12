@@ -4,15 +4,18 @@ local function feedKey(kind, sub)
     return kind..':'..sub
 end
 
--- Order by weight / (age + 5 hours)^3. Each net upvote adds four
--- units to a baseline of one. A negative score uses the reciprocal.
--- Taking the inverse cube root and subtracting from now + padding
--- gives the same order, in seconds. Zero-score stories keep their
--- publication timestamp forever and need no periodic writes.
+-- Order by weight / (age + padding)^3. Limit the advantage of youth
+-- until a story has some support: each of the first eight net votes
+-- removes three hours of padding, leaving five hours for popular stories.
 local function storyRank(posted, score, now)
+    local step, full = 3*3600, 8
+    local span = math.max(0,now-posted) + 5*3600 + full*step
+    local earned = math.min(full,math.max(0,score)) * step
     local weight = 1 + 4*math.abs(score)
     local factor = weight ^ (score < 0 and 1/3 or -1/3)
-    return posted + (math.max(0,now-posted) + 5*3600) * (1-factor)
+    -- Subtract the inverse cube root from a common time origin.
+    -- Zero scores reduce to 'posted' and require no refresh writes.
+    return posted + span - (span-earned)*factor
 end
 
 -- Refresh each active feed at most once every 30 seconds.

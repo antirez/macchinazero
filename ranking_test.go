@@ -45,7 +45,7 @@ func TestPowerRanking(t *testing.T) {
 	}
 	check(2, 1, 3, 4)
 	first := rank(1)
-	want := float64(now+5*3600) - 28*3600/math.Cbrt(193)
+	want := float64(now+29*3600) - 28*3600/math.Cbrt(193)
 	if math.Abs(first-want) > .001 || rank(3) != float64(now-3600) || rank(4) >= rank(3) {
 		t.Fatal("wrong age, vote weight or sign")
 	}
@@ -77,6 +77,50 @@ func TestPowerRanking(t *testing.T) {
 	}
 }
 
+func TestEarlyVotesOnTop(t *testing.T) {
+	s := testStore(t)
+	founder(t, s, "writer")
+	now := time.Now().Unix()
+	p := page{request: authorRequest(t, s, "writer", now)}
+	add := func(age int64, score int) int64 {
+		t.Helper()
+		it := &item{content: content{Title: "Story"}}
+		_, err := s.insert(it, "writer", "", "", now-age)
+		must(t, err)
+		_, err = s.do("HSET", s.prefix+"i:"+num(it.ID), "score", score)
+		must(t, err)
+		return it.ID
+	}
+	// After a quiet night, new stories should be able to earn a place
+	// among yesterday's stories without immediately displacing the leaders.
+	for range 7 {
+		add(18*3600, 3)
+	}
+	for range 8 {
+		add(14*3600, 4)
+	}
+	for range 10 {
+		add(14*3600, 13)
+	}
+	two, one, zero := add(300, 2), add(240, 1), add(30, 0)
+	must(t, p.feed("top", 1))
+	if len(p.Items) != feedSize || p.Items[10].ID != two || p.Items[19].ID != one {
+		t.Fatal("early votes should earn a place below established leaders")
+	}
+	for _, it := range p.Items {
+		if it.Score <= 0 {
+			t.Fatal("a fresh zero displaced a supported story")
+		}
+	}
+	if len(p.Fresh) == 0 || p.Fresh[0].ID != zero {
+		t.Fatal("unvoted story lost its Just posted shortcut")
+	}
+	must(t, p.feed("new", 1))
+	if p.Items[0].ID != zero {
+		t.Fatal("ranking affected New")
+	}
+}
+
 func TestRankPromotionRSS(t *testing.T) {
 	s := testStore(t)
 	founder(t, s, "writer")
@@ -86,7 +130,7 @@ func TestRankPromotionRSS(t *testing.T) {
 	// Put a close contest at the bottom of the front page. The older
 	// story catches up solely through aging. Only a feed reader visits.
 	for i := 1; i <= feedSize+1; i++ {
-		hours, score := 1, 5
+		hours, score := 1, 8
 		switch i {
 		case feedSize:
 			hours, score = 13, 13
