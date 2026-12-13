@@ -67,6 +67,42 @@ func (p *page) CurrentSub() string {
 	return p.Sub
 }
 
+// Open Graph values for social previews. A thread describes itself
+// with the story text; other pages fall back to the site tagline.
+func (p *page) OGTitle() string {
+	if p.Title == "" {
+		return "Macchina Zero"
+	}
+	return p.Title + " · Macchina Zero"
+}
+
+func (p *page) OGDescription() string {
+	if p.View == "thread" && p.Story != nil && p.Story.Text != "" {
+		return helpers["preview"].(func(string) string)(p.Story.Text)
+	}
+	if p.Description != "" {
+		return p.Description
+	}
+	return "News & discussion from Italy"
+}
+
+func (p *page) OGType() string {
+	if p.View == "thread" {
+		return "article"
+	}
+	return "website"
+}
+
+func (p *page) OGURL() string {
+	if canonical := p.Canonical(); canonical != "" {
+		return canonical
+	}
+	if p.Path == "" {
+		return p.origin + "/"
+	}
+	return p.origin + p.Path
+}
+
 func (p *page) ScopedURL(path string) string {
 	sub := p.CurrentSub()
 	if sub == "" {

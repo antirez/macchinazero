@@ -6,6 +6,15 @@
 <script>{{themeInit}}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}} · Macchina Zero</title>
+<meta name="description" content="{{.OGDescription}}">
+<meta property="og:site_name" content="Macchina Zero">
+<meta property="og:type" content="{{.OGType}}">
+<meta property="og:title" content="{{.OGTitle}}">
+<meta property="og:description" content="{{.OGDescription}}">
+<meta property="og:url" content="{{.OGURL}}">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="{{.OGTitle}}">
+<meta name="twitter:description" content="{{.OGDescription}}">
 {{with .Canonical}}<link rel="canonical" href="{{.}}">{{end}}
 <link rel="icon" href="/static/computer.svg">
 <link rel="stylesheet" href="/static/site.css?v=54">
