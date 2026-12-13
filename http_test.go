@@ -570,6 +570,63 @@ assert.deepEqual(visit(""), ["82"]);
 	}
 }
 
+func TestBalanceAcrossTabs(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no JavaScript runtime")
+	}
+	// Mining pays one tab; the other tab must unlock its comment box
+	// without a reload, and must not echo the balance back.
+	const test = `
+const assert = require("node:assert/strict");
+const app = require("node:fs").readFileSync("web/app.js", "utf8") + "\nglobalThis.showBalance = showBalance;";
+const channels = new Set();
+let posted = 0;
+class BroadcastChannel {
+  constructor(name) { this.name = name; channels.add(this); }
+  postMessage(data) {
+    posted++;
+    for (const other of channels) if (other !== this && other.name === this.name) other.onmessage?.({data});
+  }
+}
+function tab() {
+  const balance = {textContent: "0"};
+  const fields = {
+    "textarea": {disabled: true},
+    "button[value=named]": {disabled: true},
+    "button[value=anonymous]": {disabled: true},
+    "[data-locked]": {hidden: false},
+    "[data-hint]": {hidden: true}
+  };
+  const form = {querySelector: s => fields[s]};
+  const context = {
+    URLSearchParams, BroadcastChannel,
+    location: {pathname: "/item/1", search: "", hash: ""},
+    sessionStorage: {getItem: () => null, setItem() {}},
+    localStorage: {getItem: () => null, setItem() {}},
+    document: {
+      querySelector: s => s === "[data-balance]" ? balance : null,
+      querySelectorAll: s => s === "[data-composer]" ? [form] : [],
+      addEventListener() {}
+    }
+  };
+  require("node:vm").runInNewContext(app, context);
+  return {context, balance, fields};
+}
+const a = tab(), b = tab();
+a.context.showBalance("5");
+assert.equal(b.balance.textContent, "5");
+assert.equal(b.fields["textarea"].disabled, false);
+assert.equal(b.fields["button[value=named]"].disabled, false);
+assert.equal(b.fields["button[value=anonymous]"].disabled, true);
+assert.equal(b.fields["[data-locked]"].hidden, true);
+assert.equal(b.fields["[data-hint]"].hidden, false);
+assert.equal(posted, 1);
+`
+	if out, err := exec.Command("node", "-e", test).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+}
+
 func TestLargeDiscussion(t *testing.T) {
 	s := testStore(t)
 	a, err := newApp(s, "https://example.test")

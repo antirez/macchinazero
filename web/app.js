@@ -291,8 +291,11 @@ function toast(message, undo) {
 }
 
 // Leave drafts intact if a vote spends the last credit. The next mining
-// reward or vote refund makes the same fields editable again.
-function showBalance(balance) {
+// reward or vote refund makes the same fields editable again. Mining pays
+// one tab at a time, so tell the other tabs: without this their balance and
+// locked comment boxes stay stale until a reload.
+const balanceChannel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('balance') : null;
+function showBalance(balance, broadcast = true) {
   $('[data-balance]').textContent = balance;
   const locked = Number(balance) < 1;
   for (const form of document.querySelectorAll('[data-composer]')) {
@@ -302,7 +305,11 @@ function showBalance(balance) {
     $('[data-locked]',form).hidden = !locked;
     $('[data-hint]',form).hidden = locked;
   }
+  if (broadcast) balanceChannel?.postMessage(String(balance));
 }
+if (balanceChannel) balanceChannel.onmessage = e => {
+  if ($('[data-balance]') && Number.isFinite(Number(e.data))) showBalance(e.data,false);
+};
 
 // Native disclosures and submit buttons also work without this enhancement.
 document.addEventListener('toggle', e => {
