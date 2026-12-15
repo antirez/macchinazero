@@ -228,8 +228,11 @@ if (openAll) {
     const branch = button.closest('.comment');
     branch.classList.toggle('collapsed',closed);
     button.setAttribute('aria-expanded',!closed);
-    button.setAttribute('aria-label',closed ? 'Expand branch' : 'Collapse branch');
-    button.textContent = closed ? '[+ ' + (branch.querySelectorAll('.comment').length+1) + ']' : '[−]';
+    // aria-expanded carries the state. Only add what the closed label shows.
+    const name = button.getAttribute('aria-label').split(',')[0];
+    const count = branch.querySelectorAll('.comment').length+1;
+    button.setAttribute('aria-label',closed ? name + ', ' + count + (count === 1 ? ' comment' : ' comments') : name);
+    button.textContent = closed ? '[+ ' + count + ']' : '[−]';
   }
   for (const button of document.querySelectorAll('.fold')) {
     button.hidden = false;
@@ -467,20 +470,33 @@ document.addEventListener('submit',async e => {
     const data = $('[data-result]',doc);
     if (!data) return location.reload();
     const row = item.classList.contains('comment') ? $('.comment-row',item) : item;
+    // The fragment replaces the control in use. Remember whether it has focus,
+    // so a keyboard or screen reader user stays in the same place.
+    const active = document.activeElement;
+    const refocus = form.contains(active) || $('#toast').contains(active);
+    const arrow = $('.score',row).classList.contains('down') ? 'down' : 'up';
     $('.score',row).replaceWith($('.score',doc));
     showBalance(data.dataset.balance);
     const actions = $('.actions',row);
     if (actions) {
-      const refocus = button.closest('.reaction-picker') && actions.contains(document.activeElement);
       const counts = $('.reaction-counts',doc);
       $('.reaction-counts',row)?.remove();
       if (counts) $('.comment-controls',row).prepend(counts);
       actions.replaceWith($('.actions',doc));
-      if (refocus) $('.reaction-picker summary',row)?.focus({preventScroll:true});
     }
     $('.bookmark',row).closest('form').replaceWith($('.bookmark',doc).closest('form'));
     if (report && item.classList.contains('story')) form.replaceWith($('.story-report',doc));
     const undo = $('.score [value=undo]',row);
+    if (refocus) {
+      let next = undo || $('.score [value='+arrow+']',row);
+      if (button.closest('.reaction-picker')) next = $('.reaction-picker summary',row);
+      if (button.value === 'save') next = $('.bookmark',row);
+      if (report) {
+        next = $('form[data-inline]>span',row);
+        if (next) next.tabIndex = -1;
+      }
+      next?.focus({preventScroll:true});
+    }
     if (button.value === 'up' || button.value === 'down') toast('Vote counts in 60s · −'+data.dataset.paid+' streetcred',undo);
     if (report) toast('Report sent. The score is unchanged.');
     if (button.value === 'undo') toast('Vote undone');

@@ -70,7 +70,7 @@ func TestShareLinks(t *testing.T) {
 		"/item/1/news?show=new": {"/item/1/news", "/item/1/news#c2"},
 	} {
 		html := getPage(t, a, path, 200, nil).Body.String()
-		if strings.Contains(html, `class="discussion"`) || !strings.Contains(html, "<h1>1 comment</h1>") {
+		if strings.Contains(html, `class="discussion"`) || !strings.Contains(html, "<h2>1 comment</h2>") {
 			t.Errorf("%s: expected the comment count only in the thread heading", path)
 		}
 		if strings.Count(html, `id="share-menu"`) != 1 || strings.Count(html, `data-share="`) != len(links) {

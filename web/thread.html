@@ -6,7 +6,7 @@
   {{if .Story.Text}}<div class="body">{{storyBody .Story.Text}}</div>{{end}}
 </section>
 <div id="comments" class="bar thread-tabs" data-thread="{{.Story.ID}}" data-latest="{{.Latest}}" data-since="{{.Since}}">
-  <h1>{{.Story.Count}} {{if eq .Story.Count 1}}comment{{else}}comments{{end}}</h1>
+  <h2>{{.Story.Count}} {{if eq .Story.Count 1}}comment{{else}}comments{{end}}</h2>
   <div class="view-tabs">
     <a href="{{.Path}}#comments" {{if not .Mode}}aria-current="page"{{end}}>Thread</a>
     <a href="{{.Path}}?show=new#comments" {{if and .Mode (not .Since)}}aria-current="page"{{end}}>Newest</a>

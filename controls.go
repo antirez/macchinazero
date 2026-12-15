@@ -49,11 +49,14 @@ func (b *markup) score(r row) {
 		b.disabledUp()
 		b.disabledDown()
 	case !it.Undo && (r.VotingClosed() || it.Vote != ""):
-		if r.VotingClosed() {
-			b.put(`<span title="Voting is closed">`)
-		} else {
-			b.put(`<span>`)
+		label := template.HTML("Voting is closed")
+		switch it.Vote {
+		case "up":
+			label = "You upvoted"
+		case "down":
+			label = "You downvoted"
 		}
+		b.put(`<span role="img" aria-label="`, label, `" title="`, label, `">`)
 		if it.Vote == "down" {
 			b.put(icon("down"))
 		} else {
@@ -68,7 +71,7 @@ func (b *markup) score(r row) {
 	default:
 		b.voteForm(r)
 		if it.Undo {
-			b.put(`<button name="action" value="undo" aria-label="Undo vote for a refund of `, decimal(it.VoteCost),
+			b.put(`<button name="action" value="undo" aria-label="Undo `, escaped(it.Vote), `vote for a refund of `, decimal(it.VoteCost),
 				` streetcred" data-tip="Undo · refund `, decimal(it.VoteCost), `">`, icon(it.Vote))
 		} else {
 			b.put(`<button name="action" value="up" aria-label="Upvote for 2 streetcred" data-tip="Upvote · 2 streetcred">`, icon("up"))
@@ -85,7 +88,11 @@ func (b *markup) score(r row) {
 	case "down":
 		b.disabledUp()
 	}
-	b.put(`<b>`, decimal(int64(it.Score)), `</b></div>`)
+	unit := template.HTML("points")
+	if it.Score == 1 || it.Score == -1 {
+		unit = "point"
+	}
+	b.put(`<b>`, decimal(int64(it.Score)), `</b><i class="sr-only"> `, unit, `</i></div>`)
 }
 
 func (b *markup) bookmark(r row) {

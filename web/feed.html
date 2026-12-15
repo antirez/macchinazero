@@ -1,5 +1,6 @@
 {{define "feed"}}
 {{if eq .Path "/search"}}
+  <h1 class="sr-only">{{.Title}}</h1>
   <form class="bar title-search" role="search" method="get" action="/search">
     <input aria-label="One keyword from a title" name="q" value="{{.Query}}" placeholder="One keyword" maxlength="48" required>
     <button>Search recent titles</button>
@@ -56,6 +57,8 @@
   </div>
 {{else if and (not .Sub) (ne .Path "/") (ne .Path "/new") (ne .Path "/comments")}}
   <div class="bar"><h1>{{.Title}}</h1></div>
+{{else if not .Sub}}
+  <h1 class="sr-only">{{.Title}}</h1>
 {{end}}
 {{if not .PinID}}{{template "fresh" .}}{{end}}
 {{if eq .Path "/replies"}}{{with .UnreadIDs}}
@@ -93,7 +96,7 @@
     {{else if eq .Path "/review"}}No items to check.
     {{else if eq .Path "/activity"}}You haven’t posted yet.
     {{else if or .Profile (eq .Path "/comments")}}Nothing here yet.
-    {{else}}<h1>No stories yet</h1><a href="{{.ScopedURL "/submit"}}">Submit the first story</a>{{end}}
+    {{else}}<h2>No stories yet</h2><a href="{{.ScopedURL "/submit"}}">Submit the first story</a>{{end}}
   </div>
 {{end}}
 {{template "pager" .}}
@@ -150,10 +153,10 @@
   <div class="story-main">
     {{$blank := and .User .User.NewTab}}
     {{$external := and .Item.URL (not (and .User (eq .User.Headline "comments")))}}
-    <h2>{{if $pinned}}<span class="pin-badge" title="Pinned by a moderator">{{icon "pin"}}Pinned</span> {{end -}}
+    {{if .Story}}<h1>{{else}}<h2>{{end}}{{if $pinned}}<span class="pin-badge" title="Pinned by a moderator">{{icon "pin"}}Pinned</span> {{end -}}
       <a class="headline" {{if $external}}rel="ugc nofollow noreferrer noopener" href="{{.Item.URL}}"{{else}}href="{{$discussion}}"{{if $blank}} rel="noopener"{{end}}{{end}}{{if $blank}} target="_blank"{{end}}>{{.Item.Title}}</a>
       {{if and .Item.URL (not .Story)}}<span class="domain">{{domain .Item.URL}}</span>{{end}}
-    </h2>
+    {{if .Story}}</h1>{{else}}</h2>{{end}}
     {{if and .Story .Item.URL}}
     <a class="story-source" href="{{.Item.URL}}" rel="ugc nofollow noreferrer noopener"{{if $blank}} target="_blank"{{end}} title="{{.Item.URL}}">
       <span dir="ltr">{{.Item.URL}}</span><b>Open ↗</b>

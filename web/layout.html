@@ -31,14 +31,14 @@
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" sizes="any">
 <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
 <link rel="manifest" href="/static/site.webmanifest">
-<link rel="stylesheet" href="/static/site.css?v=98">
+<link rel="stylesheet" href="/static/site.css?v=99">
 {{range .Feeds}}<link rel="alternate" type="application/rss+xml" title="{{.Title}}" href="{{.URL}}">
 {{end}}
 {{if not .Offer}}
 <script src="/static/landscape.js?v=2"></script>
 <script src="/static/sky.js?v=2"></script>
 {{end}}
-<script src="/static/app.js?v=39" defer></script>
+<script src="/static/app.js?v=40" defer></script>
 {{if or (eq .View "submit") (eq .View "edit")}}<script src="/static/story.js?v=3" defer></script>{{end}}
 {{$writing := .WritingMode}}
 {{if $writing}}<link rel="stylesheet" href="/static/writer.css?v=2">{{end}}
@@ -47,7 +47,7 @@
 <script type="module" src="/static/preview.js?v=11"></script>
 {{end}}
 {{if eq .View "account"}}
-<link rel="stylesheet" href="/static/avatar.css?v=2">
+<link rel="stylesheet" href="/static/avatar.css?v=3">
 {{if not .User.AvatarLocked}}<script type="module" src="/static/avatar.js?v=2"></script>{{end}}
 {{end}}
 </head>
@@ -62,7 +62,7 @@
 {{if or .Directory .Followed}}{{template "folder-art" .}}{{end}}
 {{$banner := or .Opened (eq .View "pending")}}
 <header{{if $banner}} class="community-header"{{end}}>
-  <a class="mast" href="/" aria-label="Macchina Zero home">
+  <a class="mast" href="/" aria-label="Macchina Zero, News &amp; discussion from Italy, home">
     <img class="computer" src="/static/computer.svg" width="52" height="46" alt="">
     <span><img class="brand" src="/static/logo.svg" width="258" height="27" alt="Macchina Zero">
       <small>News &amp; discussion from Italy<span class="cursor"></span></small>
