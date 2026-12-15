@@ -47,7 +47,7 @@ small {font-size:13px;color:var(--muted);font-weight:400}
 nav,.tabs,.tools,.tools a,.tabs a {display:flex;align-items:center}
 nav {justify-content:space-between;padding:0 23px;background:var(--night);font:600 14px/1.1 var(--mono);color:#e5e3fc}
 nav a {color:inherit;position:relative;min-height:43px;gap:7px}
-nav a:hover {color:white;text-decoration:none}
+nav a:hover,nav [data-theme-toggle]:hover {color:white;text-decoration:none}
 .tabs {gap:26px}
 .tabs>a[aria-current],.community-menu .selected {color:var(--sun)}
 .tabs>a[aria-current]:after,.community-menu .selected:after {content:"";position:absolute;inset:auto 0 0;height:3px;background:var(--sun)}

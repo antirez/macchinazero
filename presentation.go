@@ -107,6 +107,8 @@ var icons = map[string]string{
 	"link":     "M2 4h5v2H2v4h5v2H2v-1H1v-1H0V6h1V5h1zM9 4h5v1h1v1h1v4h-1v1h-1v1H9v-2h5V6H9zM4 7h8v2H4z",
 	"more":     "M1 7h3v3H1zM6 7h3v3H6zM11 7h3v3h-3z",
 	"plus":     "M7 2h2v5h5v2H9v5H7V9H2V7h5z",
+	"sun":      "M7 0h2v3H7zM7 13h2v3H7zM0 7h3v2H0zM13 7h3v2h-3zM2 2h2v2H2zM12 2h2v2h-2zM2 12h2v2H2zM12 12h2v2h-2zM6 4h4v1h1v1h1v4h-1v1h-1v1H6v-1H5v-1H4V6h1V5h1z",
+	"moon":     "M6 1h3v1H8v2H7v3h1v2h2v1h3V9h2v2h-1v1h-1v1h-2v1H6v-1H4v-1H3v-2H2V6h1V4h1V3h1V2h1z",
 	"search":   "M3 1h7v2h2v7h-1v1h2v2h2v2h-3v-2h-2v-2H3V9H1V3h2zM4 3v1H3v4h1v1h5V8h1V4H9V3z",
 	"react":    "M5 1h6v1h2v1h1v2h1v6h-1v2h-1v1h-2v1H5v-1H3v-1H2v-2H1V5h1V3h1V2h2zM5 2v1H3v2H2v6h1v2h2v1h6v-1h2v-2h1V5h-1V3h-2V2zM5 5h2v2H5zM9 5h2v2H9zM4 9h2v1h4V9h2v1h-1v1h-1v1H6v-1H5v-1H4z",
 	"mail":     "M1 2h14v12H1zM3 4v2h2v2h2v2h2V8h2V6h2V4zM3 8v4h10V8h-1v2h-2v1H6v-1H4V8z",
