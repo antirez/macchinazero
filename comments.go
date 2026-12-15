@@ -104,7 +104,13 @@ func (b *commentWriter) heading(r row) error {
 	}
 	b.put(`</span></div>`)
 	if r.Story != nil {
-		b.put(`<button type="button" class="fold link" hidden aria-expanded="true" aria-label="Collapse branch">[−]</button>`)
+		// The name stays the same in both states. The script adds the
+		// number of comments while the branch is closed.
+		b.put(`<button type="button" class="fold link" hidden aria-expanded="true" aria-label="Branch`)
+		if live {
+			b.put(` by `, escaped(it.Byline()))
+		}
+		b.put(`">[−]</button>`)
 	}
 	b.put(`</div>`)
 	return nil

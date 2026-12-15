@@ -13,7 +13,7 @@
 .paint-tools button {display:flex;align-items:center;gap:4px}
 .paint-tools svg {width:15px;height:15px;fill:currentColor}
 #pixel-grid,#photo-crop {display:block;width:100%;height:auto;touch-action:none;cursor:crosshair;outline:1px solid var(--border)}
-#pixel-grid:focus-visible,#photo-crop:focus-visible {outline:3px solid #e27546;outline-offset:2px}
+#pixel-grid:focus-visible,#photo-crop:focus-visible {outline:3px solid var(--focus);outline-offset:2px}
 .paint-history {gap:6px;margin-top:8px}
 .paint-history button:last-child {margin-left:auto}
 .examples {min-height:56px;gap:12px}

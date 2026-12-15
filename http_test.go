@@ -394,7 +394,8 @@ func TestVotedArrows(t *testing.T) {
 			html := out.String()
 			if strings.Count(html, `<svg`) != 2 || strings.Count(html, "disabled") != 1 ||
 				!strings.Contains(html, `aria-label="`+tc.disabled+`"`) ||
-				strings.Contains(html, `value="undo"`) != undo {
+				strings.Contains(html, `value="undo"`) != undo ||
+				strings.Contains(html, `aria-label="You `+tc.vote+`voted"`) == undo {
 				t.Errorf("unexpected arrows for %s vote (undo %t): %s", tc.vote, undo, html)
 			}
 		}
