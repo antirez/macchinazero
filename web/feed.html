@@ -152,7 +152,7 @@
     {{$external := and .Item.URL (not (and .User (eq .User.Headline "comments")))}}
     <h2>{{if $pinned}}<span class="pin-badge" title="Pinned by a moderator">{{icon "pin"}}Pinned</span> {{end -}}
       <a class="headline" {{if $external}}rel="ugc nofollow noreferrer noopener" href="{{.Item.URL}}"{{else}}href="{{$discussion}}"{{if $blank}} rel="noopener"{{end}}{{end}}{{if $blank}} target="_blank"{{end}}>{{.Item.Title}}</a>
-      {{if and .Item.URL (not .Story)}}<span class="domain">{{domain .Item.URL}}</span>{{end}}
+      {{if and .Item.URL (not .Story)}}{{with domain .Item.URL}}<a class="domain" href="{{$.Item.URL}}" rel="ugc nofollow noreferrer noopener"{{if $blank}} target="_blank"{{end}} title="{{$.Item.URL}}">{{.}}</a>{{end}}{{end}}
     </h2>
     {{if and .Story .Item.URL}}
     <a class="story-source" href="{{.Item.URL}}" rel="ugc nofollow noreferrer noopener"{{if $blank}} target="_blank"{{end}} title="{{.Item.URL}}">

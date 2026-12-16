@@ -394,7 +394,8 @@ to members.
 
 Under `/account#story-links`, choose whether a title opens the article or the
 discussion and whether to open a new tab. Link stories default to the article
-in the current tab. Text stories always lead to the discussion. The source
+in the current tab. Text stories always lead to the discussion. In a feed, the
+domain beside a link story's title always leads to the article. The source
 address and Open button on a discussion always lead to the article.
 
 Just posted gives the two newest submissions up to ten minutes of extra
