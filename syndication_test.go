@@ -177,8 +177,10 @@ func TestStoryPreferencesAndOPML(t *testing.T) {
 	_, err := s.insert(story, "reader", "", "", now)
 	must(t, err)
 	defaultLink := `href="` + story.URL + `">Story</a>`
-	if !strings.Contains(getPage(t, q.app, "/", 200, session).Body.String(), defaultLink) {
-		t.Fatal("default title changed")
+	// The domain beside the title always leads to the article.
+	domainLink := `<a class="domain" href="` + story.URL + `" rel="ugc nofollow noreferrer noopener" title="` + story.URL + `">example.org</a>`
+	if home := getPage(t, q.app, "/", 200, session).Body.String(); !strings.Contains(home, defaultLink) || !strings.Contains(home, domainLink) {
+		t.Fatal("default title changed or domain does not open the article")
 	}
 	checkSettings := func(path, headline, tab string, saved bool) {
 		t.Helper()
@@ -199,10 +201,15 @@ func TestStoryPreferencesAndOPML(t *testing.T) {
 	}
 	checkSettings("/account?saved=links", "comments", "new", true)
 	checkSettings("/account", "comments", "new", false)
+	if !strings.Contains(getPage(t, q.app, "/", 200, session).Body.String(),
+		`class="domain" href="`+story.URL+`" rel="ugc nofollow noreferrer noopener" target="_blank"`) {
+		t.Fatal("domain ignores the new tab preference or the comments preference")
+	}
 	thread := getPage(t, q.app, story.Permalink(), 200, session).Body.String()
 	if !strings.Contains(thread, `href="`+story.Permalink()+`" rel="noopener" target="_blank">Story</a>`) ||
 		!strings.Contains(thread, `class="story-source" href="`+story.URL+`" rel="ugc nofollow noreferrer noopener" target="_blank"`) ||
-		!strings.Contains(getPage(t, q.app, "/", 200, nil).Body.String(), defaultLink) {
+		!strings.Contains(getPage(t, q.app, "/", 200, nil).Body.String(), defaultLink) ||
+		!strings.Contains(getPage(t, q.app, "/", 200, nil).Body.String(), domainLink) {
 		t.Fatal("title or source preferences incorrect or visible to guests")
 	}
 	_, err = s.do("ZADD", s.prefix+"subs", now, "apple", now, "linux")
