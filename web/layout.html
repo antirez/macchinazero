@@ -38,7 +38,7 @@
 <script src="/static/landscape.js?v=2"></script>
 <script src="/static/sky.js?v=5"></script>
 {{end}}
-<script src="/static/app.js?v=39" defer></script>
+<script src="/static/app.js?v=40" defer></script>
 {{if or (eq .View "submit") (eq .View "edit")}}<script src="/static/story.js?v=3" defer></script>{{end}}
 {{$writing := .WritingMode}}
 {{if $writing}}<link rel="stylesheet" href="/static/writer.css?v=2">{{end}}
@@ -87,6 +87,10 @@
     <div class="tools">
       <a class="search" href="/search" aria-label="Search recent titles" title="Search recent titles">{{icon "search"}}</a>
       <a class="submit" title="Submit to {{scope .CurrentSub}}" href="{{.ScopedURL "/submit"}}">{{icon "plus"}} <span>Submit</span></a>
+      <button type="button" data-theme-toggle hidden>
+        <span data-theme-target="dark">{{icon "moon"}}</span>
+        <span data-theme-target="light">{{icon "sun"}}</span>
+      </button>
       {{if .User}}
         {{$inbox := "Replies"}}
         {{if eq .UnreadReplies 1}}{{$inbox = "1 unread reply"}}
@@ -96,7 +100,7 @@
           <b class="balance" aria-live="polite" aria-atomic="true"><span data-balance>{{.User.Balance}}</span> {{template "coin"}}</b>
         </a>
       {{else}}
-        <a class="login" href="/login">Log in</a>
+      <a class="login" href="/login">Log in</a>
       {{end}}
     </div>
   </nav>
@@ -191,7 +195,6 @@
     <a href="{{$base}}/comments/rss" aria-label="Comments RSS">Comments</a>
   </div>
   <div class="footer-controls">
-    <button class="link" type="button" data-theme-toggle hidden>Dark mode</button>
     <a href="#">Back to top ↑</a>
   </div>
 </footer>

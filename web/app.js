@@ -5,14 +5,20 @@ const theme = $('[data-theme-toggle]');
 if (theme) {
   // The head script applies the saved theme before the first paint.
   const root = document.documentElement;
-  const updateLabel = () => { theme.textContent = root.dataset.theme === 'dark' ? 'Light mode' : 'Dark mode'; };
-  updateLabel();
+  const updateButton = () => {
+    const dark = root.dataset.theme === 'dark';
+    $('[data-theme-target="dark"]', theme).hidden = dark;
+    $('[data-theme-target="light"]', theme).hidden = !dark;
+    theme.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
+    theme.setAttribute('aria-label', theme.title);
+  };
+  updateButton();
   theme.hidden = false;
   theme.onclick = () => {
     root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
     $('meta[name=color-scheme]').content = root.dataset.theme;
     $('meta[name=theme-color]').content = getComputedStyle(root).getPropertyValue('--outer').trim();
-    updateLabel();
+    updateButton();
     try { localStorage.setItem('theme',root.dataset.theme); } catch {}
   };
 }
