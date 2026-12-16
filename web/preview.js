@@ -159,7 +159,63 @@ function previewBody(text, budget = {links:16, highlights:128}, plain = false) {
       }
     }
   }
+  // Match format.go. Ignore escaped pipes and pipes inside inline code.
+  function tableCells(line) {
+    if (!line.includes('|') || line.startsWith('    ')) return [];
+    line = line.trim();
+    const cells = [];
+    let start = 0;
+    for (const token of line.matchAll(/\\[\\`|]|`[^`]+`|\|/g)) {
+      if (token[0] !== '|') continue;
+      if (token.index) cells.push(line.slice(start,token.index).trim());
+      start = token.index + 1;
+    }
+    if (start && start < line.length) cells.push(line.slice(start).trim());
+    return cells;
+  }
+
+  function tableRow(line) {
+    if (line.startsWith(fence) || line.startsWith('>') || marker(line) ||
+        (budget.story && (line.startsWith('## ') || line.startsWith('### ')))) return [];
+    return tableCells(line);
+  }
+
+  function table() {
+    if (i+1 >= lines.length || !lines[i].includes('|') || !lines[i+1].includes('-')) return false;
+    const divider = tableCells(lines[i+1]);
+    if (!divider.length || !divider.every(cell => /^:?-+:?$/.test(cell))) return false;
+    const header = tableRow(lines[i]);
+    if (header.length !== divider.length) return false;
+    const align = divider.map(cell => !cell.endsWith(':') ? '' : cell.startsWith(':') ? 'center' : 'right');
+
+    function row(parent, tag, cells) {
+      const tr = child(parent,'tr');
+      for (const [j, cell] of cells.entries()) {
+        const node = child(tr,tag);
+        if (align[j]) node.className = align[j];
+        inline(node,cell.replaceAll('\\|','|'));
+      }
+    }
+    if (plain && blank) out.append('\n');
+    const scroll = child(out,'div');
+    scroll.className = 'table-scroll';
+    const grid = child(scroll,'table');
+    row(child(grid,'thead'),'th',header);
+    const body = child(grid,'tbody');
+    i += 2;
+    while (i < lines.length) {
+      const cells = tableRow(lines[i]);
+      if (cells.length !== header.length) break;
+      row(body,'td',cells);
+      i++;
+    }
+    return true;
+  }
   while (i < lines.length) {
+    if (table()) {
+      plain = false;
+      continue;
+    }
     const pattern = marker(lines[i]);
     const quote = lines[i].startsWith('>');
     if (plain && blank && (pattern || quote)) out.append('\n');

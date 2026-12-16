@@ -72,6 +72,107 @@ func (f *formatter) list(lines []string, parent int, tag string, story bool) []s
 	return lines
 }
 
+// Only unescaped pipes outside inline code separate cells. Keep this rule
+// local to tables so backslashes in ordinary prose keep their meaning.
+var tableToken = regexp.MustCompile("\\\\[\\\\`|]|`[^`]+`|\\|")
+var tableDivider = regexp.MustCompile(`^:?-+:?$`)
+
+// Require a pipe even for a single column so a story divider stays a divider.
+func tableCells(line string) []string {
+	if !strings.Contains(line, "|") || strings.HasPrefix(line, "    ") {
+		return nil
+	}
+	line = strings.TrimSpace(line)
+	var cells []string
+	start := 0
+	for _, span := range tableToken.FindAllStringIndex(line, -1) {
+		if line[span[0]] != '|' {
+			continue
+		}
+		if span[0] != 0 {
+			cells = append(cells, strings.TrimSpace(line[start:span[0]]))
+		}
+		start = span[1]
+	}
+	if start != 0 && start < len(line) {
+		cells = append(cells, strings.TrimSpace(line[start:]))
+	}
+	return cells
+}
+
+// Existing block markers take precedence in headers and data rows.
+// The divider itself can start with a single dash followed by a space.
+func tableRow(line string, story bool) []string {
+	if strings.HasPrefix(line, fence) || strings.HasPrefix(line, ">") ||
+		story && (strings.HasPrefix(line, "## ") || strings.HasPrefix(line, "### ")) {
+		return nil
+	}
+	if tag, _ := listMarker(line, story); tag != "" {
+		return nil
+	}
+	return tableCells(line)
+}
+
+// Validate both lines before emitting markup. A different column count
+// ends the table without discarding any text from the following line.
+func (f *formatter) table(lines []string, story bool, blank bool) int {
+	if len(lines) < 2 || !strings.Contains(lines[0], "|") || !strings.Contains(lines[1], "-") {
+		return 0
+	}
+	align := tableCells(lines[1])
+	if len(align) == 0 {
+		return 0
+	}
+	for i, cell := range align {
+		if !tableDivider.MatchString(cell) {
+			return 0
+		}
+		switch {
+		case !strings.HasSuffix(cell, ":"):
+			align[i] = ""
+		case strings.HasPrefix(cell, ":"):
+			align[i] = "center"
+		default:
+			align[i] = "right"
+		}
+	}
+	header := tableRow(lines[0], story)
+	if len(header) != len(align) {
+		return 0
+	}
+
+	row := func(tag string, cells []string) {
+		f.out.WriteString("<tr>")
+		for i, cell := range cells {
+			f.out.WriteString("<" + tag)
+			if align[i] != "" {
+				f.out.WriteString(` class="` + align[i] + `"`)
+			}
+			f.out.WriteByte('>')
+			f.inline(strings.ReplaceAll(cell, `\|`, "|"))
+			f.out.WriteString("</" + tag + ">")
+		}
+		f.out.WriteString("</tr>")
+	}
+	if blank {
+		f.out.WriteByte('\n')
+	}
+	f.out.WriteString(`<div class="table-scroll"><table><thead>`)
+	row("th", header)
+	f.out.WriteString("</thead><tbody>")
+	n := 2
+	for n < len(lines) {
+		cells := tableRow(lines[n], story)
+		if len(cells) != len(align) {
+			break
+		}
+		row("td", cells)
+		n++
+	}
+	f.out.WriteString("</tbody></table></div>")
+	return n
+}
+
 func body(text string) template.HTML {
 	var out bytes.Buffer
 	writeBody(&out, text)
@@ -95,6 +196,11 @@ func (f *formatter) render(text string, story bool) {
 	plain, blank := false, false
 	for len(lines) > 0 {
 		line := lines[0]
+		if n := f.table(lines, story, plain && blank); n > 0 {
+			lines = lines[n:]
+			plain = false
+			continue
+		}
 		tag, _ := listMarker(line, story)
 		quote := strings.HasPrefix(line, ">")
 		// With pre-wrap the final newline ends the preceding line.
