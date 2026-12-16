@@ -363,6 +363,12 @@ dialog.panel [value=cancel] {background:var(--tint);box-shadow:none;color:var(--
 .comment .mod-badge {white-space:nowrap}
 .source {display:block;font-size:13px;margin:0 0 8px var(--vote-column);overflow-wrap:anywhere}
 .body {max-width:76ch;white-space:pre-wrap;overflow-wrap:anywhere;font:16px/1.55 system-ui,sans-serif}
+.body .table-scroll {overflow-x:auto;margin:7px 0}
+.body table {width:100%;border-collapse:collapse;white-space:normal;overflow-wrap:normal}
+.body th,.body td {border:1px solid var(--border);padding:5px 10px;text-align:left;vertical-align:top}
+.body th {background:var(--tint)}
+.body table .center {text-align:center}
+.body table .right {text-align:right}
 .body ul,.body ol {margin:0}
 .body ul {padding-inline-start:1.35em;list-style:square}
 .body ul ul {list-style:circle}

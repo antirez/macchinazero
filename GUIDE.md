@@ -961,6 +961,24 @@ visible as plain text.
   stay plain. The editor and server share the same rules and stop coloring
   after 2,048 spans in a story or 128 in a comment.
 
+#### Tables
+
+Use a header row and a divider with one group of dashes per column in
+stories and comments. The outer pipes are optional for multiple columns.
+
+```markdown
+| Language | Status | Votes |
+| :---     | :---:  | ---:  |
+| **Go**   | Ready  | 12    |
+| Rust     | Draft  | 5     |
+```
+
+Columns align left by default. Use `:---` for left, `:---:` for center or
+`---:` for right. Cells support inline formatting and links. Write `\|`
+for a literal pipe. Pipes inside inline code also stay in the same cell.
+Keep the same number of cells in every row, using `| |` for an empty cell.
+A blank line or a row with a different cell count ends the table.
+
 ### Proof of work
 
 A worker solves chained 16-bit SHA-256 generalized birthday puzzles. Signup

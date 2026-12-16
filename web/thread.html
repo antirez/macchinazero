@@ -63,4 +63,4 @@
   </div>
 {{end}}
 
-{{define "comment-help"}}{{template "inline-help"}} · <code>* item</code>, <code>- item</code> or <code>+ item</code> for bullets · <code>[label](https://example.com)</code> · <code>&gt;</code> quote · <code>```</code> code block · <code>```python</code> highlighting{{end}}
+{{define "comment-help"}}{{template "inline-help"}} · <code>* item</code>, <code>- item</code> or <code>+ item</code> for bullets · <code>[label](https://example.com)</code> · <code>&gt;</code> quote · <code>```</code> code block · <code>```python</code> highlighting · {{template "table-help"}}{{end}}

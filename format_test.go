@@ -77,6 +77,46 @@ func TestBulletLists(t *testing.T) {
 	}
 }
 
+func TestTables(t *testing.T) {
+	const start = `<div class="table-scroll"><table><thead><tr>`
+	const middle = "</tr></thead><tbody>"
+	const end = "</tbody></table></div>"
+	const two = start + "<th>A</th><th>B</th>" + middle
+	const src = "Before\r\n\r\n| **Name** | Type | Cost |\r\n| :--- | :---: | ---: |\r\n" +
+		"| [Go](https://go.dev) | `a|b` | 2 |\r\n<c> & d | a\\|b | 3\n\nAfter"
+	const want = "Before\n\n" + start +
+		`<th><strong>Name</strong></th><th class="center">Type</th><th class="right">Cost</th>` + middle +
+		`<tr><td><a rel="ugc nofollow noreferrer" href="https://go.dev">Go</a></td><td class="center"><code>a|b</code></td><td class="right">2</td></tr>` +
+		`<tr><td>&lt;c&gt; &amp; d</td><td class="center">a|b</td><td class="right">3</td></tr>` + end + "\nAfter"
+	for _, tc := range []struct{ text, html string }{
+		{src, want},
+		{"A | B\n- | -\na | b", two + "<tr><td>a</td><td>b</td></tr>" + end},
+		{"A|B\n---|---\n|a||\n||b|\nAfter", two + "<tr><td>a</td><td></td></tr><tr><td></td><td>b</td></tr>" + end + "After"},
+		{"| A |\n| --- |\n| x |", start + "<th>A</th>" + middle + "<tr><td>x</td></tr>" + end},
+		{"A|B\n---|---\na|b|c", two + end + "a|b|c"},
+		{"A|B\n---|---\n- a|b\n> x|y", two + end + "<ul><li>a|b</li></ul><q>x|y</q>"},
+		{"A|B\n---|---\n    a|b", two + end + "<pre><code>a|b</code></pre>"},
+		{"A|B\n---|---|---", "A|B\n---|---|---"},
+		{"A|B\n---|:x:", "A|B\n---|:x:"},
+		{"A\\|B\n---|---", "A\\|B\n---|---"},
+		{"    A|B\n    ---|---", "<pre><code>A|B\n---|---</code></pre>"},
+		{fence + "\nA|B\n---|---\n" + fence, "<pre><code>A|B\n---|---</code></pre>"},
+	} {
+		if got := string(body(tc.text)); got != tc.html {
+			t.Errorf("comment %q => %q, want %q", tc.text, got, tc.html)
+		}
+		if got := string(storyBody(tc.text)); got != tc.html {
+			t.Errorf("story %q => %q, want %q", tc.text, got, tc.html)
+		}
+	}
+	if got := excerpt(storyPlain(src)); got != "Before Name Type Cost Go a|b 2 <c> & d a|b 3 After" {
+		t.Errorf("table excerpt: %q", got)
+	}
+	if got := storyBody("A|B\n---|---\n## x|y\n---"); string(got) != two+end+"<h2>x|y</h2><hr>" {
+		t.Errorf("table swallowed article markup: %q", got)
+	}
+}
+
 func TestCommentLinks(t *testing.T) {
 	const anchor = `<a rel="ugc nofollow noreferrer" href="`
 	for _, tc := range []struct{ text, html string }{
@@ -169,13 +209,13 @@ func TestCodeLanguages(t *testing.T) {
 
 // An untrusted string must never manufacture a tag or an attribute.
 func FuzzCommentMarkup(f *testing.F) {
-	for _, s := range []string{"*<script>**", fence + "c\n/*</code>*/\n" + fence,
+	for _, s := range []string{"*<script>**", "<img>|A|B\n---|:---:|---:\n</td>|**x**|<script>", fence + "c\n/*</code>*/\n" + fence,
 		"* _</li>_\n + ***<img>***\n- </ul>",
 		`[</a><script>](https://a.org/x_(y))`, `[x](https://a.org/" onmouseover="evil)`,
 		"`\\` *x", fence + "\" onclick=\"alert(1)\n<script>", "> https://example.org/a?b=1&c=2"} {
 		f.Add(s)
 	}
-	safe := regexp.MustCompile(`</?(?:q|pre|code|strong|em|ul|li)>|</(?:a|span)>|<span class="c-(?:keyword|number|comment|string)">|<a rel="ugc nofollow noreferrer" href="https?://[^"<>]+">`)
+	safe := regexp.MustCompile(`</?(?:q|pre|code|strong|em|ul|li|table|thead|tbody|tr)>|<div class="table-scroll">|</div>|<t[hd](?: class="(?:center|right)")?>|</t[hd]>|</(?:a|span)>|<span class="c-(?:keyword|number|comment|string)">|<a rel="ugc nofollow noreferrer" href="https?://[^"<>]+">`)
 	f.Fuzz(func(t *testing.T, s string) {
 		html := string(body(s))
 		if strings.ContainsAny(safe.ReplaceAllString(html, ""), "<>") {

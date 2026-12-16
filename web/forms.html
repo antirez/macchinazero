@@ -387,6 +387,7 @@
     <h2 id="formatting">Formatting stories and comments</h2>
     <p>Use <em>*italics*</em> or <em>_italics_</em>, <strong>**bold**</strong> or <strong><em>***both***</em></strong>. Write <code>[label](https://example.com)</code> for a link. Start a line with <code>&gt;</code> to quote.</p>
     <p>For a bulleted list, start each line with <code>*</code>, <code>-</code> or <code>+</code> and a space. Indent a bullet by one to three spaces to nest it one level. A blank line ends the list.</p>
+    <p>{{template "table-help"}} Use <code>:---</code>, <code>:---:</code> or <code>---:</code> to align a column left, center or right.</p>
     <p>In stories, write <code>## Heading</code> or <code>### Subheading</code> on a new line. For numbered lists, start items with <code>1.</code>, <code>2.</code> and a space. Use <code>---</code> on a line by itself for a divider. The first 128 link candidates in a story and 16 in a comment can become links.</p>
     <p>Use backticks for <code>`inline code`</code>. Indent by four spaces for code or put <code>```</code> on a line before and after a block. Add a language such as <code>```go</code> for highlighting. A backslash escapes a formatting character, so <code>\* item</code> displays as <code>* item</code>.</p>
     <h2>Reading</h2>
@@ -432,6 +433,8 @@
 {{end}}
 {{define "otp"}}<label>Telegram code<input name="code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="one-time-code" required></label><small>Eight digits. The code expires in five minutes.</small>{{end}}
 
+{{define "table-help"}}For a table, write <code>Name | Votes</code>, then <code>--- | ---:</code> on the next line, then one row per line. Use <code>\|</code> for a literal pipe.{{end}}
+
 {{define "inline-help"}}<strong>**bold**</strong> · <em>*italic*</em> or <em>_italic_</em> · <strong><em>***both***</em></strong> · <code>`code`</code> · <code>\*</code> literal star{{end}}
 
 {{define "comment-preview"}}<div id="comment-preview" class="body">{{body .}}</div>{{end}}
@@ -448,6 +451,7 @@
   <div class="stack">
     <div id="format-help">
       <small>{{template "inline-help"}}</small>
+      <small>{{template "table-help"}}</small>
       <small>Bullets start with <code>*</code>, <code>-</code> or <code>+</code> and a space. Indent by one to three spaces for a sublist.</small>
       <small><code>[label](https://example.com)</code> for a link</small>
       <small>Start a line with <code>&gt;</code> to quote or four spaces for code. For a code block, put <code>```</code> on a line before and after the code.</small>

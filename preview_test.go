@@ -23,6 +23,11 @@ func TestPreviewMatchesPublishedComment(t *testing.T) {
 		"Prima\r\n* foo\n * bar\n  + ***tre***\n- _quattro_\n\n+ [<x>](https://a.org)\nDopo",
 		"  * one\n   - two\n    - code\n> _quote_\n- `*literal*`\n\\- escaped\n+\tother",
 		"* foo\n * bar\n",
+		"Before\r\n\r\n| **Name** | Type | Cost |\r\n| :--- | :---: | ---: |\r\n| [Go](https://go.dev) | `a|b` | 2 |\r\n<c> & d | a\\|b | 3\n\nAfter",
+		"A|B\n---|---\n||a|\n\\\\|b\n> c|d\n- e|f",
+		"| A |\n| --- |\n| `x\\|y` |\n    z|w",
+		"A|B\n---|---|---\na|b|c",
+		"A | B\n- | -\na | b",
 		"> Primo\n\nCome è fatta.\n\n> Secondo\n> Terzo\r\n\r\n> Quarto",
 		"*a **b* c**\n> **sì** <script>\n\n    a\r\n    b",
 		"**[Go & C](https://example.org/a_(b)?x=y&z=w)** (https://a.org/).",
@@ -60,6 +65,8 @@ func TestPreviewMatchesPublishedComment(t *testing.T) {
 		links + links, para + links + links, strings.Repeat("https://a.org ", 127) + "\n\n" + links,
 		para + "1. one\n2. two\n\nAfter", para + "- one\n\n- two\n\nAfter",
 		para + "> First\n\nReply\n\n> Second", para + "> First\n> Second",
+		para + "A|B\n---|:---:\na|b\n## x|y\n---", para + "A|B\n---|:---:\na|b\n1. c|d",
+		links + "A|B\n---|---:\n" + strings.Repeat("https://a.org|https://b.org\n", 4) + "\nAfter",
 		para + fenced, para + fenced + "\n" + fence + "\n\n### Back",
 		para + "## Section\n1. https://a.org/\n2. <script>\n---\n" + links, "",
 	}
@@ -86,7 +93,7 @@ class Node {
   setAttribute(k,v) { if (k !== 'href') throw Error(k); this.href = v; }
   html() {
     const body = this.children.map(x => typeof x === 'string' ? escape(x) : x.html()).join('');
-    if (!this.tag || this.tag === 'div') return body;
+    if (!this.tag || (this.tag === 'div' && !this.className)) return body;
     if (this.tag === 'hr') return '<hr>';
     let attrs = '';
     if (this.href) attrs = ' rel="' + this.rel + '" href="' + escape(this.href) + '"';
