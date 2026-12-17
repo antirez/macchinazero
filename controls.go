@@ -152,6 +152,7 @@ func (b *markup) reportButton(it *item) {
 // the pressed state and (optional) count vary from one comment to another.
 type reactionArt struct {
 	icon, button, selected template.HTML
+	count, selectedCount   template.HTML
 }
 
 var reactionIcons = func() map[string]reactionArt {
@@ -159,12 +160,15 @@ var reactionIcons = func() map[string]reactionArt {
 	for _, opt := range (&item{}).Reactions() {
 		name, label := escaped(opt.Name), escaped(opt.Label)
 		icon := `<svg class="reaction-icon" aria-hidden="true" viewBox="0 0 16 16"><use href="/static/reactions.svg?v=3#` + name + `"></use></svg>`
-		start := `<button name="action" value="` + name
+		start := `<button name="action" value="` + name + `" aria-pressed="`
+		count, selectedCount := start+`false"`, start+`true"`
 		end := label + `">` + icon + `<span>` + label + `</span>`
 		art[opt.Name] = reactionArt{
-			icon:     icon,
-			button:   start + `" aria-pressed="false" title="` + end,
-			selected: start + `" aria-pressed="true" title="Remove ` + end,
+			icon:          icon,
+			count:         count,
+			selectedCount: selectedCount,
+			button:        count + ` title="` + end,
+			selected:      selectedCount + ` title="Remove ` + end,
 		}
 	}
 	return art
@@ -196,41 +200,59 @@ func (b *markup) reactionPicker(it *item) {
 	b.put(`</div></details>`)
 }
 
+func (b *markup) reactionCounts(it *item, canReact bool) {
+	if it.ReactionCount() == 0 {
+		return
+	}
+	b.put(`<span class="reaction-counts" role="group" aria-label="Reactions">`)
+	for _, opt := range it.Reactions() {
+		if opt.Count == 0 {
+			continue
+		}
+		mine := opt.Name == it.Reaction
+		art := reactionIcons[opt.Name]
+		switch {
+		case !canReact:
+			b.put(`<span role="img"`)
+		case mine:
+			b.put(art.selectedCount)
+		default:
+			b.put(art.count)
+		}
+		label, count := escaped(opt.Label), decimal(int64(opt.Count))
+		if mine {
+			b.put(` class="mine" data-tip="`, label, ` · yours"`)
+		} else {
+			b.put(` data-tip="`, label, `"`)
+		}
+		b.put(` aria-label="`, label, ", ", count)
+		if mine {
+			b.put(`, including yours`)
+		}
+		b.put(`">`, art.icon, count)
+		if canReact {
+			b.put(`</button>`)
+		} else {
+			b.put(`</span>`)
+		}
+	}
+	b.put(`</span>`)
+}
+
 func (b *markup) reactions(r row) {
 	it := r.Item
-	if it.ReactionCount() != 0 {
-		b.put(`<span class="reaction-counts" role="group" aria-label="Reactions">`)
-		for _, opt := range it.Reactions() {
-			if opt.Count == 0 {
-				continue
-			}
-			mine := opt.Name == it.Reaction
-			b.put(`<span role="img" `)
-			if mine {
-				b.put(`class="mine"`)
-			}
-			b.put(` data-tip="`, escaped(opt.Label))
-			if mine {
-				b.put(` · yours`)
-			}
-			b.put(`" aria-label="`, escaped(opt.Label), ", ", decimal(int64(opt.Count)))
-			if mine {
-				b.put(`, including yours`)
-			}
-			b.put(`">`)
-			b.put(reactionIcons[opt.Name].icon)
-			b.put(decimal(int64(opt.Count)), `</span>`)
-		}
-		b.put(`</span>`)
-	}
 	b.put(`<div class="actions">`)
 	if r.User != nil && r.User.Name != it.Author {
 		b.voteForm(r)
-		if r.CanReact() {
+		canReact := r.CanReact()
+		b.reactionCounts(it, canReact)
+		if canReact {
 			b.reactionPicker(it)
 		}
 		b.reportButton(it)
 		b.put(`</form>`)
+	} else {
+		b.reactionCounts(it, false)
 	}
 	b.put(`</div>`)
 }

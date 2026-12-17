@@ -546,6 +546,13 @@ func TestVisibleReactionCounts(t *testing.T) {
 		if picker != (user == "reader" || user == "first") {
 			t.Fatalf("wrong picker permissions for %q", user)
 		}
+		for _, op := range []string{"love", "insightful", "sad"} {
+			pressed := user == "first" && op == "love"
+			button := fmt.Sprintf(`<button name="action" value="%s" aria-pressed="%t"`, op, pressed)
+			if strings.Contains(visible, button) != picker {
+				t.Fatalf("wrong permissions for the %s count for %q", op, user)
+			}
+		}
 		if strings.Count(visible, `class="reaction-counts"`) != 1 ||
 			!strings.Contains(visible, `aria-label="Love, 2`) || !strings.Contains(visible, `aria-label="Insightful, 1"`) ||
 			!strings.Contains(visible, `aria-label="Sad, 1"`) || !strings.Contains(visible, `#sad"`) ||
@@ -555,7 +562,54 @@ func TestVisibleReactionCounts(t *testing.T) {
 		}
 	}
 	q.Now += 14 * 86400
-	if html := view("reader"); strings.Contains(html, "reaction-picker") || !strings.Contains(html, `aria-label="Love, 2"`) {
-		t.Fatal("closed voting should keep the counts")
+	if html := view("reader"); strings.Contains(html, "reaction-picker") || strings.Contains(html, `value="love"`) ||
+		!strings.Contains(html, `aria-label="Love, 2"`) {
+		t.Fatal("closed voting should keep the counts read-only")
+	}
+}
+
+func TestInlineReactionCounts(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Unix()
+	for _, name := range []string{"writer", "reader", "other"} {
+		founder(t, s, name)
+	}
+	story := &item{content: content{Title: "Reactions"}}
+	_, err := s.insert(story, "writer", "", "", now)
+	must(t, err)
+	comment := &item{Root: story.ID, Parent: story.ID, content: content{Text: "Hello"}}
+	_, err = s.insert(comment, "writer", "", "", now)
+	must(t, err)
+	_, err = s.run(votes, "love", now, "other", comment.ID)
+	must(t, err)
+	q := authorRequest(t, s, "reader", now)
+	q.r = httptest.NewRequest("POST", "/vote", nil)
+	q.r.Header.Set("X-Fragment", "vote")
+	for _, step := range []struct {
+		action, love, selected string
+	}{
+		{"love", "Love, 2, including yours", "love"},
+		{"sad", "Love, 1", "sad"},
+		{"sad", "Love, 1", ""},
+	} {
+		w := httptest.NewRecorder()
+		q.w = w
+		must(t, q.vote(url.Values{"id": {num(comment.ID)}, "action": {step.action}, "next": {story.Permalink()}}))
+		_, actions, ok := strings.Cut(w.Body.String(), `<div class="actions"><form method="post" action="/vote" data-inline>`)
+		if !ok {
+			t.Fatal("missing inline vote form")
+		}
+		counts, picker, ok := strings.Cut(actions, `<details class="reaction-picker"`)
+		if !ok || !strings.Contains(counts, `aria-label="`+step.love+`"`) ||
+			strings.Contains(counts, `value="sad"`) != (step.selected == "sad") {
+			t.Fatalf("wrong counts after %s: %s", step.action, counts)
+		}
+		for _, op := range []string{"love", "sad"} {
+			pressed := `value="` + op + `" aria-pressed="true"`
+			want := op == step.selected
+			if strings.Contains(counts, pressed) != want || strings.Contains(picker, pressed) != want {
+				t.Fatalf("wrong %s selection after %s", op, step.action)
+			}
+		}
 	}
 }

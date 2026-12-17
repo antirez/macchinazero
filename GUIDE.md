@@ -650,9 +650,10 @@ unpinned discussions still apply. The always-open comment box and nested
 replies lock at a zero balance.
 
 Members can react to other people's comments even at zero streetcred.
-Choose Love, Fun, Insightful, Thank you, WTF or Sad. Repeat the same choice to clear it.
 Everyone can see the icon and count for each reaction a comment received.
-An underline marks your own choice. Open React to change it.
+Click an icon or its count to add the same reaction, or open React to
+choose Love, Fun, Insightful, Thank you, WTF or Sad. An underline marks
+your choice. Click it again to remove it or pick another to switch.
 Redis updates the reader's choice and totals together. For thread ranking,
 Love, Fun, Insightful and Thank you each add 0.25 points. WTF and Sad are neutral.
 Reactions leave the displayed score, balances and moderation unchanged.

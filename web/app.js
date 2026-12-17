@@ -471,12 +471,13 @@ document.addEventListener('submit',async e => {
     showBalance(data.dataset.balance);
     const actions = $('.actions',row);
     if (actions) {
-      const refocus = button.closest('.reaction-picker') && actions.contains(document.activeElement);
-      const counts = $('.reaction-counts',doc);
-      $('.reaction-counts',row)?.remove();
-      if (counts) $('.comment-controls',row).prepend(counts);
+      const focused = document.activeElement;
+      const refocus = actions.contains(focused) && focused.closest('.reaction-counts, .reaction-picker');
       actions.replaceWith($('.actions',doc));
-      if (refocus) $('.reaction-picker summary',row)?.focus({preventScroll:true});
+      if (refocus) {
+        const count = refocus.matches('.reaction-counts') && $('.reaction-counts button[value="'+focused.value+'"]',row);
+        (count || $('.reaction-picker summary',row))?.focus({preventScroll:true});
+      }
     }
     $('.bookmark',row).closest('form').replaceWith($('.bookmark',doc).closest('form'));
     if (report && item.classList.contains('story')) form.replaceWith($('.story-report',doc));
