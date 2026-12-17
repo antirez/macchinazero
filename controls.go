@@ -28,8 +28,12 @@ func (b *markup) voteFields(r row) {
 		decimal(r.Item.ID), `"><input type="hidden" name="next" value="`, escaped(r.Return), `">`)
 }
 
-func (b *markup) voteForm(r row) {
-	b.put(`<form method="post" action="/vote" data-inline>`)
+func (b *markup) voteForm(r row, formID template.HTML) {
+	b.put(`<form method="post" action="/vote" data-inline`)
+	if formID != "" {
+		b.put(` id="`, formID, `"`)
+	}
+	b.put(`>`)
 	b.voteFields(r)
 }
 
@@ -66,7 +70,7 @@ func (b *markup) score(r row) {
 			`</a><a class="down-arrow" href="/login?next=`, escaped(next),
 			`" title="Log in to downvote" aria-label="Log in to downvote">`, icon("down"), `</a>`)
 	default:
-		b.voteForm(r)
+		b.voteForm(r, "")
 		if it.Undo {
 			b.put(`<button name="action" value="undo" aria-label="Undo vote for a refund of `, decimal(it.VoteCost),
 				` streetcred" data-tip="Undo · refund `, decimal(it.VoteCost), `">`, icon(it.Vote))
@@ -94,7 +98,7 @@ func (b *markup) bookmark(r row) {
 			`" title="Log in to save" aria-label="Log in to save">`, icon("save"), `</a>`)
 		return
 	}
-	b.voteForm(r)
+	b.voteForm(r, "")
 	if r.Item.Saved {
 		b.put(`<button class="bookmark marked" name="action" value="save" aria-label="Remove bookmark" title="Remove bookmark">`, icon("saved"))
 	} else {
@@ -148,11 +152,12 @@ func (b *markup) reportButton(it *item) {
 	b.put(`">Report</button>`)
 }
 
-// A reaction's artwork, labels and button attributes are fixed. Only
-// the pressed state and (optional) count vary from one comment to another.
+// Share the fixed button markup across comments. The form ID and count
+// are added when rendering each comment.
 type reactionArt struct {
-	icon, button, selected template.HTML
-	count, selectedCount   template.HTML
+	icon                                       template.HTML
+	countButtonStart, selectedCountButtonStart template.HTML
+	pickerButton, selectedPickerButton         template.HTML
 }
 
 var reactionIcons = func() map[string]reactionArt {
@@ -161,14 +166,14 @@ var reactionIcons = func() map[string]reactionArt {
 		name, label := escaped(opt.Name), escaped(opt.Label)
 		icon := `<svg class="reaction-icon" aria-hidden="true" viewBox="0 0 16 16"><use href="/static/reactions.svg?v=3#` + name + `"></use></svg>`
 		start := `<button name="action" value="` + name + `" aria-pressed="`
-		count, selectedCount := start+`false"`, start+`true"`
+		buttonStart, selectedButtonStart := start+`false"`, start+`true"`
 		end := label + `">` + icon + `<span>` + label + `</span>`
 		art[opt.Name] = reactionArt{
-			icon:          icon,
-			count:         count,
-			selectedCount: selectedCount,
-			button:        count + ` title="` + end,
-			selected:      selectedCount + ` title="Remove ` + end,
+			icon:                     icon,
+			countButtonStart:         buttonStart,
+			selectedCountButtonStart: selectedButtonStart,
+			pickerButton:             buttonStart + ` title="` + end,
+			selectedPickerButton:     selectedButtonStart + ` title="Remove ` + end,
 		}
 	}
 	return art
@@ -188,9 +193,9 @@ func (b *markup) reactionPicker(it *item) {
 	for _, opt := range it.Reactions() {
 		art := reactionIcons[opt.Name]
 		if opt.Name == selected.Name {
-			b.put(art.selected)
+			b.put(art.selectedPickerButton)
 		} else {
-			b.put(art.button)
+			b.put(art.pickerButton)
 		}
 		if opt.Count != 0 {
 			b.put(`<b>`, decimal(int64(opt.Count)), `</b>`)
@@ -200,7 +205,7 @@ func (b *markup) reactionPicker(it *item) {
 	b.put(`</div></details>`)
 }
 
-func (b *markup) reactionCounts(it *item, canReact bool) {
+func (b *markup) reactionCounts(it *item, formID template.HTML) {
 	if it.ReactionCount() == 0 {
 		return
 	}
@@ -211,13 +216,15 @@ func (b *markup) reactionCounts(it *item, canReact bool) {
 		}
 		mine := opt.Name == it.Reaction
 		art := reactionIcons[opt.Name]
-		switch {
-		case !canReact:
+		if formID == "" {
 			b.put(`<span role="img"`)
-		case mine:
-			b.put(art.selectedCount)
-		default:
-			b.put(art.count)
+		} else {
+			start := art.countButtonStart
+			if mine {
+				start = art.selectedCountButtonStart
+			}
+			// Older app.js versions move the counts outside the form after a vote.
+			b.put(start, ` form="`, formID, `"`)
 		}
 		label, count := escaped(opt.Label), decimal(int64(opt.Count))
 		if mine {
@@ -230,7 +237,7 @@ func (b *markup) reactionCounts(it *item, canReact bool) {
 			b.put(`, including yours`)
 		}
 		b.put(`">`, art.icon, count)
-		if canReact {
+		if formID != "" {
 			b.put(`</button>`)
 		} else {
 			b.put(`</span>`)
@@ -243,16 +250,20 @@ func (b *markup) reactions(r row) {
 	it := r.Item
 	b.put(`<div class="actions">`)
 	if r.User != nil && r.User.Name != it.Author {
-		b.voteForm(r)
 		canReact := r.CanReact()
-		b.reactionCounts(it, canReact)
+		var formID template.HTML
+		if canReact && it.ReactionCount() != 0 {
+			formID = "reactions-" + decimal(it.ID)
+		}
+		b.voteForm(r, formID)
+		b.reactionCounts(it, formID)
 		if canReact {
 			b.reactionPicker(it)
 		}
 		b.reportButton(it)
 		b.put(`</form>`)
 	} else {
-		b.reactionCounts(it, false)
+		b.reactionCounts(it, "")
 	}
 	b.put(`</div>`)
 }

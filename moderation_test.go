@@ -507,10 +507,11 @@ func TestStoryReports(t *testing.T) {
 	}
 }
 
-func TestVisibleReactionCounts(t *testing.T) {
+func reactionFixture(t *testing.T, others ...string) (*request, *item, *item) {
+	t.Helper()
 	s := testStore(t)
 	now := time.Now().Unix()
-	for _, name := range []string{"writer", "reader", "first", "second", "third", "fourth"} {
+	for _, name := range append([]string{"writer", "reader"}, others...) {
 		founder(t, s, name)
 	}
 	story := &item{content: content{Title: "Reactions"}}
@@ -519,12 +520,17 @@ func TestVisibleReactionCounts(t *testing.T) {
 	comment := &item{Root: story.ID, Parent: story.ID, content: content{Text: "Hello"}}
 	_, err = s.insert(comment, "writer", "", "", now)
 	must(t, err)
-	q := authorRequest(t, s, "reader", now)
+	return authorRequest(t, s, "reader", now), story, comment
+}
+
+func TestVisibleReactionCounts(t *testing.T) {
+	q, story, comment := reactionFixture(t, "first", "second", "third", "fourth")
 	view := func(user string) string {
 		t.Helper()
 		q.User = nil
 		if user != "" {
-			q.User, err = s.lookup(user)
+			var err error
+			q.User, err = q.lookup(user)
 			must(t, err)
 		}
 		w := httptest.NewRecorder()
@@ -537,7 +543,7 @@ func TestVisibleReactionCounts(t *testing.T) {
 		t.Fatal("empty reactions row")
 	}
 	for user, op := range map[string]string{"first": "love", "second": "love", "third": "insightful", "fourth": "sad"} {
-		_, err = s.run(votes, op, now, user, comment.ID)
+		_, err := q.run(votes, op, q.Now, user, comment.ID)
 		must(t, err)
 	}
 	for _, user := range []string{"", "writer", "reader", "first"} {
@@ -569,25 +575,16 @@ func TestVisibleReactionCounts(t *testing.T) {
 }
 
 func TestInlineReactionCounts(t *testing.T) {
-	s := testStore(t)
-	now := time.Now().Unix()
-	for _, name := range []string{"writer", "reader", "other"} {
-		founder(t, s, name)
-	}
-	story := &item{content: content{Title: "Reactions"}}
-	_, err := s.insert(story, "writer", "", "", now)
+	q, story, comment := reactionFixture(t, "other")
+	_, err := q.run(votes, "love", q.Now, "other", comment.ID)
 	must(t, err)
-	comment := &item{Root: story.ID, Parent: story.ID, content: content{Text: "Hello"}}
-	_, err = s.insert(comment, "writer", "", "", now)
-	must(t, err)
-	_, err = s.run(votes, "love", now, "other", comment.ID)
-	must(t, err)
-	q := authorRequest(t, s, "reader", now)
 	q.r = httptest.NewRequest("POST", "/vote", nil)
 	q.r.Header.Set("X-Fragment", "vote")
+	formID := "reactions-" + num(comment.ID)
 	for _, step := range []struct {
 		action, love, selected string
 	}{
+		{"save", "Love, 1", ""},
 		{"love", "Love, 2, including yours", "love"},
 		{"sad", "Love, 1", "sad"},
 		{"sad", "Love, 1", ""},
@@ -595,14 +592,18 @@ func TestInlineReactionCounts(t *testing.T) {
 		w := httptest.NewRecorder()
 		q.w = w
 		must(t, q.vote(url.Values{"id": {num(comment.ID)}, "action": {step.action}, "next": {story.Permalink()}}))
-		_, actions, ok := strings.Cut(w.Body.String(), `<div class="actions"><form method="post" action="/vote" data-inline>`)
+		_, actions, ok := strings.Cut(w.Body.String(), `<div class="actions"><form method="post" action="/vote" data-inline id="`+formID+`">`)
 		if !ok {
-			t.Fatal("missing inline vote form")
+			t.Fatalf("missing inline vote form %q after %s", formID, step.action)
 		}
 		counts, picker, ok := strings.Cut(actions, `<details class="reaction-picker"`)
 		if !ok || !strings.Contains(counts, `aria-label="`+step.love+`"`) ||
 			strings.Contains(counts, `value="sad"`) != (step.selected == "sad") {
 			t.Fatalf("wrong counts after %s: %s", step.action, counts)
+		}
+		// Older tabs move the counts outside the form when applying a vote response.
+		if buttons := strings.Count(counts, `<button `); buttons == 0 || strings.Count(counts, ` form="`+formID+`"`) != buttons {
+			t.Fatalf("unbound reaction count after %s: %s", step.action, counts)
 		}
 		for _, op := range []string{"love", "sad"} {
 			pressed := `value="` + op + `" aria-pressed="true"`

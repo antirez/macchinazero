@@ -65,6 +65,22 @@ func (s *store) seed() error {
 		"One small addition to the discussion above. A cold start and a steady workload can give completely different answers.",
 		"I came back to this after trying it on an old laptop. The simpler solution really does hold up.",
 	}
+	// Each entry represents one comment. Repeated choices come from different
+	// readers. Leave some comments empty so the first reaction is testable too.
+	reactions := [][]string{
+		{"love", "love", "fun", "insightful", "insightful", "insightful", "thanks", "wtf", "sad"},
+		{"insightful", "thanks", "thanks"},
+		nil,
+		{"love"},
+		{"love", "fun", "love", "thanks"},
+		{"insightful", "insightful"},
+		{"fun", "wtf", "sad"},
+		nil,
+		{"love", "thanks"},
+		{"thanks"},
+		nil,
+		{"love", "love", "insightful", "thanks"},
+	}
 	// Replay in timestamp order so publication cursors and New agree.
 	type event struct {
 		at           int64
@@ -100,8 +116,15 @@ func (s *store) seed() error {
 			parents[i] = roots[i]
 		}
 		msg := &item{Root: roots[i], Parent: parents[i], content: content{Text: replies[(j+i*3)%len(replies)]}}
-		if _, err := s.insert(msg, names[(i+j+3)%len(names)], "", "", event.at); err != nil {
+		author := (i + j + 3) % len(names)
+		if _, err := s.insert(msg, names[author], "", "", event.at); err != nil {
 			return err
+		}
+		for k, op := range reactions[(i+j)%len(reactions)] {
+			reader := names[(author+1+k)%len(names)]
+			if _, err := s.run(votes, op, now, reader, msg.ID); err != nil {
+				return err
+			}
 		}
 		parents[i] = msg.ID
 	}
