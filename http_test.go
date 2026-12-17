@@ -120,6 +120,16 @@ func TestFirstMinedCredit(t *testing.T) {
 		}
 	}
 	balance(t, s, "3rookie", 0)
+	// Navigate away before the worker finishes. The next page must be
+	// able to start again without another ten minutes of reading.
+	q.Now++
+	w = httptest.NewRecorder()
+	q.w = w
+	must(t, q.post("/reading", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("interrupted mining did not restart: HTTP %d", w.Code)
+	}
+	must(t, json.Unmarshal(w.Body.Bytes(), &mining))
 	form = url.Values{"ticket": {mining.Ticket}, "proof": {"invalid"}}
 	q.w = httptest.NewRecorder()
 	refused(t, q.post("/visit", form))

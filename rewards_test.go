@@ -148,6 +148,70 @@ func TestLastWelcomeGift(t *testing.T) {
 	}
 }
 
+func TestMiningRetriesPayOnce(t *testing.T) {
+	s := testStore(t)
+	endWelcomeGifts(t, s)
+	now := time.Now().Unix()
+	_, err := s.run(accounts, "register", now, "reader", digest(token()), token(), "local", "local", 192)
+	must(t, err)
+	read := func(at int64, want string) {
+		t.Helper()
+		got, err := s.run(accounts, "reading", at, "reader")
+		must(t, err)
+		if got != want {
+			t.Fatalf("reading at +%d: got %s, want %s", at-now, got, want)
+		}
+	}
+	for i := int64(0); i < 600; i += 30 {
+		read(now+i, "wait")
+	}
+	first := now + 600
+	read(first, "ready")
+	read(first+1, "ready")
+
+	// Both tabs finish, and each delivery is retried. Only one receipt
+	// can consume the accumulated reading time.
+	paid := first + 2
+	results := make(chan error, 4)
+	for _, stamp := range []int64{first, first + 1, first, first + 1} {
+		go func() {
+			_, err := s.run(accounts, "visit", paid, "reader", stamp)
+			results <- err
+		}()
+	}
+	successes := 0
+	for range 4 {
+		if err := <-results; err == nil {
+			successes++
+		} else {
+			refused(t, err)
+		}
+	}
+	if successes != 1 {
+		t.Fatalf("credited %d proofs for one reading period", successes)
+	}
+	balance(t, s, "reader", 5)
+	q := authorRequest(t, s, "reader", paid)
+	if len(history(t, q)) != 1 || q.EarnedToday() != 5 {
+		t.Fatal("wrong number of mining receipts or daily earnings")
+	}
+
+	// The first tickets are still signed and unexpired when the next
+	// reward becomes available. Neither can claim that reward.
+	for i := int64(0); i < 600; i += 30 {
+		read(paid+i, "wait")
+	}
+	next := paid + 600
+	read(next, "ready")
+	for _, stamp := range []int64{first, first + 1} {
+		_, err = s.run(accounts, "visit", next, "reader", stamp)
+		refused(t, err)
+	}
+	_, err = s.run(accounts, "visit", next, "reader", next)
+	must(t, err)
+	balance(t, s, "reader", 10)
+}
+
 func TestMiningTiers(t *testing.T) {
 	s := testStore(t)
 	founder(t, s, "reader")

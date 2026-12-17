@@ -96,14 +96,15 @@ elseif op == 'reading' then
     if elapsed > 0 and elapsed <= 45 then seconds = math.min(600,seconds+elapsed) end
     if elapsed >= 0 then call('HSET',key,'last',now,'reading',seconds) end
     if seconds < 600 or now < tonumber(field('next')) then return 'wait' end
-    local issued = tonumber(field('issued') or 0)
-    if now - issued < 600 then return 'wait' end
-    call('HSET',key,'issued',now)
+    -- A page can disappear while solving. Leave the reading time available
+    -- to every tab until one of them actually claims the reward.
     return 'ready'
 elseif op == 'visit' then
     local stamp = tonumber(ARGV[5])
     local points = readingReward()
-    if points == 0 or stamp ~= tonumber(field('issued')) or stamp < tonumber(field('next')) then
+    -- The signed issue time must belong to this reading period. Payment
+    -- consumes the time and advances 'next' past every outstanding ticket.
+    if points == 0 or tonumber(field('reading') or 0) < 600 or stamp < tonumber(field('next')) then
         return '!This reading credit is no longer available.'
     end
     -- Read-only accounts replenish progressively more slowly.
@@ -112,7 +113,9 @@ elseif op == 'visit' then
     -- Report the actual award. The balance in a browser tab can be stale.
     local updated, earned = award(p,now,name,earnedToday(key,now),points,'mined')
     if not updated then return '!Daily earning limit reached. Try again after midnight UTC.' end
-    call('HSET',key,'next',now+pause,'reading',0,'last',now)
+    -- Requests can reach Redis out of order. Never move the clock backwards.
+    local last = math.max(now,tonumber(field('last') or now))
+    call('HSET',key,'next',last+pause,'reading',0,'last',last)
     return updated..':'..earned
 elseif op == 'send' then
     local recipient, amount, nonce = ARGV[5], tonumber(ARGV[6]), ARGV[7]

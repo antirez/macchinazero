@@ -525,9 +525,15 @@ if (visit) {
   const limit = Number(visit.dataset.limit) - Number(visit.dataset.held || 0);
   const status = $('#mining-status');
   let activity = Date.now(), busy = false, lastLength = 0;
-  for (const event of ['pointerdown','focusin','scroll','visibilitychange']) {
+  for (const event of ['pointerdown','focusin','scroll']) {
     document.addEventListener(event,() => {activity = Date.now();},{passive:true});
   }
+  // A page opened in the background skipped its first reading check.
+  document.addEventListener('visibilitychange',() => {
+    if (document.hidden) return;
+    activity = Date.now();
+    pulse();
+  });
   // Keep the award separate from the vote toast so Undo stays available.
   function finish(earned) {
     busy = false;

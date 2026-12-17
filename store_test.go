@@ -241,8 +241,8 @@ func TestStreetcredAndSubscriptions(t *testing.T) {
 		}
 		same, err := s.run(accounts, "reading", now+i, "dana")
 		must(t, err)
-		if same != "wait" {
-			t.Fatal("parallel tab issued work")
+		if same != state {
+			t.Fatal("parallel tab changed reading eligibility")
 		}
 	}
 	_, err = s.run(accounts, "visit", now+600, "dana", now+600)

@@ -117,7 +117,7 @@ func TestStreetcredTransfersAndHolds(t *testing.T) {
 		t.Fatal("wrong gross transfer")
 	}
 	// A 57-point transfer after fees brings the balance to 99.
-	_, err = s.do("HSET", s.prefix+"u:member", "issued", now+600)
+	_, err = s.do("HSET", s.prefix+"u:member", "reading", 600)
 	must(t, err)
 	_, err = s.run(accounts, "visit", now+601, "member", now+600)
 	must(t, err)
