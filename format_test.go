@@ -184,6 +184,21 @@ func FuzzCommentMarkup(f *testing.F) {
 	})
 }
 
+func TestSpacedNumberedLists(t *testing.T) {
+	for _, tc := range []struct{ text, want string }{
+		{"1. one\n\n2. two\n\n3. three", "<ol><li>one</li>\n<li>two</li>\n<li>three</li></ol>"},
+		{"1. one\r\n \t\r\n2. **two**\r\n3. three", "<ol><li>one</li>\n<li><strong>two</strong></li><li>three</li></ol>"},
+		{"1. one\n - sub\n\n2. two", "<ol><li>one<ul><li>sub</li></ul></li>\n<li>two</li></ol>"},
+		{"1. one\n  1. a\n\n  2. b\n\n2. two", "<ol><li>one<ol><li>a</li>\n<li>b</li></ol></li>\n<li>two</li></ol>"},
+		{"1. one\n\nProse\n\n1. two", "<ol><li>one</li></ol>\nProse\n\n<ol><li>two</li></ol>"},
+		{"1. one\n\n- bullet\n\n1. two", "<ol><li>one</li></ol>\n<ul><li>bullet</li></ul>\n<ol><li>two</li></ol>"},
+	} {
+		if got := string(storyBody(tc.text)); got != tc.want {
+			t.Errorf("%q: got %q, want %q", tc.text, got, tc.want)
+		}
+	}
+}
+
 func TestStoryMarkup(t *testing.T) {
 	if got := storyBody("Before\r\n\r\n1. one\r\n2. two\r\n\r\nAfter"); got != "Before\n\n<ol><li>one</li><li>two</li></ol>\nAfter" {
 		t.Errorf("spacing around a numbered list: %q", got)

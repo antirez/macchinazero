@@ -4,6 +4,7 @@
 const inlineToken = /\\[\\*_+>`-]|`[^`]+`|\[[^\[\]]+\]\(https?:\/\/(?:[^ \t\r\n\f\p{Z}<>"'`()]|\([^ \t\r\n\f\p{Z}<>"'`()]*\))+\)|https?:\/\/[^ \t\r\n\f\p{Z}<>"'`]+|\*+|_+/gu;
 const bullet = /^( {0,3})[-*+][ \t]+([^ \t].*)$/s;
 const numbered = /^( {0,3})[0-9]{1,9}\.[ \t]+([^ \t].*)$/s;
+const blankLine = /^[ \t]*$/;
 // Only the server's fixed language definitions supply patterns. A fence
 // in the draft can only select one of these entries by name.
 const languages = new Map();
@@ -145,17 +146,26 @@ function previewBody(text, budget = {links:16, highlights:128}, plain = false) {
     if (bullet.test(line)) return bullet;
     if (budget.story && numbered.test(line)) return numbered;
   }
+  function listLine(pattern) {
+    if (pattern !== numbered) return i;
+    let next = i;
+    while (next < lines.length && blankLine.test(lines[next])) next++;
+    return next > i && numbered.test(lines[next]) ? next : i;
+  }
   function list(parent, parentIndent, pattern) {
     const group = child(parent,pattern === bullet ? 'ul' : 'ol');
     while (i < lines.length) {
-      const match = pattern.exec(lines[i]);
+      const start = listLine(pattern);
+      const match = pattern.exec(lines[start]);
       if (!match || match[1].length <= parentIndent) break;
-      i++;
+      if (start > i) group.append('\n'.repeat(start-i));
+      i = start+1;
       const li = child(group,'li');
       inline(li,match[2]);
       if (parentIndent === -1 && i < lines.length) {
-        const next = marker(lines[i]);
-        if (next && next.exec(lines[i])[1].length > match[1].length) list(li,match[1].length,next);
+        const line = lines[listLine(pattern)];
+        const next = marker(line);
+        if (next && next.exec(line)[1].length > match[1].length) list(li,match[1].length,next);
       }
     }
   }
@@ -253,7 +263,8 @@ if (editor) {
   update();
 }
 
-// A blank line outside a fence is a safe restart point for the parser.
+// A blank line can still belong to a numbered list. Don't split a run
+// of blank lines or start a new section at a possible continuation.
 // Group short paragraphs to keep the number of DOM operations bounded.
 // The blank line belongs to the previous group, so the next one starts in
 // plain-text state. A missing closing fence consumes the rest of the draft.
@@ -267,7 +278,7 @@ function* sections(text) {
       if (line.trim() === '```') code = false;
     } else if (line.startsWith('```')) {
       code = line.length < 6 || !line.endsWith('```');
-    } else if (!line && size >= 512) {
+    } else if (!line && size >= 512 && !blankLine.test(lines[i+1]) && !numbered.test(lines[i+1])) {
       yield lines.slice(start,i+1).join('\n');
       start = i+1;
       size = 0;

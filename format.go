@@ -49,20 +49,41 @@ func listMarker(line string, story bool) (string, []string) {
 	return "", nil
 }
 
+// Look past blank lines only inside an ordered list. Leave the gap for
+// the enclosing block unless the next marker belongs to this list.
+func listGap(lines []string, tag string) int {
+	if tag != "ol" {
+		return 0
+	}
+	n := 0
+	for n < len(lines) && strings.Trim(lines[n], " \t") == "" {
+		n++
+	}
+	if n > 0 && n < len(lines) && numbered.MatchString(lines[n]) {
+		return n
+	}
+	return 0
+}
+
 // An indented marker belongs to the preceding item. Only the outer list
 // (parent == -1) can start a sublist, so recursion stops there.
 func (f *formatter) list(lines []string, parent int, tag string, story bool) []string {
 	f.out.WriteString("<" + tag + ">")
 	for len(lines) > 0 {
-		kind, match := listMarker(lines[0], story)
+		gap := listGap(lines, tag)
+		kind, match := listMarker(lines[gap], story)
 		if kind != tag || len(match[1]) <= parent {
 			break
 		}
-		lines = lines[1:]
+		// The body uses pre-wrap. Keep the author's space between items.
+		for range gap {
+			f.out.WriteByte('\n')
+		}
+		lines = lines[gap+1:]
 		f.out.WriteString("<li>")
 		f.inline(match[2])
 		if parent == -1 && len(lines) > 0 {
-			if child, next := listMarker(lines[0], story); next != nil && len(next[1]) > len(match[1]) {
+			if child, next := listMarker(lines[listGap(lines, tag)], story); next != nil && len(next[1]) > len(match[1]) {
 				lines = f.list(lines, len(match[1]), child, story)
 			}
 		}

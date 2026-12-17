@@ -52,6 +52,7 @@ func TestPreviewMatchesPublishedComment(t *testing.T) {
 	// Edit across the boundaries of cached paragraphs, repeated sections,
 	// and a fence containing blank lines. Exceed both budgets mid-article.
 	para := strings.Repeat("prose ", 90) + "\n\n"
+	longItem := "1. " + strings.Repeat("word ", 115)
 	links := strings.Repeat("[x](https://a.org) ", 124) + "\n\n"
 	fenced := fence + "go\n" + para + "## literal\n---\n" + strings.Repeat("func ", 2050)
 	articles := []string{
@@ -59,6 +60,10 @@ func TestPreviewMatchesPublishedComment(t *testing.T) {
 		para + "first", para + "second", para + para + "second", para + "second",
 		links + links, para + links + links, strings.Repeat("https://a.org ", 127) + "\n\n" + links,
 		para + "1. one\n2. two\n\nAfter", para + "- one\n\n- two\n\nAfter",
+		longItem + "\n\n2. two\n\n3. three", longItem + "\n\n2. two\n\n3.",
+		longItem + "\n \t\n2. two\n\n\n3. three\n\nAfter",
+		"1. one\n  1. a\n\n  2. b\n\n2. two", "1. one\n - sub\n\n2. two",
+		longItem + "\n\nProse\n\n1. new list", longItem + "\n\n- bullet\n\n1. new list",
 		para + "> First\n\nReply\n\n> Second", para + "> First\n> Second",
 		para + fenced, para + fenced + "\n" + fence + "\n\n### Back",
 		para + "## Section\n1. https://a.org/\n2. <script>\n---\n" + links, "",
