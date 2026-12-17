@@ -4,6 +4,7 @@ local p, op, now, user, id = ARGV[1], ARGV[2], tonumber(ARGV[3]), ARGV[4], ARGV[
 local call = redis.call
 local item = p..'i:'..id
 local account = p..'u:'..user
+local linkWindow = 86400
 local function get(key, field) return call('HGET', key, field) end
 local function index(name, rank) call('ZADD', p..name, rank, id) end
 
@@ -13,7 +14,7 @@ local function publish(root, parent, sub, author)
     call('HSET', item, 'status', 'live', 'time', now, 'seq', seq)
     if id == root then
         local link = get(item,'duplicate')
-        if link then call('SET',p..'url:'..link,id,'EX',604800) end
+        if link then call('SET',p..'url:'..link,id,'EX',linkWindow) end
         local top = feedKey('top',sub)
         index(feedKey('new',sub),seq)
         updateDirectory(p,sub,now-directoryLifetime)
@@ -37,6 +38,39 @@ local function publish(root, parent, sub, author)
     return 'live'
 end
 
+-- A lookup from the low-balance form can never create a story, even
+-- if the account received more streetcred while the form was open.
+local function recentLink(sub,hash,vote)
+    local prior = call('GET',p..'url:'..sub..':'..hash)
+    local legacy, verified = ARGV[#ARGV-1], ARGV[#ARGV]
+    local checkURL = not prior and verified == ''
+    if not prior and legacy ~= '' then
+        prior = call('GET',p..'url:'..legacy)
+        if verified ~= '' and prior ~= verified then return end
+    end
+    if not prior then return end
+    local key = p..'i:'..prior
+    if get(key,'sub') ~= sub or now-tonumber(get(key,'time')) >= linkWindow then return end
+    if checkURL and visible(p,key) then return 'verify:'..prior end
+    -- A merge can itself be merged or removed. Never charge for a
+    -- different URL, and bound the work of following redirects in Redis.
+    local unavailable = '!This discussion is no longer available. You haven’t been charged.'
+    for i = 1,8 do
+        local into = get(key,'into')
+        if not into then break end
+        prior, key, vote = into, p..'i:'..into, false
+    end
+    if not visible(p,key) then return unavailable end
+    -- The vote checks the live balance. Even a declined vote opens the story.
+    if vote and castVote(p,now,user,prior,'up') == 'up' then
+        return 'duplicate:'..prior..':up'
+    end
+    return 'duplicate:'..prior
+end
+
+if op == 'lookup' then
+    return recentLink(ARGV[5],ARGV[6],ARGV[7] == 'upvote') or 'absent'
+end
 if op ~= 'submit' then return '!Unknown submission operation.' end
 local root, parent, sub, duplicate, ticket, alias = unpack(ARGV, 6)
 local story = root == id
@@ -49,8 +83,11 @@ end
 local author = anonymous and alias or user
 if story then
     if sub ~= '' and not call('ZSCORE', p..'subs', sub) then return '!Choose an open community.' end
-    if duplicate ~= '' and call('EXISTS', p..'url:'..duplicate) == 1 then
-        return '!This link was already published in the past seven days.'
+    if duplicate ~= '' then
+        -- A vote names its voter. Never leave one for an anonymous submission.
+        local prior = recentLink(sub,duplicate,not anonymous)
+        if prior then return prior end
+        duplicate = sub..':'..duplicate
     end
 else
     if get(p..'i:'..root,'status') ~= 'live' or get(p..'i:'..parent,'root') ~= root

@@ -167,6 +167,277 @@ func TestAnonymousArticleAndRemoval(t *testing.T) {
 	checkNoArticle(t, s, it.ID)
 }
 
+func TestDuplicateLinkSubmission(t *testing.T) {
+	s, now, _ := moderatorFixture(t)
+	link := "https://example.test/article?a=1"
+	hash, err := linkKey(link)
+	must(t, err)
+	story := &item{content: content{Title: "The original", URL: link}}
+	_, err = s.insert(story, "david", hash, "", now)
+	must(t, err)
+	repost := func(name, byline string, expanded, charged bool) {
+		t.Helper()
+		q := authorRequest(t, s, name, now+1)
+		q.CSRF = token()
+		q.r = httptest.NewRequest("POST", "/submit", nil)
+		want := 303
+		if expanded {
+			q.r.Header.Set("X-Fragment", "story")
+			want = 200 // An existing discussion, not a newly published draft.
+		}
+		must(t, q.post("/submit", url.Values{
+			"title": {"A different title"}, "text": {"My draft"}, "byline": {byline},
+			"url": {"https://EXAMPLE.test/article?utm_medium=feed&a=1#notes"},
+		}))
+		w := q.w.(*httptest.ResponseRecorder)
+		if w.Code != want || w.Header().Get("Location") != story.Permalink() {
+			t.Fatalf("duplicate returned %d %q", w.Code, w.Header().Get("Location"))
+		}
+		cookies := w.Result().Cookies()
+		if len(cookies) != 1 || cookies[0].MaxAge != 60 || !cookies[0].HttpOnly {
+			t.Fatal("expected a short-lived duplicate receipt")
+		}
+		q.r = httptest.NewRequest("GET", story.Permalink(), nil)
+		q.r.AddCookie(cookies[0])
+		q.w = httptest.NewRecorder()
+		must(t, q.read(story.Permalink()))
+		page := q.w.(*httptest.ResponseRecorder)
+		notice := "No new vote or charge."
+		if charged {
+			notice = "You upvoted this story for 2 streetcred."
+		}
+		if !strings.Contains(page.Body.String(), notice) {
+			t.Fatalf("expected duplicate notice %q", notice)
+		}
+		if cleared := page.Result().Cookies(); len(cleared) != 1 || cleared[0].MaxAge >= 0 {
+			t.Fatal("receipt must be cleared on arrival")
+		}
+	}
+	repost("david", "named", false, false)
+	repost("elena", "anonymous", true, false)
+	balance(t, s, "david", 38)
+	balance(t, s, "elena", 42)
+	voted, err := redis.Bool(s.do("EXISTS", s.prefix+"i:"+num(story.ID)+":votes"))
+	must(t, err)
+	if voted {
+		t.Fatal("self-submission or anonymous submission left a vote")
+	}
+	repost("elena", "named", false, true)
+	repost("elena", "named", true, false)
+	balance(t, s, "elena", 40)
+	got, err := s.get(story.ID, "elena")
+	must(t, err)
+	if got.Vote != "up" || !got.pendingVote || got.Text != "" || got.Title != story.Title {
+		t.Fatal("expected a pending upvote and the original story")
+	}
+	_, err = s.run(votes, "settle", now+61)
+	must(t, err)
+	balance(t, s, "david", 39)
+	got, err = s.get(story.ID, "")
+	must(t, err)
+	if got.Score != 1 || got.Count != 0 {
+		t.Fatal("a resubmission should settle as one upvote and no comments")
+	}
+}
+
+func TestDuplicateLinkScopeAndWindow(t *testing.T) {
+	s, now, _ := moderatorFixture(t)
+	hash, err := linkKey("https://example.test/")
+	must(t, err)
+	post := func(sub string, at int64, want string) *item {
+		t.Helper()
+		it := &item{Sub: sub, content: content{Title: "Link", URL: "https://example.test/"}}
+		got, err := s.insert(it, "operator", hash, "", at)
+		must(t, err)
+		if got != want {
+			t.Fatalf("in %q after %ds: got %q, want %q", sub, at-now, got, want)
+		}
+		return it
+	}
+	original := post("music", now, "live")
+	// Reproduce a still-live, unscoped URL reservation from before the upgrade.
+	_, err = s.do("DEL", s.prefix+"url:music:"+hash)
+	must(t, err)
+	_, err = s.do("SET", s.prefix+"url:"+hash, original.ID, "EX", 7*86400)
+	must(t, err)
+	home := post("", now+1, "live")
+	post("music", now+86399, "duplicate:"+num(original.ID))
+	post("music", now+86400, "live")
+	post("", now+86400, "duplicate:"+num(home.ID))
+	post("", now+86401, "live")
+}
+
+func TestDistinctLinkTargets(t *testing.T) {
+	s, now, _ := moderatorFixture(t)
+	for _, pair := range [][2]string{
+		{"app#/first", "app#/second"},
+		{"news#!first", "news#!second"},
+		{"page?id=one;lang=en", "page?id=two;lang=en"},
+		{"search?q=%XX", "search"},
+		{"path?a=1&b=2", "path?b=2&a=1"},
+	} {
+		first, second := "https://example.test/"+pair[0], "https://example.test/"+pair[1]
+		hash, err := linkKey(first)
+		must(t, err)
+		other, err := linkKey(second)
+		must(t, err)
+		if hash == other {
+			t.Fatalf("same key for %q and %q", first, second)
+		}
+		it := &item{content: content{Title: "Original", URL: first}}
+		_, err = s.insert(it, "operator", hash, "", now)
+		must(t, err)
+		check := func() {
+			t.Helper()
+			result, err := s.runPublish(second, other, "lookup", now, "elena", "", other, "upvote")
+			must(t, err)
+			if result != "absent" {
+				t.Fatalf("%q matched %q: %s", second, first, result)
+			}
+			balance(t, s, "elena", 42)
+		}
+		check()
+		// During rollout, every pair above shares one old global key.
+		_, err = s.do("DEL", s.prefix+"url::"+hash)
+		must(t, err)
+		_, err = s.do("SET", s.prefix+"url:"+legacyLinkKey(first), it.ID, "EX", 7*86400)
+		must(t, err)
+		check()
+		result, err := s.runPublish(first, hash, "lookup", now, "elena", "", hash, "find")
+		must(t, err)
+		if result != "duplicate:"+num(it.ID) {
+			t.Fatalf("lost original discussion for %q", first)
+		}
+	}
+}
+
+func TestDuplicateAfterMerge(t *testing.T) {
+	s, now, _ := moderatorFixture(t)
+	link := "https://example.test/article"
+	hash, err := linkKey(link)
+	must(t, err)
+	original := &item{content: content{Title: "First", URL: link}}
+	_, err = s.insert(original, "david", hash, "", now)
+	must(t, err)
+	final := original
+	for _, title := range []string{"Second", "Third"} {
+		target := &item{content: content{Title: title, Text: "Destination"}}
+		_, err = s.insert(target, "operator", "", "", now)
+		must(t, err)
+		_, err = s.run(moderate, "merge", now, "operator", final.ID, "", target.ID)
+		must(t, err)
+		must(t, s.finishModeration())
+		final = target
+	}
+	submit := func() *httptest.ResponseRecorder {
+		t.Helper()
+		q := authorRequest(t, s, "elena", now+1)
+		q.r = httptest.NewRequest("POST", "/submit", nil)
+		must(t, q.post("/submit", url.Values{"byline": {"named"}, "url": {link},
+			"title": {"A different title"}, "text": {"Keep my note"}}))
+		balance(t, s, "elena", 42)
+		return q.w.(*httptest.ResponseRecorder)
+	}
+	if w := submit(); w.Code != 303 || w.Header().Get("Location") != final.Permalink() {
+		t.Fatal("expected a direct redirect to the last merge destination")
+	}
+	_, err = s.run(moderate, "remove", now, "operator", final.ID, "")
+	must(t, err)
+	w := submit()
+	if w.Code != 400 || w.Header().Get("Location") != "" || !strings.Contains(w.Body.String(), "no longer available") ||
+		!strings.Contains(w.Body.String(), "Keep my note") {
+		t.Fatal("removed merge destination must leave the form intact")
+	}
+}
+
+func TestLowBalanceLinkLookup(t *testing.T) {
+	s, now, _ := moderatorFixture(t)
+	story := &item{content: content{Title: "Original", URL: "https://example.test/"}}
+	hash, err := linkKey(story.URL)
+	must(t, err)
+	_, err = s.insert(story, "david", hash, "", now)
+	must(t, err)
+	setBalance := func(amount int) {
+		t.Helper()
+		_, err := s.do("HSET", s.prefix+"u:elena", "balance", amount)
+		must(t, err)
+	}
+	find := func(mode, link string) *httptest.ResponseRecorder {
+		t.Helper()
+		q := authorRequest(t, s, "elena", now)
+		q.r = httptest.NewRequest("POST", "/submit", nil)
+		must(t, q.post("/submit", url.Values{"lookup": {mode}, "url": {link}, "text": {"My draft"}}))
+		return q.w.(*httptest.ResponseRecorder)
+	}
+	for _, tc := range []struct {
+		mode          string
+		before, after int
+	}{
+		{"find", 0, 0}, {"find", 1, 1},
+		{"find", 5, 5},   // Credit arrived after opening the free lookup form.
+		{"upvote", 1, 1}, // Credit was spent in another tab.
+		{"upvote", 2, 0},
+	} {
+		setBalance(tc.before)
+		w := find(tc.mode, story.URL)
+		if w.Code != 303 || w.Header().Get("Location") != story.Permalink() {
+			t.Fatalf("%s with %d streetcred did not open the original", tc.mode, tc.before)
+		}
+		balance(t, s, "elena", int64(tc.after))
+		got, err := s.get(story.ID, "elena")
+		must(t, err)
+		if got.pendingVote != (tc.before != tc.after) {
+			t.Fatal("lookup vote disagrees with charge")
+		}
+	}
+	setBalance(5)
+	w := find("find", "https://example.test/other")
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "No one posted") || !strings.Contains(w.Body.String(), "My draft") {
+		t.Fatal("a missing link should leave the draft in the submit form")
+	}
+	balance(t, s, "elena", 5)
+	setBalance(0)
+	w = find("find", "example.test/not-a-url")
+	for _, want := range []string{"Enter a full HTTP", "My draft", "example.test/not-a-url", `name="lookup" value="find"`} {
+		if !strings.Contains(w.Body.String(), want) {
+			t.Fatalf("invalid link lost %q", want)
+		}
+	}
+	balance(t, s, "elena", 0)
+}
+
+// A named form can outlive the balance that enabled its Post button.
+func TestDuplicateUsesLiveBalance(t *testing.T) {
+	s, now, _ := moderatorFixture(t)
+	link := "https://example.test/one"
+	hash, err := linkKey(link)
+	must(t, err)
+	story := &item{content: content{Title: "Original", URL: link}}
+	_, err = s.insert(story, "david", hash, "", now)
+	must(t, err)
+	for _, tc := range []struct {
+		name          string
+		before, after int64
+	}{
+		{"alice", 0, 0}, {"bruno", 1, 1}, {"carol", 3, 1},
+	} {
+		q := authorRequest(t, s, tc.name, now+1)
+		q.r = httptest.NewRequest("POST", "/submit", nil)
+		_, err := s.do("HSET", s.prefix+"u:"+tc.name, "balance", tc.before)
+		must(t, err)
+		must(t, q.post("/submit", url.Values{"byline": {"named"}, "title": {"New title"}, "url": {link}}))
+		if q.w.Header().Get("Location") != story.Permalink() {
+			t.Fatal("balance change prevented redirect")
+		}
+		balance(t, s, tc.name, tc.after)
+		got, err := s.get(story.ID, tc.name)
+		must(t, err)
+		if got.pendingVote != (tc.before != tc.after) {
+			t.Fatal("charged a different balance than the one in Redis")
+		}
+	}
+}
+
 func TestWritingModeReceipt(t *testing.T) {
 	s := testStore(t)
 	key := founder(t, s, "writer")

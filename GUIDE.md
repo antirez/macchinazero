@@ -645,7 +645,21 @@ returns the draft for confirmation. On edits the author pays only the
 difference above the highest tier already paid, stored in `story_paid`.
 Shortening gives no refund. Anonymous posting stays at 12.
 
-Posting limits, cooldowns, duplicate checks and the 14-day window for
+Within each community, including Home, submitting the same URL within
+24 hours opens the existing discussion. An eligible named submission
+casts an ordinary, undoable upvote for 2 streetcred. Below 2 the reader
+can still find the discussion for free. Anonymous submissions, existing
+votes, self-submissions and merged links never trigger a new vote. No
+duplicate uses a story slot or restarts the posting cooldown. A removed
+discussion stays unavailable for the rest of the window.
+
+Redis maps a community and normalized URL digest to the story ID for
+24 hours from publication. The index ignores host case, common trackers
+and simple section anchors, but preserves hash routes, query order and
+unrecognized query fields. Old global reservations are checked against
+the original URL before a vote. No index rebuild is needed.
+
+Posting limits, cooldowns and the 14-day window for
 unpinned discussions still apply. The always-open comment box and nested
 replies lock at a zero balance.
 
@@ -804,12 +818,9 @@ validation and receipt decoder in any rollback build.
 
 ## Product defaults
 
-The launch pool contains 1,000 welcome gifts of 42 streetcred. A network
-can claim up to three in a rolling 24-hour window. The signup script claims
-a gift atomically after registration checks pass. Other registrations start
-at zero and can earn immediately through reading. Posting,
-voting and founding a community have no account-age or
-posting-history requirements. Costs and rate limits still apply.
+New accounts on macchinazero.com start with 0 streetcred. Members earn
+their first 5 streetcred after ten minutes of active reading while signed
+in and can spend them as soon as the server accepts the proof.
 
 Mining and settled story and comment upvotes share a limit of 100 earned
 streetcred per account per UTC day. Spending does not replenish it. Gifts,

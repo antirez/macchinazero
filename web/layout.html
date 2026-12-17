@@ -39,12 +39,12 @@
 <script src="/static/sky.js?v=5"></script>
 {{end}}
 <script src="/static/app.js?v=40" defer></script>
-{{if or (eq .View "submit") (eq .View "edit")}}<script src="/static/story.js?v=3" defer></script>{{end}}
+{{if or (eq .View "submit") (eq .View "edit")}}<script src="/static/story.js?v=4" defer></script>{{end}}
 {{$writing := .WritingMode}}
 {{if $writing}}<link rel="stylesheet" href="/static/writer.css?v=2">{{end}}
 {{if or $writing (eq .View "edit-comment") (eq .View "anonymous-comment")}}
 <script type="application/json" id="code-languages">{{codeLanguages}}</script>
-<script type="module" src="/static/preview.js?v=11"></script>
+<script type="module" src="/static/preview.js?v=12"></script>
 {{end}}
 {{if eq .View "account"}}
 <link rel="stylesheet" href="/static/avatar.css?v=2">

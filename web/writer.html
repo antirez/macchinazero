@@ -21,6 +21,8 @@
     <small data-review-count></small>
     {{if eq .View "edit"}}
       <button type="button" class="expanded" id="review-story">Review changes{{template "edit-charge" .StoryForm}}</button>
+    {{else if lt .User.Balance 4}}
+      <button type="button" class="expanded" id="review-story">Review</button>
     {{else}}
       <button type="button" class="expanded" id="review-story">Review post · <span data-review-price></span> {{template "coin"}}<span data-review-extra hidden></span></button>
     {{end}}

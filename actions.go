@@ -18,10 +18,10 @@ var (
 	communities   = script("community", "ledger", "founding_team", "holds")
 	accounts      = script("account", "ledger", "earnings", "revoke")
 	sessions      = script("session", "revoke")
-	publish       = script("publish", "front", "ledger", "inbox")
+	publish       = script("publish", "front", "ledger", "inbox", "cast_vote")
 	moderate      = script("moderate", "front", "ledger", "inbox", "authority", "modlog")
 	mergeBatch    = script("merge", "front")
-	votes         = script("vote", "front", "ledger", "earnings")
+	votes         = script("vote", "front", "ledger", "earnings", "cast_vote")
 	username      = regexp.MustCompile("^[a-z0-9][a-z0-9_]{2,15}$")
 	communityName = regexp.MustCompile("^[a-z0-9]{2,20}$")
 )
@@ -319,8 +319,7 @@ func validText(text string, max int) bool {
 	return true
 }
 
-// Links are rendered, never fetched. Deduplication ignores anchors, common
-// tracking parameters and host casing without changing the displayed URL.
+// Links are rendered, never fetched. Keep the original URL for display.
 func linkKey(raw string) (string, error) {
 	u, err := url.Parse(raw)
 	if err != nil || len(raw) > 2048 || !validText(raw, 2048) || (u.Scheme != "https" && u.Scheme != "http") ||
@@ -328,19 +327,56 @@ func linkKey(raw string) (string, error) {
 		return "", bad("Enter a full HTTP or HTTPS URL without credentials.")
 	}
 	u.Host = strings.ToLower(u.Host)
-	u.Fragment = ""
 	if u.Path == "" {
 		u.Path = "/"
 	}
+	// Ignore simple section anchors, but keep hash routes such as #/news/1
+	// and #!article. A false match would spend the reader's streetcred.
+	if sectionAnchor.MatchString(u.Fragment) {
+		u.Fragment = ""
+	}
+	// Query() silently drops fields it cannot parse (including semicolons).
+	// Strip only known trackers, retaining order and the exact remaining bytes.
+	fields := strings.Split(u.RawQuery, "&")
+	keep := fields[:0]
+	for _, field := range fields {
+		key, _, _ := strings.Cut(field, "=")
+		name, err := url.QueryUnescape(key)
+		if err != nil || !trackingParameter(name) {
+			keep = append(keep, field)
+		}
+	}
+	u.RawQuery = strings.Join(keep, "&")
+	u.ForceQuery = false
+	return digest(u.String()), nil
+}
+
+var sectionAnchor = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
+
+func trackingParameter(name string) bool {
+	return strings.HasPrefix(strings.ToLower(name), "utm_") || name == "fbclid" || name == "gclid"
+}
+
+// Before community-specific reservations the index discarded all fragments
+// and re-encoded the query. Use it only to locate a candidate for comparison.
+func legacyLinkKey(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	u.Host = strings.ToLower(u.Host)
+	if u.Path == "" {
+		u.Path = "/"
+	}
+	u.Fragment, u.ForceQuery = "", false
 	query := u.Query()
 	for k := range query {
-		if strings.HasPrefix(strings.ToLower(k), "utm_") || k == "fbclid" || k == "gclid" {
+		if trackingParameter(k) {
 			query.Del(k)
 		}
 	}
 	u.RawQuery = query.Encode()
-	u.ForceQuery = false
-	return digest(u.String()), nil
+	return digest(u.String())
 }
 
 func storyTitle(f url.Values) (string, error) {
@@ -355,6 +391,32 @@ func (q *request) submit(f url.Values, prepaid bool) error {
 	sub, err := q.postingCommunity(f)
 	if err != nil {
 		return err
+	}
+	err = q.submitStory(sub, f, prepaid)
+	// Writing mode keeps its own draft and displays errors inline. Give
+	// ordinary forms the same chance to correct a link without losing text.
+	if prepaid || q.storyRequest() || (!f.Has("lookup") && f.Get("url") == "") {
+		return err
+	}
+	if refusal, ok := err.(*problem); ok && refusal.code == 400 {
+		return q.returnDraft(sub, f, refusal.code, refusal.message)
+	}
+	return err
+}
+
+func (q *request) returnDraft(sub string, f url.Values, code int, message string) error {
+	return q.render(code, &page{request: q, View: "submit", Path: "/submit", Sub: sub,
+		Title: "Submit to " + communityLabel(sub), Message: message,
+		Submission: &content{Title: f.Get("title"), URL: f.Get("url"), Text: f.Get("text")}})
+}
+
+func (q *request) submitStory(sub string, f url.Values, prepaid bool) error {
+	if f.Has("lookup") {
+		mode := f.Get("lookup")
+		if prepaid || f.Has("pass") || f.Has("byline") || len(f["lookup"]) != 1 || (mode != "find" && mode != "upvote") {
+			return bad("Invalid link lookup.")
+		}
+		return q.findDiscussion(sub, mode, f)
 	}
 	title, err := storyTitle(f)
 	if err != nil {
@@ -374,6 +436,28 @@ func (q *request) submit(f url.Values, prepaid bool) error {
 		}
 	}
 	return q.publishItem(it, duplicate, f, prepaid)
+}
+
+// A reader who cannot afford a story can still open an existing link.
+// The button specifies what the reader agreed to, even if their balance changes.
+func (q *request) findDiscussion(sub, mode string, f url.Values) error {
+	link := strings.TrimSpace(f.Get("url"))
+	hash, err := linkKey(link)
+	if err != nil {
+		return err
+	}
+	result, err := q.runPublish(link, hash, "lookup", q.Now, q.viewer(), sub, hash, mode)
+	if err != nil {
+		return err
+	}
+	if result != "absent" {
+		return q.existingStory(result)
+	}
+	const message = "No one posted this link here in the last 24 hours. A new story costs 4 streetcred."
+	if q.storyRequest() {
+		return bad(message)
+	}
+	return q.returnDraft(sub, f, http.StatusOK, message)
 }
 
 func commentText(f url.Values) (string, error) {
@@ -424,10 +508,34 @@ func (q *request) publishItem(it *item, duplicate string, f url.Values, prepaid 
 	if prepaid || byline == "anonymous" {
 		it.Author = "ghost-" + digest(token())[:10]
 	}
-	if _, err := q.insert(it, q.viewer(), duplicate, pass, q.Now); err != nil {
+	result, err := q.insert(it, q.viewer(), duplicate, pass, q.Now)
+	if err != nil {
 		return err
 	}
+	if strings.HasPrefix(result, "duplicate:") {
+		return q.existingStory(result)
+	}
 	return q.storySaved(it, http.StatusCreated)
+}
+
+func (q *request) existingStory(result string) error {
+	receipt := strings.TrimPrefix(result, "duplicate:")
+	raw, _, _ := strings.Cut(receipt, ":")
+	id, err := parseID(raw)
+	if err != nil {
+		return err
+	}
+	original, err := q.get(id, "")
+	if err != nil {
+		return err
+	}
+	if original.Status != "live" && original.Status != "discussion" && original.Into == 0 {
+		return bad("This discussion is no longer available.")
+	}
+	// Keep the receipt out of shared URLs. Only this browser's next visit
+	// to the matching story should say whether this submission spent credit.
+	q.setCookie("duplicate", q.sign("duplicate", q.CSRF, receipt), 60)
+	return q.storySaved(original, http.StatusOK)
 }
 
 func (q *request) unreadReplies() (int, error) {

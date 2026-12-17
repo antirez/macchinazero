@@ -341,6 +341,8 @@ func TestEarlyStorySubmission(t *testing.T) {
 			if w.Code != 200 || !strings.Contains(doc, `id="resume-draft"`) ||
 				!strings.Contains(doc, `data-story-button`) ||
 				strings.Contains(doc, `data-story-button disabled`) == tc.allowed ||
+				strings.Contains(doc, `name="lookup" value="find"`) != (tc.amount < 2) ||
+				strings.Contains(doc, `name="lookup" value="upvote"`) != (tc.amount >= 2 && tc.amount < 4) ||
 				strings.Contains(doc, `value="anonymous" disabled`) != (tc.amount < 12) {
 				t.Fatal("submission buttons disagree with eligibility")
 			}
@@ -404,9 +406,15 @@ func TestModerationAndAnonymity(t *testing.T) {
 	root := &item{content: content{Title: "Go and Redis"}}
 	_, err = s.insert(root, "moderator", "dup", "", now)
 	must(t, err)
-	_, err = s.insert(&item{}, "moderator", "dup", "", now)
-	refused(t, err)
+	for _, name := range []string{"moderator", "member"} {
+		result, err := s.insert(&item{}, name, "dup", "", now)
+		must(t, err)
+		if result != "duplicate:"+num(root.ID) {
+			t.Fatal("self-posts and members with no credit should still reach the original")
+		}
+	}
 	balance(t, s, "moderator", 4092)
+	balance(t, s, "member", 0)
 	c := &item{Root: root.ID, Parent: root.ID, content: content{Text: "<script>alert(1)</script>"}}
 	_, err = s.insert(c, "member", "", "", now)
 	refused(t, err)
@@ -506,20 +514,45 @@ func TestPublishBoundary(t *testing.T) {
 	refused(t, err)
 	balance(t, db, "reader0", 8)
 
-	// The first submission immediately reserves the URL. A duplicate
-	// must be refused without charging the second member.
+	// The first submission reserves the URL. Concurrent retries can
+	// charge at most one upvote and must not leave unpublished bodies.
 	it := &item{content: content{Title: "Example", URL: "https://example.test/"}}
 	_, err = db.insert(it, "reader0", "same-link", "", now)
 	must(t, err)
-	_, err = db.insert(&item{}, "reader1", "same-link", "", now)
-	refused(t, err)
+	var retries [8]item
+	var charged atomic.Int32
+	var wg sync.WaitGroup
+	for i := range retries {
+		wg.Go(func() {
+			retries[i].content = it.content
+			got, err := db.insert(&retries[i], "reader1", "same-link", "", now)
+			if got == "duplicate:"+num(it.ID)+":up" {
+				charged.Add(1)
+			} else if err != nil || got != "duplicate:"+num(it.ID) {
+				t.Errorf("duplicate returned %q, %v", got, err)
+			}
+		})
+	}
+	wg.Wait()
+	if charged.Load() != 1 {
+		t.Fatal("exactly one retry must acknowledge a paid vote")
+	}
+	for i := range retries {
+		checkBodyGone(t, db, &retries[i])
+	}
 	balance(t, db, "reader0", 4)
-	balance(t, db, "reader1", 8)
-	_, err = db.run(votes, "up", now, "reader1", it.ID)
-	must(t, err)
 	balance(t, db, "reader1", 6)
-	_, err = db.insert(&item{}, "founder", "same-link", "", now)
+	_, err = db.run(votes, "up", now, "reader1", it.ID)
 	refused(t, err)
+	_, err = db.run(votes, "undo", now+1, "reader1", it.ID)
+	must(t, err)
+	balance(t, db, "reader1", 8)
+	_, err = db.insert(&item{content: it.content}, "reader1", "same-link", "", now+2)
+	must(t, err)
+	balance(t, db, "reader1", 8)
+	// The duplicate didn't start a story cooldown.
+	_, err = db.insert(&item{content: content{Title: "A different story"}}, "reader1", "", "", now+3)
+	must(t, err)
 }
 
 func TestKeyRotation(t *testing.T) {

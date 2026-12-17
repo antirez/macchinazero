@@ -312,4 +312,4 @@ function storyPreview(container) {
 }
 
 const writing = document.getElementById('writing');
-if (writing) import('./writer.js?v=3').then(module => module.setup(writing,storyPreview));
+if (writing) import('./writer.js?v=4').then(module => module.setup(writing,storyPreview));

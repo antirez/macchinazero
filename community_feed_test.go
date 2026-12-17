@@ -45,6 +45,31 @@ func TestCommunityNavigation(t *testing.T) {
 		t.Fatal("missing menu after first subscription")
 	}
 	change("subscribe", "home")
+	for _, suffix := range []string{"", "?show=new", "?show=new&since=1"} {
+		path := story.Permalink() + suffix
+		member := getPage(t, q.app, path, 200, session).Body.String()
+		guest := getPage(t, q.app, path, 200, nil).Body.String()
+		for _, html := range []string{member, guest} {
+			head, _, _ := strings.Cut(html, "</header>")
+			if strings.Count(head, `class="community-banner"`) != 1 ||
+				!strings.Contains(head, `<h1><a href="/s/music">`) ||
+				!strings.Contains(head, `href="/modlog?sub=music"`) ||
+				!strings.Contains(head, `<title>Jazz · Macchina Zero</title>`) ||
+				strings.Contains(html, `class="tag" href="/s/music"`) {
+				t.Errorf("%s: discussion lost its community banner or story title", path)
+			}
+		}
+		if !strings.Contains(member, `value="unsubscribe">Unsubscribe`) ||
+			!strings.Contains(member, `title="Receive new top-level comments`) {
+			t.Errorf("%s: community and story subscriptions must be independent", path)
+		}
+	}
+	main := &item{content: content{Title: "Home story"}}
+	_, err = s.insert(main, "bruno", "", "", now)
+	must(t, err)
+	if strings.Contains(header(main.Permalink()), `class="community-banner"`) {
+		t.Fatal("Home discussion picked up a followed community")
+	}
 	for _, path := range []string{"/s/music", "/s/music?show=new"} {
 		html := getPage(t, q.app, path, 200, session).Body.String()
 		if !strings.Contains(html, `class="community-banner"`) || !strings.Contains(html, `>Jazz</a>`) ||

@@ -3,17 +3,9 @@
 local p, op, now, user, id = ARGV[1], ARGV[2], tonumber(ARGV[3]), ARGV[4], ARGV[5]
 local call = redis.call
 local function get(k,f) return call('HGET',k,f) end
-local function visible(k)
-    if get(k,'status') ~= 'live' then return false end
-    local root = p..'i:'..get(k,'root')
-    local status = get(root,'status')
-    local author = get(k,'author')
-    if not author or not (string.match(author,'^ghost%-') or get(p..'u:'..author,'created')) then return false end
-    return status == 'live' or status == 'discussion'
-end
-local function earningLimit(key)
-    local cap = get(key,'founder') == '1' and 4096 or 255
-    return cap - tonumber(get(key,'held') or 0)
+
+if op == 'up' or op == 'down' then
+    return castVote(p,now,user,id,op,ARGV[6])
 end
 
 -- Mining counts refundable votes. Keep the sum with the pending IDs so
@@ -42,7 +34,7 @@ end
 
 local function adjust(item,id,delta)
     local score = call('HINCRBY',item,'score',delta)
-    if get(item,'root') == id and visible(item) then
+    if get(item,'root') == id and visible(p,item) then
         local posted = tonumber(get(item,'time'))
         local feed = feedKey('top',get(item,'sub'))
         -- Only publication and an explicit moderator restore can add a
@@ -85,7 +77,7 @@ local function settle(tag)
         -- Legacy queue entries are upvotes already in the public score.
         direction, cost = 'up', '2'
     end
-    if not visible(item) then
+    if not visible(p,item) then
         refund(voter,tonumber(cost),id,'refund',tag)
         return
     end
@@ -126,7 +118,7 @@ end
 local item = p..'i:'..id
 local account = p..'u:'..user
 if not get(account,'created') then return '!Sign in first.' end
-local live = visible(item)
+local live = visible(p,item)
 if not live and op ~= 'undo' then return '!Item unavailable.' end
 local author = get(item,'author')
 if op == 'save' then
@@ -180,31 +172,6 @@ if op == 'undo' then
     call('HDEL',votes,user)
     call('SET',p..'undo:'..tag..':'..direction,1,'EX',120)
     refund(user,tonumber(paid) or 2,id,'undo',tag)
-elseif op == 'up' or op == 'down' then
-    if old then return '!You already voted.' end
-    if call('EXISTS',p..'undo:'..tag..':'..op) == 1 then
-        return '!Wait two minutes before repeating a refunded vote.'
-    end
-    if not get(account,'created') then return '!Sign in first.' end
-    local cost = 2
-    if op == 'down' then
-        if get(item,'root') == id then cost = 3 end
-        -- The client confirms a displayed price. Only Redis sets the fee.
-        if ARGV[6] ~= tostring(cost) then return '!Check the downvote cost and try again.' end
-    end
-    local balance = tonumber(get(account,'balance'))
-    if balance < cost then return 'insufficient:'..cost end
-    -- A vote can cross the cap (256 -> 254). Remember its eligibility for
-    -- a full refund only through the undo window, without changing roles.
-    if balance > earningLimit(account) then call('SET',p..'grant-refund:'..tag,1,'EX',120) end
-    change(p,now,user,-cost,op,id)
-    local voting = p..'voting:'..user
-    call('HSET',voting,id,1)
-    call('HINCRBY',voting,'total',cost)
-    call('EXPIRE',voting,120)
-    call('HSET',votes,user,op..':'..now..':'..cost..':pending')
-    call('EXPIREAT',votes,posted+1209720)
-    call('ZADD',p..'due',now+60,tag)
 else
     return '!Invalid vote.'
 end

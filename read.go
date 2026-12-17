@@ -567,8 +567,28 @@ func (p *page) discussion(root *item) error {
 
 func (p *page) thread(root *item, args url.Values) error {
 	p.View, p.Title = "thread", root.Title
+	if receipt := p.cookie("duplicate"); receipt != "" && p.r.Method == "GET" {
+		switch receipt {
+		case p.sign("duplicate", p.CSRF, num(root.ID)+":up"):
+			p.Message = "Already posted. You upvoted this story for 2 streetcred."
+		case p.sign("duplicate", p.CSRF, num(root.ID)):
+			p.Message = "Already posted. No new vote or charge."
+		}
+		if p.Message != "" {
+			p.setCookie("duplicate", "", -1)
+		}
+	}
 	if err := p.discussion(root); err != nil {
 		return err
+	}
+	if root.Sub != "" {
+		rows, err := p.communityRows(root.Sub)
+		if err != nil {
+			return err
+		}
+		if len(rows) > 0 && rows[0].Opened != 0 {
+			p.communityBanner(&rows[0])
+		}
 	}
 	if p.User != nil && root.Author != p.viewer() {
 		_, err := redis.Int64(p.do("ZSCORE", p.prefix+"subscriptions:"+p.viewer(), root.ID))

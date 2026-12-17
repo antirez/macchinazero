@@ -264,7 +264,7 @@ func (q *request) handle() error {
 		if err != nil {
 			return err
 		}
-	} else if r.Method != "POST" && sid == "" && r.URL.RawQuery == "" {
+	} else if r.Method != "POST" && sid == "" && r.URL.RawQuery == "" && q.cookie("duplicate") == "" {
 		index = guestIndex(path)
 	}
 	if err := q.checkAccess(index); err != nil {
@@ -343,7 +343,7 @@ func (q *request) handle() error {
 }
 
 func (q *request) render(code int, p *page) error {
-	if q.User != nil && code == http.StatusOK && p.Offer == nil {
+	if q.User != nil && (code == http.StatusOK || p.View == "submit") && p.Offer == nil {
 		if err := p.navigation(); err != nil {
 			return err
 		}

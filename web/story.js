@@ -11,6 +11,7 @@
     limit: Number(el.dataset.limit), price: Number(el.dataset.price)
   }));
   const named = form.querySelector('[data-story-button]');
+  const lookup = form.elements.lookup;
   const anonymous = form.querySelector('button[value=anonymous]');
   const hint = form.querySelector('#story-hint');
   const counts = form.querySelectorAll('[data-count],[data-review-count]');
@@ -19,13 +20,18 @@
 
   // Some browsers emit an input event for every line of a single paste.
   // Read the new value once and skip duplicate notifications.
-  let previous, withLink;
+  let previous, withLink, withTitle;
   function update(event) {
+    // A mining reward must never replace a lookup with a paid submission
+    // under the reader's finger. Requote on returning to the editor.
+    if (form.dataset.view === 'review') return;
     const raw = text.value;
     const link = meter.hasAttribute('data-link') || !!form.elements.url?.value.trim();
-    if (event?.type === 'input' && raw === previous && link === withLink) return;
+    const titled = !lookup || !!form.elements.title.value.trim();
+    if (event?.type === 'input' && raw === previous && link === withLink && titled === withTitle) return;
     previous = raw;
     withLink = link;
+    withTitle = titled;
     // A textarea exposes LF line endings. Count each surrogate pair once,
     // with the same whitespace trimming as strings.TrimSpace in Go.
     const first = raw.search(/\P{White_Space}/u);
@@ -46,6 +52,13 @@
     const charge = Math.max(0, tier.price - paid);
     const balance = Number(document.querySelector('[data-balance]')?.textContent);
     const short = named && charge > balance;
+    if (lookup) {
+      // Keep the original action first, even when a new story becomes
+      // affordable. Only publishing requires a title.
+      lookup.hidden = lookup.disabled = !link;
+      named.hidden = link && (short || !titled);
+      form.elements.title.required = !link;
+    }
     if (named) {
       form.elements.price.value = charge;
       named.disabled = over || short;
@@ -61,12 +74,17 @@
         }
       }
     }
-    if (anonymous) anonymous.disabled = over || balance < 12;
+    if (anonymous) anonymous.disabled = over || balance < 12 || !titled;
     let message;
     if (over) {
       message = 'Remove ' + format(length - max) + (length - max === 1 ? ' character' : ' characters');
       if (link && !paid && length <= tiers[tiers.length - 1].limit) message += ' or clear the URL';
       message += '.';
+    } else if (lookup && link && !short && !titled) {
+      message = 'Add a title to publish a new story.';
+    } else if (lookup && link && short) {
+      message = lookup.value === 'find' ? 'Open an existing discussion without voting.' :
+        'You’ll only pay if you upvote an existing story.';
     } else if (short) {
       message = 'You need ' + (charge - balance) + ' more streetcred for this length.';
     } else if (link) {
@@ -87,7 +105,7 @@
     // Leave the text intact, even when a paste exceeds the limit.
     text.setCustomValidity(over ? message : '');
     if (hint.textContent !== message) hint.textContent = message;
-    meter.classList.toggle('over', Boolean(over || short));
+    meter.classList.toggle('over', Boolean(over || (short && !named.hidden)));
   }
   form.addEventListener('input', update);
   form.addEventListener('balance', update);

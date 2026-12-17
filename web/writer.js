@@ -279,6 +279,7 @@ export function setup(form, storyPreview) {
     document.documentElement.classList.add('writing');
     form.classList.toggle('has-url',!!url.value);
     const reviewMode = mode === 'review';
+    if (mode === 'write') form.dispatchEvent(new Event('balance'));
     leave.textContent = mode === 'write' ? 'Compact view ↙' : 'Back to writing';
     if (!editing) {
       form.querySelector('.compact-label').hidden = reviewMode;
@@ -360,9 +361,10 @@ export function setup(form, storyPreview) {
     if (sending) return;
     if (form.dataset.view && form.dataset.view !== 'review') return showReview();
     const button = event.submitter;
-    if (!button || button.disabled || (editing ? !button.hasAttribute('data-story-button') : button.name !== 'byline')) return;
+    if (!button || button.disabled || (editing ? !button.hasAttribute('data-story-button') :
+      button.name !== 'byline' && button.name !== 'lookup')) return;
     const body = new URLSearchParams(new FormData(form));
-    if (!editing) body.set('byline',button.value);
+    if (!editing) body.set(button.name,button.value);
     draft.save();
     sending = form.inert = true;
     error.hidden = true;
@@ -371,6 +373,13 @@ export function setup(form, storyPreview) {
     try {
       const result = await fetch(form.action,{method:'POST',body,headers:{'X-Fragment':'story'},redirect:'error'});
       const path = result.headers.get('Location');
+      // An existing link opens its discussion without publishing our text.
+      // Leave the draft available in case the writer wants to reuse it.
+      if (!editing && result.status === 200 && path?.startsWith('/item/')) {
+        sending = form.inert = false;
+        location.replace(path);
+        return;
+      }
       if (result.status === (editing ? 204 : 201) && path?.startsWith('/item/')) {
         try { draft.published(); }
         catch { alert('Published. Clear site data to remove the draft on this device.'); }

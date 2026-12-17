@@ -277,6 +277,31 @@ func (s *store) location(it *item) (*shard, string, int64) {
 	return s.bodyShard(it), s.prefix + "body:" + num(it.ID/bodyBucketSize), it.ID % bodyBucketSize
 }
 
+// Only an old, unscoped reservation needs a read of the immutable URL.
+// The first call then makes no changes. On retry Redis checks the current
+// community index again, so a concurrent publication always takes priority.
+func (s *store) runPublish(link, hash string, args ...any) (string, error) {
+	if hash == "" {
+		return s.run(publish, args...)
+	}
+	legacy := legacyLinkKey(link)
+	result, err := s.run(publish, append(args, legacy, "")...)
+	id, verify := strings.CutPrefix(result, "verify:")
+	if err != nil || !verify {
+		return result, err
+	}
+	original, err := s.get(number(id), "")
+	if err != nil {
+		return "", err
+	}
+	if original.Status == "live" {
+		if key, err := linkKey(original.URL); err != nil || key != hash {
+			legacy = ""
+		}
+	}
+	return s.run(publish, append(args, legacy, id)...)
+}
+
 // Allocate before storing content. Only the publish script makes a body
 // reachable or debits a user. An ambiguous timeout may leave an orphan;
 // deleting on a timeout could instead destroy a successfully committed post.
@@ -312,10 +337,12 @@ func (s *store) insert(it *item, user, duplicate, voucher string, now int64) (st
 	if err != nil {
 		return "", err
 	}
-	result, err := s.run(publish, "submit", now, user, id, it.Root, it.Parent, it.Sub,
+	result, err := s.runPublish(it.URL, duplicate, "submit", now, user, id, it.Root, it.Parent, it.Sub,
 		duplicate, voucher, it.Author, strings.Join(terms(it.Title), " "), price, article)
 	var refusal *problem
-	if errors.As(err, &refusal) {
+	// A duplicate can commit a vote, but its provisional body, like a
+	// refused submission's, is never published.
+	if errors.As(err, &refusal) || strings.HasPrefix(result, "duplicate:") {
 		c = d.pool.Get()
 		defer c.Close()
 		if _, e := c.Do(d.del, key, slot); e != nil {

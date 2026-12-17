@@ -195,18 +195,21 @@ func (p *page) community(name string) error {
 	} else if rows[0].Opened == 0 {
 		p.View, p.Proposal = "pending", &rows[0]
 	} else {
-		p.Sub, p.Opened, p.Founders = name, rows[0].Opened, rows[0].Founders
-		p.FounderAvatars = rows[0].Avatars
-		p.Originals = rows[0].Originals
-		if len(p.Originals) > 0 {
-			p.Creator = p.Originals[0]
-			if slices.Equal(p.Originals, p.Founders) {
-				p.Originals = nil
-			}
-		}
-		p.Description = rows[0].Description
+		p.communityBanner(&rows[0])
 	}
 	return nil
+}
+
+// A discussion shares the community header but keeps its own title and view.
+func (p *page) communityBanner(sub *proposal) {
+	p.Sub, p.Opened, p.Description = sub.Name, sub.Opened, sub.Description
+	p.Founders, p.FounderAvatars = sub.Founders, sub.Avatars
+	if len(sub.Originals) > 0 {
+		p.Creator = sub.Originals[0]
+		if !slices.Equal(sub.Originals, sub.Founders) {
+			p.Originals = sub.Originals
+		}
+	}
 }
 
 func (q *request) changeDescription(f url.Values) error {
