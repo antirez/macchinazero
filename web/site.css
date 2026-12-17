@@ -446,6 +446,7 @@ details.composer>form,details.composer>.inline {order:1;flex-basis:100%;min-widt
 /* Keep the active flex item above the thread's other controls. Separate
    stacking contexts let the browser repaint it without walking the list. */
 .composer textarea:focus {z-index:1}
+.composer textarea,#anonymous-comment textarea {field-sizing:content;max-height:60vh}
 /* Keep one indent per level and scroll deep threads inside the comment list. */
 .comments {isolation:isolate;overflow-x:auto}
 .branch {--indent:32px;margin-left:var(--indent);min-width:28rem}
