@@ -592,4 +592,35 @@ func TestDemo(t *testing.T) {
 			t.Fatal("New is out of order")
 		}
 	}
+	ids, err = redis.Int64s(db.do("ZRANGE", db.prefix+"comments", 0, -1))
+	must(t, err)
+	comments, err := db.items(ids, "operator")
+	must(t, err)
+	var empty, allReactions bool
+	for _, comment := range comments {
+		if comment.Reaction != "" {
+			t.Fatal("demo should leave the operator free to react")
+		}
+		if comment.ReactionCount() == 0 {
+			empty = true
+			continue
+		}
+		choices, err := redis.StringMap(db.do("HGETALL", db.prefix+"i:"+num(comment.ID)+":reactions"))
+		must(t, err)
+		if len(choices) != comment.ReactionCount() || choices[comment.Author] != "" {
+			t.Fatalf("invalid demo reactions on comment %d", comment.ID)
+		}
+		var kinds int
+		for _, opt := range comment.Reactions() {
+			if opt.Count > 0 {
+				kinds++
+			}
+		}
+		if kinds == len(comment.Reactions()) {
+			allReactions = true
+		}
+	}
+	if !empty || !allReactions {
+		t.Fatal("expected Home comments with no reactions and with all reaction types")
+	}
 }

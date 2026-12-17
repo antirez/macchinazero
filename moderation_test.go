@@ -507,10 +507,11 @@ func TestStoryReports(t *testing.T) {
 	}
 }
 
-func TestVisibleReactionCounts(t *testing.T) {
+func reactionFixture(t *testing.T, others ...string) (*request, *item, *item) {
+	t.Helper()
 	s := testStore(t)
 	now := time.Now().Unix()
-	for _, name := range []string{"writer", "reader", "first", "second", "third", "fourth"} {
+	for _, name := range append([]string{"writer", "reader"}, others...) {
 		founder(t, s, name)
 	}
 	story := &item{content: content{Title: "Reactions"}}
@@ -519,12 +520,17 @@ func TestVisibleReactionCounts(t *testing.T) {
 	comment := &item{Root: story.ID, Parent: story.ID, content: content{Text: "Hello"}}
 	_, err = s.insert(comment, "writer", "", "", now)
 	must(t, err)
-	q := authorRequest(t, s, "reader", now)
+	return authorRequest(t, s, "reader", now), story, comment
+}
+
+func TestVisibleReactionCounts(t *testing.T) {
+	q, story, comment := reactionFixture(t, "first", "second", "third", "fourth")
 	view := func(user string) string {
 		t.Helper()
 		q.User = nil
 		if user != "" {
-			q.User, err = s.lookup(user)
+			var err error
+			q.User, err = q.lookup(user)
 			must(t, err)
 		}
 		w := httptest.NewRecorder()
@@ -537,7 +543,7 @@ func TestVisibleReactionCounts(t *testing.T) {
 		t.Fatal("empty reactions row")
 	}
 	for user, op := range map[string]string{"first": "love", "second": "love", "third": "insightful", "fourth": "sad"} {
-		_, err = s.run(votes, op, now, user, comment.ID)
+		_, err := q.run(votes, op, q.Now, user, comment.ID)
 		must(t, err)
 	}
 	for _, user := range []string{"", "writer", "reader", "first"} {
@@ -545,6 +551,13 @@ func TestVisibleReactionCounts(t *testing.T) {
 		visible, _, picker := strings.Cut(html, `<details class="reaction-picker"`)
 		if picker != (user == "reader" || user == "first") {
 			t.Fatalf("wrong picker permissions for %q", user)
+		}
+		for _, op := range []string{"love", "insightful", "sad"} {
+			pressed := user == "first" && op == "love"
+			button := fmt.Sprintf(`<button name="action" value="%s" aria-pressed="%t"`, op, pressed)
+			if strings.Contains(visible, button) != picker {
+				t.Fatalf("wrong permissions for the %s count for %q", op, user)
+			}
 		}
 		if strings.Count(visible, `class="reaction-counts"`) != 1 ||
 			!strings.Contains(visible, `aria-label="Love, 2`) || !strings.Contains(visible, `aria-label="Insightful, 1"`) ||
@@ -555,7 +568,49 @@ func TestVisibleReactionCounts(t *testing.T) {
 		}
 	}
 	q.Now += 14 * 86400
-	if html := view("reader"); strings.Contains(html, "reaction-picker") || !strings.Contains(html, `aria-label="Love, 2"`) {
-		t.Fatal("closed voting should keep the counts")
+	if html := view("reader"); strings.Contains(html, "reaction-picker") || strings.Contains(html, `value="love"`) ||
+		!strings.Contains(html, `aria-label="Love, 2"`) {
+		t.Fatal("closed voting should keep the counts read-only")
+	}
+}
+
+func TestInlineReactionCounts(t *testing.T) {
+	q, story, comment := reactionFixture(t, "other")
+	_, err := q.run(votes, "love", q.Now, "other", comment.ID)
+	must(t, err)
+	q.r = httptest.NewRequest("POST", "/vote", nil)
+	q.r.Header.Set("X-Fragment", "vote")
+	formID := "reactions-" + num(comment.ID)
+	for _, step := range []struct {
+		action, love, selected string
+	}{
+		{"save", "Love, 1", ""},
+		{"love", "Love, 2, including yours", "love"},
+		{"sad", "Love, 1", "sad"},
+		{"sad", "Love, 1", ""},
+	} {
+		w := httptest.NewRecorder()
+		q.w = w
+		must(t, q.vote(url.Values{"id": {num(comment.ID)}, "action": {step.action}, "next": {story.Permalink()}}))
+		_, actions, ok := strings.Cut(w.Body.String(), `<div class="actions"><form method="post" action="/vote" data-inline id="`+formID+`">`)
+		if !ok {
+			t.Fatalf("missing inline vote form %q after %s", formID, step.action)
+		}
+		counts, picker, ok := strings.Cut(actions, `<details class="reaction-picker"`)
+		if !ok || !strings.Contains(counts, `aria-label="`+step.love+`"`) ||
+			strings.Contains(counts, `value="sad"`) != (step.selected == "sad") {
+			t.Fatalf("wrong counts after %s: %s", step.action, counts)
+		}
+		// Older tabs move the counts outside the form when applying a vote response.
+		if buttons := strings.Count(counts, `<button `); buttons == 0 || strings.Count(counts, ` form="`+formID+`"`) != buttons {
+			t.Fatalf("unbound reaction count after %s: %s", step.action, counts)
+		}
+		for _, op := range []string{"love", "sad"} {
+			pressed := `value="` + op + `" aria-pressed="true"`
+			want := op == step.selected
+			if strings.Contains(counts, pressed) != want || strings.Contains(picker, pressed) != want {
+				t.Fatalf("wrong %s selection after %s", op, step.action)
+			}
+		}
 	}
 }
