@@ -346,6 +346,7 @@ dialog.panel [value=cancel] {background:var(--tint);box-shadow:none;color:var(--
 [data-tip]:hover::after,[data-tip]:focus-visible::after {
   content:attr(data-tip);position:absolute;z-index:4;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);
   background:var(--night);color:white;padding:5px 9px;box-shadow:2px 2px var(--active);font:13px/1.35 var(--mono);
+  pointer-events:none;
 }
 .score [data-tip]::after {left:100%;bottom:50%;transform:translateY(50%)}
 .comment {padding:15px 22px 10px var(--vote-inset);border-bottom:1px solid var(--line);scroll-margin-top:12px}
