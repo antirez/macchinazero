@@ -7,15 +7,26 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/gomodule/redigo/redis"
 )
 
 var (
 	profileChange = script("profile", "authority")
 	profileCounts = script("profile_counts", "front")
+	profileFeed   = script("profile_feed")
 )
 
 // The published total includes both stories and comments, including replies.
 func (u *account) Comments() int64 { return u.Accepted - u.Stories }
+
+// Filter inside Redis, where the kind of each entry is known. Filtering
+// a loaded page instead would leave gaps in it.
+func (p *page) profileIDs(start int64) ([]int64, error) {
+	c := p.primary.Get()
+	defer c.Close()
+	return redis.Int64s(profileFeed.Do(c, p.prefix, p.Profile.Name, p.Mode, start, feedSize+1))
+}
 
 // Keep the visible host unambiguous. Use ASCII DNS names (including
 // punycode) or canonical IP literals. Never resolve or fetch the address.

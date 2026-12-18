@@ -54,6 +54,11 @@
       {{if .Profile.Moderates}}<div class="profile-roles">Moderates {{range .Profile.Moderates}}<a href="{{if .}}/s/{{.}}{{else}}/{{end}}">{{scope .}}</a> {{end}}</div>{{end}}
     </div>
   </div>
+  <div class="bar">
+    <a href="{{.Path}}" {{if not .Mode}}aria-current="page"{{end}}>Show all</a>
+    {{if .Profile.Stories}}<a href="{{.Path}}?show=stories" {{if eq .Mode "stories"}}aria-current="page"{{end}}>Stories</a>{{else}}<span>Stories</span>{{end}}
+    {{if .Profile.Comments}}<a href="{{.Path}}?show=comments" {{if eq .Mode "comments"}}aria-current="page"{{end}}>Comments</a>{{else}}<span>Comments</span>{{end}}
+  </div>
 {{else if and (not .Sub) (ne .Path "/") (ne .Path "/new") (ne .Path "/comments")}}
   <div class="bar"><h1>{{.Title}}</h1></div>
 {{end}}

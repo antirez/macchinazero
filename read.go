@@ -335,6 +335,9 @@ func (q *request) read(path string) error {
 				return err
 			}
 			p.Profile, p.Title, key = user, name, "by:"+name
+			if show := args.Get("show"); show == "stories" || show == "comments" {
+				p.Mode = show
+			}
 		default:
 			return missing()
 		}
@@ -404,6 +407,8 @@ func (p *page) feed(key string, n int64) error {
 		ids, err = p.topIDs(key, start)
 	case key == "check" || strings.HasPrefix(key, "check:"):
 		ids, err = redis.Int64s(p.do("ZRANGE", p.prefix+key, start, start+feedSize))
+	case p.Profile != nil && p.Mode != "":
+		ids, err = p.profileIDs(start)
 	default:
 		if err := p.refreshTop(key); err != nil {
 			return err
