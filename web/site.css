@@ -447,7 +447,7 @@ details.composer>form,details.composer>.inline {order:1;flex-basis:100%;min-widt
    stacking contexts let the browser repaint it without walking the list. */
 .composer textarea:focus {z-index:1}
 /* Keep one indent per level and scroll deep threads inside the comment list. */
-.comments {isolation:isolate;overflow-x:auto}
+.comments {isolation:isolate}
 .branch {--indent:32px;margin-left:var(--indent);min-width:28rem}
 .branch .comment {padding:8px 0 0;border-bottom:0}
 .branch>.comment+.comment {padding-top:14px}
