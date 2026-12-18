@@ -117,6 +117,7 @@ func TestPaginatedMetadata(t *testing.T) {
 	for path, canonical := range map[string]string{
 		"/s/music?show=new&page=2&extra=1": "/s/music?page=2&amp;show=new",
 		"/u/operator?page=2":               "/u/operator?page=2",
+		"/u/operator?show=stories&page=2":  "/u/operator?page=2&amp;show=stories",
 		"/s/home":                          "/s/home", // Empty first page.
 	} {
 		page := getPage(t, a, path, 200, nil).Body.String()
