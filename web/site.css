@@ -227,18 +227,29 @@ footer a:hover,footer .link:hover {color:var(--active)}
 .bar h1,.thread-tabs h2 {font-size:17px}
 .bar>span {color:var(--muted)}
 .bar a[aria-current] {font-weight:650;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
-.search-query {display:grid;grid-template-columns:max-content minmax(0,1fr);max-width:350px;min-width:0;flex:1 1 9rem}
+.search-query {position:relative;display:grid;grid-template-columns:max-content minmax(0,1fr);max-width:350px;min-width:0;flex:1 1 9rem}
 /* The badge measures the same text as the prefix underneath it. */
 .search-query input {grid-area:1/1/2/-1}
-.search-query:has(.source-token:not([hidden])) input {padding-left:27px}
-.source-token {
+.search-query:has(.search-token:not([hidden])) input {padding-left:27px}
+.search-token {
   grid-area:1/1;margin:1px;padding:0 6px;pointer-events:none;
   display:grid;place-items:center;background:var(--sun);border:7px solid var(--paper);color:var(--night)
 }
-.domain-hint {grid-area:1/2;align-self:center;padding-left:2px;pointer-events:none;color:var(--muted)}
-.title-search+.empty {overflow-wrap:anywhere}
-@media(max-width:390px) {
-  .search-query,.title-search button {flex-basis:100%;max-width:none}
+.search-hint {grid-area:1/2;align-self:center;padding-left:2px;pointer-events:none;color:var(--muted)}
+#search-filters {
+  position:absolute;z-index:5;top:calc(100% + 6px);inset-inline:0;padding:4px;
+  background:var(--paper);border:1px solid var(--border);box-shadow:3px 3px var(--active);font-size:14px
+}
+#search-filters.above {top:auto;bottom:calc(100% + 10px)}
+#search-filters [role=option] {display:grid;grid-template-columns:5rem 1fr;align-items:center;min-height:44px;padding:4px 10px;cursor:pointer}
+#search-filters [role=option]:is(:hover,[aria-selected=true]) {background:var(--tint);color:var(--active)}
+#search-filters code {justify-self:start;background:var(--sun);color:var(--night);padding:2px 6px;font:600 14px var(--mono)}
+.title-search+.empty {padding-top:104px;overflow-wrap:anywhere}
+@media(max-width:500px) {
+  .title-search {container-type:inline-size}
+  .title-search button span {display:none}
+  .search-query {max-width:none}
+  #search-filters {width:100cqi}
 }
 .stack {display:flex;flex-direction:column;align-items:flex-start;gap:14px;max-width:620px;margin:18px 0 22px}
 .stack label {font-size:14px;font-weight:600;width:100%}

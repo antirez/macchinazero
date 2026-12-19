@@ -3,12 +3,21 @@
 {{if eq .Path "/search"}}
   <form class="bar title-search" role="search" method="get" action="/search">
     <div class="search-query">
-      <input aria-label="Title keyword or from:example.com" name="q" value="{{.Query}}" placeholder="One keyword" maxlength="259" autocapitalize="none" spellcheck="false" required>
-      <span class="source-token" aria-hidden="true" hidden>from:</span>
-      <span class="domain-hint" aria-hidden="true" hidden>domain.com</span>
+      <input aria-label="Search by title keyword, site or author" name="q" value="{{.Query}}" placeholder="Search by keyword" maxlength="259" enterkeyhint="search" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+      <span class="search-token" aria-hidden="true" hidden></span>
+      <span class="search-hint" aria-hidden="true" hidden></span>
+      <div id="search-filters" role="listbox" aria-label="Search filters" hidden>
+        <div id="filter-site" role="option"><code>site:</code>Stories from a website</div>
+        <div id="filter-author" role="option"><code>author:</code>Stories by a user</div>
+      </div>
     </div>
-    <button>Search stories</button>
+    <button>Search<span> stories</span></button>
   </form>
+  {{if not .Query}}
+    <div class="empty search-tips">Enter a word from a story title, or try <code>site:example.com</code> or <code>author:marta</code>.</div>
+  {{else if not .Items}}
+    <div class="empty search-feedback" role="status">{{if .Message}}{{.Message}}{{else}}No stories match “{{.Query}}”.{{end}}</div>
+  {{end}}
 {{else if eq .Path "/following"}}<div class="bar"><h1>Following</h1><span>Newest stories from your communities</span>
   {{if .Followed}}<a href="/following.opml" download title="Download your community feeds for a news reader">Export OPML</a>{{end}}</div>
 {{else if eq .Path "/replies"}}
@@ -83,10 +92,9 @@
   {{else if .Story}}{{template "story" (row $ .)}}
     {{if eq $.PinID .ID}}{{template "fresh" $}}{{end}}
   {{else}}{{(row $ .).CommentHTML}}{{end}}
-{{else}}
+{{else}}{{if ne .Path "/search"}}
   <div class="empty">
-    {{if eq .Path "/search"}}{{if .Query}}No recent stories match “{{.Query}}”.{{else}}Enter one word from a title or <code>from:example.com</code> to search by the submitted URL.<br>Up to 500 results, newest first.{{end}}
-    {{else if and .Sub (eq .Mode "comments")}}No comments yet. <a href="/s/{{.Sub}}">See stories</a>
+    {{if and .Sub (eq .Mode "comments")}}No comments yet. <a href="/s/{{.Sub}}">See stories</a>
     {{else if eq .Path "/following"}}No stories here yet. <a href="/communities">Browse communities</a>
     {{else if eq .Path "/saved"}}No bookmarks yet. Use the bookmark beside a story or comment to save it here.
     {{else if and (eq .Path "/replies") (eq .Mode "unread")}}You’re caught up. <a href="/replies?show=comments">See my comments</a>
@@ -101,7 +109,7 @@
     {{else if or .Profile (eq .Path "/comments")}}Nothing here yet.
     {{else}}<h2>No stories yet</h2><a href="{{.ScopedURL "/submit"}}">Submit the first story</a>{{end}}
   </div>
-{{end}}
+{{end}}{{end}}
 {{template "pager" .}}
 {{end}}
 

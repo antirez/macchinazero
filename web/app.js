@@ -16,21 +16,83 @@ const searchQuery = $('.search-query');
 if (searchQuery) {
   // Keep the entire query in the native input for selection, undo and Backspace.
   const input = $('input',searchQuery);
-  const token = $('.source-token',searchQuery);
-  const hint = $('.domain-hint',searchQuery);
-  const showSource = () => {
-    const from = input.value.match(/^from:/i)?.[0];
-    const empty = from === input.value;
-    if (from && token.textContent !== from) token.textContent = from;
+  const token = $('.search-token',searchQuery);
+  const hint = $('.search-hint',searchQuery);
+  const menu = $('#search-filters',searchQuery);
+  const options = Array.from(menu.children);
+  function showToken() {
+    const tag = input.value.match(/^(site|author):/i)?.[0] || '';
+    const empty = tag && input.value.length === tag.length;
+    if (token.textContent !== tag) token.textContent = tag;
     // Reveal the original characters when editing or selecting the prefix.
-    const editing = document.activeElement === input && input.selectionStart < 5;
-    token.hidden = !from || editing;
+    const editing = document.activeElement === input && input.selectionStart < tag.length;
+    token.hidden = !tag || editing;
     hint.hidden = !empty || editing;
-    input.setCustomValidity(empty ? 'Enter a domain such as example.com.' : '');
-  };
-  for (const event of ['input','selectionchange','focus','blur']) input.addEventListener(event,showSource);
-  window.addEventListener('pageshow',showSource);
-  showSource();
+    const site = tag.toLowerCase() === 'site:';
+    if (empty) hint.textContent = site ? 'domain.com' : 'username';
+    input.setCustomValidity(empty ? (site ? 'Enter a domain such as example.com.' : 'Enter a username.') : '');
+  }
+
+  // Keep focus and the mobile keyboard on the input while picking a filter.
+  input.setAttribute('role','combobox');
+  input.setAttribute('aria-controls',menu.id);
+  input.setAttribute('aria-autocomplete','list');
+  let active;
+  function dismiss(event) {
+    // Tapping plain text in mobile Safari can leave the input focused.
+    if (!searchQuery.contains(event.target)) showMenu(false);
+  }
+  function showMenu(open, option) {
+    if (open) document.addEventListener('pointerdown',dismiss);
+    else document.removeEventListener('pointerdown',dismiss);
+    active = option;
+    menu.hidden = !open;
+    // Leave the first result visible when there's room above the field.
+    if (open && $('main>.story')) {
+      const space = input.getBoundingClientRect().top - (window.visualViewport?.offsetTop || 0);
+      menu.classList.toggle('above',space >= menu.offsetHeight + 10);
+    }
+    input.setAttribute('aria-expanded',String(open));
+    if (active) input.setAttribute('aria-activedescendant',active.id);
+    else input.removeAttribute('aria-activedescendant');
+    for (const row of options) row.setAttribute('aria-selected',String(row === active));
+  }
+  function syncSearch(event) {
+    // Focus can report a temporary caret at 0 before the click places it.
+    // Read the final position before painting so the badge stays in place.
+    if (event?.type === 'focus') requestAnimationFrame(showToken);
+    else showToken();
+    const open = document.activeElement === input && !input.value;
+    if (input.getAttribute('aria-expanded') !== String(open)) showMenu(open);
+  }
+  function choose(option) {
+    input.value = $('code',option).textContent;
+    input.focus();
+    syncSearch();
+  }
+  // Waiting for mousedown preserves touch-generated clicks in WebKit.
+  menu.addEventListener('mousedown',e => e.preventDefault());
+  for (const option of options) option.onclick = () => choose(option);
+  input.addEventListener('keydown',e => {
+    if (e.isComposing || input.value) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      const index = active ? options.indexOf(active) : (step > 0 ? -1 : 0);
+      showMenu(true,options[(index + step + options.length) % options.length]);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (active) choose(active);
+      else showMenu(true);
+    } else if (e.key === 'Escape' && !menu.hidden) {
+      e.preventDefault();
+      showMenu(false);
+    }
+  });
+  for (const event of ['input','focus','click','blur']) input.addEventListener(event,syncSearch);
+  input.addEventListener('selectionchange',showToken);
+  window.addEventListener('pageshow',syncSearch);
+  syncSearch();
 }
 
 const keyForm = $('#confirm-key');

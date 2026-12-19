@@ -425,9 +425,13 @@ to members.
 
 ## Reading and syndication
 
-Search accepts a single title word or a source such as `from:example.com`.
-The source matches the URL field only. Case, ports and a leading `www.`
-are ignored. Use `from:blog.example.com` to search that subdomain separately.
+Search accepts a single title word. Focus the empty field to choose a filter,
+or type one directly. Use one filter at a time.
+
+- `site:example.com` matches the submitted URL only. Case, ports and a
+  leading `www.` are ignored. Use `site:blog.example.com` for that subdomain.
+- `author:marta` shows the public stories posted under that username,
+  newest first. It uses the same index as the profile's **Stories** tab.
 
 Under `/account#story-links`, choose whether a title opens the article
 (the default) or the discussion. If you choose **Comments**, the domain

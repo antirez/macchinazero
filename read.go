@@ -102,6 +102,16 @@ func (q *request) read(path string) error {
 		if p.Query != "" {
 			var err error
 			key, err = searchKey(p.Query)
+			if refusal, ok := err.(*problem); ok && refusal.code == http.StatusBadRequest {
+				// Leave the query editable so the reader can correct the filter.
+				p.Message = refusal.message
+				if q.User != nil {
+					if err := p.navigation(); err != nil {
+						return err
+					}
+				}
+				return q.render(refusal.code, p)
+			}
 			if err != nil {
 				return err
 			}

@@ -9,12 +9,21 @@ import (
 )
 
 func searchKey(query string) (string, error) {
-	if prefix, host, ok := strings.Cut(query, ":"); ok && strings.EqualFold(prefix, "from") {
-		name := searchDomain(host)
-		if name == "" {
-			return "", bad("Enter a domain such as from:example.com without a protocol or path.")
+	if tag, value, ok := strings.Cut(query, ":"); ok {
+		switch strings.ToLower(tag) {
+		case "site":
+			name := searchDomain(value)
+			if name == "" {
+				return "", bad("Enter a domain such as site:example.com without a protocol or path.")
+			}
+			return "domain:" + name, nil
+		case "author":
+			name := strings.ToLower(value)
+			if !username.MatchString(name) {
+				return "", bad("Enter a username such as author:marta.")
+			}
+			return "by-stories:" + name, nil
 		}
-		return "domain:" + name, nil
 	}
 	words := terms(query)
 	if len(words) == 0 {
