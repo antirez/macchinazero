@@ -19,10 +19,16 @@ var themeInit string
 //go:embed web/just-posted.js
 var justPostedInit string
 
+// Restore the disclosure before first paint, only on personalized Home.
+//
+//go:embed web/home-communities.js
+var homeFoldInit string
+
 var helpers = template.FuncMap{
 	"dailyEarningLimit": func() int { return dailyEarningLimit },
 	"themeInit":         func() template.JS { return template.JS(themeInit) },
 	"justPostedInit":    func() template.JS { return template.JS(justPostedInit) },
+	"homeFoldInit":      func() template.JS { return template.JS(homeFoldInit) },
 	"age":               age,
 	"day":               func(t int64) string { return time.Unix(t, 0).UTC().Format("2 Jan 2006") },
 	"date":              dateTime,

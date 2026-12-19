@@ -31,7 +31,7 @@
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" sizes="any">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="manifest" href="/static/site.webmanifest">
-<link rel="stylesheet" href="/static/site.css?v=145">
+<link rel="stylesheet" href="/static/site.css?v=146">
 {{$earlyControls := or .Followed (eq .View "thread" "feed" "submit")}}
 {{if $earlyControls}}<link rel="preload" href="/static/controls.js?v=5" as="script">{{end}}
 {{range .Feeds}}<link rel="alternate" type="application/rss+xml" title="{{.Title}}" href="{{.URL}}">

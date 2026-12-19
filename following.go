@@ -8,6 +8,7 @@ import (
 )
 
 var readReminders = script("role_reminders", "authority", "ballots", "revoke")
+var homeCommunityIDs = script("home_communities")
 
 type roleNotice struct{ Label, URL string }
 
@@ -34,6 +35,11 @@ func (p *page) navigation() error {
 	}
 	if err := p.headerControls(checks); err != nil {
 		return err
+	}
+	if p.View == "feed" && p.Path == "/" && p.Prev == "" && len(p.Followed) > 0 {
+		if err := p.homeCommunities(); err != nil {
+			return err
+		}
 	}
 	return p.roleReminders(checks)
 }
@@ -177,6 +183,29 @@ func (p *page) subscriptions() error {
 func (p *page) Follows(name string) bool {
 	i := sort.SearchStrings(p.Followed, name)
 	return i < len(p.Followed) && p.Followed[i] == name
+}
+
+// Keep the reader's suggestions out of Items, which drives Home's
+// pagination and public metadata. Reuse the menu's subscription snapshot.
+func (p *page) homeCommunities() error {
+	args := redis.Args{p.prefix, p.Now - 72*60*60, p.Now}.AddFlat(p.Followed)
+	c := p.primary.Get()
+	ids, err := redis.Int64s(homeCommunityIDs.Do(c, args...))
+	c.Close()
+	if err != nil || len(ids) == 0 {
+		return err
+	}
+	stories, err := p.items(ids, "")
+	if err != nil {
+		return err
+	}
+	// A moderator or author may have removed a story since the lookup.
+	for _, it := range stories {
+		if it.Status == "live" && !it.OffTop && it.Story() && p.Follows(it.Sub) {
+			p.CommunityStories = append(p.CommunityStories, it)
+		}
+	}
+	return nil
 }
 
 // Merge bounded slices, never entire sorted sets. Publication sequence is

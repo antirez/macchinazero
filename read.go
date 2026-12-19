@@ -46,6 +46,7 @@ type page struct {
 	Path, Next, Prev, Return string
 	Secret, Sub, Mode, Query string
 	Items                    []*item
+	CommunityStories         []*item
 	Transactions             []transaction
 	Fresh                    []*item
 	Story, Target            *item

@@ -310,7 +310,7 @@ func TestTenFoundingVotes(t *testing.T) {
 	if !strings.Contains(intro, "keep the discussion going") || strings.Count(intro, "<strong>") != 1 {
 		t.Fatal("expected one introductory paragraph with selective emphasis")
 	}
-	for _, want := range []string{"Each community is completely separate", "never appear on Home.</strong>", "past 7 days", "10 votes within 7 days"} {
+	for _, want := range []string{"Each community is completely separate", "never enter the Home ranking.</strong>", "past 7 days", "10 votes within 7 days"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("missing %q", want)
 		}

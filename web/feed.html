@@ -110,7 +110,36 @@
     {{else}}<h2>No stories yet</h2><a href="{{.ScopedURL "/submit"}}">Submit the first story</a>{{end}}
   </div>
 {{end}}{{end}}
-{{template "pager" .}}
+{{if .CommunityStories}}
+  <div class="home-end">
+    {{template "pager" .}}
+    {{template "home-communities" .}}
+  </div>
+{{else}}{{template "pager" .}}{{end}}
+{{end}}
+
+{{define "home-communities"}}
+  {{$count := len .CommunityStories}}
+  <details id="from-communities" open>
+    <summary class="from-bar" aria-label="From your communities, {{$count}} {{if eq $count 1}}story{{else}}stories{{end}}" title="Show or hide stories from your communities">
+      <h2>{{template "following-icon" .}}<span class="from-title">From your communities</span>
+        <span class="from-switch" aria-hidden="true"><span class="less">[−]</span><span class="more">[+ {{$count}}]</span></span>
+      </h2>
+    </summary>
+    <a class="from-all" href="/following">See all<span>&nbsp;→</span></a>
+    <ul>
+      {{range .CommunityStories}}
+        {{$discussion := .Permalink}}
+        <li>
+          <a class="community-label" href="/s/{{.Sub}}">{{scope .Sub}}</a>
+          <a class="headline" href="{{$discussion}}">{{.Title}}</a>
+          <time title="{{date .Time}}">{{age $.Now .Time}}</time>
+          <a class="community-count" aria-label="{{.Count}} {{if eq .Count 1}}comment{{else}}comments{{end}}" href="{{$discussion}}#comments">{{icon "bubble"}}<span>{{.Count}}</span></a>
+        </li>
+      {{end}}
+    </ul>
+  </details>
+  <script>{{homeFoldInit}}</script>
 {{end}}
 
 {{define "fresh"}}

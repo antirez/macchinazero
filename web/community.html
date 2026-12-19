@@ -9,6 +9,12 @@
 </svg>
 {{end}}
 
+{{define "following-icon"}}<svg width="22" height="20" viewBox="0 0 22 20" fill="#92ecc4" aria-hidden="true" shape-rendering="crispEdges">
+  <path d="M1 1h16v3h3v3h1v12H5v-3H2v-3H1z" fill="#508f9f"/>
+  <path d="M1 1h16v2H3v10H1zM4 4h15v2H6v10H4zM7 7h14v12H7z"/>
+  <path d="M9 10h10v2H9zM9 14h7v2H9z" fill="#24243e"/>
+</svg>{{end}}
+
 {{define "community-menu"}}
 {{$sub := .CurrentSub}}
 {{$directory := or (eq .Path "/communities") .Proposal}}
@@ -22,11 +28,7 @@
       <img src="/static/computer.svg" width="22" height="20" alt="">Macchina Zero <small>Main feed</small>
     </a>
     <a href="/following"{{if eq .Path "/following"}} aria-current="page"{{end}}>
-      <svg width="22" height="20" viewBox="0 0 22 20" fill="#92ecc4" aria-hidden="true" shape-rendering="crispEdges">
-        <path d="M1 1h16v3h3v3h1v12H5v-3H2v-3H1z" fill="#508f9f"/>
-        <path d="M1 1h16v2H3v10H1zM4 4h15v2H6v10H4zM7 7h14v12H7z"/>
-        <path d="M9 10h10v2H9zM9 14h7v2H9z" fill="#24243e"/>
-      </svg>Following <small>All subscriptions</small>
+      {{template "following-icon" .}}Following <small>All subscriptions</small>
     </a>
     <div class="subscriptions" role="group" aria-label="Your subscriptions">
       {{range .Followed}}
@@ -122,10 +124,10 @@
 
 {{define "communities"}}
   {{if not .Query}}
-    <p>Each community is completely separate from <a href="/">Home</a>. <strong>Stories posted in a community never appear on Home.</strong>
+    <p>Each community is completely separate from <a href="/">Home</a>. <strong>Community stories never enter the Home ranking.</strong>
       Popular communities have at least one story in the past 7 days.
       Start a community only if you have a group of people ready to run it and keep the discussion going.</p>
-    <p>Subscribe to add a community to the <strong>Communities</strong> menu. Choose <a href="/following">Following</a> to read all your subscriptions together, newest first.</p>
+    <p>Subscribe to add a community to the <strong>Communities</strong> menu and see recent stories below the Home list. Choose <a href="/following">Following</a> to read all your subscriptions together, newest first.</p>
   {{end}}
   <form class="community-search" role="search" method="get" action="/communities">
     <input type="search" name="q" value="{{.Query}}" maxlength="23" aria-label="Search all communities by name prefix" placeholder="Name starts with…" autocapitalize="none" spellcheck="false">

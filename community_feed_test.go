@@ -360,3 +360,82 @@ func TestAnonymousPostingCommunity(t *testing.T) {
 		t.Fatal("expected only an anonymous byline in the community feed")
 	}
 }
+
+func TestHomeCommunities(t *testing.T) {
+	s, now, key := moderatorFixture(t)
+	story := &item{Sub: "music", content: content{Title: "Jazz & blues"}}
+	_, err := s.insert(story, "alice", "", "", now)
+	must(t, err)
+	q := authorRequest(t, s, "david", now)
+	must(t, q.login("david", key))
+	session := q.w.(*httptest.ResponseRecorder).Result().Cookies()[0]
+	const marker = `id="from-communities"`
+	absent := func(path string) {
+		t.Helper()
+		html := getPage(t, q.app, path, 200, session).Body.String()
+		if strings.Contains(html, marker) || strings.Contains(html, "home-communities-folded") {
+			t.Fatalf("unexpected community suggestions on %s", path)
+		}
+	}
+	absent("/")
+	_, err = s.run(communities, "subscribe", now, "david", "home")
+	must(t, err)
+	absent("/") // Only an unfollowed community has a story.
+	_, err = s.run(communities, "subscribe", now, "david", "music")
+	must(t, err)
+	w := getPage(t, q.app, "/", 200, session)
+	main, section, ok := strings.Cut(w.Body.String(), marker)
+	if !ok || strings.Contains(main, "Jazz &amp; blues") ||
+		!strings.Contains(section, `href="`+story.Permalink()+`">Jazz &amp; blues</a>`) ||
+		!strings.Contains(section, story.Permalink()+"#comments") ||
+		!strings.Contains(section, `href="/following"`) ||
+		!strings.Contains(section, "From your communities, 1 story") {
+		t.Fatal("expected a separate, linked story below the main ranking")
+	}
+	if !strings.Contains(w.Header().Get("Content-Security-Policy"), scriptHash(homeFoldInit)) ||
+		!strings.Contains(section, "<script>"+homeFoldInit+"</script>") {
+		t.Fatal("fold script must match its CSP hash")
+	}
+	for _, path := range []string{"/?page=2", "/new", "/following", "/s/music", story.Permalink()} {
+		absent(path)
+	}
+	if guest := getPage(t, q.app, "/", 200, nil).Body.String(); strings.Contains(guest, marker) || strings.Contains(guest, "Jazz &amp; blues") {
+		t.Fatal("personalized stories leaked into guest Home")
+	}
+	q.Now = now + 72*60*60 - 1
+	p := &page{request: q, Followed: []string{"music"}}
+	must(t, p.homeCommunities())
+	if len(p.CommunityStories) != 1 {
+		t.Fatal("recent story expired too early")
+	}
+	q.Now++
+	p = &page{request: q, Followed: []string{"music"}}
+	must(t, p.homeCommunities())
+	if len(p.CommunityStories) != 0 {
+		t.Fatal("story should expire at the 72-hour boundary")
+	}
+	_, err = s.do("HSET", s.prefix+"i:"+num(story.ID), "off_top", 0)
+	must(t, err)
+	absent("/")
+}
+
+func TestHomeCommunitiesSelection(t *testing.T) {
+	s := testStore(t)
+	const now = 1000000
+	for i, sub := range []string{"one", "two", "three", "four", "two", "two", "three"} {
+		id := i + 1
+		_, err := s.do("ZADD", s.prefix+"new:"+sub, id, id)
+		must(t, err)
+		_, err = s.do("HSET", s.prefix+"i:"+num(int64(id)), "seq", id, "status", "live", "time", now)
+		must(t, err)
+	}
+	_, err := s.do("HSET", s.prefix+"i:7", "status", "hidden")
+	must(t, err)
+	c := s.primary.Get()
+	defer c.Close()
+	ids, err := redis.Int64s(homeCommunityIDs.Do(c, s.prefix, now-72*60*60, now, "one", "two", "three", "four"))
+	must(t, err)
+	if len(ids) != 3 || ids[0] != 6 || ids[1] != 4 || ids[2] != 3 {
+		t.Fatalf("expected newest live stories from three distinct communities in publication order, got %v", ids)
+	}
+}

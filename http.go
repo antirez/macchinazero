@@ -109,6 +109,7 @@ func scriptHash(script string) string {
 }
 
 var contentSecurityPolicy = "default-src 'none'; script-src 'self' " + scriptHash(themeInit) + " " + scriptHash(justPostedInit) +
+	" " + scriptHash(homeFoldInit) +
 	"; worker-src 'self'; manifest-src 'self'; connect-src 'self'; img-src 'self'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 
 func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {

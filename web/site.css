@@ -149,6 +149,63 @@ main>.story .save-share {margin-left:calc(var(--action-gap) + 6px)}
 .just-posted button {position:absolute;right:9px;top:50%;transform:translateY(-50%);width:32px;height:32px;font:600 20px/1 var(--mono);color:var(--muted)}
 .just-posted button:hover {color:var(--ink);background:var(--paper)}
 .pager {gap:24px;padding:17px 25px;flex-wrap:wrap;font:13px var(--mono)}
+
+/* Home subscriptions share the pager row when collapsed. */
+.home-end {display:grid;grid-template-columns:1fr auto;align-items:center}
+#from-communities {--edge:25px;--tag-bg:#dff4e9;--tag-ink:#235b52;--trim:#8ad6be;position:relative;min-width:0;grid-column:2}
+:root[data-theme=dark] #from-communities {--tag-bg:#203d40;--tag-ink:#9ceacb;--trim:#528a85}
+#from-communities[open] {grid-column:1/-1;border-top:2px solid var(--trim)}
+.from-bar {display:block;list-style:none;color:var(--ink);-webkit-tap-highlight-color:transparent}
+.from-bar::-webkit-details-marker {display:none}
+.from-bar:hover {text-decoration:none}
+.from-bar:focus-visible {outline-offset:-3px}
+.from-bar h2 {display:flex;align-items:center;gap:10px;min-height:44px;font:700 16px/1.3 var(--mono);letter-spacing:-.03em}
+.from-bar svg {flex:none}
+.from-switch {display:grid;place-items:center;min-height:44px;min-width:44px;color:var(--active);font:600 14px/1 var(--mono);letter-spacing:0;white-space:nowrap}
+.from-all {display:flex;align-items:center;justify-content:center;position:absolute;top:0;right:calc(var(--edge) + 35px);min-height:44px;padding-inline:10px;font:600 13px var(--mono);white-space:nowrap}
+#from-communities[open] .from-bar {background:var(--tint);border-bottom:1px solid var(--line);padding:0 calc(var(--edge) - 9px) 0 var(--edge)}
+#from-communities[open] .from-switch {margin-inline-start:auto}
+#from-communities[open] .from-title {padding-inline-end:87px}
+#from-communities[open] .more,#from-communities:not([open]) :is(.from-title,.less) {display:none}
+#from-communities:not([open]) .from-bar {padding:0 var(--edge) 0 12px}
+#from-communities:not([open]) .from-bar h2 {gap:5px}
+@media (hover:hover) {
+ .from-bar:hover .from-switch {color:var(--ink)}
+ #from-communities:not([open]) .from-bar:hover {background:var(--tint)}
+}
+#from-communities ul {list-style:none;padding:0;margin:0;display:grid;grid-template-columns:max-content minmax(0,1fr) max-content 50px;column-gap:18px}
+#from-communities li {display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;padding:7px 25px;min-height:50px}
+#from-communities li+li {border-top:1px solid var(--line)}
+#from-communities li:hover {background:var(--tint)}
+.community-label {justify-self:start;background:var(--tag-bg);color:var(--tag-ink);padding:4px 7px;font:600 13px/1.2 var(--mono);overflow-wrap:anywhere;max-width:23ch}
+#from-communities .headline {font-size:15px;line-height:1.35;font-weight:600;letter-spacing:-.01em;overflow-wrap:anywhere;text-wrap:pretty}
+#from-communities time {font:13px var(--mono);color:var(--muted);white-space:nowrap;text-align:right}
+.community-count {display:flex;align-items:center;gap:6px;min-height:36px;color:var(--muted);font:600 13px var(--mono)}
+.community-count .icon {width:17px;height:17px}
+.community-count:hover {color:var(--active);text-decoration:none}
+@media (max-width:690px){
+ #from-communities {--edge:13px}
+ .from-bar h2 {font-size:14px;gap:8px}
+ .from-all {font-size:12px;padding-inline:8px}
+ #from-communities[open] .from-title {padding-inline-end:81px}
+ #from-communities ul {display:block}
+ #from-communities li {grid-template-columns:auto 1fr auto;column-gap:10px;row-gap:2px;padding:4px 13px 11px}
+ .community-label {padding:3px 6px;font-size:12px;max-width:40vw}
+ #from-communities time {text-align:left;font:12px system-ui}
+ #from-communities .headline {grid-area:2/1/3/4}
+ .community-count {grid-area:1/3/2/4;min-height:34px;justify-content:end;gap:4px;font-size:12px}
+}
+@media (max-width:375px){
+ .from-bar h2 {font-size:13px;gap:5px}
+ .from-bar h2 svg {width:18px}
+ .from-all {font-size:12px;padding-inline:5px}
+ #from-communities[open] .from-title {padding-inline-end:73px}
+}
+@media (max-width:340px){
+ .from-all span {display:none}
+ #from-communities[open] .from-title {padding-inline-end:54px}
+}
+
 footer {display:grid;grid-template-columns:1fr auto;gap:0 20px;padding:10px 25px;
   font:13px var(--mono);color:var(--muted);background:var(--tint);border-top:1px solid var(--line)}
 footer>div {flex-wrap:wrap;column-gap:20px}
