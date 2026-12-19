@@ -1,6 +1,8 @@
 package main
 
 import (
+	"hash/fnv"
+	"math/rand/v2"
 	"slices"
 	"sort"
 
@@ -188,7 +190,14 @@ func (p *page) Follows(name string) bool {
 // Keep the reader's suggestions out of Items, which drives Home's
 // pagination and public metadata. Reuse the menu's subscription snapshot.
 func (p *page) homeCommunities() error {
-	args := redis.Args{p.prefix, p.Now - 72*60*60, p.Now}.AddFlat(p.Followed)
+	// Repeat the same shuffle and three draws for a reader throughout the
+	// hour. Keep Followed sorted for the menu and Follows' binary search.
+	h := fnv.New64a()
+	h.Write([]byte(p.viewer()))
+	r := rand.New(rand.NewPCG(h.Sum64(), uint64(p.Now/3600)))
+	order := slices.Clone(p.Followed)
+	r.Shuffle(len(order), func(i, j int) { order[i], order[j] = order[j], order[i] })
+	args := redis.Args{p.prefix, p.Now - 72*60*60, p.Now, r.Uint32(), r.Uint32(), r.Uint32()}.AddFlat(order)
 	c := p.primary.Get()
 	ids, err := redis.Int64s(homeCommunityIDs.Do(c, args...))
 	c.Close()

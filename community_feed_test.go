@@ -3,6 +3,7 @@ package main
 import (
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
@@ -422,20 +423,111 @@ func TestHomeCommunities(t *testing.T) {
 func TestHomeCommunitiesSelection(t *testing.T) {
 	s := testStore(t)
 	const now = 1000000
-	for i, sub := range []string{"one", "two", "three", "four", "two", "two", "three"} {
-		id := i + 1
-		_, err := s.do("ZADD", s.prefix+"new:"+sub, id, id)
-		must(t, err)
-		_, err = s.do("HSET", s.prefix+"i:"+num(int64(id)), "seq", id, "status", "live", "time", now)
+	const cutoff = now - 72*60*60
+	write := func(command string, args ...any) {
+		t.Helper()
+		_, err := s.do(command, args...)
 		must(t, err)
 	}
-	_, err := s.do("HSET", s.prefix+"i:7", "status", "hidden")
+	for i, sub := range []string{"music", "music", "music", "music", "games", "art", "books"} {
+		id := int64(i + 1)
+		write("ZADD", s.prefix+"new:"+sub, id, id)
+		write("HSET", s.prefix+"i:"+num(id), "sub", sub, "status", "live", "time", now)
+	}
+	write("ZADD", s.prefix+"top:music", 30, 1, 20, 2, 10, 3)
+	selectIDs := func(draw int, subs ...string) []int64 {
+		t.Helper()
+		args := redis.Args{s.prefix, cutoff, now, draw, 0, 0}.AddFlat(subs)
+		c := s.primary.Get()
+		defer c.Close()
+		ids, err := redis.Int64s(homeCommunityIDs.Do(c, args...))
+		must(t, err)
+		return ids
+	}
+	checkDraws := func(want ...int64) {
+		t.Helper()
+		for draw, id := range want {
+			if ids := selectIDs(draw, "music"); len(ids) != 1 || ids[0] != id {
+				t.Fatalf("draw %d got %v, want story %d", draw, ids, id)
+			}
+		}
+	}
+	// The first three slots have weights 4, 2, 1. New adds one more.
+	checkDraws(1, 1, 1, 1, 2, 2, 3, 4, 1)
+	// New now leads Top. It must not get an extra chance.
+	write("ZADD", s.prefix+"top:music", 40, 4)
+	checkDraws(4, 4, 4, 4, 1, 1, 2, 4)
+	write("HSET", s.prefix+"i:4", "off_top", 0)
+	write("HSET", s.prefix+"i:1", "time", cutoff)
+	write("HSET", s.prefix+"i:2", "status", "hidden")
+	checkDraws(3, 3, 3)
+	write("HSET", s.prefix+"i:3", "time", now+1)
+	// Skipped communities use no slots. Stop before accessing the last feed.
+	write("SET", s.prefix+"new:unused", "wrong type")
+	if ids := selectIDs(0, "empty", "music", "books", "games", "art", "unused"); !slices.Equal(ids, []int64{7, 5, 6}) {
+		t.Fatalf("expected the first three eligible communities in shuffled order, got %v", ids)
+	}
+}
+
+func TestHomeCommunitiesRotation(t *testing.T) {
+	s := testStore(t)
+	const now = 3600 * 10000
+	founder(t, s, "writer")
+	subs := []string{"art", "games", "music", "science", "travel"}
+	for _, sub := range subs {
+		_, err := s.do("ZADD", s.prefix+"subs", now, sub)
+		must(t, err)
+		_, err = s.insert(&item{Sub: sub, content: content{Title: sub}}, "writer", "", "", now)
+		must(t, err)
+	}
+	q := authorRequest(t, s, "writer", now)
+	pick := func(reader string, at int64) string {
+		t.Helper()
+		q.User.Name, q.Now = reader, at
+		p := &page{request: q, Followed: slices.Clone(subs)}
+		must(t, p.homeCommunities())
+		if !slices.Equal(subs, p.Followed) {
+			t.Fatal("subscription order changed")
+		}
+		var chosen []string
+		for _, story := range p.CommunityStories {
+			chosen = append(chosen, story.Sub)
+		}
+		slices.Sort(chosen)
+		if len(slices.Compact(chosen)) != 3 {
+			t.Fatalf("expected three distinct communities, got %v", chosen)
+		}
+		return strings.Join(chosen, ",")
+	}
+	first := pick("alice", now)
+	if first != pick("alice", now+3599) {
+		t.Fatal("unchanged feeds rotated within the hour")
+	}
+	var rotated, personal bool
+	for hour := int64(1); hour <= 8; hour++ {
+		at := now + hour*3600
+		a, b := pick("alice", at), pick("bruno", at)
+		rotated = rotated || a != first
+		personal = personal || a != b
+	}
+	if !rotated || !personal {
+		t.Fatal("expected selection to depend on both hour and reader")
+	}
+
+	// Readers with a single subscription should get variety too.
+	_, err := s.insert(&item{Sub: "music", content: content{Title: "Jazz"}}, "writer", "", "", now)
 	must(t, err)
-	c := s.primary.Get()
-	defer c.Close()
-	ids, err := redis.Int64s(homeCommunityIDs.Do(c, s.prefix, now-72*60*60, now, "one", "two", "three", "four"))
-	must(t, err)
-	if len(ids) != 3 || ids[0] != 6 || ids[1] != 4 || ids[2] != 3 {
-		t.Fatalf("expected newest live stories from three distinct communities in publication order, got %v", ids)
+	seen := make(map[int64]bool)
+	for hour := int64(0); hour < 24; hour++ {
+		q.Now = now + hour*3600
+		p := &page{request: q, Followed: []string{"music"}}
+		must(t, p.homeCommunities())
+		if len(p.CommunityStories) != 1 {
+			t.Fatal("expected one story from the only subscription")
+		}
+		seen[p.CommunityStories[0].ID] = true
+	}
+	if len(seen) != 2 {
+		t.Fatal("single community never rotated stories")
 	}
 }
