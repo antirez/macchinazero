@@ -465,7 +465,7 @@ details.composer>form,details.composer>.inline {order:1;flex-basis:100%;min-widt
   .reaction-options {font-size:10px}
 }
 .composer summary {position:relative;padding:5px 0;list-style:none}
-details.composer>summary {margin-inline-start:auto;color:inherit;gap:5px}
+details.composer>summary {color:inherit;gap:5px}
 .composer .cancel-reply {background:none;box-shadow:none;color:var(--active);padding:10px 4px;font:inherit}
 .composer .cancel-reply:hover {text-decoration:underline;text-underline-offset:3px}
 .composer [data-hint] small {display:block}
