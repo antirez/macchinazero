@@ -290,16 +290,16 @@ func TestJustPostedAlwaysOpensDiscussion(t *testing.T) {
 		must(t, err)
 	}
 	for _, headline := range []string{"", "external", "comments"} {
-		for _, blank := range []bool{false, true} {
-			q.User.Headline, q.User.NewTab = headline, blank
+		for _, newTab := range []bool{false, true} {
+			q.User.Headline, q.User.NewTab = headline, newTab
 			w := httptest.NewRecorder()
 			q.w = w
 			must(t, q.read("/"))
 			_, rest, ok := strings.Cut(w.Body.String(), `class="fresh just-posted"`)
 			strip, _, _ := strings.Cut(rest, "</div>")
 			if !ok || !strings.Contains(strip, `href="/item/8/story_7"`) || strings.Contains(strip, "example.org") ||
-				strings.Contains(strip, `target="_blank"`) != blank || strings.Contains(strip, `rel="noopener"`) != blank {
-				t.Errorf("wrong Just posted destination with %q, new tab %t", headline, blank)
+				strings.Contains(strip, `target="_blank"`) {
+				t.Errorf("wrong Just posted destination with %q, new tab %t", headline, newTab)
 			}
 		}
 	}

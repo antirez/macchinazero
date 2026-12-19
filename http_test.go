@@ -566,6 +566,9 @@ func TestLongThreadNewest(t *testing.T) {
 		// Only the full thread can handle a timestamp in place. All views
 		// must still provide a complete link for opening in another tab.
 		fullThread := !strings.Contains(path, "show=new")
+		if strings.Contains(html, `class="fold link" data-count="110"`) != fullThread {
+			t.Fatal(path, "fold count must include only the displayed branch")
+		}
 		link := "#c111"
 		if !fullThread {
 			link = "/item/1/long_thread" + link
@@ -646,6 +649,151 @@ func TestEarlyTheme(t *testing.T) {
 	if !strings.Contains(csp, scriptHash(script)) || strings.Contains(csp, "'unsafe-inline'") {
 		t.Fatal("theme script must be allowed by its exact hash")
 	}
+	header, footer, found := strings.Cut(w.Body.String(), "<main ")
+	if !found || !strings.Contains(header, `class="theme-picker"`) || !strings.Contains(footer, `class="theme-picker"`) {
+		t.Fatal("missing header or footer theme picker")
+	}
+}
+
+func TestThemePreference(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no JavaScript runtime")
+	}
+	const test = `
+const assert = require("node:assert/strict");
+const source = require("node:fs").readFileSync(0,"utf8");
+function page(saved, dark, {blocked, staticMedia} = {}) {
+  const media = {matches:dark, addEventListener(type, fn){this[type]=fn}};
+  const window = {matchMedia:()=>media, addEventListener(type,fn){this[type]=fn}};
+  if (staticMedia) delete media.addEventListener;
+  if (dark === undefined) delete window.matchMedia;
+  const root = {dataset:{}}, scheme = {}, color = {};
+  const document = {documentElement:root, querySelector:s=>s.includes("theme-color")?color:scheme};
+  const localStorage = {
+    getItem(){ if(blocked) throw Error(); return saved; },
+    setItem(key, value){ if(blocked) throw Error(); saved=value; },
+    removeItem(){ if(blocked) throw Error(); saved=null; }
+  };
+  const theme = require("node:vm").runInNewContext(source+"\nsiteTheme",{document,window,localStorage});
+  let state;
+  theme.subscribe((mode,resolved)=>{state=[mode,resolved]});
+  return {
+    check(mode,resolved) {
+      assert.deepEqual(state,[mode,resolved]);
+      assert.equal(root.dataset.theme,resolved);
+      assert.equal(scheme.content,resolved);
+      assert.equal(color.content,resolved==="dark"?"#14151d":"#e7e6f0");
+    },
+    system(dark){media.matches=dark;media.change()},
+    choose(mode){theme.select(mode);if(!blocked)assert.equal(saved,mode==="system"?null:mode)},
+    otherTab(value){saved=value;window.storage({key:value===null?null:"theme"})},
+    resume(value){saved=value;window.pageshow({persisted:true})}
+  };
+}
+page("light",true).check("light","light");
+page("dark",false).check("dark","dark");
+page("unknown",false).check("system","light");
+const tab = page(null,true);
+tab.check("system","dark");
+tab.system(false); tab.check("system","light");
+tab.choose("light"); tab.system(true); tab.check("light","light");
+tab.choose("system"); tab.check("system","dark");
+tab.otherTab("light"); tab.check("light","light");
+tab.otherTab(null); tab.check("system","dark");
+tab.resume("dark"); tab.system(false); tab.check("dark","dark");
+const privateTab = page(null,true,{blocked:true});
+privateTab.check("system","dark");
+privateTab.choose("light"); privateTab.check("light","light");
+page(null,true,{staticMedia:true}).check("system","dark");
+const noMedia = page(null);
+noMedia.check("system","light");
+noMedia.choose("dark"); noMedia.check("dark","dark");
+`
+	cmd := exec.Command("node", "-e", test)
+	cmd.Stdin = strings.NewReader(themeInit)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+}
+
+func TestEarlyActionControls(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Unix()
+	key := founder(t, s, "reader")
+	founder(t, s, "author")
+	story := &item{content: content{Title: "Early controls"}}
+	_, err := s.insert(story, "author", "", "", now)
+	must(t, err)
+	_, err = s.insert(&item{Root: story.ID, Parent: story.ID, content: content{Text: "Reply"}}, "author", "", "", now)
+	must(t, err)
+	q := authorRequest(t, s, "reader", now)
+	must(t, q.login("reader", key))
+	cookie := q.w.(*httptest.ResponseRecorder).Result().Cookies()[0]
+	check := func(path string, dialogs ...string) {
+		t.Helper()
+		html := getPage(t, q.app, path, 200, cookie).Body.String()
+		before, script, found := strings.Cut(html, `<script src="/static/controls.js?`)
+		tag, _, _ := strings.Cut(script, ">")
+		if !found || strings.Contains(tag, "defer") || strings.Contains(tag, "async") ||
+			!strings.HasSuffix(strings.TrimSpace(before), `<main id="main">`) || strings.Count(html, `<script src="/static/controls.js?`) != 1 {
+			t.Fatal(path, "expected controls once, after navigation and before any items")
+		}
+		for _, id := range dialogs {
+			if !strings.Contains(before, `<dialog id="`+id+`"`) {
+				t.Fatal(path, "missing early confirmation dialog", id)
+			}
+		}
+	}
+	for _, path := range []string{story.Permalink(), story.Permalink() + "?show=new", "/comments"} {
+		check(path, "downvote", "report", "anonymous-post")
+	}
+	check("/submit", "anonymous-post")
+	_, err = s.do("SADD", s.prefix+"following:reader", "music")
+	must(t, err)
+	check("/account")
+}
+
+func TestEarlyAnonymousConfirmation(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no JavaScript runtime")
+	}
+	// With the rest of the discussion still in transit, a plain submit
+	// would immediately spend 12 credits. Run just the early script.
+	const test = `
+const assert = require("node:assert/strict");
+const clicks = [];
+const dialog = {showModal(){ this.open = true; }};
+const document = {
+  querySelector:s=>s==="#anonymous-post" ? dialog : null,
+  addEventListener(type, fn){ if (type==="click") clicks.push(fn); }
+};
+const submissions = [];
+const form = {reportValidity:()=>true, requestSubmit:button=>submissions.push(button)};
+const button = {form, value:"anonymous"};
+const HTMLFormElement = {prototype:form};
+require("node:vm").runInNewContext(require("node:fs").readFileSync("web/controls.js","utf8"),
+  {document, HTMLFormElement});
+async function click(choice) {
+  let prevented = false;
+  const event = {target:{closest:s=>s==="button[value=anonymous]" ? button : null},
+    preventDefault(){ prevented = true; }};
+  const done = Promise.all(clicks.map(fn=>fn(event)));
+  assert(prevented && dialog.open);
+  assert.deepEqual(submissions, []);
+  dialog.open = false;
+  dialog.returnValue = choice;
+  dialog.onclose();
+  await done;
+}
+(async () => {
+  await click("cancel");
+  await click("post");
+  assert.deepEqual(submissions, [button]);
+})();
+`
+	if out, err := exec.Command("node", "-e", test).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
 }
 
 func TestNativeCommentTyping(t *testing.T) {
@@ -664,7 +812,7 @@ const document = {
       throw Error("document-wide " + type + " handler");
   }
 };
-require("node:vm").runInNewContext(require("node:fs").readFileSync("web/app.js", "utf8"),
+require("node:vm").runInNewContext(["controls","app"].map(name => require("node:fs").readFileSync("web/"+name+".js", "utf8")).join("\n"),
   {document, window:document, setInterval(){}});
 `
 	if out, err := exec.Command("node", "-e", test).CombinedOutput(); err != nil {
@@ -680,29 +828,42 @@ func TestInboxReplyHighlight(t *testing.T) {
 	// sequence 80, then we post from Replies without opening the thread.
 	const test = `
 const assert = require("node:assert/strict");
-const app = require("node:fs").readFileSync("web/app.js", "utf8");
+const vm = require("node:vm");
+const [controls, app] = ["controls","app"].map(name => require("node:fs").readFileSync("web/"+name+".js", "utf8"));
 function visit(search, hash='', boundary=80) {
   const highlights = [];
+  const writes = [];
   const link = new URL("https://example.test/item/33?show=new&since=0#comments");
+  link.hidden = true;
   const elements = {
-    "[data-thread]": {dataset:{thread:"33", latest:"83", since:"0"}},
+    "[data-thread]": {dataset:{thread:"33", latest:"83", since:"0"}, querySelector:s=>elements[s]},
+    "[data-open-all]": {},
     "[data-since-link]": link,
     "[data-jump]": {}
   };
   const comments = ["75", "82"].map(seq => ({
     dataset:{seq}, classList:{add(){ highlights.push(seq); }}
   }));
-  require("node:vm").runInNewContext(app, {
+  const context = vm.createContext({
     URLSearchParams, location:{pathname:"/item/33", search, hash},
-    sessionStorage:{getItem:()=>"1", setItem(){}},
-    localStorage:{getItem:()=>'{"33":80}', setItem(){}},
+    sessionStorage:{getItem:()=>"1", setItem:(key,value)=>writes.push([key,value])},
+    localStorage:{getItem:()=>'{"33":80}', setItem:(key,value)=>writes.push([key,value])},
     document:{
+      documentElement:{classList:{add(){}}},
       querySelector:s=>elements[s] || null,
-      querySelectorAll:s=>s===".comment[data-seq]" ? comments : [],
-      getElementById:id=>id==="c83" ? {hasAttribute:k=>k==="data-own"} : null,
       addEventListener(){}
     }
   });
+  vm.runInContext(controls, context);
+  context.initThread(elements["[data-thread]"]);
+  assert.equal(link.hidden, false);
+  if (!search && !hash) assert.equal(link.search, "?show=new&since=80");
+  assert.deepEqual(writes, []);
+  // Only after parsing the comments can we identify a reader's own post.
+  context.document.querySelectorAll = s=>s===".comment[data-seq]" ? comments : [];
+  context.document.getElementById = id=>id==="c83" ? {hasAttribute:k=>k==="data-own"} : null;
+  vm.runInContext(app, context);
+  assert.deepEqual(writes, [["visit-33",boundary], ["threads",'{"33":83}']]);
   assert.equal(link.href, "https://example.test/item/33?show=new&since="+boundary+"#comments");
   return highlights;
 }
@@ -737,6 +898,12 @@ func TestLargeDiscussion(t *testing.T) {
 	}
 	w := getPage(t, a, story.Permalink(), 200, nil)
 	html := w.Body.String()
+	top, _, ok := strings.Cut(html, `<section class="comments"`)
+	beforeStory, _, lead := strings.Cut(top, `<section class="lead">`)
+	if !ok || !lead || !strings.Contains(beforeStory, `id="share-menu"`) ||
+		!strings.Contains(beforeStory, `<script src="/static/controls.js?`) {
+		t.Fatal("thread controls must initialize before the comments stream")
+	}
 	if len(html) <= maxCachedPage || strings.Count(html, "end of reply ") != replies ||
 		!strings.Contains(html, "end of reply "+num(replies)) || !strings.Contains(html, "</html>") ||
 		strings.Contains(html, `class="pager"`) || a.cache.size != 0 {

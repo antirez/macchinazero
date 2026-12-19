@@ -12,6 +12,7 @@ local expires = tonumber(get('expires') or 0)
 local candidate = expires > now and get('candidate') or ''
 local removal = candidate ~= '' and get('removal') == '1'
 if not founder and (candidate == '' or removal or user ~= candidate) then return {} end
+local nominees = candidate ~= '' and not removal and {candidate} or {}
 return {team,call('GET',seq) or '0',candidate,
         get('serial') or 0,expires,get('accepted') or 0,get('by') == user and 1 or 0,
-        removal and 1 or 0}
+        removal and 1 or 0,roleAvatars(p,team,nominees)}

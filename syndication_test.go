@@ -200,7 +200,7 @@ func TestStoryPreferencesAndOPML(t *testing.T) {
 	checkSettings("/account?saved=links", "comments", "new", true)
 	checkSettings("/account", "comments", "new", false)
 	thread := getPage(t, q.app, story.Permalink(), 200, session).Body.String()
-	if !strings.Contains(thread, `href="`+story.Permalink()+`" rel="noopener" target="_blank">Story</a>`) ||
+	if !strings.Contains(thread, `href="`+story.Permalink()+`">Story</a>`) ||
 		!strings.Contains(thread, `class="story-source" href="`+story.URL+`" rel="ugc nofollow noreferrer noopener" target="_blank"`) ||
 		!strings.Contains(getPage(t, q.app, "/", 200, nil).Body.String(), defaultLink) {
 		t.Fatal("title or source preferences incorrect or visible to guests")
@@ -216,6 +216,102 @@ func TestStoryPreferencesAndOPML(t *testing.T) {
 	if len(doc.Feeds) != 1 || doc.Feeds[0].XML != q.origin+"/s/apple/rss" ||
 		w.Header().Get("Cache-Control") != "private, no-store" || strings.Contains(w.Body.String(), session.Value) {
 		t.Fatal("OPML export not private or contains more than subscribed public feeds")
+	}
+}
+
+func TestExternalOnlyStoryLinks(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Unix()
+	key := founder(t, s, "reader")
+	q := authorRequest(t, s, "reader", now)
+	must(t, q.login("reader", key))
+	session := q.w.(*httptest.ResponseRecorder).Result().Cookies()[0]
+	view := func(path string) string { return getPage(t, q.app, path, 200, session).Body.String() }
+	settings := view("/account")
+	if !strings.Contains(settings, "<legend>Open external links in</legend>") || strings.Contains(settings, `name="external_only"`) {
+		t.Fatal("tab preference should apply only to external links without a separate checkbox")
+	}
+	story := &item{content: content{Title: "Article", URL: "https://example.org/article"}}
+	_, err := s.insert(story, "reader", "", "", now)
+	must(t, err)
+	// Existing accounts with the old checkbox unchecked keep their tab choice.
+	_, err = s.do("HSET", s.prefix+"u:reader", "headline", "comments", "tab", "new", "tab_external_only", "0")
+	must(t, err)
+	thread := view(story.Permalink())
+	if !strings.Contains(thread, `href="`+story.Permalink()+`">Article</a>`) ||
+		!strings.Contains(thread, `href="`+story.URL+`" rel="ugc nofollow noreferrer noopener" target="_blank"`) {
+		t.Fatal("the discussion should stay in this tab while its source opens in a new tab")
+	}
+	form := url.Values{"headline": {"external"}, "tab": {"new"}}
+	must(t, q.post("/account/links", form))
+	if !strings.Contains(view("/"), `href="`+story.URL+`" target="_blank">Article</a>`) {
+		t.Fatal("the external title should open in a new tab")
+	}
+	localStory := &item{content: content{Title: "Community", URL: "https://music.example.test/"}}
+	_, err = s.insert(localStory, "reader", "", "", now)
+	must(t, err)
+	thread = view(localStory.Permalink())
+	if !strings.Contains(thread, `href="`+localStory.URL+`">Community</a>`) ||
+		!strings.Contains(thread, `class="story-source" href="`+localStory.URL+`" rel="ugc nofollow noreferrer noopener" title=`) {
+		t.Fatal("same-site story titles and source links should stay in the current tab")
+	}
+	q = authorRequest(t, s, "reader", now)
+	p := &page{request: q}
+	for _, local := range []string{"/item/1", q.origin + "/about", "https://WWW.example.test/", "https://music.example.test.:443/"} {
+		if p.NewTabFor(local) {
+			t.Errorf("same-site destination opened in a new tab: %s", local)
+		}
+	}
+	if !p.NewTabFor("https://anotherexample.test/") {
+		t.Fatal("a hostname suffix alone is not a site match")
+	}
+	must(t, q.exportAccount(url.Values{"key": {key}}))
+	data := q.w.(*httptest.ResponseRecorder).Body.String()
+	if !strings.Contains(data, `"NewTab":true`) || strings.Contains(data, "NewTabExternalOnly") {
+		t.Fatal("account export should include only the current tab preference")
+	}
+	form.Set("tab", "same")
+	must(t, q.post("/account/links", form))
+	thread = view(story.Permalink())
+	if !strings.Contains(thread, `href="`+story.URL+`">Article</a>`) ||
+		!strings.Contains(thread, `class="story-source" href="`+story.URL+`" rel="ugc nofollow noreferrer noopener" title=`) {
+		t.Fatal("same tab should apply to both the external title and source link")
+	}
+}
+
+func TestStoryDomainLinks(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Unix()
+	founder(t, s, "reader")
+	q := authorRequest(t, s, "reader", now)
+	story := &item{content: content{Title: "Article", URL: "https://www.example.org/article"}}
+	local := &item{content: content{Title: "Community", URL: q.origin + "/s/music"}}
+	for _, it := range []*item{story, local} {
+		_, err := s.insert(it, "reader", "", "", now)
+		must(t, err)
+	}
+	feed := func(headline string, newTab bool) string {
+		t.Helper()
+		q.User.Headline, q.User.NewTab = headline, newTab
+		w := httptest.NewRecorder()
+		q.w = w
+		must(t, q.read("/"))
+		return w.Body.String()
+	}
+	if html := feed("external", true); !strings.Contains(html, `<span class="domain">example.org</span>`) || strings.Contains(html, `<a class="domain"`) {
+		t.Fatal("the domain should remain plain text when the title already opens the article")
+	}
+	for _, newTab := range []bool{false, true} {
+		html := feed("comments", newTab)
+		target := ""
+		if newTab {
+			target = ` target="_blank"`
+		}
+		if !strings.Contains(html, `class="headline" href="`+story.Permalink()+`">Article</a>`) ||
+			!strings.Contains(html, `class="domain" href="`+story.URL+`" rel="ugc nofollow noreferrer noopener"`+target+`>example.org`+string(icon("external"))+`</a>`) ||
+			!strings.Contains(html, `class="domain" href="`+local.URL+`" rel="ugc nofollow noreferrer noopener">example.test`+string(icon("external"))+`</a>`) {
+			t.Errorf("incorrect listing title or domain links with new tab %t", newTab)
+		}
 	}
 }
 

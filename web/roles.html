@@ -1,0 +1,84 @@
+{{define "role-scope"}}
+  {{template "csrf" .}}
+  <input type="hidden" name="sub" value="{{.Sub}}">
+  <input type="hidden" name="scope" value="{{.RoleScope .Sub}}">
+{{end}}
+
+{{define "role-picker"}}
+  <form method="get" action="{{.Path}}" class="role-picker">
+    <input type="hidden" name="sub" value="{{.Sub}}">
+    <label>Username<input name="name" required minlength="3" maxlength="16" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+    <button>Review</button>
+  </form>
+{{end}}
+
+{{define "role-page"}}
+<section class="panel role-page">
+  <div class="panel-heading">
+    <h1>{{if .Board}}Admins of{{else if .Election.CanVote}}Founders of{{else}}Your founder nomination for{{end}} <a href="{{if .Sub}}/s/{{.Sub}}{{else}}/{{end}}">{{scope .Sub}}</a></h1>
+    <div class="panel-links">
+      {{if .Election}}<a href="{{.ScopedURL "/admins"}}">Admins</a>
+      {{else if .Board.CanVote}}<a href="{{.ScopedURL "/founders"}}">Manage founders</a>{{end}}
+      <a href="{{.ScopedURL "/modlog"}}">Moderation log</a>
+      {{if .User.CanModerate .Sub}}<a href="/review?sub={{.Sub}}">Review reports →</a>{{end}}
+    </div>
+  </div>
+  {{if eq .Mode "role-error"}}
+    <section class="role-review">
+      <div>
+        <p class="notice" role="alert">{{.Message}}</p>
+        <p><a href="{{.ScopedURL .Path}}">Back to {{if .Board}}admins{{else}}founders{{end}}</a></p>
+      </div>
+      {{if or .Board (not .Election.Full)}}{{template "role-picker" .}}{{end}}
+    </section>
+  {{else}}
+    {{if .Message}}<p class="notice" role="status">{{.Message}}</p>{{end}}
+    {{if .Profile}}{{template "role-confirm" .}}{{end}}
+    {{if .Board}}{{template "admins" .}}{{else}}{{template "founders" .}}{{end}}
+  {{end}}
+</section>
+{{end}}
+
+{{define "role-confirm"}}
+  <section class="role-review">
+    <div>
+      <div class="role-candidate">
+        {{avatar .Profile.Name .Profile.Avatar}}
+        <div>
+          <h2><a href="/u/{{.Profile.Name}}">{{.Profile.Name}}</a></h2>
+          <small>Joined {{date .Profile.Created}}</small>
+          <small>{{.Profile.Accepted}} published</small>
+        </div>
+      </div>
+      {{if .Board}}
+        {{if .Profile.Mod}}<p class="notice">This removes the local grant only. Home founders can still moderate everywhere.</p>{{end}}
+        {{template "admin-rules" .}}
+      {{else}}
+        {{template "founder-rules" .}}
+        <p>The proposal lasts seven days. {{if .Election.Removal}}Only founders here can see it.{{else}}Only founders and the candidate can see it.{{end}} {{if gt .Election.Eligible 1}}You’ll vote separately.{{end}}</p>
+      {{end}}
+    </div>
+    <div>
+      {{if .Board}}
+        <h2>{{if eq .Mode "remove"}}Remove{{else}}Add{{end}} {{.Profile.Name}} as an admin of {{scope .Sub}}?</h2>
+      {{else}}
+        <h2>{{if .Election.Removal}}Propose removing{{else}}Nominate{{end}} {{.Profile.Name}} as a founder of {{scope .Sub}}?</h2>
+      {{end}}
+      <form class="stack" method="post" action="{{.Path}}">
+        {{if .Board}}
+          {{template "role-fields" .}}<input type="hidden" name="name" value="{{.Profile.Name}}">
+        {{else}}
+          {{template "founder-fields" .}}
+        {{end}}
+        <div class="role-actions">
+          {{if .Board}}
+            {{if eq .Mode "remove"}}<button name="action" value="remove" class="danger">{{if gt .Board.Required 1}}Propose removal{{else}}Remove admin{{end}}</button>
+            {{else}}<button name="action" value="nominate">{{if gt .Board.Required 1}}Propose appointment{{else}}Add admin{{end}}</button>{{end}}
+          {{else if .Election.Removal}}<button name="action" value="remove" class="danger">Start removal vote</button>
+          {{else}}<button name="action" value="nominate">Nominate {{.Profile.Name}}</button>{{end}}
+          <a href="{{.ScopedURL .Path}}">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </section>
+{{end}}

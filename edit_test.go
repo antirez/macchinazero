@@ -89,6 +89,7 @@ func TestAuthorStoryChanges(t *testing.T) {
 	}
 	index("word:original", 0)
 	index("word:citta", 1)
+	index("domain:example.org", 1)
 	q.Now--
 	form.Del("confirm")
 	refused(t, q.post("/delete", form))
@@ -96,7 +97,7 @@ func TestAuthorStoryChanges(t *testing.T) {
 	must(t, q.post("/delete", form))
 	refused(t, q.post("/delete", form))
 	checkBodyGone(t, s, post)
-	for _, key := range []string{"word:citta", "word:nuova", "by:writer", "top", "new", "purge"} {
+	for _, key := range []string{"word:citta", "word:nuova", "domain:example.org", "by:writer", "top", "new", "purge"} {
 		index(key, 0)
 	}
 	balance(t, s, "writer", 38)

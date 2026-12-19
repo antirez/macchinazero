@@ -212,6 +212,31 @@ func (p *page) communityBanner(sub *proposal) {
 	}
 }
 
+// Discussions and role pages share the banner of an open community.
+func (p *page) communityHeader(sub string) error {
+	if sub == "" {
+		return nil
+	}
+	if err := p.community(sub); err != nil {
+		return err
+	}
+	if p.Proposal != nil {
+		return missing()
+	}
+	return nil
+}
+
+func communityReturn(f url.Values) string {
+	if next := localPath(f.Get("next")); strings.HasPrefix(next, "/item/") {
+		return next
+	}
+	path := "/s/" + f.Get("sub")
+	if show := f.Get("show"); show == "new" || show == "comments" {
+		path += "?show=" + show
+	}
+	return path
+}
+
 func (q *request) changeDescription(f url.Values) error {
 	sub := f.Get("sub")
 	if !validCommunity(sub) || !q.User.CanModerate(sub) {
@@ -227,11 +252,7 @@ func (q *request) changeDescription(f url.Values) error {
 	if _, err := q.run(setDescription, q.Now, q.viewer(), sub, f.Get("previous"), strings.TrimSpace(text)); err != nil {
 		return err
 	}
-	path := "/s/" + sub
-	if show := f.Get("show"); show == "new" || show == "comments" {
-		path += "?show=" + show
-	}
-	return q.redirect(path)
+	return q.redirect(communityReturn(f))
 }
 
 func (q *request) founding(path string, f url.Values) error {

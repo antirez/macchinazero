@@ -127,9 +127,9 @@ func TestReportsAndRemoval(t *testing.T) {
 	if !strings.Contains(view(post.Permalink()+"?show=new", 200), `href="/item/1/needle#c2">↳ moderated comment</a>`) {
 		t.Error("missing link to moderated parent in Newest")
 	}
-	for _, path := range []string{post.Permalink(), post.Permalink() + "?show=new", "/comments", "/u/writer"} {
+	for _, path := range []string{post.Permalink(), post.Permalink() + "?show=new", "/comments", "/u/writer", "/u/writer?show=comments"} {
 		page := view(path, 200)
-		if strings.Contains(page, "Flagged text") || (path != "/u/writer" && !strings.Contains(page, "Visible child")) {
+		if strings.Contains(page, "Flagged text") || (!strings.HasPrefix(path, "/u/") && !strings.Contains(page, "Visible child")) {
 			t.Fatal("hidden parent leaked or replies lost", path)
 		}
 	}
@@ -149,7 +149,10 @@ func TestReportsAndRemoval(t *testing.T) {
 	_, err = s.run(moderate, "report", now, "user2", post.ID, 1, false, "spam", 0)
 	refused(t, err)
 	view("/item/1", 404)
-	for _, path := range []string{"/", "/new", "/comments", "/search?q=needle", "/u/reader", "/u/writer"} {
+	for _, path := range []string{
+		"/", "/new", "/comments", "/search?q=needle",
+		"/u/reader", "/u/reader?show=comments", "/u/writer", "/u/writer?show=stories",
+	} {
 		page := view(path, 200)
 		if strings.Contains(page, "Needle") || strings.Contains(page, "Visible child") {
 			t.Fatal("removed discussion leaked", path)
@@ -170,6 +173,72 @@ func TestReportsAndRemoval(t *testing.T) {
 	refused(t, err)
 	_, err = s.insert(&item{Root: post.ID, Parent: child.ID}, "editor", "", "", now)
 	refused(t, err)
+}
+
+func TestRefundedVoteOnRestoredComment(t *testing.T) {
+	for _, action := range []string{"unhide", "merge"} {
+		t.Run(action, func(t *testing.T) {
+			s := testStore(t)
+			now := time.Now().Unix()
+			for _, name := range []string{"editor", "writer", "reader", "other"} {
+				founder(t, s, name)
+			}
+			run := func(sc *redis.Script, args ...any) {
+				t.Helper()
+				_, err := s.run(sc, args...)
+				must(t, err)
+			}
+			story := &item{content: content{Title: "Original"}}
+			_, err := s.insert(story, "editor", "", "", now)
+			must(t, err)
+			reply := &item{Root: story.ID, Parent: story.ID, content: content{Text: "Reply"}}
+			_, err = s.insert(reply, "writer", "", "", now)
+			must(t, err)
+			// A different reader's settled vote must survive the refund.
+			run(votes, "down", now, "editor", reply.ID, 2)
+			run(votes, "settle", now+60)
+			run(votes, "up", now+61, "reader", reply.ID)
+			run(votes, "down", now+61, "other", reply.ID, 2)
+			balance(t, s, "reader", 4094)
+			root := story.ID
+			if action == "unhide" {
+				run(moderate, "remove", now+62, "editor", reply.ID)
+			} else {
+				target := &item{content: content{Title: "Destination"}}
+				_, err = s.insert(target, "editor", "", "", now+62)
+				must(t, err)
+				root = target.ID
+				run(moderate, "merge", now+62, "editor", story.ID, "", root)
+			}
+			// Settlement can run while hidden or before the reply's merge batch.
+			run(votes, "settle", now+121)
+			balance(t, s, "reader", 4096)
+			balance(t, s, "other", 4096)
+			balance(t, s, "writer", 4095)
+			if action == "unhide" {
+				run(moderate, "unhide", now+122, "editor", reply.ID, root, 1)
+			} else {
+				run(mergeBatch, story.ID)
+			}
+			check := func(viewer, vote string, score int) {
+				t.Helper()
+				got, err := s.get(reply.ID, viewer)
+				must(t, err)
+				if got.Status != "live" || got.Root != root || got.Score != score || got.Vote != vote || got.Undo {
+					t.Fatalf("viewer %q: status %s, root %d, score %d, vote %q, undo %t", viewer, got.Status, got.Root, got.Score, got.Vote, got.Undo)
+				}
+			}
+			check("reader", "", -1)
+			check("other", "", -1)
+			check("editor", "down", -1)
+			run(votes, "up", now+123, "reader", reply.ID)
+			run(votes, "settle", now+183)
+			check("reader", "up", 0)
+			check("", "", 0)
+			balance(t, s, "reader", 4094)
+			balance(t, s, "writer", 4096)
+		})
+	}
 }
 
 func TestMergeAcrossShards(t *testing.T) {
@@ -242,11 +311,22 @@ func TestMergeAcrossShards(t *testing.T) {
 		if u.Stories != stories || u.Comments() != comments {
 			t.Fatalf("%s has %d stories and %d comments, want %d and %d", name, u.Stories, u.Comments(), stories, comments)
 		}
+		for prefix, want := range map[string]int64{"by-stories:": stories, "by-comments:": comments} {
+			got, err := redis.Int64(s.do("ZCARD", s.prefix+prefix+name))
+			must(t, err)
+			if got != want {
+				t.Fatalf("%s%s has %d entries, want %d", prefix, name, got, want)
+			}
+		}
 	}
 	checkCounts("editor", 1, 1)
 	checkCounts("reader", 0, 130) // Merging removed the duplicate story only.
 	// Rebuild the same counts from pre-upgrade data, resuming in the
 	// middle of a member's history and repeating on the next startup.
+	_, err = s.do("SET", s.prefix+"upgrade:profile-counts", "done")
+	must(t, err)
+	_, err = s.do("DEL", s.prefix+"by-stories:editor", s.prefix+"by-comments:editor", s.prefix+"by-comments:reader")
+	must(t, err)
 	_, err = s.do("HDEL", s.prefix+"u:editor", "stories")
 	must(t, err)
 	cursor, err := s.run(profileCounts)
@@ -276,7 +356,7 @@ func TestMergeAcrossShards(t *testing.T) {
 	checkCounts("reader", 0, 0)
 	// A rebuild must ignore the replies to the removed story even when
 	// their IDs still belong to the author's history.
-	_, err = s.do("DEL", s.prefix+"upgrade:profile-counts")
+	_, err = s.do("DEL", s.prefix+"upgrade:profile-feeds")
 	must(t, err)
 	must(t, s.upgrade(profileCounts))
 	checkCounts("reader", 0, 0)
@@ -333,24 +413,28 @@ func TestComposerAndModeratorControls(t *testing.T) {
 	if strings.Count(page, "<details data-hint") != 2 || strings.Count(page, "<summary>Formatting help</summary>") != 2 {
 		t.Fatal("the top-level composer and reply form each need collapsible formatting help")
 	}
-	// Live balance updates replace the numeric text. Keep the currency
-	// outside that node and include it in the accessible reply price.
+	// Prices belong on the submission buttons, not the editor toggle.
 	if !strings.Contains(page, `data-balance>`+num(q.User.Balance)+`</span> <img class="coin"`) ||
-		!strings.Contains(page, `Reply for 1</span> <img class="coin"`) ||
-		strings.Count(page, `Comment for 1</span> <img class="coin"`) != 2 ||
-		strings.Count(page, `Comment anonymously for 12</span> <img class="coin"`) != 2 ||
-		!strings.Contains(page, `Send report for 1 <img class="coin"`) {
+		strings.Count(page, `Comment</span> <span class="price">1</span> <img class="coin"`) != 2 ||
+		strings.Count(page, `Comment anonymously</span> <span class="price">12</span> <img class="coin"`) != 2 ||
+		!strings.Contains(page, `Send report</span> <span class="price">1</span> <img class="coin"`) {
 		t.Fatal("balance or reply price missing its streetcred icon")
 	}
 	controls := page[first:]
-	reply := strings.Index(controls, `Reply for 1`)
-	save := strings.Index(controls, `class="bookmark`)
-	share := strings.Index(controls, `class="share"`)
-	if reply < 0 || save <= reply || share <= save {
-		t.Fatal("expected Reply, Save and Share in that order")
+	reply := strings.Index(controls, string(icon("bubble"))+`<span>Reply</span>`)
+	react := strings.Index(controls, `class="reaction-picker"`)
+	save := strings.Index(controls, `data-tip="Save"`)
+	share := strings.Index(controls, `data-tip="Share"`)
+	report := strings.Index(controls, `value="report"`)
+	if react < 0 || reply <= react || save <= reply || share <= save || report <= share {
+		t.Fatal("expected React, Reply, Save, Share and Report in that order")
 	}
-	if !strings.Contains(page, `<span class="close-reply">Close editor</span></summary>`) {
-		t.Fatal("reply toggle missing its close label")
+	if !strings.Contains(controls[report:], `aria-haspopup="dialog">Report</button>`) {
+		t.Fatal("expected a text-only Report button")
+	}
+	cancel := strings.Index(controls, `<button type="button" class="cancel-reply" hidden>Cancel</button>`)
+	if strings.Count(page, `class="cancel-reply"`) != 1 || cancel <= strings.Index(controls, `value="anonymous"`) || cancel >= save {
+		t.Fatal("expected a non-submitting Cancel button after the reply submission buttons only")
 	}
 	for _, text := range []string{"Hello", "mod-link", `class="reaction-picker"`, `value="love"`, `value="fun"`, `value="insightful"`, `value="thanks"`, `value="wtf"`, `value="sad"`} {
 		if !strings.Contains(page, text) {
@@ -480,7 +564,7 @@ func TestStoryReports(t *testing.T) {
 		must(t, err)
 	}
 	queue := view("/review?sub=music")
-	for _, want := range []string{"1 item to check", "New title", "3 reports", "Spam or advertising × 2", "Scam or phishing × 1", "Moderate story", `value="keep"`} {
+	for _, want := range []string{"1 item to check", "New title", "3 reports", "Spam or advertising × 2", "Scam or phishing × 1", `href="/review?id=` + id + `">Moderate</a>`, `value="keep"`} {
 		if !strings.Contains(queue, want) {
 			t.Fatalf("review queue missing %q", want)
 		}
@@ -533,10 +617,25 @@ func TestVisibleReactionCounts(t *testing.T) {
 		must(t, q.read(story.Permalink()))
 		return w.Body.String()
 	}
-	if strings.Contains(view("reader"), "reaction-counts") {
-		t.Fatal("empty reactions row")
+	empty := view("reader")
+	if strings.Contains(empty, "reaction-counts") ||
+		!strings.Contains(empty, `<summary aria-label="React">`+string(icon("react"))+` <span>React</span></summary>`) {
+		t.Fatal("expected the labeled picker before the first reaction")
 	}
-	for user, op := range map[string]string{"first": "love", "second": "love", "third": "insightful", "fourth": "sad"} {
+	for i, user := range []string{"first", "second"} {
+		_, err = s.run(votes, "love", now, user, comment.ID)
+		must(t, err)
+		visible, picker, _ := strings.Cut(view("first"), `<details class="reaction-picker"`)
+		if !strings.Contains(picker, `<summary aria-label="React · You chose Love">`+string(icon("react+"))+`</summary>`) {
+			t.Fatal("expected the smile with a plus and the current reaction in its accessible label")
+		}
+		if !strings.Contains(visible, `<span class="reaction-counts" role="group"`) ||
+			!strings.Contains(visible, `aria-label="Love, `+num(int64(i+1))+`, including yours"`) ||
+			strings.Count(visible, `#love"`) != 1 {
+			t.Fatal("one reaction type should show its count without a disclosure")
+		}
+	}
+	for user, op := range map[string]string{"third": "insightful", "fourth": "sad"} {
 		_, err = s.run(votes, op, now, user, comment.ID)
 		must(t, err)
 	}
@@ -546,6 +645,9 @@ func TestVisibleReactionCounts(t *testing.T) {
 		if picker != (user == "reader" || user == "first") {
 			t.Fatalf("wrong picker permissions for %q", user)
 		}
+		if user == "reader" && !strings.Contains(html, `<summary aria-label="React">`+string(icon("react+"))+`</summary>`) {
+			t.Fatal("expected the smile with a plus next to the reaction counts")
+		}
 		if strings.Count(visible, `class="reaction-counts"`) != 1 ||
 			!strings.Contains(visible, `aria-label="Love, 2`) || !strings.Contains(visible, `aria-label="Insightful, 1"`) ||
 			!strings.Contains(visible, `aria-label="Sad, 1"`) || !strings.Contains(visible, `#sad"`) ||
@@ -554,8 +656,81 @@ func TestVisibleReactionCounts(t *testing.T) {
 			t.Fatalf("incorrect reactions outside the picker for %q", user)
 		}
 	}
+	// All types remain visible, with ties in picker order.
+	for _, name := range []string{"fifth", "sixth", "seventh"} {
+		founder(t, s, name)
+		_, err = s.run(votes, "thanks", now, name, comment.ID)
+		must(t, err)
+	}
+	_, counts, _ := strings.Cut(view(""), `<div class="reactions">`)
+	counts, _, _ = strings.Cut(counts, "</div>")
+	if strings.Contains(counts, "<details") || strings.Count(counts, `class="reaction-icon"`) != 4 {
+		t.Fatal("expected one visible icon per reaction type without a disclosure")
+	}
+	for _, name := range []string{"thanks", "love", "insightful", "sad"} {
+		var found bool
+		_, counts, found = strings.Cut(counts, string(reactionIcons[name].icon))
+		if !found {
+			t.Fatalf("missing or out-of-order reaction %s", name)
+		}
+	}
 	q.Now += 14 * 86400
 	if html := view("reader"); strings.Contains(html, "reaction-picker") || !strings.Contains(html, `aria-label="Love, 2"`) {
 		t.Fatal("closed voting should keep the counts")
 	}
+}
+
+func TestReviewDetails(t *testing.T) {
+	s, now, key := moderatorFixture(t)
+	insert := func(it *item) int64 {
+		t.Helper()
+		_, err := s.insert(it, "operator", "", "", now)
+		must(t, err)
+		return it.ID
+	}
+	text := strings.Repeat("Long story. ", 15) + "End of the article."
+	first := insert(&item{Sub: "music", content: content{Title: "First story", Text: text}})
+	second := insert(&item{Sub: "music", content: content{Title: "Destination story"}})
+	home := insert(&item{content: content{Title: "Out of scope"}})
+	comment := insert(&item{Root: first, Parent: first, content: content{Text: "A comment"}})
+	_, err := s.run(moderate, "report", now, "bruno", first, 1, false, "spam")
+	must(t, err)
+	local := authorRequest(t, s, "alice", now)
+	must(t, local.login("alice", key))
+	session := local.w.(*httptest.ResponseRecorder).Result().Cookies()[0]
+	view := func(path string, status int, want ...string) {
+		t.Helper()
+		body := getPage(t, local.app, path, status, session).Body.String()
+		for _, part := range append(want, `class="panel review"`, `href="/review?sub=music"`) {
+			if !strings.Contains(body, part) {
+				t.Errorf("%s missing %q", path, part)
+			}
+		}
+		for _, part := range []string{"Out of scope", `class="review-alert"`, `action="/vote"`, `action="/comment"`, `class="save-share"`} {
+			if strings.Contains(body, part) {
+				t.Errorf("%s unexpectedly includes %q", path, part)
+			}
+		}
+	}
+	path := "/review?id=" + num(first)
+	view(path, 200, "Moderate story", "End of the article.", "Spam or advertising × 1", `value="pin"`, `value="exclude"`, `name="target"`, `value="remove"`)
+	view("/review?id="+num(comment), 200, "First story", "A comment", "Hide comment", `value="remove"`)
+	view(path+"&target="+num(second), 200, "Merge stories", "Destination story", `value="merge"`, `href="`+path+`"`)
+	for _, target := range []string{"invalid", num(first), num(comment), num(home)} {
+		view(path+"&target="+target, 400, `role="alert"`, "Preview merge")
+	}
+	view(path+"&target=9999", 404, `role="alert"`, "Preview merge")
+	getPage(t, local.app, "/review?id="+num(home)+"&target="+num(second), 404, session)
+
+	must(t, local.decide(pinForm("pin", "top:music", second, 0)))
+	view("/review?id="+num(second), 200, `value="unpin"`)
+	view(path, 200, "Replace pin", "Destination story")
+	global := authorRequest(t, s, "operator", now)
+	f := pinForm("exclude", "top:music", first, second)
+	f.Set("sub", "music")
+	must(t, global.decide(f))
+	if got := global.w.Header().Get("Location"); got != path+"&sub=music" {
+		t.Fatalf("lost community after exclusion: %s", got)
+	}
+	view(path, 200, `value="restore"`)
 }

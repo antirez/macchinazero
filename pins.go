@@ -87,7 +87,11 @@ func (q *request) changePlacement(story *item, f url.Values) error {
 	}
 	// A story may be several pages down even after it rejoins the ranking.
 	if op == "exclude" || op == "restore" {
-		return q.redirect("/review?id=" + num(story.ID))
+		path := "/review?id=" + num(story.ID)
+		if f.Has("sub") && f.Get("sub") == story.Sub {
+			path += "&sub=" + url.QueryEscape(story.Sub)
+		}
+		return q.redirect(path)
 	}
 	if story.Sub != "" {
 		return q.redirect("/s/" + story.Sub)

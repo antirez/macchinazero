@@ -105,6 +105,71 @@ func TestSocialPreviews(t *testing.T) {
 	getPage(t, a, "/card"+unsupported.Link()+".png", 404, nil)
 }
 
+func TestFeedAndStoryHeadings(t *testing.T) {
+	s, now, _ := moderatorFixture(t)
+	a, err := newApp(s, "https://example.test")
+	must(t, err)
+	story := &item{Sub: "music", content: content{Title: "Jazz"}}
+	_, err = s.insert(story, "operator", "", "", now)
+	must(t, err)
+
+	for path, heading := range map[string]string{
+		"/":                 `<img class="brand"`,
+		"/new":              "New",
+		"/comments":         "Comments",
+		"/search":           "Search stories",
+		"/s/home":           "<span>/home</span>",
+		"/s/music":          "<span>/music</span>",
+		"/s/music?show=new": "<span>/music</span>",
+		story.Permalink():   ">Jazz</a>",
+	} {
+		body := getPage(t, a, path, 200, nil).Body.String()
+		_, h, _ := strings.Cut(body, "<h1")
+		h, _, _ = strings.Cut(h, "</h1>")
+		if strings.Count(body, "<h1") != 1 || !strings.Contains(h, heading) {
+			t.Errorf("%s: wrong primary heading %q", path, h)
+		}
+		if path == "/s/music" && !strings.Contains(body, `<h2><a class="headline"`) {
+			t.Error("listing lost its story subheading")
+		}
+	}
+}
+
+func TestHomeSearchSnippet(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Unix()
+	founder(t, s, "writer")
+	a, err := newApp(s, "https://example.test")
+	must(t, err)
+	var story *item
+	for i := range feedSize + 1 {
+		story = &item{content: content{Title: "News " + num(int64(i))}}
+		_, err = s.insert(story, "writer", "", "", now-int64(i))
+		must(t, err)
+	}
+	home := getPage(t, a, "/", 200, nil).Body.String()
+	for _, want := range []string{
+		`<title>Top · Macchina Zero</title>`,
+		`name="description" content="` + tagline + `"`,
+		`property="og:title" content="Macchina Zero"`,
+		`<div class="fresh just-posted" data-nosnippet>`,
+		`<div class="story-main" data-nosnippet>`,
+	} {
+		if !strings.Contains(home, want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+	if strings.Contains(home, `name="robots"`) || strings.Contains(home, `class="story-main">`) {
+		t.Error("only homepage story listings should be excluded from snippets")
+	}
+	for _, path := range []string{"/?page=2", "/new", "/search?q=news", story.Permalink()} {
+		body := getPage(t, a, path, 200, nil).Body.String()
+		if !strings.Contains(body, `class="story-main">`) || strings.Contains(body, "nosnippet") {
+			t.Errorf("expected ordinary story markup on %s", path)
+		}
+	}
+}
+
 func TestPaginatedMetadata(t *testing.T) {
 	s, now, _ := moderatorFixture(t)
 	a, err := newApp(s, "https://example.test")

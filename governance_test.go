@@ -12,6 +12,56 @@ import (
 	"github.com/gomodule/redigo/redis"
 )
 
+func TestRolePageVariants(t *testing.T) {
+	s, now, key := moderatorFixture(t)
+	q := authorRequest(t, s, "alice", now)
+	must(t, q.login("alice", key))
+	cookie := q.w.(*httptest.ResponseRecorder).Result().Cookies()[0]
+	_, err := s.adminDecision("nominate", now, "alice", "music", "david", 0)
+	must(t, err)
+	_, err = s.adminDecision("approve", now, "bruno", "music", "david", 1)
+	must(t, err)
+	for _, tc := range []struct{ path, query, action string }{
+		{"/admins", "name=elena", "nominate"},
+		{"/admins", "name=david&remove=1", "remove"},
+		{"/founders", "name=elena", "nominate"},
+		{"/founders", "name=bruno&remove=1", "remove"},
+		{"/founders", "resign=1", "resign"},
+	} {
+		base := tc.path + "?sub=music"
+		html := getPage(t, q.app, base+"&"+tc.query, 200, cookie).Body.String()
+		if !strings.Contains(html, `class="role-review"`) ||
+			!strings.Contains(html, `action="`+tc.path+`"`) ||
+			!strings.Contains(html, `name="action" value="`+tc.action+`"`) ||
+			!strings.Contains(html, `href="`+base+`">Cancel</a>`) ||
+			strings.Contains(html, `class="role-change"`) {
+			t.Errorf("incorrect confirmation controls for %s&%s", base, tc.query)
+		}
+	}
+	for _, query := range []string{"elected=alice", "closed=1", "removed=1"} {
+		html := getPage(t, q.app, "/founders?sub=music&"+query, 200, cookie).Body.String()
+		if !strings.Contains(html, `role="status"`) || !strings.Contains(html, `class="role-roster"`) {
+			t.Errorf("missing result or roster for %s", query)
+		}
+	}
+	for _, path := range []string{"/admins", "/founders"} {
+		base := path + "?sub=music"
+		for query, status := range map[string]int{"name=alice": 400, "name=unknown": 404} {
+			html := getPage(t, q.app, base+"&"+query, status, cookie).Body.String()
+			if !strings.Contains(html, `role="alert"`) || !strings.Contains(html, `href="`+base+`"`) ||
+				strings.Contains(html, `name="action" value="nominate"`) {
+				t.Errorf("invalid role review for %s&%s", base, query)
+			}
+		}
+		for _, invalid := range []string{base + "&sub=home", path + "?sub=missing", path + "?name=elena"} {
+			html := getPage(t, q.app, invalid, 404, cookie).Body.String()
+			if strings.Contains(html, `class="panel role-page"`) {
+				t.Errorf("exposed role page on %s", invalid)
+			}
+		}
+	}
+}
+
 func TestCommunityElections(t *testing.T) {
 	s, now, key := moderatorFixture(t)
 	member := func(name string) *request { return authorRequest(t, s, name, now) }

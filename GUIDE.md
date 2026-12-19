@@ -4,6 +4,16 @@ Macchina Zero is a link and discussion site for Italy’s hacker community.
 Go serves HTML and embeds all assets, templates and Redis scripts in one binary.
 Redis is the only database. Redigo is the only non-standard Go runtime dependency.
 
+## Appearance
+
+The sun or moon in the navigation bar and Theme in the footer open the
+same three choices. System follows the device as it changes between light
+and dark. Light and Dark override it for this browser. Returning to System
+removes the override. Changes apply to open tabs without reloading them.
+
+The site and offline page run `web/theme.js` before the stylesheet to apply
+the colors before the first paint. The skyline keeps its own Rome clock.
+
 ## Header artwork
 
 The header follows the approximate daylight hours in Rome. Two cached
@@ -42,7 +52,14 @@ standard library. Go embeds the checked-in files directly.
 Use the browser’s install or Add to Home Screen command. The manifest
 starts a standalone window at Home and offers New, Replies, Following and
 Submit shortcuts on supporting platforms. The browser controls the launch
-screen. The site registers no service worker and requires a connection.
+screen.
+
+After an online visit, supported browsers install `/sw.js`. It includes
+the offline page and its artwork. When a page navigation fails to reach
+the server, Retry reloads the original URL, including filters and comment
+anchors. Ordinary HTTP responses, including errors, pass through unchanged.
+The worker never stores visited pages or queues submissions. Clearing site
+data removes the worker until the next online visit.
 
 Public pages include a canonical URL, description, Open Graph and X Card
 tags. The home page describes the site in JSON-LD. Non-anonymous stories
@@ -50,6 +67,11 @@ with text also include discussion markup. Forms, personal feeds, errors,
 removed stories and empty pages after page one have no social tags and
 carry a noindex directive.
 Comment links retain their fragments and share the story preview.
+
+`/robots.txt` points crawlers to the sitemap index at `/sitemap.xml`.
+Each approved community and Home have their own sitemaps with up to 512
+live stories per file. These use canonical discussion URLs, including
+for stories that link to other sites.
 
 The 1200 × 630 PNG endpoints `/card/item/ID.png`, `/card/s/NAME.png` and
 `/card/u/NAME.png` read the current public record without loading the
@@ -150,7 +172,8 @@ uncached reads with rendering, and guest cache hits including Redis checks.
 
 Each worker caches up to 64 public responses for five seconds, with a 4 MiB
 limit per entry and a 16 MiB total budget. Eligible pages are the first
-Home Top, New and Comments pages, canonical discussions, and public RSS.
+Home Top, New and Comments pages, canonical discussions, public RSS feeds
+and individual sitemaps.
 Signed-in HTML and HTML with a query string always bypass this cache.
 
 Workers check the site revision and one feed or discussion revision in
@@ -257,6 +280,13 @@ demotion with `/backupalerts off` or by unlinking.
 
 ## Public profile and privacy
 
+Public profiles open on **Show all**, with signed contributions listed
+newest first. Choose **Stories** or **Comments** to filter the list.
+**Your posts** in Account keeps the combined history. On the first startup
+after upgrading, the server builds the two profile indexes in resumable
+batches of up to 128 contributions, using IDs and publication order without
+copying bodies.
+
 Account lets a member publish a 160-character plain-text bio and one HTTPS
 link. Website labels show the destination host. The server never contacts
 that host. Owners can remove either field. A moderator can clear and lock
@@ -330,8 +360,11 @@ Redis does not roll back a script that fails partway through.
 Bodies are immutable JSON records in 4,096-slot buckets. The store selects
 Redis Arrays if ARSET is available on first use and otherwise uses hashes. It
 pins that choice per namespace and instance. COMMAND INFO must be permitted for
-Array detection. Search indexes up to 16 title words and keeps 500 recent
-matches per word. The search form accepts one keyword.
+Array detection. Search indexes up to 16 title words and the hostname of
+the submitted URL. Each index keeps the 500 newest matches. On the first
+startup after upgrading, the server reads existing stories from the body
+shards in batches of up to 128 IDs. It saves progress on the primary and
+resumes after a restart.
 
 By default everything lives in the primary. To preassign future ranges, set
 MZ_RANGES to increasing first story IDs and Redis endpoints. For example,
@@ -392,15 +425,26 @@ to members.
 
 ## Reading and syndication
 
-Under `/account#story-links`, choose whether a title opens the article or the
-discussion and whether to open a new tab. Link stories default to the article
-in the current tab. Text stories always lead to the discussion. The source
-address and Open button on a discussion always lead to the article.
+Search accepts a single title word. Focus the empty field to choose a filter,
+or type one directly. Use one filter at a time.
+
+- `site:example.com` matches the submitted URL only. Case, ports and a
+  leading `www.` are ignored. Use `site:blog.example.com` for that subdomain.
+- `author:marta` shows the public stories posted under that username,
+  newest first. It uses the same index as the profile's **Stories** tab.
+
+Under `/account#story-links`, choose whether a title opens the article
+(the default) or the discussion. If you choose **Comments**, the domain
+beside the title links to the article. Text stories always lead to the discussion.
+The source address and Open button on a discussion always lead to the article.
+**Open external links in** controls whether articles on other sites open
+in the same tab (the default) or a new tab. Macchina Zero links always
+stay in the current tab.
 
 Just posted gives the two newest submissions up to ten minutes of extra
 visibility on Top. It skips negative scores and stories already in the first
-six positions. Its links always open the discussion, honoring the tab
-preference. Click × to dismiss the strip in this browser until a newer
+six positions. Its links always open the discussion in the current tab.
+Click × to dismiss the strip in this browser until a newer
 submission qualifies. A shortcut never changes the ranking or qualifies for Top RSS.
 
 Public RSS 2.0 feeds each hold up to 50 entries. They ignore sessions, use
@@ -541,8 +585,8 @@ would display obsolete content. Keep readers and writers on compatible builds.
 ## Founders
 
 Open **[info] → Manage founders** in the community or use the founders
-link in its footer. For Home, choose **Home founders** in your account
-or the Home footer. The header, forms, alerts and log identify the community.
+link in its footer. For Home, choose **Account → Moderation → Home founders**.
+The header, forms, alerts and log identify the community.
 
 A community's creator and backers become its initial founders. Founders
 can moderate and vote on roles in their own community. Home founders
@@ -597,9 +641,11 @@ Appointed admins have the regular moderator powers of a single community,
 including Home. They can review reports, edit the local description and
 moderate content. An admin appointment gives no say over roles.
 
-In a community, open **[info] → Admins**. Home founders can choose **Admins**
-from their account. Only current founders of that scope can propose adding or
-removing an admin. Review the member and community before confirming.
+When signed in, choose **Admins** in the Home footer to see the Home team.
+In a community, open **[info] → Admins**. Admins and founders also have an
+**Admins** shortcut under **Account → Moderation**. Only current founders
+of that scope can propose adding or removing an admin. Review the member
+and community before confirming.
 The proposal counts as one approval. A strict majority of all founders
 must agree within seven days. One founder can decide alone, two need
 both approvals and ten need six. Approvals may be withdrawn until a
@@ -609,7 +655,7 @@ have up to 16 simultaneous admin proposals (three per founder) and 64
 appointed admins.
 
 Bylines show MOD only where the author can moderate. Profiles list the
-communities a member moderates. **To check** and individual report details
+communities a member moderates. **Review reports** and individual report details
 are restricted to the same scope. Even moderators of two communities
 cannot move discussions between them. Home founders retain oversight of
 all queues, cross-community merges, profiles and avatars. Only the named
@@ -726,13 +772,14 @@ Moderators see reason totals without reporter names. Each accepted report
 costs 1 streetcred. The limit of 10 reports per member per UTC day covers
 stories and comments together.
 
-Reports from three different members put a story or comment in **To check**
+Reports from three different members put a story or comment in **Review reports**
 at /review. A header bar links moderators to their communities’ pending
-items. Home founders see the combined queue. Set `-reports N` to choose
-a different threshold. Authors cannot report their own signed posts.
-Keeping an item clears its count. The same reporters can report a new
-version after an edit. Editing never clears a pending report or lets one
-person count twice.
+items. Home founders can switch between **All communities**, Home and
+each community with pending items. **View in context** opens the original discussion.
+**Keep** clears the reports and returns to the same queue.
+Set `-reports N` to choose a different threshold. Authors cannot report
+their own signed posts. The same reporters can report a new version after
+an edit. Editing never clears a pending report or lets one person count twice.
 
 Moderators can also act directly from any discussion. Hiding a comment
 preserves the branch. A `moderated comment` placeholder shows the ghost
@@ -919,6 +966,8 @@ Since last visit uses a browser-local publication sequence, without a server
 read-history table. Story and comment permalinks show the entire discussion
 in one page. Redis reads use batches of 100 comments. Large responses
 stream once they exceed the 4 MiB guest cache limit.
+Sharing, folding branches and the Since last visit link work while comments
+are still arriving. The browser records the visit after parsing the thread.
 
 On discussion pages only, the share button beside the bookmark opens
 **Copy link** and, when supported, **More options** for the device’s share sheet.

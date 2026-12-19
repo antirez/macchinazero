@@ -131,6 +131,7 @@ if op == 'unhide' then
     indexComment(p,id,root,parent,sub,author,seq,field('hidden_unread'))
     call('HDEL',item,'hidden_unread')
     if signed and call('ZADD',p..'by:'..author,seq,id) == 1 then
+        call('ZADD',p..'by-comments:'..author,seq,id)
         call('HINCRBY',p..'u:'..author,'accepted',1)
     end
     logDecision(p,sub,now,user,op,id,root)
@@ -244,6 +245,7 @@ end
 call('DEL',onVersion)
 if not string.match(author,'^ghost%-') and call('HGET',p..'u:'..author,'created') then
     if call('ZREM',p..'by:'..author,id) == 1 then
+        call('ZREM',p..(root == id and 'by-stories:' or 'by-comments:')..author,id)
         call('HINCRBY',p..'u:'..author,'accepted',-1)
         if root == id then call('HINCRBY',p..'u:'..author,'stories',-1) end
     end

@@ -13,12 +13,13 @@ const founderLimit = 20
 
 var (
 	founderUpgrade = script("founder_upgrade", "founding_team")
-	readElection   = script("founder_page", "authority", "revoke")
+	readElection   = script("founder_page", "authority", "revoke", "role_avatars")
 	changeElection = script("founder_vote", "authority", "revoke", "modlog")
 )
 
 type founderElection struct {
 	Members                   []string
+	Avatars                   map[string]string
 	Round, Serial, Expires    int64
 	Candidate                 string
 	Removal, CanVote          bool
@@ -50,15 +51,28 @@ func (p *page) roleScope(args url.Values) error {
 	if len(args["sub"]) > 1 {
 		return missing()
 	}
-	if sub := args.Get("sub"); sub != "" {
-		if err := p.community(sub); err != nil {
-			return err
-		}
-		if p.Proposal != nil {
-			return missing()
-		}
+	return p.communityHeader(args.Get("sub"))
+}
+
+// Keep validation failures in the selected community. Authorization and
+// scope failures must still use the ordinary not-found page.
+func (p *page) roleError(err error) error {
+	refusal, ok := err.(*problem)
+	if !ok || (refusal.code != 400 && refusal.code != 404) {
+		return err
 	}
-	return nil
+	canVote := p.Board != nil && p.Board.CanVote || p.Election != nil && p.Election.CanVote
+	if !canVote {
+		return err
+	}
+	p.Mode, p.Message = "role-error", refusal.message
+	if refusal.code == 404 {
+		p.Message = "That member isn’t available for this role."
+	}
+	if err := p.navigation(); err != nil {
+		return err
+	}
+	return p.render(refusal.code, p)
 }
 
 // Preserve the original Home markers for an election open at upgrade.
@@ -91,8 +105,12 @@ func (p *page) founderPage(args url.Values) error {
 		return missing()
 	}
 	e := &founderElection{}
+	var avatars []any
 	if _, err := redis.Scan(rows, &e.Members, &e.Round, &e.Candidate, &e.Serial,
-		&e.Expires, &e.Accepted, &e.Proposed, &e.Removal); err != nil {
+		&e.Expires, &e.Accepted, &e.Proposed, &e.Removal, &avatars); err != nil {
+		return err
+	}
+	if e.Avatars, err = redis.StringMap(avatars, nil); err != nil {
 		return err
 	}
 	p.View, p.Title, p.Election = "founders", "Founders of "+scope, e

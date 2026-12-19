@@ -221,6 +221,7 @@ type item struct {
 	Thanks, WTF, Sad            int
 	rank                        float64 // Only used while rendering a thread.
 	Children                    []*item
+	descendants                 int // Rendered replies, including nested branches.
 	ParentAuthor                string
 	Next                        int64
 	Source                      *item
@@ -338,7 +339,7 @@ func (s *store) insert(it *item, user, duplicate, voucher string, now int64) (st
 		return "", err
 	}
 	result, err := s.runPublish(it.URL, duplicate, "submit", now, user, id, it.Root, it.Parent, it.Sub,
-		duplicate, voucher, it.Author, strings.Join(terms(it.Title), " "), price, article)
+		duplicate, voucher, it.Author, strings.Join(terms(it.Title), " "), price, article, storyDomain(it.URL))
 	var refusal *problem
 	// A duplicate can commit a vote, but its provisional body, like a
 	// refused submission's, is never published.

@@ -12,8 +12,8 @@ import (
 // In particular, never build a string for an entire subtree.
 type commentWriter struct {
 	markup
-	authors         map[authorKey]template.HTML
-	summary, fields template.HTML
+	authors map[authorKey]template.HTML
+	fields  template.HTML
 }
 
 type authorKey struct {
@@ -104,7 +104,11 @@ func (b *commentWriter) heading(r row) error {
 	}
 	b.put(`</span></div>`)
 	if r.Story != nil {
-		b.put(`<button type="button" class="fold link" hidden aria-expanded="true" aria-label="Collapse branch">[−]</button>`)
+		b.put(`<button type="button" class="fold link"`)
+		if it.descendants > 0 {
+			b.put(` data-count="`, decimal(int64(it.descendants+1)), `"`)
+		}
+		b.put(` aria-expanded="true" aria-label="Collapse branch">[−]</button>`)
 	}
 	b.put(`</div>`)
 	return nil
@@ -113,28 +117,21 @@ func (b *commentWriter) heading(r row) error {
 // The editor's controls depend on this reader's balance and daily limit.
 // Reuse them only within this document. Root and parent are per reply.
 func (b *commentWriter) reply(r row) error {
-	if b.summary == "" {
-		var out strings.Builder
-		if err := r.pages.ExecuteTemplate(&out, "reply-summary", r); err != nil {
-			return err
-		}
-		b.summary = template.HTML(out.String())
-		if r.User != nil {
-			out.Reset()
+	b.put(`<details class="composer"><summary>`, icon("bubble"), `<span>Reply</span></summary>`)
+	if r.User != nil {
+		if b.fields == "" {
+			var out strings.Builder
 			if err := r.pages.ExecuteTemplate(&out, "composer-fields", r); err != nil {
 				return err
 			}
 			b.fields = template.HTML(out.String())
 		}
-	}
-	b.put(`<details class="composer">`, b.summary)
-	if r.User != nil {
 		b.put(`<form method="post" action="/comment" class="stack composer" data-composer>
   <input type="hidden" name="csrf" value="`)
 		b.put(escaped(r.CSRF), `"><input type="hidden" name="root" value="`, decimal(r.Item.Root),
 			`"><input type="hidden" name="parent" value="`, decimal(r.Item.ID), `">`, b.fields, `</form>`)
 	} else {
-		b.put(`<div class="inline"><a href="/login?next=`, escaped(url.QueryEscape(r.Item.Link())), `">Log in to reply</a></div>`)
+		b.put(`<div class="inline"><a href="/login?next=`, escaped(url.QueryEscape(r.Item.Link())), `">Log in to reply</a><button type="button" class="cancel-reply" hidden>Cancel</button></div>`)
 	}
 	b.put(`</details>`)
 	return nil
@@ -206,11 +203,6 @@ func (b *commentWriter) comment(r row) error {
 		b.put(`>`)
 		writeBody(&b.Buffer, it.Text)
 		b.put(`</div>`)
-		if r.Path == "/review" {
-			if err := r.pages.ExecuteTemplate(b, "review-actions", r); err != nil {
-				return err
-			}
-		}
 	} else if err := r.pages.ExecuteTemplate(b, "placeholder-body", it); err != nil {
 		return err
 	}
@@ -223,7 +215,7 @@ func (b *commentWriter) comment(r row) error {
 				return err
 			}
 		}
-		b.saveShare(r)
+		b.commentActions(r)
 		b.put(`</div>`)
 	}
 	b.put(`</div>`)

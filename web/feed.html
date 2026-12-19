@@ -1,18 +1,25 @@
 {{define "feed"}}
+{{if eq .Path "/new" "/comments" "/search"}}<h1 class="visually-hidden">{{.Title}}</h1>{{end}}
 {{if eq .Path "/search"}}
   <form class="bar title-search" role="search" method="get" action="/search">
-    <input aria-label="One keyword from a title" name="q" value="{{.Query}}" placeholder="One keyword" maxlength="48" required>
-    <button>Search recent titles</button>
+    <div class="search-query">
+      <input aria-label="Search by title keyword, site or author" name="q" value="{{.Query}}" placeholder="Search by keyword" maxlength="259" enterkeyhint="search" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+      <span class="search-token" aria-hidden="true" hidden></span>
+      <span class="search-hint" aria-hidden="true" hidden></span>
+      <div id="search-filters" role="listbox" aria-label="Search filters" hidden>
+        <div id="filter-site" role="option"><code>site:</code>Stories from a website</div>
+        <div id="filter-author" role="option"><code>author:</code>Stories by a user</div>
+      </div>
+    </div>
+    <button>Search<span> stories</span></button>
   </form>
+  {{if not .Query}}
+    <div class="empty search-tips">Enter a word from a story title, or try <code>site:example.com</code> or <code>author:marta</code>.</div>
+  {{else if not .Items}}
+    <div class="empty search-feedback" role="status">{{if .Message}}{{.Message}}{{else}}No stories match “{{.Query}}”.{{end}}</div>
+  {{end}}
 {{else if eq .Path "/following"}}<div class="bar"><h1>Following</h1><span>Newest stories from your communities</span>
   {{if .Followed}}<a href="/following.opml" download title="Download your community feeds for a news reader">Export OPML</a>{{end}}</div>
-{{else if eq .Path "/review"}}
-  <div class="bar">
-    <h1>To check</h1>
-    {{if .User.Mod}}<a href="/review">All communities</a>{{if .ScopedReview}}<strong>{{scope .Sub}}</strong>{{end}}
-    {{else}}{{range .User.Moderates}}<a href="/review?sub={{.}}" {{if eq . $.Sub}}aria-current="page"{{end}}>{{scope .}}{{with index $.ReviewCounts .}} ({{.}}){{end}}</a>{{end}}{{end}}
-    <span>Stories and comments reported by at least {{.Reports}} member{{if ne .Reports 1}}s{{end}}. Reports alone never hide a post.</span>
-  </div>
 {{else if eq .Path "/replies"}}
   <div class="bar" data-replies>
     <h1>Replies</h1>
@@ -29,10 +36,10 @@
   </div>
 {{else if .Profile}}
   <div class="bar profile">
-    {{avatar .Title .Profile.Avatar}}
+    {{avatar .Profile.Name .Profile.Avatar}}
     <div>
       <div class="inline">
-        <h1><span>{{.Title}}</span> {{if .Profile.Mod}}{{template "mod-badge" "Home founder"}}{{end}}</h1>
+        <h1><span>{{.Profile.Name}}</span> {{if .Profile.Mod}}{{template "mod-badge" "Home founder"}}{{end}}</h1>
         <span>Joined <time title="{{date .Profile.Created}}">{{day .Profile.Created}}</time></span>
         <span class="profile-stats">
           <span><strong>{{.Profile.Stories}}</strong> {{if eq .Profile.Stories 1}}story{{else}}stories{{end}}</span>
@@ -52,6 +59,13 @@
       </div>
       {{template "public-profile" .Profile}}
       {{if .Profile.Moderates}}<div class="profile-roles">Moderates {{range .Profile.Moderates}}<a href="{{if .}}/s/{{.}}{{else}}/{{end}}">{{scope .}}</a> {{end}}</div>{{end}}
+    </div>
+  </div>
+  <div class="bar" role="navigation" aria-label="Profile posts">
+    <div class="view-tabs">
+      <a href="{{.Path}}"{{if not .Mode}} aria-current="page"{{end}}>Show all</a>
+      <a href="{{.Path}}?show=stories"{{if eq .Mode "stories"}} aria-current="page"{{end}}>Stories</a>
+      <a href="{{.Path}}?show=comments"{{if eq .Mode "comments"}} aria-current="page"{{end}}>Comments</a>
     </div>
   </div>
 {{else if and (not .Sub) (ne .Path "/") (ne .Path "/new") (ne .Path "/comments")}}
@@ -78,10 +92,9 @@
   {{else if .Story}}{{template "story" (row $ .)}}
     {{if eq $.PinID .ID}}{{template "fresh" $}}{{end}}
   {{else}}{{(row $ .).CommentHTML}}{{end}}
-{{else}}
+{{else}}{{if ne .Path "/search"}}
   <div class="empty">
-    {{if eq .Path "/search"}}{{if .Query}}No recent titles match “{{.Query}}”.{{else}}Enter one word to find up to 500 matching stories, newest first.{{end}}
-    {{else if and .Sub (eq .Mode "comments")}}No comments yet. <a href="/s/{{.Sub}}">See stories</a>
+    {{if and .Sub (eq .Mode "comments")}}No comments yet. <a href="/s/{{.Sub}}">See stories</a>
     {{else if eq .Path "/following"}}No stories here yet. <a href="/communities">Browse communities</a>
     {{else if eq .Path "/saved"}}No bookmarks yet. Use the bookmark beside a story or comment to save it here.
     {{else if and (eq .Path "/replies") (eq .Mode "unread")}}You’re caught up. <a href="/replies?show=comments">See my comments</a>
@@ -90,20 +103,21 @@
     {{else if and (eq .Path "/replies") .Next}}No visible replies on this page. Choose More to check older replies.
     {{else if and (eq .Path "/replies") (eq .Mode "subscribed")}}New top-level comments on posts you subscribe to will appear here.
     {{else if eq .Path "/replies"}}Replies to your stories, comments and subscribed posts will appear here.
-    {{else if eq .Path "/review"}}No items to check.
     {{else if eq .Path "/activity"}}You haven’t posted yet.
+    {{else if and .Profile (eq .Mode "stories")}}No stories yet.
+    {{else if and .Profile (eq .Mode "comments")}}No comments yet.
     {{else if or .Profile (eq .Path "/comments")}}Nothing here yet.
-    {{else}}<h1>No stories yet</h1><a href="{{.ScopedURL "/submit"}}">Submit the first story</a>{{end}}
+    {{else}}<h2>No stories yet</h2><a href="{{.ScopedURL "/submit"}}">Submit the first story</a>{{end}}
   </div>
-{{end}}
+{{end}}{{end}}
 {{template "pager" .}}
 {{end}}
 
 {{define "fresh"}}
-  {{if .Fresh}}<div class="fresh just-posted"><b>Just posted</b>
+  {{if .Fresh}}<div class="fresh just-posted" data-nosnippet><b>Just posted</b>
     {{range .Fresh}}
       <span data-fresh-for="{{$.FreshSeconds .}}" data-published="{{.Seq}}">
-        <a href="{{.Permalink}}" title="Open discussion"{{if and $.User $.User.NewTab}} target="_blank" rel="noopener"{{end}}>{{.Title}}</a>
+        <a href="{{.Permalink}}" title="Open discussion">{{.Title}}</a>
       </span>
     {{end}}
     <button type="button" aria-label="Dismiss just posted stories" title="Dismiss these stories" hidden>×</button>
@@ -126,34 +140,21 @@
   {{end}}
 {{end}}
 
-{{define "report-summary"}}
-  <strong>{{.Reports}} report{{if ne .Reports 1}}s{{end}}</strong>
-  {{range .ReportCounts}}<span>{{.}}</span>{{end}}
-  {{if .Review}}<span>Model · {{.Review}}</span>{{end}}
-{{end}}
-
-{{define "review-actions"}}
-  <form method="post" action="/review" class="inline check">
-    {{template "csrf" .}}<input type="hidden" name="id" value="{{.Item.ID}}">
-    {{template "report-summary" .Item}}
-    <button name="decision" value="keep">Keep</button>
-    <a href="/review?id={{.Item.ID}}">{{if .Item.Story}}Moderate story…{{else}}Hide comment…{{end}}</a>
-  </form>
-{{end}}
-
 {{define "story"}}
 {{$pinned := eq .PinID .Item.ID}}
-{{$review := eq .Path "/review"}}
 {{$discussion := .DiscussionLink .Item}}
 <article class="story{{if $pinned}} pinned{{end}}" id="i{{.Item.ID}}">
   {{template "score" .}}
-  <div class="story-main">
-    {{$blank := and .User .User.NewTab}}
-    {{$external := and .Item.URL (not (and .User (eq .User.Headline "comments")))}}
-    <h2>{{if $pinned}}<span class="pin-badge" title="Pinned by a moderator">{{icon "pin"}}Pinned</span> {{end -}}
-      <a class="headline" {{if $external}}rel="ugc nofollow noreferrer noopener" href="{{.Item.URL}}"{{else}}href="{{$discussion}}"{{if $blank}} rel="noopener"{{end}}{{end}}{{if $blank}} target="_blank"{{end}}>{{.Item.Title}}</a>
-      {{if and .Item.URL (not .Story)}}<span class="domain">{{domain .Item.URL}}</span>{{end}}
-    </h2>
+  <div class="story-main"{{if and (eq .Path "/") (not .Prev)}} data-nosnippet{{end}}>
+    {{$useSource := and .Item.URL (not (and .User (eq .User.Headline "comments")))}}
+    {{$blank := .NewTabFor .Item.URL}}
+    {{if eq .View "thread"}}<h1>{{else}}<h2>{{end}}{{if $pinned}}<span class="pin-badge" title="Pinned by a moderator">{{icon "pin"}}Pinned</span> {{end -}}
+      <a class="headline" {{if $useSource}}rel="ugc nofollow noreferrer noopener" href="{{.Item.URL}}"{{if $blank}} target="_blank"{{end}}{{else}}href="{{$discussion}}"{{end}}>{{.Item.Title}}</a>
+      {{if and .Item.URL (not .Story)}}
+        {{if $useSource}}<span class="domain">{{domain .Item.URL}}</span>
+        {{else}}<a class="domain" href="{{.Item.URL}}" rel="ugc nofollow noreferrer noopener"{{if $blank}} target="_blank"{{end}}>{{domain .Item.URL}}{{icon "external"}}</a>{{end}}
+      {{end}}
+    {{if eq .View "thread"}}</h1>{{else}}</h2>{{end}}
     {{if and .Story .Item.URL}}
     <a class="story-source" href="{{.Item.URL}}" rel="ugc nofollow noreferrer noopener"{{if $blank}} target="_blank"{{end}} title="{{.Item.URL}}">
       <span dir="ltr">{{.Item.URL}}</span><b>Open ↗</b>
@@ -164,25 +165,24 @@
       <a href="{{$discussion}}" title="{{date .Item.Time}}">{{age .Now .Item.Time}}</a>
       {{if and .Item.Sub (not .Opened)}}<span class="dot">·</span><a class="tag" href="/s/{{.Item.Sub}}">{{scope .Item.Sub}}</a>{{end}}
       {{.AuthorActions}}
-      {{if not $review}}{{template "story-report" .}}{{end}}
+      {{template "story-report" .}}
       {{if .User.CanModerate .Item.Sub}}
         {{if .Item.OffTop}}<span>Off Top</span>{{end}}
-        {{if not $review}}<a class="mod-link" href="/review?id={{.Item.ID}}">Moderate</a>{{end}}
+        <a class="mod-link" href="/review?id={{.Item.ID}}">Moderate</a>
       {{end}}
     </div>
-    {{if and $review .Item.Text}}<p class="body">{{preview .Item.Text}}</p>{{end}}
   </div>
   {{if ne .View "thread"}}<a class="discussion" href="{{$discussion}}" title="Discussion" aria-label="{{.Item.Count}} comments">{{icon "bubble"}} <span>{{.Item.Count}}</span></a>{{end}}
   {{.SaveShareHTML}}
-  {{if $review}}{{template "review-actions" .}}{{end}}
 </article>
 {{end}}
 
 {{define "vote-result"}}
 <div data-result="{{.Message}}" data-balance="{{.User.Balance}}" data-paid="{{.Item.VoteCost}}">
   {{template "score" .}}
-  {{if not .Item.Story}}{{.ReactionHTML}}{{end}}
-  {{.BookmarkHTML}}
-  {{if and .Item.Story (eq .Message "reported")}}{{template "story-report" .}}{{end}}
+  {{if .Item.Story}}
+    {{.BookmarkHTML}}
+    {{if eq .Message "reported"}}{{template "story-report" .}}{{end}}
+  {{else}}{{.CommentActionsHTML}}{{end}}
 </div>
 {{end}}

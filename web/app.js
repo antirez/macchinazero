@@ -1,42 +1,98 @@
 'use strict';
 
-const $ = (selector, root = document) => root.querySelector(selector);
-const theme = $('[data-theme-toggle]');
-if (theme) {
-  // The head script applies the saved theme before the first paint.
-  const root = document.documentElement;
-  const updateLabel = () => { theme.textContent = root.dataset.theme === 'dark' ? 'Light mode' : 'Dark mode'; };
-  updateLabel();
-  theme.hidden = false;
-  theme.onclick = () => {
-    root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
-    $('meta[name=color-scheme]').content = root.dataset.theme;
-    $('meta[name=theme-color]').content = getComputedStyle(root).getPropertyValue('--outer').trim();
-    updateLabel();
-    try { localStorage.setItem('theme',root.dataset.theme); } catch {}
-  };
-}
-// A native disclosure keeps all destinations usable without JavaScript.
-const communities = $('.community-menu');
-if (communities) {
-  // Reveal the current community without scrolling the page underneath.
-  communities.addEventListener('toggle', () => {
-    if (!communities.open) return;
-    const list = $('.subscriptions', communities);
-    const current = $('[aria-current]', list);
-    if (current) list.scrollTop = current.offsetTop - (list.clientHeight - current.offsetHeight) / 2;
+// Keep the first visit independent of service worker support and installation.
+if (globalThis.navigator && 'serviceWorker' in navigator && !$('[data-clear-device]')) {
+  window.addEventListener('load', async () => {
+    try {
+      if (!navigator.serviceWorker.controller) await navigator.serviceWorker.register('/sw.js');
+    } catch { /* The browser may block storage. */ }
   });
-  function closeOutside(event) {
-    if (communities.open && !communities.contains(event.target)) communities.open = false;
+}
+
+// The header picker may already be in use while a long thread streams.
+initThemePicker($('footer .theme-picker'));
+
+const searchQuery = $('.search-query');
+if (searchQuery) {
+  // Keep the entire query in the native input for selection, undo and Backspace.
+  const input = $('input',searchQuery);
+  const token = $('.search-token',searchQuery);
+  const hint = $('.search-hint',searchQuery);
+  const menu = $('#search-filters',searchQuery);
+  const options = Array.from(menu.children);
+  function showToken() {
+    const tag = input.value.match(/^(site|author):/i)?.[0] || '';
+    const empty = tag && input.value.length === tag.length;
+    if (token.textContent !== tag) token.textContent = tag;
+    // Reveal the original characters when editing or selecting the prefix.
+    const editing = document.activeElement === input && input.selectionStart < tag.length;
+    token.hidden = !tag || editing;
+    hint.hidden = !empty || editing;
+    const site = tag.toLowerCase() === 'site:';
+    if (empty) hint.textContent = site ? 'domain.com' : 'username';
+    input.setCustomValidity(empty ? (site ? 'Enter a domain such as example.com.' : 'Enter a username.') : '');
   }
-  document.addEventListener('click', closeOutside);
-  document.addEventListener('focusin', closeOutside);
-  communities.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && communities.open) {
-      communities.open = false;
-      $('summary', communities).focus();
+
+  // Keep focus and the mobile keyboard on the input while picking a filter.
+  input.setAttribute('role','combobox');
+  input.setAttribute('aria-controls',menu.id);
+  input.setAttribute('aria-autocomplete','list');
+  let active;
+  function dismiss(event) {
+    // Tapping plain text in mobile Safari can leave the input focused.
+    if (!searchQuery.contains(event.target)) showMenu(false);
+  }
+  function showMenu(open, option) {
+    if (open) document.addEventListener('pointerdown',dismiss);
+    else document.removeEventListener('pointerdown',dismiss);
+    active = option;
+    menu.hidden = !open;
+    // Leave the first result visible when there's room above the field.
+    if (open && $('main>.story')) {
+      const space = input.getBoundingClientRect().top - (window.visualViewport?.offsetTop || 0);
+      menu.classList.toggle('above',space >= menu.offsetHeight + 10);
+    }
+    input.setAttribute('aria-expanded',String(open));
+    if (active) input.setAttribute('aria-activedescendant',active.id);
+    else input.removeAttribute('aria-activedescendant');
+    for (const row of options) row.setAttribute('aria-selected',String(row === active));
+  }
+  function syncSearch(event) {
+    // Focus can report a temporary caret at 0 before the click places it.
+    // Read the final position before painting so the badge stays in place.
+    if (event?.type === 'focus') requestAnimationFrame(showToken);
+    else showToken();
+    const open = document.activeElement === input && !input.value;
+    if (input.getAttribute('aria-expanded') !== String(open)) showMenu(open);
+  }
+  function choose(option) {
+    input.value = $('code',option).textContent;
+    input.focus();
+    syncSearch();
+  }
+  // Waiting for mousedown preserves touch-generated clicks in WebKit.
+  menu.addEventListener('mousedown',e => e.preventDefault());
+  for (const option of options) option.onclick = () => choose(option);
+  input.addEventListener('keydown',e => {
+    if (e.isComposing || input.value) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      const index = active ? options.indexOf(active) : (step > 0 ? -1 : 0);
+      showMenu(true,options[(index + step + options.length) % options.length]);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (active) choose(active);
+      else showMenu(true);
+    } else if (e.key === 'Escape' && !menu.hidden) {
+      e.preventDefault();
+      showMenu(false);
     }
   });
+  for (const event of ['input','focus','click','blur']) input.addEventListener(event,syncSearch);
+  input.addEventListener('selectionchange',showToken);
+  window.addEventListener('pageshow',syncSearch);
+  syncSearch();
 }
 
 const keyForm = $('#confirm-key');
@@ -125,12 +181,6 @@ if (inbox) {
   setInterval(schedule,60000);
 }
 
-// The fragment is authoritative. Older links may carry only ?focus=ID.
-function commentID(params) {
-  if (!location.hash) return params.get('focus');
-  return /^#c([1-9]\d{0,18})$/.exec(location.hash)?.[1];
-}
-
 // In the full thread the comment is already here. Keep the real permalink
 // for sharing and opening in another tab, but leave the reader in place.
 const discussion = $('[data-discussion]');
@@ -174,32 +224,11 @@ if (discussion) {
   });
 }
 
-// Thread navigation uses a separate publication boundary in this browser.
-// Keep the previous boundary across view changes in this tab.
+// Record the visit only after the full discussion arrived. A fragment may
+// point to one of the reader's own comments further down the page.
 function markReplies(bar) {
-  const {thread, latest, since} = bar.dataset;
-  const history = JSON.parse(localStorage.getItem('threads') || '{}');
-  const previous = history[thread] || 0;
-  const key = 'visit-' + thread;
-  const params = new URLSearchParams(location.search);
-  // A post from Replies also redirects to a comment. It starts a fresh
-  // visit, even when this tab was used to read the thread long ago.
-  const focus = commentID(params);
-  const ownFocus = focus && document.getElementById('c'+focus)?.hasAttribute('data-own');
-  // The Thread tab drops the filter but stays in the same visit.
-  const changingView = params.has('show') || location.hash === '#comments' || (focus && !ownFocus);
-  const start = +since || (changingView && +sessionStorage.getItem(key)) || previous;
-  sessionStorage.setItem(key, start);
-  delete history[thread];
-  history[thread] = Math.max(previous,+latest);
-  const recent = Object.entries(history).sort((a,b) => b[1]-a[1]).slice(0,200);
-  localStorage.setItem('threads',JSON.stringify(Object.fromEntries(recent)));
+  const start = threadVisit(bar,true);
   if (!start) return;
-  const link = $('[data-since-link]');
-  link.search = '?show=new&since=' + start;
-  link.hidden = false;
-  // On return from posting, highlight only the targeted comment.
-  if (ownFocus || params.has('show')) return;
   // Only live comments from other readers have a publication marker.
   const fresh = [...document.querySelectorAll('.comment[data-seq]')].filter(el => +el.dataset.seq > start);
   if (!fresh.length) return;
@@ -222,272 +251,12 @@ const bar = $('[data-thread]');
 if (bar) {
   try { markReplies(bar); } catch { /* Storage is optional. Newest always works. */ }
 }
-const openAll = $('[data-open-all]');
-if (openAll) {
-  function fold(button, closed) {
-    const branch = button.closest('.comment');
-    branch.classList.toggle('collapsed',closed);
-    button.setAttribute('aria-expanded',!closed);
-    button.setAttribute('aria-label',closed ? 'Expand branch' : 'Collapse branch');
-    button.textContent = closed ? '[+ ' + (branch.querySelectorAll('.comment').length+1) + ']' : '[−]';
-  }
-  for (const button of document.querySelectorAll('.fold')) {
-    button.hidden = false;
-    button.onclick = () => {
-      fold(button,button.getAttribute('aria-expanded') === 'true');
-      openAll.hidden = !$('.comment.collapsed');
-    };
-  }
-  openAll.onclick = () => {
-    // Include folded replies hidden inside another closed branch.
-    for (const button of document.querySelectorAll('.fold[aria-expanded="false"]')) fold(button,false);
-    openAll.hidden = true;
-    $('[aria-current="page"]',bar).focus({preventScroll:true});
-  };
-}
-
-let hideToast;
-function toast(message, undo) {
-  const box = $('#toast');
-  clearTimeout(hideToast);
-  box.replaceChildren(message);
-  if (undo) {
-    const button = document.createElement('button');
-    button.textContent = 'Undo';
-    button.onclick = () => undo.click();
-    box.append(button);
-  }
-  box.hidden = false;
-  hideToast = setTimeout(() => {box.hidden = true;},box.querySelector('a') ? 12000 : 7000);
-}
-
-async function copyURL(link) {
-  try {
-    await navigator.clipboard.writeText(link);
-    toast('Link copied');
-  } catch {
-    window.prompt('Copy link',link);
-  }
-}
 
 const proposalLink = $('[data-copy-proposal]');
 if (proposalLink) {
   proposalLink.hidden = false;
   proposalLink.onclick = () => copyURL(location.origin + location.pathname);
 }
-
-// Share the discussion, even when the headline opens an external article.
-// Keep one menu outside the scrollable threads so it can't be clipped.
-const shareMenu = $('#share-menu');
-if (shareMenu) {
-  const copyLink = $('[data-copy-link]',shareMenu);
-  const more = $('[data-native-share]',shareMenu);
-  let trigger, url;
-  function closeShare(restoreFocus = false) {
-    if (!trigger) return;
-    shareMenu.hidden = true;
-    trigger.setAttribute('aria-expanded','false');
-    if (restoreFocus) trigger.focus({preventScroll:true});
-    trigger = null;
-  }
-  function positionShare() {
-    if (!trigger) return;
-    const rect = trigger.getBoundingClientRect();
-    if (rect.bottom <= 0 || rect.top >= window.innerHeight) return closeShare();
-    const {offsetWidth:w, offsetHeight:h} = shareMenu;
-    const above = rect.bottom + h + 8 > window.innerHeight;
-    shareMenu.style.top = (above ? rect.top - h : rect.bottom) + 'px';
-    shareMenu.style.left = Math.max(8,Math.min(rect.right - w,document.documentElement.clientWidth - w - 8)) + 'px';
-  }
-  for (const button of document.querySelectorAll('[data-share]')) button.disabled = false;
-  document.addEventListener('click',e => {
-    if (shareMenu.contains(e.target)) return;
-    const button = e.target.closest('[data-share]');
-    const opening = button && button !== trigger;
-    closeShare();
-    if (!opening) return;
-    trigger = button;
-    // In a full thread the comment link is just #cID. Drop any view filters.
-    const link = new URL(button.dataset.share,location.href);
-    link.search = '';
-    url = link.href;
-    more.hidden = !navigator.share || navigator.canShare?.({url}) === false;
-    button.setAttribute('aria-expanded','true');
-    shareMenu.hidden = false;
-    positionShare();
-    copyLink.focus({preventScroll:true});
-  });
-  document.addEventListener('focusin',e => {
-    if (trigger && e.target !== trigger && !shareMenu.contains(e.target)) closeShare();
-  });
-  shareMenu.addEventListener('keydown',e => {
-    if (e.key === 'Escape') closeShare(true);
-    // Continue tabbing from this item, not the end of the document.
-    if (e.key === 'Tab' && (e.shiftKey ? e.target === copyLink : more.hidden || e.target === more)) {
-      if (e.shiftKey) e.preventDefault();
-      closeShare(true);
-    }
-  });
-  window.addEventListener('resize',positionShare);
-  document.addEventListener('scroll',positionShare,true);
-  copyLink.onclick = () => {
-    const link = url;
-    closeShare(true);
-    return copyURL(link);
-  };
-  more.onclick = async () => {
-    // Keep the native share popover anchored to the visible menu item on macOS.
-    more.focus({preventScroll:true});
-    try {
-      await navigator.share({url});
-    } catch (err) {
-      if (err.name !== 'AbortError') toast('Sharing unavailable. Try Copy link.');
-    }
-  };
-}
-
-// Leave drafts intact if a vote spends the last credit. The next mining
-// reward or vote refund makes the same fields editable again.
-function showBalance(balance) {
-  $('[data-balance]').textContent = balance;
-  $('.story-form')?.dispatchEvent(new Event('balance'));
-  const locked = Number(balance) < 1;
-  for (const form of document.querySelectorAll('[data-composer]')) {
-    $('textarea',form).disabled = locked;
-    $('button[value=named]',form).disabled = locked;
-    $('button[value=anonymous]',form).disabled = Number(balance) < 12;
-    $('[data-locked]',form).hidden = !locked;
-    $('[data-hint]',form).hidden = locked;
-  }
-}
-
-// Native disclosures and submit buttons also work without this enhancement.
-document.addEventListener('toggle', e => {
-  const picker = e.target;
-  if (!picker.matches('.reaction-picker')) return;
-  // Only an open menu needs keyboard shortcuts. Keep typing entirely native.
-  if (!picker.open) {
-    picker.onkeydown = null;
-    picker.removeEventListener('focusout', leaveReactionPicker);
-    return;
-  }
-  picker.onkeydown = reactionKey;
-  picker.addEventListener('focusout', leaveReactionPicker);
-  const room = picker.closest('.comment-controls').getBoundingClientRect().top;
-  picker.classList.toggle('below',room < $('.reaction-options',picker).offsetHeight + 8);
-},true);
-document.addEventListener('click', e => {
-  const picker = $('.reaction-picker[open]');
-  if (picker && !picker.contains(e.target)) picker.open = false;
-});
-function leaveReactionPicker(e) {
-  const picker = e.currentTarget;
-  if (e.relatedTarget && !picker.contains(e.relatedTarget)) picker.open = false;
-}
-function reactionKey(e) {
-  const picker = e.currentTarget;
-  if (e.key === 'Escape') {
-    picker.open = false;
-    $('summary',picker).focus();
-  } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-    const buttons = [...picker.querySelectorAll('button')];
-    if (!buttons.length) return;
-    e.preventDefault();
-    const i = buttons.indexOf(e.target);
-    const next = e.key === 'ArrowRight' ? i+1 : (i < 0 ? buttons.length : i)-1;
-    buttons[(next+buttons.length)%buttons.length].focus();
-  }
-}
-
-function confirmAction(dialog, action) {
-  // Escape preserves the previous returnValue unless it is reset on open.
-  dialog.returnValue = 'cancel';
-  return new Promise(resolve => {
-    dialog.onclose = () => resolve(dialog.returnValue === action);
-    dialog.showModal();
-  });
-}
-
-// Keep the submitter so the browser includes the anonymous choice in the
-// POST. A plain form.submit() would silently publish under the member’s name.
-const anonymousPost = $('#anonymous-post');
-if (anonymousPost?.showModal && HTMLFormElement.prototype.requestSubmit) {
-  document.addEventListener('click', async e => {
-    const button = e.target.closest('button[value=anonymous]');
-    if (!button || button.disabled) return;
-    e.preventDefault();
-    const form = button.form;
-    if (form.reportValidity() && await confirmAction(anonymousPost, 'post') && !button.disabled) {
-      form.requestSubmit(button);
-    }
-  });
-}
-
-// Server-rendered fragments keep scores, selected controls and balance in
-// sync without replacing an open composer, a selection or the scroll position.
-document.addEventListener('submit',async e => {
-  const form = e.target;
-  if (!form.matches('[data-inline]') || !e.submitter) return;
-  const button = e.submitter;
-  const down = button.value === 'down', report = button.value === 'report';
-  const dialog = down ? $('#downvote') : report ? $('#report') : null;
-  if ((down || report) && !dialog?.showModal) return;
-  e.preventDefault();
-  const body = new URLSearchParams(new FormData(form));
-  body.set('action',button.value);
-  const item = form.closest('article');
-  if (item.dataset.busy) return;
-  item.dataset.busy = '1';
-  try {
-    if (down) {
-      for (const label of dialog.querySelectorAll('[data-cost]')) label.textContent = button.dataset.cost;
-      if (!await confirmAction(dialog,'down')) return;
-      body.set('cost',button.dataset.cost);
-    }
-    if (report) {
-      const story = item.classList.contains('story');
-      $('#report-title',dialog).textContent = story ? 'Report story' : 'Report comment';
-      const title = $('[data-story-title]',dialog);
-      title.hidden = !story;
-      title.textContent = story ? $('.headline',item).textContent : '';
-      const reason = $('select',dialog), send = $('button[value=report]',dialog);
-      reason.value = '';
-      send.disabled = true;
-      reason.onchange = () => { send.disabled = !reason.value; };
-      if (!await confirmAction(dialog,'report')) return;
-      body.set('confirm','report');
-      body.set('cost',dialog.querySelector('[name=cost]').value);
-      body.set('reason',reason.value);
-      body.set('version',button.dataset.version);
-    }
-    const res = await fetch('/vote',{method:'POST',body,headers:{'X-Fragment':'vote'}});
-    if (res.status === 204) return toast('There is no vote to undo.');
-    const doc = new DOMParser().parseFromString(await res.text(),'text/html');
-    if (!res.ok) return toast($('.notice [data-vote-help]',doc) || $('.notice',doc)?.textContent || 'Please try again.');
-    const data = $('[data-result]',doc);
-    if (!data) return location.reload();
-    const row = item.classList.contains('comment') ? $('.comment-row',item) : item;
-    $('.score',row).replaceWith($('.score',doc));
-    showBalance(data.dataset.balance);
-    const actions = $('.actions',row);
-    if (actions) {
-      const refocus = button.closest('.reaction-picker') && actions.contains(document.activeElement);
-      const counts = $('.reaction-counts',doc);
-      $('.reaction-counts',row)?.remove();
-      if (counts) $('.comment-controls',row).prepend(counts);
-      actions.replaceWith($('.actions',doc));
-      if (refocus) $('.reaction-picker summary',row)?.focus({preventScroll:true});
-    }
-    $('.bookmark',row).closest('form').replaceWith($('.bookmark',doc).closest('form'));
-    if (report && item.classList.contains('story')) form.replaceWith($('.story-report',doc));
-    const undo = $('.score [value=undo]',row);
-    if (button.value === 'up' || button.value === 'down') toast('Vote counts in 60s · −'+data.dataset.paid+' streetcred',undo);
-    if (report) toast('Report sent. The score is unchanged.');
-    if (button.value === 'undo') toast('Vote undone');
-    if (button.value === 'save') toast(data.dataset.result === 'saved' ? 'Saved' : 'Bookmark removed');
-  } catch { toast('Connection interrupted. Reload to check your vote.'); }
-  finally { delete item.dataset.busy; }
-});
 
 function work(form,done,fail) {
   const worker = new Worker('/static/proof.js');

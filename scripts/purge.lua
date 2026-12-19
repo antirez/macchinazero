@@ -18,6 +18,7 @@ for _,cid in ipairs(batch) do
     if call('ZSCORE',p..feedKey('comments',sub),cid) then
         local author = call('HGET',p..'i:'..cid,'author')
         if author and call('HGET',p..'u:'..author,'created') then
+            call('ZREM',p..'by-comments:'..author,cid)
             call('HINCRBY',p..'u:'..author,'accepted',-1)
         end
     end

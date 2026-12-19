@@ -10,7 +10,9 @@ import (
 
 // Render these same fixed bytes before the stylesheet and hash them for
 // the CSP. No request data enters the script, including on cached pages.
-const themeInit = `try{if(localStorage.getItem('theme')==='dark'){document.documentElement.dataset.theme='dark';document.querySelector('meta[name=color-scheme]').content='dark';document.querySelector('meta[name=theme-color]').content='#14142a'}}catch{}`
+//
+//go:embed web/theme.js
+var themeInit string
 
 // Run inside the notice as it is parsed, before deferred scripts load.
 //
@@ -19,7 +21,7 @@ var justPostedInit string
 
 var helpers = template.FuncMap{
 	"dailyEarningLimit": func() int { return dailyEarningLimit },
-	"themeInit":         func() template.JS { return themeInit },
+	"themeInit":         func() template.JS { return template.JS(themeInit) },
 	"justPostedInit":    func() template.JS { return template.JS(justPostedInit) },
 	"age":               age,
 	"day":               func(t int64) string { return time.Unix(t, 0).UTC().Format("2 Jan 2006") },
@@ -93,7 +95,12 @@ func age(now, t int64) string {
 	return time.Unix(t, 0).UTC().Format("2 Jan 2006")
 }
 
+const smile = "M5 5h2v2H5zM9 5h2v2H9zM4 9h2v1h4V9h2v1h-1v1h-1v1H6v-1H5v-1H4z"
+
 var icons = map[string]string{
+	"system":   "M1 1h14v1h1v9h-1v1H9v1h3v2H4v-2h3v-1H1v-1H0V2h1zM2 3v7h12V3zM8 4h5v5H8z",
+	"sun":      "M7 0h2v3H7zM7 13h2v3H7zM0 7h3v2H0zM13 7h3v2h-3zM2 2h2v2H2zM12 2h2v2h-2zM2 12h2v2H2zM12 12h2v2h-2zM6 4h4v1h1v1h1v4h-1v1h-1v1H6v-1H5v-1H4V6h1V5h1z",
+	"moon":     "M6 1h3v1H8v1H7v5h1v1h1v1h5V9h1v2h-1v1h-1v1h-1v1h-2v1H5v-1H3v-2H2v-2H1V6h1V4h1V3h1V2h2zM12 1h1v2h2v1h-2v2h-1V4h-2V3h2z",
 	"external": "M1 3h6v2H3v8h8V9h2v6H1zM9 1h6v6h-2V5h-1v1h-1v1h-1v1H9v1H8v1H6V8h1V7h1V6h1V5h1V4h1V3H9z",
 	"tab":      "M1 2h14v12H1zM3 4v1h1V4zM5 4v1h1V4zM3 7v5h10V7z",
 	"new-tab":  "M1 1h11v2H3v8H1zM5 5h10v10H5zM7 9v4h6V9z",
@@ -108,7 +115,8 @@ var icons = map[string]string{
 	"more":     "M1 7h3v3H1zM6 7h3v3H6zM11 7h3v3h-3z",
 	"plus":     "M7 2h2v5h5v2H9v5H7V9H2V7h5z",
 	"search":   "M3 1h7v2h2v7h-1v1h2v2h2v2h-3v-2h-2v-2H3V9H1V3h2zM4 3v1H3v4h1v1h5V8h1V4H9V3z",
-	"react":    "M5 1h6v1h2v1h1v2h1v6h-1v2h-1v1h-2v1H5v-1H3v-1H2v-2H1V5h1V3h1V2h2zM5 2v1H3v2H2v6h1v2h2v1h6v-1h2v-2h1V5h-1V3h-2V2zM5 5h2v2H5zM9 5h2v2H9zM4 9h2v1h4V9h2v1h-1v1h-1v1H6v-1H5v-1H4z",
+	"react":    "M5 1h6v1h2v1h1v2h1v6h-1v2h-1v1h-2v1H5v-1H3v-1H2v-2H1V5h1V3h1V2h2zM5 2v1H3v2H2v6h1v2h2v1h6v-1h2v-2h1V5h-1V3h-2V2z" + smile,
+	"react+":   "M5 1h5v1H5v1H3v2H2v6h1v2h2v1h6v-1h2v-2h1V6h1v5h-1v2h-1v1h-2v1H5v-1H3v-1H2v-2H1V5h1V3h1V2h2zM13 0h1v2h2v1h-2v2h-1V3h-2V2h2z" + smile,
 	"mail":     "M1 2h14v12H1zM3 4v2h2v2h2v2h2V8h2V6h2V4zM3 8v4h10V8h-1v2h-2v1H6v-1H4V8z",
 	"user":     "M6 1h4v1h1v5h-1v1H6V7H5V2h1zM4 9h8v1h2v5H2v-5h2z",
 }
@@ -166,6 +174,21 @@ func (r row) CanReact() bool {
 
 func (r row) CanReply() bool {
 	return !r.Closed && !r.ClosedThreads[r.Item.Root] && (r.Item.Source == nil || r.Item.Source.Status != "discussion")
+}
+
+func (p *page) NewTabFor(raw string) bool {
+	if raw == "" || p.User == nil || !p.User.NewTab {
+		return false
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return false
+	}
+	// The www alias and community subdomains lead back to this site.
+	site := url.URL{Host: p.host}
+	local := strings.ToLower(strings.TrimSuffix(site.Hostname(), "."))
+	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
+	return host != local && !strings.HasSuffix(host, "."+local)
 }
 
 func domain(raw string) string {

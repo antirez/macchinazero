@@ -98,13 +98,23 @@ func (q *request) read(path string) error {
 			return err
 		}
 	case "/search":
-		p.Title, p.Query = "Search recent titles", strings.TrimSpace(args.Get("q"))
+		p.Title, p.Query = "Search stories", strings.TrimSpace(args.Get("q"))
 		if p.Query != "" {
-			words := terms(p.Query)
-			if len(words) == 0 {
-				return bad("Search for a word of at least two characters.")
+			var err error
+			key, err = searchKey(p.Query)
+			if refusal, ok := err.(*problem); ok && refusal.code == http.StatusBadRequest {
+				// Leave the query editable so the reader can correct the filter.
+				p.Message = refusal.message
+				if q.User != nil {
+					if err := p.navigation(); err != nil {
+						return err
+					}
+				}
+				return q.render(refusal.code, p)
 			}
-			key = "word:" + words[0]
+			if err != nil {
+				return err
+			}
 		}
 	case "/edit", "/delete":
 		if q.User == nil {
@@ -204,7 +214,11 @@ func (q *request) read(path string) error {
 				p.Message = "Stories start at 4 streetcred. You can earn more after midnight UTC."
 			}
 		}
-	case "/account", "/account/streetcred", "/activity", "/saved", "/replies", "/review", "/moderators", "/founders":
+	case "/moderators":
+		target := url.URL{Path: "/admins", RawQuery: q.r.URL.RawQuery}
+		http.Redirect(q.w, q.r, target.String(), http.StatusPermanentRedirect)
+		return nil
+	case "/account", "/account/streetcred", "/activity", "/saved", "/replies", "/review", "/admins", "/founders":
 		if q.User == nil {
 			return q.loginRedirect()
 		}
@@ -252,21 +266,24 @@ func (q *request) read(path string) error {
 			}
 		case "/activity":
 			p.Title, key = "Your posts", "by:"+q.viewer()
-		case "/moderators":
+		case "/admins":
 			if err := p.moderatorPage(args); err != nil {
-				return err
+				return p.roleError(err)
 			}
 		case "/founders":
 			if err := p.founderPage(args); err != nil {
-				return err
+				return p.roleError(err)
 			}
 		case "/review":
 			if !q.User.Reviewer() {
 				return missing()
 			}
-			p.Title, key = "To check", "check"
+			p.View, p.Title, key = "review", "Review reports", "check"
 			if args.Has("id") {
 				if err := p.moderationPreview(args); err != nil {
+					if p.View == "moderate" && p.Story.Story() && args.Has("target") {
+						return p.mergeError(err)
+					}
 					return err
 				}
 				key = ""
@@ -335,6 +352,12 @@ func (q *request) read(path string) error {
 				return err
 			}
 			p.Profile, p.Title, key = user, name, "by:"+name
+			switch args.Get("show") {
+			case "stories":
+				p.Mode, p.Title, key = "stories", "Stories by "+name, "by-stories:"+name
+			case "comments":
+				p.Mode, p.Title, key = "comments", "Comments by "+name, "by-comments:"+name
+			}
 		default:
 			return missing()
 		}
@@ -344,7 +367,7 @@ func (q *request) read(path string) error {
 			return err
 		}
 	}
-	if path == "/review" && len(p.Items) > 0 {
+	if p.View == "review" && len(p.Items) > 0 {
 		if err := p.reportCounts(p.Items); err != nil {
 			return err
 		}
@@ -353,7 +376,7 @@ func (q *request) read(path string) error {
 		p.Secret = q.issue("propose", q.CSRF, q.Now)
 	}
 	// Show the gift after signup, never alongside the private access key.
-	if q.User != nil && q.User.WelcomePending && q.r.Method == "GET" && (p.View == "feed" || p.View == "thread") {
+	if q.User != nil && q.User.WelcomePending && q.r.Method == "GET" && (p.View == "feed" || p.View == "thread" || p.View == "review") {
 		shown, err := redis.Bool(q.do("HDEL", q.prefix+"u:"+q.viewer(), "welcome_pending"))
 		if err != nil {
 			return err
@@ -397,12 +420,14 @@ func (p *page) FreshSeconds(it *item) int64 {
 
 func (p *page) feed(key string, n int64) error {
 	start := (n - 1) * feedSize
+	viewer := p.viewer()
 	var ids []int64
 	var err error
 	switch {
 	case key == "top" || strings.HasPrefix(key, "top:"):
 		ids, err = p.topIDs(key, start)
-	case key == "check" || strings.HasPrefix(key, "check:"):
+	case p.View == "review":
+		viewer = "" // The queue needs no personal votes, reactions or bookmarks.
 		ids, err = redis.Int64s(p.do("ZRANGE", p.prefix+key, start, start+feedSize))
 	default:
 		if err := p.refreshTop(key); err != nil {
@@ -414,7 +439,7 @@ func (p *page) feed(key string, n int64) error {
 		return err
 	}
 	ids = p.paginate(ids, feedSize, n)
-	p.Items, err = p.items(ids, p.viewer())
+	p.Items, err = p.items(ids, viewer)
 	if err != nil {
 		return err
 	}
@@ -566,6 +591,9 @@ func (p *page) discussion(root *item) error {
 }
 
 func (p *page) thread(root *item, args url.Values) error {
+	if err := p.communityHeader(root.Sub); err != nil {
+		return err
+	}
 	p.View, p.Title = "thread", root.Title
 	if receipt := p.cookie("duplicate"); receipt != "" && p.r.Method == "GET" {
 		switch receipt {
@@ -580,15 +608,6 @@ func (p *page) thread(root *item, args url.Values) error {
 	}
 	if err := p.discussion(root); err != nil {
 		return err
-	}
-	if root.Sub != "" {
-		rows, err := p.communityRows(root.Sub)
-		if err != nil {
-			return err
-		}
-		if len(rows) > 0 && rows[0].Opened != 0 {
-			p.communityBanner(&rows[0])
-		}
 	}
 	if p.User != nil && root.Author != p.viewer() {
 		_, err := redis.Int64(p.do("ZSCORE", p.prefix+"subscriptions:"+p.viewer(), root.ID))
@@ -708,6 +727,10 @@ func branches(items []*item, now, focus int64) (roots []*item, deletedTarget *it
 	// deleting the last reply also removes any now-empty ancestors.
 	for _, it := range slices.Backward(items) {
 		it.Children = sortGroup(it.Children)
+		// A reader can collapse a branch before its replies arrive.
+		for _, child := range it.Children {
+			it.descendants += 1 + child.descendants
+		}
 	}
 	roots = sortGroup(roots)
 	for i, root := range roots {

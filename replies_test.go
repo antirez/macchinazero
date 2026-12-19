@@ -219,8 +219,15 @@ func TestCommentContextLinks(t *testing.T) {
 
 	for _, path := range []string{"/comments", "/u/writer", "/activity", "/saved", "/review"} {
 		html := getPage(t, q.app, path, 200, session).Body.String()
+		label := "context"
+		if path == "/review" {
+			label = "View in context →"
+			if strings.Contains(html, `href="/edit?id=`) || strings.Contains(html, `href="/delete?id=`) {
+				t.Error("review should omit author controls even on the reviewer's own comments")
+			}
+		}
 		for _, it := range comments {
-			if !strings.Contains(html, `href="`+it.Link()+`">context</a>`) {
+			if !strings.Contains(html, `href="`+it.Link()+`">`+label+`</a>`) {
 				t.Errorf("%s missing context for %q", path, it.Text)
 			}
 		}

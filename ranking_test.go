@@ -305,6 +305,9 @@ func TestDeletedBranches(t *testing.T) {
 	if roots[1] != items[2] || !slices.Equal(roots[1].Children, items[4:5]) || !slices.Equal(items[4].Children, items[5:]) {
 		t.Fatal("live grandchild lost its ancestors")
 	}
+	if roots[0].descendants != 0 || roots[1].descendants != 2 {
+		t.Fatal("collapsed counts must include placeholders but exclude deleted leaves")
+	}
 }
 
 func BenchmarkCommentRanking(b *testing.B) {

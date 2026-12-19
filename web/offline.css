@@ -1,0 +1,38 @@
+:root {
+  --outer:#e7e6f0; --paper:#fffefa; --ink:#24243e; --muted:#63647a;
+  --active:#5245a8; --border:#c6c5d6;
+  color-scheme:light;background:var(--outer);color:var(--ink);font:16px/1.5 system-ui,-apple-system,sans-serif
+}
+:root[data-theme=dark] {
+  --outer:#14151d; --paper:#20212c; --ink:#f1f0eb; --muted:#b9bace;
+  --active:#c2b6ff; --border:#59596f; color-scheme:dark
+}
+body {
+  box-sizing:border-box;min-height:100vh;min-height:100svh;margin:0;
+  display:grid;place-items:center;
+  padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right))
+    max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))
+}
+main {
+  width:min(100%,512px);min-width:0;background:var(--paper);text-align:center;
+  box-shadow:0 0 0 1px var(--border),0 4px 0 #29254d18
+}
+.sky {display:flex;justify-content:center;background:#372f81;overflow:hidden}
+.sky>svg {flex:none;width:min(128%,512px)}
+section {padding:30px 16px 36px}
+h1 {margin:0;font-size:26px;line-height:1.3;letter-spacing:-.03em}
+p {margin:8px 0 24px;color:var(--muted)}
+button {
+  display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 22px;
+  border:0;border-radius:0;cursor:pointer;background:var(--active);color:var(--paper);
+  font:600 15px ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;box-shadow:2px 2px var(--ink)
+}
+button svg {width:18px;height:18px}
+button:focus-visible {outline:3px solid #e27546;outline-offset:4px}
+button:hover {filter:brightness(1.1)}
+button:active {transform:translate(2px,2px);box-shadow:none}
+@media (max-width:480px) {
+  section {padding:25px 14px 30px}
+  h1 {font-size:23px}
+  p {font-size:15px}
+}

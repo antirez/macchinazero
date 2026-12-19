@@ -99,16 +99,21 @@ func (p *page) headerControls(checks []pendingRole) error {
 		if err != nil {
 			return err
 		}
-		if n == 0 {
+		if n == 0 && p.View != "review" {
 			continue
 		}
 		sub := p.User.Moderates[i]
 		if p.ReviewCounts == nil {
 			p.ReviewCounts = make(map[string]int)
+		}
+		if n > 0 && p.PendingReviews == 0 {
 			p.ReviewURL = "/review?sub=" + sub
 		}
 		p.ReviewCounts[sub] = n
 		p.PendingReviews += n
+	}
+	if p.View == "review" && p.User.Mod {
+		return p.founderReviewCounts(c)
 	}
 	return nil
 }
@@ -127,7 +132,7 @@ func (p *page) roleReminders(checks []pendingRole) error {
 		if check.candidate != "" && (p.View != "founders" || p.Sub != sub) {
 			args = append(args, check.round, sub, p.founderMarker(sub, check.round))
 		}
-		if check.admins && (p.View != "moderators" || p.Sub != sub) {
+		if check.admins && (p.View != "admins" || p.Sub != sub) {
 			args = append(args, "admin", sub, p.adminSeed(p.viewer(), sub))
 		}
 	}
@@ -153,7 +158,7 @@ func (p *page) roleReminders(checks []pendingRole) error {
 		case "subject":
 			p.roleNotice(row[0], "founders", "Vote on your founder role in ")
 		case "admin":
-			p.roleNotice(row[0], "moderators", "Admin vote in ")
+			p.roleNotice(row[0], "admins", "Admin vote in ")
 		}
 	}
 	return nil

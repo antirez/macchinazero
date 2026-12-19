@@ -194,10 +194,16 @@ func (p *page) moderationPreview(args url.Values) error {
 		}
 	}
 	p.View, p.Title = "moderate", "Hide comment"
+	p.ScopedReview = args.Has("sub") && args.Get("sub") == p.Story.Sub
 	if !p.Story.Story() {
 		if p.Story.HiddenComment() {
 			p.Title = "Unhide comment"
 		}
+		roots, err := p.items([]int64{p.Story.Root}, "")
+		if err != nil {
+			return err
+		}
+		p.Story.Source = roots[0]
 		return nil
 	}
 	p.Title = "Moderate story"
@@ -208,18 +214,38 @@ func (p *page) moderationPreview(args url.Values) error {
 	if err != nil {
 		return err
 	}
-	p.Target, err = p.get(target, "")
+	dest, err := p.get(target, "")
 	if err != nil {
 		return err
 	}
-	if target == id || !p.Target.Story() || p.Target.Status != "live" {
+	if target == id || !dest.Story() || dest.Status != "live" {
 		return bad("Choose a different live story.")
 	}
-	if !p.User.Mod && p.Target.Sub != p.Story.Sub {
+	if !p.User.Mod && dest.Sub != p.Story.Sub {
 		return bad("Choose a story in the same community.")
 	}
-	p.Title = "Merge stories"
+	p.Target, p.Title = dest, "Merge stories"
 	return nil
+}
+
+// Keep invalid destinations on the authorized source story. Never include a
+// rejected destination's title, author or text in the response.
+func (p *page) mergeError(err error) error {
+	refusal, ok := err.(*problem)
+	if !ok || (refusal.code != 400 && refusal.code != 404) {
+		return err
+	}
+	p.Message = refusal.message
+	if refusal.code == 404 {
+		p.Message = "That destination story is unavailable."
+	}
+	if err := p.loadPins(p.Story, true); err != nil {
+		return err
+	}
+	if err := p.navigation(); err != nil {
+		return err
+	}
+	return p.render(refusal.code, p)
 }
 
 func (q *request) decide(f url.Values) error {
@@ -291,7 +317,7 @@ func (q *request) decide(f url.Values) error {
 	if op == "remove" {
 		return q.redirect(it.Link())
 	}
-	if q.User.Mod {
+	if q.User.Mod && !f.Has("sub") {
 		return q.redirect("/review")
 	}
 	return q.redirect("/review?sub=" + it.Sub)

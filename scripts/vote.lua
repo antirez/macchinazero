@@ -71,17 +71,20 @@ local function settle(tag)
     local pending = direction ~= nil
     if pending then
         releaseVote(voter,id,tonumber(cost))
-        local settled = string.gsub(vote,':pending$',':settled')
-        call('HSET',votes,voter,settled)
     else
         -- Legacy queue entries are upvotes already in the public score.
         direction, cost = 'up', '2'
     end
     if not visible(p,item) then
+        -- An unhidden or merged reply can become visible again. Only
+        -- pending votes were never counted and can be cast again.
+        if pending then call('HDEL',votes,voter) end
         refund(voter,tonumber(cost),id,'refund',tag)
         return
     end
     if pending then
+        local settled = string.gsub(vote,':pending$',':settled')
+        call('HSET',votes,voter,settled)
         adjust(item,id,direction == 'up' and 1 or -1)
         -- Includes downvotes and upvotes that earn the author no reward.
         -- The retirement and refund checks above also guard this counter.

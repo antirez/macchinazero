@@ -172,7 +172,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		gate = &a.drafts
 	case r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/card/"):
 		gate = &a.cards
-	case r.Method != "POST" && (strings.HasPrefix(r.URL.Path, "/item/") || isRSS(r.URL.Path)):
+	case r.Method != "POST" && (strings.HasPrefix(r.URL.Path, "/item/") || isRSS(r.URL.Path) || isSitemap(r.URL.Path)):
 		gate = &a.threads
 	}
 	if gate != nil {
@@ -191,22 +191,33 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if r.Method != "POST" && r.URL.Path == "/robots.txt" {
-		h.Set("Content-Type", "text/plain; charset=utf-8")
-		w.Write([]byte("User-agent: *\nAllow: /\n"))
+	// A worker at the root can handle navigation throughout the site.
+	if r.Method != "POST" && r.URL.Path == "/sw.js" {
+		h.Set("Content-Type", "text/javascript; charset=utf-8")
+		h.Set("Cache-Control", "no-cache")
+		w.Write(a.worker)
 		return
 	}
-	if r.Method != "POST" && r.URL.Path == "/favicon.ico" {
-		h.Set("Content-Type", "image/x-icon")
+	if r.Method != "POST" && r.URL.Path == "/robots.txt" {
+		h.Set("Content-Type", "text/plain; charset=utf-8")
+		w.Write([]byte("User-agent: *\nAllow: /\n\nSitemap: " + a.origin + "/sitemap.xml\n"))
+		return
+	}
+	if r.Method != "POST" && (r.URL.Path == "/favicon.ico" || r.URL.Path == "/apple-touch-icon.png") {
+		if r.URL.Path == "/favicon.ico" {
+			h.Set("Content-Type", "image/x-icon")
+		} else {
+			h.Set("Content-Type", "image/png")
+		}
 		h.Set("Cache-Control", "public, max-age=3600")
-		icon, _ := files.ReadFile("web/favicon.ico")
+		icon, _ := files.ReadFile("web" + r.URL.Path)
 		w.Write(icon)
 		return
 	}
 	if r.Method != "POST" && strings.HasPrefix(r.URL.Path, "/static/") {
 		name := strings.TrimPrefix(r.URL.Path, "/static/")
 		switch name {
-		case "app.js", "story.js", "preview.js", "writer.js", "writer.css", "proof.js", "avatar.js", "portraits.js", "pixel.js", "sky.js", "landscape.js",
+		case "app.js", "controls.js", "story.js", "preview.js", "writer.js", "writer.css", "proof.js", "avatar.js", "portraits.js", "pixel.js", "sky.js", "landscape.js",
 			"avatar.css", "site.css", "sky.svg", "logo.svg", "computer.svg", "reactions.svg", "coin.svg", "deleted.svg",
 			"site.webmanifest", "favicon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png",
 			"maskable.png", "monochrome.png", "rss.png", "social.png":
@@ -250,10 +261,13 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (q *request) handle() error {
 	r := q.r
 	path := r.URL.Path
-	// All item paths are ASCII. Reject escaped aliases before the RSS
+	// Item and sitemap paths are ASCII. Reject escaped aliases before the RSS
 	// router and guest cache see the decoded path.
-	if strings.HasPrefix(path, "/item/") && r.URL.EscapedPath() != path {
+	if (strings.HasPrefix(path, "/item/") || isSitemap(path)) && r.URL.EscapedPath() != path {
 		return missing()
+	}
+	if r.Method != "POST" && isSitemap(path) {
+		return q.sitemap()
 	}
 	sid := q.cookie("session")
 	rss := r.Method != "POST" && isRSS(path)

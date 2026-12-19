@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"image/png"
+	"os/exec"
 	"strings"
 	"testing"
 )
@@ -31,7 +32,10 @@ func TestInstallAssets(t *testing.T) {
 	if m.ID != "/" || m.Scope != "/" || m.Start != "/" || m.Display != "standalone" || len(m.Shortcuts) != 4 {
 		t.Fatal("unexpected manifest")
 	}
-	sizes := map[string]int{"/static/apple-touch-icon.png": 180, "/static/rss.png": 96}
+	if !strings.Contains(home.Body.String(), `rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"`) {
+		t.Fatal("missing root Apple touch icon")
+	}
+	sizes := map[string]int{"/apple-touch-icon.png": 180, "/static/apple-touch-icon.png": 180, "/static/rss.png": 96}
 	for _, icon := range m.Icons {
 		n := 512
 		if icon.Src == "/static/icon-192.png" {
@@ -42,7 +46,7 @@ func TestInstallAssets(t *testing.T) {
 		}
 		sizes[icon.Src] = n
 	}
-	if len(sizes) != 6 {
+	if len(sizes) != 7 {
 		t.Fatal("missing icons")
 	}
 	for path, size := range sizes {
@@ -55,4 +59,66 @@ func TestInstallAssets(t *testing.T) {
 	}
 	getPage(t, a, "/favicon.ico", 200, nil)
 	getPage(t, a, "/static/favicon.svg", 200, nil)
+}
+
+func TestOfflineWorker(t *testing.T) {
+	a, err := newApp(testStore(t), "https://example.test")
+	must(t, err)
+	w := getPage(t, a, "/sw.js", 200, nil)
+	if w.Header().Get("Content-Type") != "text/javascript; charset=utf-8" ||
+		w.Header().Get("Cache-Control") != "no-cache" || w.Header().Get("Set-Cookie") != "" {
+		t.Fatal("expected a public, revalidatable service worker")
+	}
+	if !strings.Contains(getPage(t, a, "/static/app.js", 200, nil).Body.String(), "register('/sw.js')") {
+		t.Fatal("missing service worker registration")
+	}
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no JavaScript runtime")
+	}
+	// Exercise the exact worker served by Go with and without navigation preload.
+	const test = `
+const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
+const self = {location:{origin:"https://example.test"}, addEventListener(type, fn){this[type]=fn}};
+let calls = 0;
+const network = {status:404};
+class Response {
+  constructor(body, options) {this.body = body; Object.assign(this,options)}
+}
+require("node:vm").runInNewContext(require("node:fs").readFileSync(0,"utf8"), {
+  self, URL, Response, fetch:async () => {if (++calls > 1) throw Error("offline"); return network}
+});
+function navigate(overrides={}, preloadResponse) {
+  let response;
+  const request = {url:self.location.origin+"/item/1", mode:"navigate", destination:"document", method:"GET", ...overrides};
+  self.fetch({request, preloadResponse, respondWith:r=>response=r});
+  return response;
+}
+(async () => {
+  for (const change of [{method:"POST"}, {mode:"cors"}, {destination:"iframe"}, {url:"https://other.test/"}]) {
+    assert.equal(navigate(change), undefined);
+  }
+  const busy = {status:503};
+  assert.equal(await navigate({},Promise.resolve(busy)),busy);
+  assert.equal(calls,0);
+  assert.equal(await navigate(),network);
+  const offline = await navigate();
+  assert.equal(offline.status,503);
+  assert.equal(offline.headers["Cache-Control"],"no-store");
+  assert.match(offline.body,/location\.reload\(\)/);
+  assert.doesNotMatch(offline.body,/\b(?:src|href)=/);
+  for (const [,text] of offline.body.matchAll(/<(?:style|script)>(.*?)<\/(?:style|script)>/gs)) {
+    const hash = crypto.createHash("sha256").update(text).digest("base64");
+    assert(offline.headers["Content-Security-Policy"].includes("sha256-"+hash));
+  }
+  const failed = await navigate({}, Promise.reject(Error("offline")));
+  assert.equal(failed.body,offline.body);
+  assert.equal(calls,2);
+})().catch(err=>{console.error(err);process.exitCode=1});
+`
+	cmd := exec.Command("node", "-e", test)
+	cmd.Stdin = w.Body
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
 }

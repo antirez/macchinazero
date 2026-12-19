@@ -2,8 +2,10 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"html/template"
 	"net/url"
+	"slices"
 )
 
 // Keep the controls shared by stories, comments and inline vote responses.
@@ -88,31 +90,49 @@ func (b *markup) score(r row) {
 	b.put(`<b>`, decimal(int64(it.Score)), `</b></div>`)
 }
 
+// Keep the native titles on stories. Comment actions use the same hints as votes.
+func (b *markup) actionLabel(it *item, label string) {
+	text := escaped(label)
+	b.put(` aria-label="`, text)
+	if it.Story() {
+		b.put(`" title="`, text, `"`)
+	} else {
+		b.put(`" data-tip="`, text, `"`)
+	}
+}
+
 func (b *markup) bookmark(r row) {
 	if r.User == nil {
-		b.put(`<a class="bookmark" href="/login?next=`, escaped(url.QueryEscape(r.Return)),
-			`" title="Log in to save" aria-label="Log in to save">`, icon("save"), `</a>`)
+		b.put(`<a class="bookmark" href="/login?next=`, escaped(url.QueryEscape(r.Return)), `"`)
+		b.actionLabel(r.Item, "Log in to save")
+		b.put(`>`, icon("save"), `</a>`)
 		return
 	}
-	b.voteForm(r)
 	if r.Item.Saved {
-		b.put(`<button class="bookmark marked" name="action" value="save" aria-label="Remove bookmark" title="Remove bookmark">`, icon("saved"))
+		b.put(`<button class="bookmark marked" name="action" value="save"`)
+		b.actionLabel(r.Item, "Remove bookmark")
+		b.put(`>`, icon("saved"))
 	} else {
-		b.put(`<button class="bookmark " name="action" value="save" aria-label="Save" title="Save">`, icon("save"))
+		b.put(`<button class="bookmark" name="action" value="save"`)
+		b.actionLabel(r.Item, "Save")
+		b.put(`>`, icon("save"))
 	}
-	b.put(`</button></form>`)
+	b.put(`</button>`)
 }
 
 func (b *markup) saveShare(r row) {
 	b.put(`<div class="save-share">`)
-	b.bookmark(r)
+	if r.Item.Story() && r.User != nil {
+		b.voteForm(r)
+		b.bookmark(r)
+		b.put(`</form>`)
+	} else {
+		b.bookmark(r)
+	}
 	if r.View == "thread" {
-		label := "Share comment"
-		if r.Item.Story() {
-			label = "Share story"
-		}
-		b.put(`<button type="button" class="share" data-share="`, escaped(r.DiscussionLink(r.Item)), `" aria-label="`, escaped(label),
-			`" title="`, escaped(label), `" aria-controls="share-menu" aria-expanded="false" disabled>`, icon("share"), `</button>`)
+		b.put(`<button type="button" class="share" data-share="`, escaped(r.DiscussionLink(r.Item)), `"`)
+		b.actionLabel(r.Item, "Share")
+		b.put(` aria-controls="share-menu" aria-expanded="false">`, icon("share"), `</button>`)
 	}
 	b.put(`</div>`)
 }
@@ -135,17 +155,11 @@ func (b *markup) authorActions(r row) {
 
 func (b *markup) reportButton(it *item) {
 	if it.Reported {
-		b.put(`<span>Reported</span>`)
+		b.put(`<span class="report-status">Reported</span>`)
 		return
 	}
 	b.put(`<button name="action" value="report" data-version="`, decimal(it.Version),
-		`" aria-haspopup="dialog" title="Choose a reason to report this `)
-	if it.Story() {
-		b.put("story")
-	} else {
-		b.put("comment")
-	}
-	b.put(`">Report</button>`)
+		`" aria-haspopup="dialog">Report</button>`)
 }
 
 // A reaction's artwork, labels and button attributes are fixed. Only
@@ -170,16 +184,18 @@ var reactionIcons = func() map[string]reactionArt {
 	return art
 }()
 
-func (b *markup) reactionPicker(it *item) {
+func (b *markup) reactionPicker(it *item, hasReactions bool) {
 	selected := it.SelectedReaction()
-	b.put(`<details class="reaction-picker" name="reactions"><summary data-tip="`)
+	b.put(`<details class="reaction-picker" name="reactions"><summary aria-label="React`)
 	if selected.Name != "" {
-		b.put(`Change or remove" aria-label="React · You chose `, escaped(selected.Label))
-	} else {
-		b.put(`React for free" aria-label="React`)
+		b.put(` · You chose `, escaped(selected.Label))
 	}
-	b.put(`">`, icon("react"))
-	b.put(` <span>React</span></summary>
+	if hasReactions {
+		b.put(`">`, icon("react+"))
+	} else {
+		b.put(`">`, icon("react"), ` <span>React</span>`)
+	}
+	b.put(`</summary>
   <div class="reaction-options" role="group" aria-label="Comment reactions">`)
 	for _, opt := range it.Reactions() {
 		art := reactionIcons[opt.Name]
@@ -196,40 +212,51 @@ func (b *markup) reactionPicker(it *item) {
 	b.put(`</div></details>`)
 }
 
+func (b *markup) reactionCount(opt reaction, mine bool) {
+	label, n := escaped(opt.Label), decimal(int64(opt.Count))
+	b.put(`<span role="img"`)
+	if mine {
+		b.put(` class="mine" data-tip="`, label, ` · yours" aria-label="`, label, ", ", n, ", including yours")
+	} else {
+		b.put(` data-tip="`, label, `" aria-label="`, label, ", ", n)
+	}
+	b.put(`">`, reactionIcons[opt.Name].icon, n, `</span>`)
+}
+
 func (b *markup) reactions(r row) {
 	it := r.Item
-	if it.ReactionCount() != 0 {
+	hasReactions := it.ReactionCount() > 0
+	b.put(`<div class="reactions">`)
+	if hasReactions {
+		opts := it.Reactions()
+		slices.SortStableFunc(opts[:], func(a, b reaction) int { return cmp.Compare(b.Count, a.Count) })
 		b.put(`<span class="reaction-counts" role="group" aria-label="Reactions">`)
-		for _, opt := range it.Reactions() {
+		for _, opt := range opts {
 			if opt.Count == 0 {
-				continue
+				break
 			}
-			mine := opt.Name == it.Reaction
-			b.put(`<span role="img" `)
-			if mine {
-				b.put(`class="mine"`)
-			}
-			b.put(` data-tip="`, escaped(opt.Label))
-			if mine {
-				b.put(` · yours`)
-			}
-			b.put(`" aria-label="`, escaped(opt.Label), ", ", decimal(int64(opt.Count)))
-			if mine {
-				b.put(`, including yours`)
-			}
-			b.put(`">`)
-			b.put(reactionIcons[opt.Name].icon)
-			b.put(decimal(int64(opt.Count)), `</span>`)
+			b.reactionCount(opt, opt.Name == it.Reaction)
 		}
 		b.put(`</span>`)
 	}
-	b.put(`<div class="actions">`)
-	if r.User != nil && r.User.Name != it.Author {
+	if r.CanReact() {
 		b.voteForm(r)
-		if r.CanReact() {
-			b.reactionPicker(it)
+		b.reactionPicker(it, hasReactions)
+		b.put(`</form>`)
+	}
+	b.put(`</div>`)
+}
+
+func (b *markup) commentActions(r row) {
+	b.put(`<div class="actions">`)
+	if r.User != nil {
+		b.voteForm(r)
+	}
+	b.saveShare(r)
+	if r.User != nil {
+		if r.User.Name != r.Item.Author {
+			b.reportButton(r.Item)
 		}
-		b.reportButton(it)
 		b.put(`</form>`)
 	}
 	b.put(`</div>`)
@@ -239,7 +266,12 @@ func (b *markup) reactions(r row) {
 func (r row) ScoreHTML() template.HTML     { var b markup; b.score(r); return b.html() }
 func (r row) SaveShareHTML() template.HTML { var b markup; b.saveShare(r); return b.html() }
 func (r row) BookmarkHTML() template.HTML  { var b markup; b.bookmark(r); return b.html() }
-func (r row) ReactionHTML() template.HTML  { var b markup; b.reactions(r); return b.html() }
+func (r row) CommentActionsHTML() template.HTML {
+	var b markup
+	b.reactions(r)
+	b.commentActions(r)
+	return b.html()
+}
 func (r row) AuthorActions() template.HTML { var b markup; b.authorActions(r); return b.html() }
 func (r row) VoteFields() template.HTML    { var b markup; b.voteFields(r); return b.html() }
 func (r row) ReportButton() template.HTML  { var b markup; b.reportButton(r.Item); return b.html() }

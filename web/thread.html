@@ -7,7 +7,7 @@
   {{if .Story.Text}}<div class="body">{{storyBody .Story.Text}}</div>{{end}}
 </section>
 <div id="comments" class="bar thread-tabs" data-thread="{{.Story.ID}}" data-latest="{{.Latest}}" data-since="{{.Since}}">
-  <h1>{{.Story.Count}} {{if eq .Story.Count 1}}comment{{else}}comments{{end}}</h1>
+  <h2>{{.Story.Count}} {{if eq .Story.Count 1}}comment{{else}}comments{{end}}</h2>
   <div class="view-tabs">
     <a href="{{.Path}}#comments" {{if not .Mode}}aria-current="page"{{end}}>Thread</a>
     <a href="{{.Path}}?show=new#comments" {{if and .Mode (not .Since)}}aria-current="page"{{end}}>Newest</a>
@@ -44,8 +44,6 @@
 <div class="body deleted"><em>{{if eq .Status "removed"}}this comment was hidden by a moderator{{else if eq .Status "deleted"}}this comment was deleted{{else}}this comment is unavailable{{end}}</em></div>
 {{end}}
 
-{{define "reply-summary"}}<summary><span>Reply for 1</span> {{template "coin"}}<span class="close-reply">{{if .User}}Close editor{{else}}Hide prompt{{end}}</span></summary>{{end}}
-
 {{define "compose"}}
 <form method="post" action="/comment" class="stack composer" data-composer>
   {{template "csrf" .}}<input type="hidden" name="root" value="{{.Item.Root}}"><input type="hidden" name="parent" value="{{.Item.ID}}">
@@ -59,8 +57,9 @@
     <small>{{template "comment-help"}}</small>
   </details>
   <div class="inline post-options">
-    <button name="byline" value="named"{{if lt .User.Balance 1}} disabled{{end}}><span>Comment for 1</span> {{template "coin"}}</button>
+    <button class="priced" name="byline" value="named"{{if lt .User.Balance 1}} disabled{{end}}><span>Comment</span> {{template "button-price" 1}}</button>
     {{template "post-anonymously" .}}
+    {{if not .Item.Story}}<button type="button" class="cancel-reply" hidden>Cancel</button>{{end}}
   </div>
 {{end}}
 

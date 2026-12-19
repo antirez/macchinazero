@@ -56,9 +56,24 @@ func TestFounderBallot(t *testing.T) {
 	if strings.Contains(page(otherCookie, "/"), "/founders") || !strings.Contains(page(candidateCookie, "/"), "/founders") {
 		t.Fatal("wrong nomination audience")
 	}
+	avatars := map[string]string{"david": "z" + strings.Repeat("25ae", 64), "operator": "z" + strings.Repeat("ae52", 64)}
+	for name, art := range avatars {
+		_, err = s.do("HSET", s.prefix+"u:"+name, "avatar", art)
+		must(t, err)
+	}
 	before := page(voterCookie, "/founders")
+	for name, art := range avatars {
+		if !strings.Contains(before, string(avatar(name, art))) {
+			t.Fatalf("missing custom avatar for %s", name)
+		}
+	}
 	if !strings.Contains(before, "Awaiting acceptance") || !strings.Contains(before, "2 of 3 founders") {
 		t.Fatal("missing acceptance state or quorum")
+	}
+	invite := page(candidateCookie, "/founders")
+	if !strings.Contains(invite, "Accept nomination") || strings.Contains(invite, "Cast anonymous vote") ||
+		strings.Contains(invite, "resign=1") || strings.Contains(invite, "remove=1") {
+		t.Fatal("incorrect nominee controls")
 	}
 	must(t, post(proposer, "no", second, "1"))
 	refused(t, post(proposer, "yes", second, "1"))

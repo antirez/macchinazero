@@ -29,16 +29,19 @@
 {{else}}<meta name="robots" content="noindex">{{end}}
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" sizes="any">
-<link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="manifest" href="/static/site.webmanifest">
-<link rel="stylesheet" href="/static/site.css?v=99">
+<link rel="stylesheet" href="/static/site.css?v=142">
+{{$earlyControls := or .Followed (eq .View "thread" "feed" "submit")}}
+{{if $earlyControls}}<link rel="preload" href="/static/controls.js?v=4" as="script">{{end}}
 {{range .Feeds}}<link rel="alternate" type="application/rss+xml" title="{{.Title}}" href="{{.URL}}">
 {{end}}
 {{if not .Offer}}
 <script src="/static/landscape.js?v=2"></script>
 <script src="/static/sky.js?v=5"></script>
 {{end}}
-<script src="/static/app.js?v=40" defer></script>
+{{if not $earlyControls}}<script src="/static/controls.js?v=4" defer></script>{{end}}
+<script src="/static/app.js?v=60" defer></script>
 {{if or (eq .View "submit") (eq .View "edit")}}<script src="/static/story.js?v=4" defer></script>{{end}}
 {{$writing := .WritingMode}}
 {{if $writing}}<link rel="stylesheet" href="/static/writer.css?v=2">{{end}}
@@ -47,7 +50,7 @@
 <script type="module" src="/static/preview.js?v=13"></script>
 {{end}}
 {{if eq .View "account"}}
-<link rel="stylesheet" href="/static/avatar.css?v=2">
+<link rel="stylesheet" href="/static/avatar.css?v=3">
 {{if not .User.AvatarLocked}}<script type="module" src="/static/avatar.js?v=2"></script>{{end}}
 {{end}}
 </head>
@@ -56,10 +59,19 @@
   {{template "save-key" .}}
 {{else}}
 <a href="#main" class="skip">Skip to content</a>
+{{if eq .View "thread"}}
+<div id="share-menu" role="group" aria-label="Share" hidden>
+  <button type="button" data-copy-link>{{icon "link"}} Copy link</button>
+  <button type="button" data-native-share hidden>{{icon "more"}} More options</button>
+</div>
+{{end}}
+<div id="toast" role="status" hidden></div>
+{{template "action-dialogs" .}}
 <div class="shell">
 {{$base := ""}}{{with .CurrentSub}}{{$base = print "/s/" .}}{{end}}
 {{$community := and $base (eq .Path $base)}}
 {{if or .Directory .Followed}}{{template "folder-art" .}}{{end}}
+{{$home := and (eq .View "feed") (eq .Path "/")}}
 {{$banner := or .Opened (eq .View "pending")}}
 <header{{if $banner}} class="community-header"{{end}}>
   <a class="mast" href="/" aria-label="Macchina Zero home">
@@ -71,9 +83,9 @@
       <path fill="#fff9dc" d="M1 9h17v3H1zM20 8h1V7h3v1h1v3h-1v1h-3v-1h-1z"/>
       <path fill="#e1cee0" d="M1 11h17v1H1zM21 11h3v1h-3z"/>
     </svg>
-    <span><img class="brand" src="/static/logo.svg" width="258" height="27" alt="Macchina Zero">
+    <div>{{if $home}}<h1>{{end}}<img class="brand" src="/static/logo.svg" width="258" height="27" alt="Macchina Zero">{{if $home}}</h1>{{end}}
       <small>News &amp; discussion from Italy<span class="cursor"></span></small>
-    </span>
+    </div>
     <canvas aria-hidden="true" width="520" height="52"></canvas>
   </a>
   {{if $banner}}{{template "community-banner" .}}{{end}}
@@ -83,9 +95,10 @@
       <a href="{{if $base}}{{$base}}?show=new{{else}}/new{{end}}" {{if or (eq .Path "/new") (and $community (eq .Mode "new"))}}aria-current="page"{{end}}>New</a>
       <a href="{{if $base}}{{$base}}?show=comments{{else}}/comments{{end}}" {{if or (eq .Path "/comments") (and $community (eq .Mode "comments"))}}aria-current="page"{{end}}>Comments</a>
       {{template "community-menu" .}}
+      {{template "theme-picker" "header"}}
     </div>
     <div class="tools">
-      <a class="search" href="/search" aria-label="Search recent titles" title="Search recent titles">{{icon "search"}}</a>
+      <a class="search" href="/search" aria-label="Search stories" title="Search stories">{{icon "search"}}</a>
       <a class="submit" title="Submit to {{scope .CurrentSub}}" href="{{.ScopedURL "/submit"}}">{{icon "plus"}} <span>Submit</span></a>
       {{if .User}}
         {{$inbox := "Replies"}}
@@ -105,7 +118,7 @@
   {{else}}{{range .RoleNotices}}
   <a class="review-alert" href="{{.URL}}"><span>{{.Label}}</span><strong>Review →</strong></a>
   {{end}}{{end}}
-  {{if .PendingReviews}}
+  {{if and .PendingReviews (ne .Path "/review")}}
   <a class="review-alert" href="{{.ReviewURL}}">
     <span>{{.PendingReviews}} item{{if ne .PendingReviews 1}}s{{end}} to check</span>
     <strong>Review →</strong>
@@ -113,10 +126,13 @@
   {{end}}
 </header>
 <main id="main">
+{{if $earlyControls}}<script src="/static/controls.js?v=4"></script>{{end}}
 {{if and .ShowWelcome .User}}<div class="fresh">{{template "welcome" .}}</div>{{end}}
 {{if eq .View "feed"}}{{template "feed" .}}
+{{else if eq .View "review" "moderate"}}{{template "review" .}}
 {{else if eq .View "thread"}}{{template "thread" .}}
 {{else if eq .View "account"}}{{template "account" .}}
+{{else if or (eq .View "admins") (eq .View "founders")}}{{template "role-page" .}}
 {{else if eq .View "pending"}}{{template "pending" .Proposal}}
 {{else}}<section class="panel{{if eq .View "edit-comment"}} editor{{else if eq .View "communities"}} communities{{end}}">
   <h1>{{.Title}}</h1>
@@ -140,7 +156,7 @@
       <input type="hidden" name="version" value="{{.Target.Version}}">
       <input type="hidden" name="action" value="report">
       {{template "reason-picker" .}}
-      <div class="inline"><a href="{{.Return}}">Cancel</a><button name="confirm" value="report">Send report for 1 {{template "coin"}}</button></div>
+      <div class="inline"><a href="{{.Return}}">Cancel</a><button name="confirm" value="report" class="priced"><span>Send report</span> {{template "button-price" 1}}</button></div>
     </form>
   {{else if eq .View "downvote"}}
     <p><strong>{{if .Target.Story}}{{.Target.Title}}{{else}}{{preview .Target.Text}}{{end}}</strong></p>
@@ -158,9 +174,6 @@
   {{else if or (eq .View "recover") (eq .View "link")}}{{template "recovery" .}}
   {{else if eq .View "edit-comment"}}{{template "edit-comment" .}}
   {{else if eq .View "delete"}}{{template "delete" .}}
-  {{else if eq .View "moderate"}}{{template "moderate" .}}
-  {{else if eq .View "moderators"}}{{template "moderators" .}}
-  {{else if eq .View "founders"}}{{template "founders" .}}
   {{else if eq .View "modlog"}}{{template "modlog" .}}
   {{else if eq .View "delete-account"}}{{template "delete-account" .}}
   {{else if eq .View "deleted"}}{{template "deleted" .}}
@@ -173,6 +186,17 @@
   {{else}}{{template "access" .}}{{end}}
 </section>{{end}}{{end}}{{end}}
 
+{{define "theme-picker"}}
+<details class="theme-picker" hidden>
+  <summary>{{icon "sun"}}{{icon "moon"}}{{if eq . "footer"}}Theme{{end}}</summary>
+  <div role="group" aria-label="Theme">
+    <button type="button" value="system">{{icon "system"}}System</button>
+    <button type="button" value="light">{{icon "sun"}}Light</button>
+    <button type="button" value="dark">{{icon "moon"}}Dark</button>
+  </div>
+</details>
+{{end}}
+
 {{define "footer"}}{{if not .Offer}}
 {{$base := ""}}{{with .CurrentSub}}{{$base = print "/s/" .}}{{end -}}
 </main>
@@ -180,8 +204,9 @@
   <div>
     <a href="/about">Site guide</a>
     <a href="/privacy">Privacy</a>
+    {{if and .User (not .CurrentSub)}}<a href="/admins">Admins</a>{{end}}
     <a href="{{.ScopedURL "/modlog"}}">Moderation log</a>
-    {{if .User.FounderOf .CurrentSub}}<a href="{{.ScopedURL "/founders"}}">{{scope .CurrentSub}} founders</a>{{end}}
+    {{if and .CurrentSub (.User.FounderOf .CurrentSub)}}<a href="{{.ScopedURL "/founders"}}">{{scope .CurrentSub}} founders</a>{{end}}
     {{if .User.CanModerate ""}}<a href="/server">Server info</a>{{end}}
   </div>
   <div class="rss-links">
@@ -191,13 +216,20 @@
     <a href="{{$base}}/comments/rss" aria-label="Comments RSS">Comments</a>
   </div>
   <div class="footer-controls">
-    <button class="link" type="button" data-theme-toggle hidden>Dark mode</button>
+    {{template "theme-picker" "footer"}}
     <a href="#">Back to top ↑</a>
   </div>
 </footer>
 </div>
-{{if and .User (or (eq .View "feed") (eq .View "thread"))}}
+{{if and .User (eq .View "feed" "thread" "review")}}
 <output id="mining-status" aria-atomic="true"></output>
+<form hidden id="visit" data-limit="100" data-held="{{.User.Held}}" method="post" action="/visit">{{template "csrf" .}}<input type="hidden" name="ticket"><input type="hidden" name="proof"></form>
+{{end}}
+{{end}}
+</body></html>{{end}}
+
+{{define "action-dialogs"}}
+{{if and .User (eq .View "feed" "thread")}}
 <dialog id="downvote" class="panel" aria-labelledby="confirm-title" aria-describedby="downvote-reason downvote-price">
   <h2 id="confirm-title">Are you sure?</h2>
   {{template "downvote-copy" ""}}
@@ -213,11 +245,10 @@
     {{template "reason-picker" .}}
     <div class="inline">
       <button value="cancel" formnovalidate autofocus>Cancel</button>
-      <button value="report" disabled>Send report for 1 {{template "coin"}}</button>
+      <button value="report" class="priced" disabled><span>Send report</span> {{template "button-price" 1}}</button>
     </div>
   </form>
 </dialog>
-<form hidden id="visit" data-limit="100" data-held="{{.User.Held}}" method="post" action="/visit">{{template "csrf" .}}<input type="hidden" name="ticket"><input type="hidden" name="proof"></form>
 {{end}}
 {{if and .User (or (and (eq .View "feed") .Items) (eq .View "thread") (eq .View "submit"))}}
 <dialog id="anonymous-post" class="panel" aria-labelledby="anonymous-title">
@@ -226,19 +257,11 @@
   <p>You can’t edit or delete the post, earn streetcred from it or receive reply notifications.</p>
   <form method="dialog" class="inline">
     <button value="cancel" autofocus>Cancel</button>
-    <button value="post">Post for 12 {{template "coin"}}</button>
+    <button value="post" class="priced"><span>Post</span> {{template "button-price" 12}}</button>
   </form>
 </dialog>
 {{end}}
-{{if eq .View "thread"}}
-<div id="share-menu" role="group" aria-label="Share" hidden>
-  <button type="button" data-copy-link>{{icon "link"}} Copy link</button>
-  <button type="button" data-native-share hidden>{{icon "more"}} More options</button>
-</div>
 {{end}}
-<div id="toast" role="status" hidden></div>
-{{end}}
-</body></html>{{end}}
 
 {{define "reason-picker"}}
   <input type="hidden" name="cost" value="1">
@@ -256,6 +279,7 @@
   <p id="downvote-price">This costs <strong><span data-cost>{{.}}</span> streetcred</strong> and lowers the score by 1 after 60 seconds. Undo before then for a full refund.</p>
 {{end}}
 
+{{define "button-price"}}<span class="price">{{.}}</span> {{template "coin"}}{{end}}
 {{define "coin"}}<img class="coin" src="/static/coin.svg" width="16" height="16" alt="streetcred" title="Streetcred">{{end}}
 {{define "rss-icon"}}<svg class="icon" aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges">
   <path fill="#ed6b19" d="M0 0h16v16H0z"/>

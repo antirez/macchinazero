@@ -1,0 +1,186 @@
+{{define "report-summary"}}
+  <strong>{{.Reports}} report{{if ne .Reports 1}}s{{end}}</strong>
+  {{range .ReportCounts}}<span>{{.}}</span>{{end}}
+  {{if .Review}}<span>Model · {{.Review}}</span>{{end}}
+{{end}}
+
+{{define "review"}}
+<section class="panel review">
+  <div class="panel-heading">
+    <h1>{{.Title}}{{if .Story}} · {{scope .Story.Sub}}{{else if and (not .User.Mod) (eq (len .User.Moderates) 1)}} · {{scope .Sub}}{{end}}</h1>
+    {{if .Story}}
+      <a href="{{if and .User.Mod (not .ScopedReview)}}/review{{else}}/review?sub={{.Story.Sub}}{{end}}">← Review reports</a>
+    {{else if .PendingReviews}}
+      <strong>{{.PendingReviews}} item{{if ne .PendingReviews 1}}s{{end}} to check</strong>
+    {{end}}
+  </div>
+  {{if .Story}}{{template "review-detail" .}}{{else}}{{template "review-queue" .}}{{end}}
+</section>
+{{end}}
+
+{{define "review-queue"}}
+  <p>Items appear here after {{.Reports}} distinct report{{if ne .Reports 1}}s{{end}}. Reports alone never hide a story or comment.</p>
+  {{if and .User.Mod (gt (len .ReviewCounts) 8)}}
+    <details>
+      <summary>{{if .ScopedReview}}{{scope .Sub}}{{with index .ReviewCounts .Sub}} ({{.}}){{end}}{{else}}All communities{{end}} · Change community</summary>
+      {{template "review-filters" .}}
+    </details>
+  {{else if or .User.Mod (gt (len .ReviewCounts) 1)}}
+    {{template "review-filters" .}}
+  {{end}}
+  {{range .Items}}
+    <article class="review-item" id="{{if .Story}}i{{else}}c{{end}}{{.ID}}">
+      {{template "review-content" (row $ .)}}
+      <form method="post" action="/review" class="check">
+        {{template "csrf" $}}<input type="hidden" name="id" value="{{.ID}}">
+        {{if $.ScopedReview}}<input type="hidden" name="sub" value="{{.Sub}}">{{end}}
+        {{template "report-summary" .}}
+        <div class="review-actions">
+          <button name="decision" value="keep">Keep</button>
+          <a class="review-more secondary" href="/review?id={{.ID}}{{if and $.ScopedReview $.User.Mod}}&amp;sub={{.Sub}}{{end}}">Moderate</a>
+        </div>
+      </form>
+    </article>
+  {{else}}
+    <div class="empty">No items to check.</div>
+  {{end}}
+  {{template "pager" .}}
+{{end}}
+
+{{define "review-filters"}}
+  <div class="panel-links" role="navigation" aria-label="Report queues">
+    {{if .User.Mod}}
+      {{if .ScopedReview}}<a href="/review">All communities</a>
+      {{else}}<strong aria-current="page">All communities</strong>{{end}}
+    {{end}}
+    {{range $sub, $count := .ReviewCounts}}
+      {{if and $.ScopedReview (eq $sub $.Sub)}}<strong aria-current="page">{{scope $sub}}{{if $count}} ({{$count}}){{end}}</strong>
+      {{else}}<a href="/review?sub={{$sub}}">{{scope $sub}}{{if $count}} ({{$count}}){{end}}</a>{{end}}
+    {{end}}
+  </div>
+{{end}}
+
+{{define "review-content"}}
+  <div>
+    {{with .Item}}
+      <div class="meta">
+        {{if .HiddenComment}}{{template "placeholder-author" .}}{{else}}{{template "author" .}}{{end}}
+        {{if .Story}}<span>Story</span>{{else if not .HiddenComment}}<span>Comment</span>{{end}}
+        {{if $.Target}}<span class="tag">{{scope .Sub}}</span>
+        {{else if and (not $.Story) (not $.ScopedReview)}}<a class="tag" href="/review?sub={{.Sub}}" title="Review reports in {{scope .Sub}}">{{scope .Sub}}</a>{{end}}
+        <span title="{{date .Time}}">{{age $.Now .Time}}</span>
+        {{if and .Version (not .HiddenComment)}}<span>edited</span>{{end}}
+        {{if .OffTop}}<span>Off Top</span>{{end}}
+        {{if and $.Story .Story}}<span>{{.Count}} comment{{if ne .Count 1}}s{{end}}</span>{{end}}
+      </div>
+      {{if .Story}}
+        <h2>{{.Title}}</h2>
+        {{with .URL}}<div class="review-url" dir="ltr">{{.}}</div>{{end}}
+        {{if .Text}}<div class="body">{{if and $.Story (eq .ID $.Story.ID)}}{{storyBody .Text}}{{else}}{{preview .Text}}{{end}}</div>{{end}}
+      {{else}}
+        {{with .Source}}<h2 class="review-source">On “{{.Title}}”</h2>{{end}}
+        {{if .HiddenComment}}{{template "placeholder-body" .}}{{else}}<div class="body">{{body .Text}}</div>{{end}}
+      {{end}}
+      <a class="review-context" href="{{.Permalink}}">View in context →</a>
+    {{end}}
+  </div>
+{{end}}
+
+{{define "review-detail"}}
+  {{if .Target}}<p>Move comments from the first story to the destination below.</p>{{end}}
+  <article class="review-item">
+    {{template "review-content" (row . .Story)}}
+    {{if .Story.Story}}
+      {{if .Story.Reports}}<div class="check">{{template "report-summary" .Story}}</div>{{end}}
+    {{else}}
+      <form method="post" action="/review" class="check">
+        {{template "csrf" .}}<input type="hidden" name="id" value="{{.Story.ID}}">
+        {{if .Story.Reports}}{{template "report-summary" .Story}}{{end}}
+        {{if .Story.HiddenComment}}
+          <input type="hidden" name="root" value="{{.Story.Root}}">
+          <input type="hidden" name="revision" value="{{.Story.HideRevision}}">
+          <p>Restoring comment #{{.Story.ID}} makes its text and original byline public again. It returns to the discussion, feeds and inboxes at its original posting time.</p>
+        {{else}}
+          <p>Hiding this comment leaves its replies visible.</p>
+        {{end}}
+        <div class="review-actions">
+          {{if .Story.HiddenComment}}
+            <button name="decision" value="unhide">Unhide comment</button>
+            <a href="{{.Story.Permalink}}">Cancel</a>
+          {{else}}
+            <button name="decision" value="remove" class="danger">Hide comment</button>
+          {{end}}
+        </div>
+      </form>
+    {{end}}
+  </article>
+  {{if .Target}}
+    <section class="review-item">
+      <div>
+        <h2>Destination</h2>
+        {{template "review-content" (row . .Target)}}
+      </div>
+      <form method="post" action="/review" class="check">
+        {{template "csrf" .}}<input type="hidden" name="id" value="{{.Story.ID}}">
+        <input type="hidden" name="target" value="{{.Target.ID}}">
+        <strong>Merge stories</strong>
+        <p>The destination keeps its story and score. Replies move with their votes and timestamps. The original link will redirect there. This can’t be undone.</p>
+        <div class="review-actions">
+          <button name="decision" value="merge" class="danger">Confirm merge</button>
+          <a href="/review?id={{.Story.ID}}{{if .ScopedReview}}&amp;sub={{.Story.Sub}}{{end}}">Cancel</a>
+        </div>
+      </form>
+    </section>
+  {{else if .Story.Story}}
+    {{template "story-moderation" .}}
+  {{end}}
+{{end}}
+
+{{define "story-moderation"}}
+  <form method="post" action="/review" class="review-section">
+    {{template "csrf" .}}<input type="hidden" name="id" value="{{.Story.ID}}">
+    <input type="hidden" name="version" value="{{.Story.Version}}">
+    <input type="hidden" name="feed" value="{{.Pin.Feed}}">
+    {{if .ScopedReview}}<input type="hidden" name="sub" value="{{.Story.Sub}}">{{end}}
+    <input type="hidden" name="previous" value="{{if .Pin.Current}}{{.Pin.Current.ID}}{{else}}0{{end}}">
+    <h2>{{scope .Story.Sub}} · Top</h2>
+    {{if .Story.OffTop}}
+      <div class="review-option">
+        <p>This story is off Top. Allow it back to rank by age and votes.</p>
+        <button name="decision" value="restore">Allow on Top</button>
+      </div>
+    {{else if eq .PinID .Story.ID}}
+      <div class="review-option">
+        <p>Unpin first to keep this story off Top. Unpinning restores the 14-day comment deadline.</p>
+        <button name="decision" value="unpin" class="secondary">Unpin from {{.Pin.Label}}</button>
+      </div>
+    {{else}}
+      <div class="review-option">
+        <p>Pin this story to the top of the list and keep comments open beyond 14 days.{{with .Pin.Current}} This replaces <a href="{{.Permalink}}">{{.Title}}</a>.{{end}}</p>
+        <button name="decision" value="pin">{{if .Pin.Current}}Replace pin on {{.Pin.Label}}{{else}}{{icon "pin"}} Pin to {{.Pin.Label}}{{end}}</button>
+      </div>
+      <div class="review-option">
+        <p>Hide this story from Top{{if not .Story.Sub}}, Just posted{{end}} and Top RSS. It stays in New and search, with its discussion intact. You can undo this here.</p>
+        <button name="decision" value="exclude" class="secondary">Keep off Top</button>
+      </div>
+    {{end}}
+  </form>
+  <form method="get" action="/review" class="review-section">
+    <input type="hidden" name="id" value="{{.Story.ID}}">
+    {{if .ScopedReview}}<input type="hidden" name="sub" value="{{.Story.Sub}}">{{end}}
+    <h2>Merge into another story</h2>
+    {{if .Message}}<p class="notice" role="alert" id="merge-error">{{.Message}}</p>{{end}}
+    <div class="review-option">
+      <label>Destination story link or ID<input name="target" maxlength="512" required{{if .Message}} aria-invalid="true" aria-describedby="merge-error" autofocus{{end}}></label>
+      <button>Preview merge</button>
+    </div>
+  </form>
+  <form method="post" action="/review" class="review-section">
+    {{template "csrf" .}}<input type="hidden" name="id" value="{{.Story.ID}}">
+    <h2>Remove story</h2>
+    <div class="review-option">
+      <p>This permanently deletes the story’s title, link and text from the live database. The whole discussion will disappear from the site.</p>
+      <button name="decision" value="remove" class="danger">Remove story permanently</button>
+    </div>
+  </form>
+{{end}}

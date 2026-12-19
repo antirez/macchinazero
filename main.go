@@ -32,6 +32,7 @@ type app struct {
 	secure   bool
 	proxy    bool
 	pages    *template.Template
+	worker   []byte
 	slots    chan struct{}
 	threads  requestGate
 	cards    requestGate
@@ -64,8 +65,12 @@ func newApp(db *store, origin string) (*app, error) {
 	if err != nil {
 		return nil, err
 	}
+	worker, err := serviceWorker(pages)
+	if err != nil {
+		return nil, err
+	}
 	return &app{store: db, started: time.Now(), origin: origin, host: u.Host, secure: u.Scheme == "https",
-		pages: pages, Required: defaultBackers, Reports: defaultReports,
+		pages: pages, worker: worker, Required: defaultBackers, Reports: defaultReports,
 		slots:   make(chan struct{}, requestLimit),
 		threads: newRequestGate(12, 24),
 		cards:   newRequestGate(4, 8),
@@ -239,6 +244,9 @@ func main() {
 		log.Fatal(err)
 	}
 	if err := db.upgrade(profileCounts); err != nil {
+		log.Fatal(err)
+	}
+	if err := db.upgradeDomains(); err != nil {
 		log.Fatal(err)
 	}
 	// Existing installations have no record of earlier front pages.

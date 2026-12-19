@@ -1,0 +1,70 @@
+{{define "role-fields"}}
+  {{template "role-scope" .}}
+  <input type="hidden" name="version" value="{{.Board.Version}}">
+{{end}}
+
+{{define "admin-rules"}}
+  {{if eq .Board.Required 1}}
+    <p>As the sole founder, you can add or remove admins immediately.</p>
+  {{else}}
+    <p>To add or remove an admin, <strong>{{.Board.Required}} of {{len .Board.Founders}} founders</strong> must agree within seven days. Your proposal counts as a vote. You can withdraw your vote until a majority agrees.</p>
+  {{end}}
+{{end}}
+
+{{define "admins"}}
+  {{if and .Board.Pending (not .Profile)}}
+    {{range .Board.Pending}}
+      <div class="role-review admin-vote">
+        <div class="role-candidate">
+          {{avatar .Name (index $.Board.Avatars .Name)}}
+          <div>
+            <h2>{{if .Removal}}Remove{{else}}Add{{end}} <a href="/u/{{.Name}}">{{.Name}}</a> as admin</h2>
+            <strong>{{.Approvals}}/{{$.Board.Required}} approvals</strong>
+            <small>Closes {{date .Expires}}</small>
+          </div>
+        </div>
+        <form class="role-actions" method="post" action="/admins">
+          {{template "role-fields" $}}<input type="hidden" name="name" value="{{.Name}}">
+          {{if .Approved}}<button name="action" value="withdraw" class="secondary">Withdraw approval</button>
+          {{else}}<button name="action" value="approve">Approve {{if .Removal}}removal{{else}}appointment{{end}}</button>{{end}}
+          {{if .Proposed}}<button class="secondary" name="action" value="cancel">Cancel proposal</button>{{end}}
+        </form>
+      </div>
+    {{end}}
+  {{end}}
+  <div class="admin-rosters role-roster">
+    <section>
+      <h2>Appointed admins <small>{{len .Board.Names}}</small></h2>
+      <p>Admins moderate stories, comments and reports in {{scope .Sub}} only. They can’t vote on roles or appoint or remove anyone.</p>
+      {{if .Board.Names}}
+        <ul class="role-members">
+          {{range .Board.Names}}
+            <li><a href="/u/{{.}}">{{avatar . (index $.Board.Avatars .)}}<span>{{.}}</span></a>
+              {{if and $.Board.CanVote (not $.Profile) (not ($.Board.Proposed .))}}<a class="role-change" href="/admins?sub={{$.Sub}}&amp;name={{.}}&amp;remove=1" aria-label="Remove {{.}} as admin">Remove…</a>{{end}}
+            </li>
+          {{end}}
+        </ul>
+      {{else}}<p class="admin-empty">No appointed admins yet.</p>{{end}}
+    </section>
+    <section>
+      <h2>Founders <small>{{len .Board.Founders}}</small></h2>
+      <p>{{if .Sub}}Founders can also moderate {{scope .Sub}}.{{else}}Home founders can moderate every community.{{end}} They decide who to appoint or remove as admins.</p>
+      {{if .Board.Founders}}
+        <ul class="role-members">
+          {{range .Board.Founders}}
+            <li><a href="/u/{{.}}">{{avatar . (index $.Board.Avatars .)}}<span>{{.}}</span></a></li>
+          {{end}}
+        </ul>
+      {{else}}<p class="admin-empty">No current founders.</p>{{end}}
+    </section>
+  </div>
+  {{if and .Board.CanVote (not .Profile)}}
+    <section class="role-nomination">
+      <div>
+        <h2>Nominate an admin</h2>
+        {{template "admin-rules" .}}
+      </div>
+      {{template "role-picker" .}}
+    </section>
+  {{end}}
+{{end}}

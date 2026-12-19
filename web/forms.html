@@ -53,9 +53,9 @@
 
 {{define "account"}}
 <section class="panel account">
-  <div class="account-heading">
+  <div class="panel-heading">
     <h1>{{.Title}}</h1>
-    <div class="account-links">
+    <div class="panel-links">
       <a href="/saved">{{icon "save"}} Saved</a>
       <a href="/replies">{{icon "mail"}} Replies</a>
       <a href="/activity">{{icon "bubble"}} Your posts</a>
@@ -69,17 +69,24 @@
       <button class="edit-avatar" type="button" aria-expanded="false" aria-controls="avatar-editor" hidden>Edit avatar</button>
       <noscript>Enable JavaScript to edit your avatar.</noscript>{{end}}
     </div>
-    {{if or .User.Reviewer .Invitations .PrivacyOperator}}
-    <div class="account-links">
-      {{if .User.Reviewer}}<a href="{{.ReviewURL}}">To check</a>
-      <a href="/moderators{{if not .User.Mod}}?sub={{index .User.Moderates 0}}{{end}}">Admins</a>{{end}}
-      {{if .User.Mod}}<a href="/founders">Home founders</a>{{end}}
+    {{if or .Invitations .PrivacyOperator}}
+    <div class="panel-links">
       {{range .Invitations}}<a href="/founders?sub={{.}}">Your nomination for {{scope .}}</a>{{end}}
       {{if .PrivacyOperator}}<a href="/privacy/requests">Privacy requests ({{.RequestCount}})</a>{{end}}
     </div>
     {{end}}
   </div>
   {{if not .User.AvatarLocked}}{{template "avatar-editor" .}}{{end}}
+  {{if .User.Reviewer}}
+  <section class="account-moderation">
+    <h2>Moderation</h2>
+    <div class="panel-links">
+      <a href="{{.ReviewURL}}">Review reports{{with .PendingReviews}} ({{.}}){{end}}</a>
+      <a href="/admins{{if not .User.Mod}}?sub={{index .User.Moderates 0}}{{end}}">Admins</a>
+      {{if .User.Mod}}<a href="/founders">Home founders</a>{{end}}
+    </div>
+  </section>
+  {{end}}
   <div class="account-settings">
     <section>{{template "profile-settings" .}}</section>
     <section>{{template "account-streetcred" .}}</section>
@@ -124,7 +131,7 @@
         <span>{{icon "bubble"}}Comments</span></label>
     </fieldset>
     <fieldset>
-      <legend>Open links in</legend>
+      <legend>Open external links in</legend>
       <label><input type="radio" name="tab" value="same"{{if not .User.NewTab}} checked{{end}}>
         <span>{{icon "tab"}}Same tab</span></label>
       <label><input type="radio" name="tab" value="new"{{if .User.NewTab}} checked{{end}}>
@@ -208,9 +215,9 @@
   <div class="inline post-options">
     {{if lt .User.Balance 4}}
       {{if lt .User.Balance 2}}<button name="lookup" value="find" formnovalidate>Find discussion</button>
-      {{else}}<button name="lookup" value="upvote" formnovalidate>Find discussion &amp; upvote for 2 {{template "coin"}}</button>{{end}}
+      {{else}}<button name="lookup" value="upvote" formnovalidate class="priced"><span>Find discussion &amp; upvote</span> {{template "button-price" 2}}</button>{{end}}
     {{end}}
-    <button name="byline" value="named" data-story-button{{if lt .User.Balance 4}} disabled{{end}}><span class="compact-label">Post to {{scope .Sub}}</span><span class="review-label" hidden>Post as {{.User.Name}}</span> for <span data-charge>{{$form.Charge}}</span> {{template "coin"}}<span data-extra {{if not $form.Extra}}hidden{{end}}>Includes {{$form.Extra}} for length</span></button>
+    <button name="byline" value="named" data-story-button{{if lt .User.Balance 4}} disabled{{end}}><span class="priced"><span class="compact-label">Post to {{scope .Sub}}</span><span class="review-label" hidden>Post as {{.User.Name}}</span> <span class="price" data-charge>{{$form.Charge}}</span> {{template "coin"}}</span><span data-extra {{if not $form.Extra}}hidden{{end}}>Includes {{$form.Extra}} for length</span></button>
     {{template "post-anonymously" .}}
   </div>
   {{end}}
@@ -258,7 +265,7 @@
 {{end}}
 
 {{define "post-anonymously"}}
-  <button class="secondary" name="byline" value="anonymous"{{if lt .User.Balance 12}} disabled{{end}}><span>{{if eq .View "submit"}}Post{{else}}Comment{{end}} anonymously for 12</span> {{template "coin"}}</button>
+  <button class="secondary priced" name="byline" value="anonymous"{{if lt .User.Balance 12}} disabled{{end}}><span>{{if eq .View "submit"}}Post{{else}}Comment{{end}} anonymously</span> {{template "button-price" 12}}</button>
 {{end}}
 
 {{define "pass-field"}}
@@ -371,7 +378,7 @@
     <p>For 24 hours after posting, you can edit a story’s title and text or edit a comment as often as you like. You can also delete a story within those 24 hours if it has never received a comment. The submitted link stays fixed. The discussion address follows the title, and earlier addresses still work.</p>
     <p>You can delete a comment posted under your username at any time. Your name and text disappear. If there are replies, a <strong>deleted comment</strong> placeholder keeps the original posting time and score. Voting stops. Deleting a post or comment doesn’t refund streetcred.</p>
     <h3 id="anonymous">Posting anonymously</h3>
-    <p>Choose <strong>Post anonymously for 12</strong> for a story or <strong>Comment anonymously for 12</strong> for a comment or reply. Both cost 12 streetcred. The usual posting limits apply.</p>
+    <p>Choose <strong>Post anonymously</strong> for a story or <strong>Comment anonymously</strong> for a comment or reply. Both cost 12 streetcred. The usual posting limits apply.</p>
     <p>Each post gets a fresh random name starting with <code>anonymous-</code>. Your public spending total and post counts stay the same. Your private history shows the charge and the UTC date without a link to the post.</p>
     <p>The server sees your account when you post. The post itself stores only the random name as its author. Timing and your writing can still identify you. <a href="/privacy">Privacy</a></p>
     <p>Anonymous posts stay off your profile. You can’t edit or delete them, earn streetcred from votes or receive replies in your inbox.</p>
@@ -384,7 +391,7 @@
     <p>After {{.Reports}} distinct reports, the community’s moderators get an alert. They see the reasons and counts without reporters’ names. They can keep the post, hide or unhide a comment while keeping replies visible, remove a story and its discussion, or merge duplicate discussions.</p>
     <h3>Founders and admins</h3>
     <p>Home and each community have their own founders and admins. Both can moderate stories, comments and reports. Only Home founders can moderate everywhere. They get no extra votes elsewhere.</p>
-    <p>The creator and backers become the first founders when a community opens. Open <strong>[info] → Manage founders</strong> or <strong>[info] → Admins</strong> in that community. For Home, use the Home founders link in your account or the footer.</p>
+    <p>The creator and backers become the first founders when a community opens. Open <strong>[info] → Manage founders</strong> or <strong>[info] → Admins</strong> in that community. For Home, use <strong>Account → Moderation → Home founders</strong>.</p>
     <p>Only current founders of that community can propose and vote on roles. Admins have no role votes. It takes a strict majority of all founders to add or remove an admin. For ten founders, that means six approvals. The proposal counts as the first approval. You can withdraw it before a majority agrees. Proposals expire after seven days.</p>
     <p>Each community can have up to 20 founders. A new founder must accept. A sole founder’s nomination counts as approval. With two founders, both must vote in favor. With more, at least two thirds of all founders must approve, rounded up.</p>
     <p>With at least three founders, one can propose removing another. Two thirds of the other founders must approve, rounded up. The person under review has no vote or veto. A founder can step down at any time as long as another remains.</p>
@@ -487,80 +494,4 @@
   {{end}}
   <div class="inline"><button name="confirm" value="yes">{{.Title}}</button><a href="{{.Target.Permalink}}">Cancel</a></div>
 </form>
-{{end}}
-
-{{define "moderate"}}
-  <p class="inline">{{template "author" .Story}} <a href="{{.Story.Permalink}}">View in context</a></p>
-  {{if .Story.Story}}
-    <h2>{{.Story.Title}}</h2>
-    {{if .Story.URL}}<p>{{.Story.URL}}</p>{{end}}
-    {{if .Story.Text}}<div class="body">{{storyBody .Story.Text}}</div>{{end}}
-    <p>{{.Story.Count}} comments</p>
-    {{if .Target}}
-      <h2>Move comments to <a href="{{.Target.Permalink}}">{{.Target.Title}}</a></h2>
-      <p>{{template "author" .Target}} · {{.Target.Count}} comments</p>
-      {{if .Target.URL}}<p>{{.Target.URL}}</p>{{end}}
-      <p>The destination keeps its story and score. Replies move with their votes and timestamps. The original link will redirect there. This can’t be undone.</p>
-      <form method="post" action="/review" class="inline">
-        {{template "csrf" .}}<input type="hidden" name="id" value="{{.Story.ID}}">
-        <input type="hidden" name="target" value="{{.Target.ID}}">
-        <button name="decision" value="merge">Confirm merge</button><a href="/review?id={{.Story.ID}}">Cancel</a>
-      </form>
-    {{else}}
-      {{if .Story.Reports}}
-        <div class="inline check">{{template "report-summary" .Story}}</div>
-      {{end}}
-      <h2>{{scope .Story.Sub}} · Top</h2>
-      {{with .Pin}}
-        <form method="post" action="/review" class="pin-options">
-          {{template "csrf" $}}
-          <input type="hidden" name="id" value="{{$.Story.ID}}">
-          <input type="hidden" name="version" value="{{$.Story.Version}}">
-          <input type="hidden" name="feed" value="{{.Feed}}">
-          <input type="hidden" name="previous" value="{{if .Current}}{{.Current.ID}}{{else}}0{{end}}">
-          {{if $.Story.OffTop}}
-            <button name="decision" value="restore">Allow on Top</button>
-            <small><strong>This story is off Top.</strong> Allow it back to rank by age and votes.</small>
-          {{else if eq $.PinID $.Story.ID}}
-            <button name="decision" value="unpin" class="secondary">Unpin from {{.Label}}</button>
-            <small>Unpin first to keep this story off Top. Unpinning restores the 14-day comment deadline.</small>
-          {{else}}
-            <button name="decision" value="pin">{{if .Current}}Replace pin on {{.Label}}{{else}}{{icon "pin"}} Pin to {{.Label}}{{end}}</button>
-            <small>Keeps comments open beyond 14 days.{{with .Current}} Replaces <a href="{{.Permalink}}">{{.Title}}</a>.{{end}}</small>
-            <button name="decision" value="exclude" class="secondary">Keep off Top</button>
-            <small>Hides this story from Top{{if not $.Story.Sub}}, Just posted{{end}} and Top RSS. It stays in New and search, with its discussion intact. You can undo this here.</small>
-          {{end}}
-        </form>
-      {{end}}
-      <h2>Merge into another story</h2>
-      <form method="get" action="/review" class="stack">
-        <input type="hidden" name="id" value="{{.Story.ID}}">
-        <label>Destination story link or ID<input name="target" maxlength="512" required></label>
-        <button>Preview merge</button>
-      </form>
-      <h2>Remove story</h2>
-      <p>This permanently deletes the story’s title, link and text from the live database. The whole discussion will disappear from the site.</p>
-      <form method="post" action="/review" class="inline">
-        {{template "csrf" .}}<input type="hidden" name="id" value="{{.Story.ID}}">
-        <button name="decision" value="remove">Remove story permanently</button><a href="{{.Story.Permalink}}">Cancel</a>
-      </form>
-    {{end}}
-  {{else if .Story.HiddenComment}}
-    {{template "placeholder-body" .Story}}
-    <p>Restoring comment #{{.Story.ID}} makes its text and original byline public again. It will return to the discussion, feeds and inboxes at its original posting time.</p>
-    <form method="post" action="/review" class="inline">
-      {{template "csrf" .}}<input type="hidden" name="id" value="{{.Story.ID}}">
-      <input type="hidden" name="root" value="{{.Story.Root}}">
-      <input type="hidden" name="revision" value="{{.Story.HideRevision}}">
-      <button name="decision" value="unhide">Unhide comment</button><a href="{{.Story.Link}}">Cancel</a>
-    </form>
-  {{else}}
-    <div class="body">{{body .Story.Text}}</div>
-    {{if .Story.Reports}}<div class="inline check">{{template "report-summary" .Story}}</div>{{end}}
-    <p>The comment will be hidden. Its replies will remain visible.</p>
-    <form method="post" action="/review" class="inline">
-      {{template "csrf" .}}<input type="hidden" name="id" value="{{.Story.ID}}">
-      <button name="decision" value="remove">Hide comment</button><a href="{{.Story.Permalink}}">Cancel</a>
-    </form>
-  {{end}}
 {{end}}

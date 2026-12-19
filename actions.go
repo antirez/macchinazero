@@ -294,12 +294,12 @@ func (q *request) post(path string, f url.Values) error {
 		if _, err := q.run(communities, op, q.Now, name, sub); err != nil {
 			return err
 		}
-		return q.redirect("/s/" + sub)
+		return q.redirect(communityReturn(f))
 	case "/propose", "/back", "/withdraw":
 		return q.founding(path, f)
 	case "/review":
 		return q.decide(f)
-	case "/moderators":
+	case "/admins", "/moderators": // Also accept forms opened before the rename.
 		return q.changeModerator(f)
 	case "/founders":
 		return q.founderAction(f)

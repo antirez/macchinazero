@@ -161,10 +161,24 @@ local function updateDirectory(p,sub,cutoff)
     end
 end
 
+-- The submitted URL is immutable, even when the title changes.
+local function indexDomain(p, id, seq, host)
+    if host == '' then return end
+    local key = p..'domain:'..host
+    redis.call('HSET',p..'i:'..id,'domain',host)
+    redis.call('ZADD',key,seq,id)
+    redis.call('ZREMRANGEBYRANK',key,0,-501)
+end
+
 -- A deleted account can leave a discussion behind. Its story must still
--- disappear from rankings and syndication just like a removed story.
+-- disappear from rankings, search and syndication just like a removed story.
 local function unlistStory(p, sub, id, now)
     local call, top = redis.call, feedKey('top',sub)
+    local host = call('HGET',p..'i:'..id,'domain')
+    if host then
+        call('ZREM',p..'domain:'..host,id)
+        call('HDEL',p..'i:'..id,'domain')
+    end
     if call('HGET',p..'pins',top) == id then call('HDEL',p..'pins',top) end
     call('ZREM',p..top,id)
     call('ZREM',p..'rss:'..top,id)
