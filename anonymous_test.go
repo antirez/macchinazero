@@ -113,8 +113,13 @@ func TestDirectAnonymousReply(t *testing.T) {
 	}
 	member, err := s.lookup("elena")
 	must(t, err)
-	if member.Accepted != 0 || member.Stories != 0 || strings.Contains(getPage(t, q.app, "/u/elena", 200, nil).Body.String(), reply.Text) {
-		t.Fatal("anonymous posts appeared on public profile")
+	if member.Accepted != 0 || member.Stories != 0 {
+		t.Fatal("anonymous posts changed public profile counts")
+	}
+	for _, path := range []string{"/u/elena", "/u/elena?show=comments"} {
+		if strings.Contains(getPage(t, q.app, path, 200, nil).Body.String(), reply.Text) {
+			t.Fatal("anonymous posts appeared on public profile", path)
+		}
 	}
 }
 
@@ -246,8 +251,10 @@ func TestOutstandingPassWithSession(t *testing.T) {
 			t.Fatal("anonymous comment stored buyer or pass data")
 		}
 	}
-	if strings.Contains(getPage(t, q.app, "/u/elena", 200, session).Body.String(), reply.Text) {
-		t.Fatal("anonymous reply leaked into buyer's profile")
+	for _, path := range []string{"/u/elena", "/u/elena?show=comments"} {
+		if strings.Contains(getPage(t, q.app, path, 200, session).Body.String(), reply.Text) {
+			t.Fatal("anonymous reply leaked into buyer's profile", path)
+		}
 	}
 	must(t, s.upgrade(activityUpgrade))
 	linked, err := redis.String(s.do("ZSCORE", s.prefix+"activity:elena", reply.ID))
@@ -262,7 +269,7 @@ func TestOutstandingPassWithSession(t *testing.T) {
 	must(t, err)
 	_, err = s.run(votes, "settle", now+61)
 	must(t, err)
-	for _, prefix := range []string{"u:", "by:", "activity:", "alerts:", "replies:", "direct:"} {
+	for _, prefix := range []string{"u:", "by:", "by-comments:", "activity:", "alerts:", "replies:", "direct:"} {
 		exists, err := redis.Bool(s.do("EXISTS", s.prefix+prefix+reply.Author))
 		must(t, err)
 		if exists {

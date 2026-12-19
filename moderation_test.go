@@ -127,9 +127,9 @@ func TestReportsAndRemoval(t *testing.T) {
 	if !strings.Contains(view(post.Permalink()+"?show=new", 200), `href="/item/1/needle#c2">↳ moderated comment</a>`) {
 		t.Error("missing link to moderated parent in Newest")
 	}
-	for _, path := range []string{post.Permalink(), post.Permalink() + "?show=new", "/comments", "/u/writer"} {
+	for _, path := range []string{post.Permalink(), post.Permalink() + "?show=new", "/comments", "/u/writer", "/u/writer?show=comments"} {
 		page := view(path, 200)
-		if strings.Contains(page, "Flagged text") || (path != "/u/writer" && !strings.Contains(page, "Visible child")) {
+		if strings.Contains(page, "Flagged text") || (!strings.HasPrefix(path, "/u/") && !strings.Contains(page, "Visible child")) {
 			t.Fatal("hidden parent leaked or replies lost", path)
 		}
 	}
@@ -149,7 +149,10 @@ func TestReportsAndRemoval(t *testing.T) {
 	_, err = s.run(moderate, "report", now, "user2", post.ID, 1, false, "spam", 0)
 	refused(t, err)
 	view("/item/1", 404)
-	for _, path := range []string{"/", "/new", "/comments", "/search?q=needle", "/u/reader", "/u/writer"} {
+	for _, path := range []string{
+		"/", "/new", "/comments", "/search?q=needle",
+		"/u/reader", "/u/reader?show=comments", "/u/writer", "/u/writer?show=stories",
+	} {
 		page := view(path, 200)
 		if strings.Contains(page, "Needle") || strings.Contains(page, "Visible child") {
 			t.Fatal("removed discussion leaked", path)
@@ -308,11 +311,22 @@ func TestMergeAcrossShards(t *testing.T) {
 		if u.Stories != stories || u.Comments() != comments {
 			t.Fatalf("%s has %d stories and %d comments, want %d and %d", name, u.Stories, u.Comments(), stories, comments)
 		}
+		for prefix, want := range map[string]int64{"by-stories:": stories, "by-comments:": comments} {
+			got, err := redis.Int64(s.do("ZCARD", s.prefix+prefix+name))
+			must(t, err)
+			if got != want {
+				t.Fatalf("%s%s has %d entries, want %d", prefix, name, got, want)
+			}
+		}
 	}
 	checkCounts("editor", 1, 1)
 	checkCounts("reader", 0, 130) // Merging removed the duplicate story only.
 	// Rebuild the same counts from pre-upgrade data, resuming in the
 	// middle of a member's history and repeating on the next startup.
+	_, err = s.do("SET", s.prefix+"upgrade:profile-counts", "done")
+	must(t, err)
+	_, err = s.do("DEL", s.prefix+"by-stories:editor", s.prefix+"by-comments:editor", s.prefix+"by-comments:reader")
+	must(t, err)
 	_, err = s.do("HDEL", s.prefix+"u:editor", "stories")
 	must(t, err)
 	cursor, err := s.run(profileCounts)
@@ -342,7 +356,7 @@ func TestMergeAcrossShards(t *testing.T) {
 	checkCounts("reader", 0, 0)
 	// A rebuild must ignore the replies to the removed story even when
 	// their IDs still belong to the author's history.
-	_, err = s.do("DEL", s.prefix+"upgrade:profile-counts")
+	_, err = s.do("DEL", s.prefix+"upgrade:profile-feeds")
 	must(t, err)
 	must(t, s.upgrade(profileCounts))
 	checkCounts("reader", 0, 0)

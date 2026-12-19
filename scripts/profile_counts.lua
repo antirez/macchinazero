@@ -1,8 +1,8 @@
--- Recount public contributions once, before serving traffic. The author
+-- Build the two public feeds and their counts before serving traffic. The author
 -- index can still contain replies to discussions removed by a moderator.
 -- Keep those references intact and check membership in the Comments feed.
 local call, p = redis.call, ARGV[1]
-local progress = p..'upgrade:profile-counts'
+local progress = p..'upgrade:profile-feeds'
 local cursor = call('GET',progress) or '0:0'
 if cursor == 'done' then return cursor end
 local last, offset = string.match(cursor,'^(%d+):(%d+)$')
@@ -12,24 +12,25 @@ local budget = 128
 for i=1,#members,2 do
     local name = members[i]
     local account = p..'u:'..name
-    local ids = call('ZRANGE',p..'by:'..name,offset,offset+budget-1)
-    local total, stories = 0, 0
-    for _,id in ipairs(ids) do
+    local stories, comments = p..'by-stories:'..name, p..'by-comments:'..name
+    local rows = call('ZRANGE',p..'by:'..name,offset,offset+budget-1,'WITHSCORES')
+    if offset == 0 then call('DEL',stories,comments) end
+    for j=1,#rows,2 do
+        local id, seq = rows[j], rows[j+1]
         if call('HGET',p..'i:'..id,'root') == id then
-            total, stories = total+1, stories+1
+            call('ZADD',stories,seq,id)
         elseif call('ZSCORE',p..feedKey('comments',call('HGET',p..'i:'..id,'sub')),id) then
-            total = total+1
+            call('ZADD',comments,seq,id)
         end
     end
-    if offset == 0 then
-        if #ids > 0 then call('HSET',account,'accepted',total,'stories',stories) end
-    elseif #ids > 0 then
-        call('HINCRBY',account,'accepted',total)
-        call('HINCRBY',account,'stories',stories)
+    if #rows > 0 then
+        local count = call('ZCARD',stories)
+        call('HSET',account,'accepted',count+call('ZCARD',comments),'stories',count)
     end
-    budget = budget - #ids
+    local processed = #rows/2
+    budget = budget - processed
     if budget == 0 then
-        cursor = last..':'..(offset+#ids)
+        cursor = last..':'..(offset+processed)
         call('SET',progress,cursor)
         return cursor
     end

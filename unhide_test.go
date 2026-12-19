@@ -62,7 +62,7 @@ func TestUnhideComment(t *testing.T) {
 			}
 		}
 	}
-	check("comments:music", "by:operator", "activity:operator", "answers:2", "replies:david", "direct:david", "alerts:david")
+	check("comments:music", "by:operator", "by-comments:operator", "activity:operator", "answers:2", "replies:david", "direct:david", "alerts:david")
 	user, err := s.lookup("operator")
 	must(t, err)
 	if user.Accepted != 3 {

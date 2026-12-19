@@ -280,6 +280,13 @@ demotion with `/backupalerts off` or by unlinking.
 
 ## Public profile and privacy
 
+Public profiles open on **Show all**, with signed contributions listed
+newest first. Choose **Stories** or **Comments** to filter the list.
+**Your posts** in Account keeps the combined history. On the first startup
+after upgrading, the server builds the two profile indexes in resumable
+batches of up to 128 contributions, using IDs and publication order without
+copying bodies.
+
 Account lets a member publish a 160-character plain-text bio and one HTTPS
 link. Website labels show the destination host. The server never contacts
 that host. Owners can remove either field. A moderator can clear and lock

@@ -342,6 +342,12 @@ func (q *request) read(path string) error {
 				return err
 			}
 			p.Profile, p.Title, key = user, name, "by:"+name
+			switch args.Get("show") {
+			case "stories":
+				p.Mode, p.Title, key = "stories", "Stories by "+name, "by-stories:"+name
+			case "comments":
+				p.Mode, p.Title, key = "comments", "Comments by "+name, "by-comments:"+name
+			}
 		default:
 			return missing()
 		}

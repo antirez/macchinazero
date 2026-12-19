@@ -141,7 +141,7 @@ func (p *page) publicURL() string {
 		return base
 	}
 	args := url.Values{}
-	if p.Sub != "" && p.Mode != "" {
+	if (p.Sub != "" || p.Profile != nil) && p.Mode != "" {
 		args.Set("show", p.Mode)
 	}
 	if p.View == "modlog" && p.Sub != "" {

@@ -27,10 +27,10 @@
   </div>
 {{else if .Profile}}
   <div class="bar profile">
-    {{avatar .Title .Profile.Avatar}}
+    {{avatar .Profile.Name .Profile.Avatar}}
     <div>
       <div class="inline">
-        <h1><span>{{.Title}}</span> {{if .Profile.Mod}}{{template "mod-badge" "Home founder"}}{{end}}</h1>
+        <h1><span>{{.Profile.Name}}</span> {{if .Profile.Mod}}{{template "mod-badge" "Home founder"}}{{end}}</h1>
         <span>Joined <time title="{{date .Profile.Created}}">{{day .Profile.Created}}</time></span>
         <span class="profile-stats">
           <span><strong>{{.Profile.Stories}}</strong> {{if eq .Profile.Stories 1}}story{{else}}stories{{end}}</span>
@@ -50,6 +50,13 @@
       </div>
       {{template "public-profile" .Profile}}
       {{if .Profile.Moderates}}<div class="profile-roles">Moderates {{range .Profile.Moderates}}<a href="{{if .}}/s/{{.}}{{else}}/{{end}}">{{scope .}}</a> {{end}}</div>{{end}}
+    </div>
+  </div>
+  <div class="bar" role="navigation" aria-label="Profile posts">
+    <div class="view-tabs">
+      <a href="{{.Path}}"{{if not .Mode}} aria-current="page"{{end}}>Show all</a>
+      <a href="{{.Path}}?show=stories"{{if eq .Mode "stories"}} aria-current="page"{{end}}>Stories</a>
+      <a href="{{.Path}}?show=comments"{{if eq .Mode "comments"}} aria-current="page"{{end}}>Comments</a>
     </div>
   </div>
 {{else if and (not .Sub) (ne .Path "/") (ne .Path "/new") (ne .Path "/comments")}}
@@ -89,6 +96,8 @@
     {{else if and (eq .Path "/replies") (eq .Mode "subscribed")}}New top-level comments on posts you subscribe to will appear here.
     {{else if eq .Path "/replies"}}Replies to your stories, comments and subscribed posts will appear here.
     {{else if eq .Path "/activity"}}You haven’t posted yet.
+    {{else if and .Profile (eq .Mode "stories")}}No stories yet.
+    {{else if and .Profile (eq .Mode "comments")}}No comments yet.
     {{else if or .Profile (eq .Path "/comments")}}Nothing here yet.
     {{else}}<h2>No stories yet</h2><a href="{{.ScopedURL "/submit"}}">Submit the first story</a>{{end}}
   </div>
