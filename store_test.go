@@ -341,8 +341,8 @@ func TestEarlyStorySubmission(t *testing.T) {
 			if w.Code != 200 || !strings.Contains(doc, `id="resume-draft"`) ||
 				!strings.Contains(doc, `data-story-button`) ||
 				strings.Contains(doc, `data-story-button disabled`) == tc.allowed ||
-				strings.Contains(doc, `name="lookup" value="find"`) != (tc.amount < 2) ||
-				strings.Contains(doc, `name="lookup" value="upvote"`) != (tc.amount >= 2 && tc.amount < 4) ||
+				strings.Contains(doc, `name="lookup" value="find"`) != (tc.amount < 4) ||
+				strings.Contains(doc, `name="lookup" value="upvote"`) ||
 				strings.Contains(doc, `value="anonymous" disabled`) != (tc.amount < 12) {
 				t.Fatal("submission buttons disagree with eligibility")
 			}
@@ -515,35 +515,30 @@ func TestPublishBoundary(t *testing.T) {
 	balance(t, db, "reader0", 8)
 
 	// The first submission reserves the URL. Concurrent retries can
-	// charge at most one upvote and must not leave unpublished bodies.
+	// neither vote nor leave unpublished bodies behind.
 	it := &item{content: content{Title: "Example", URL: "https://example.test/"}}
 	_, err = db.insert(it, "reader0", "same-link", "", now)
 	must(t, err)
 	var retries [8]item
-	var charged atomic.Int32
 	var wg sync.WaitGroup
 	for i := range retries {
 		wg.Go(func() {
 			retries[i].content = it.content
 			got, err := db.insert(&retries[i], "reader1", "same-link", "", now)
-			if got == "duplicate:"+num(it.ID)+":up" {
-				charged.Add(1)
-			} else if err != nil || got != "duplicate:"+num(it.ID) {
+			if err != nil || got != "duplicate:"+num(it.ID) {
 				t.Errorf("duplicate returned %q, %v", got, err)
 			}
 		})
 	}
 	wg.Wait()
-	if charged.Load() != 1 {
-		t.Fatal("exactly one retry must acknowledge a paid vote")
-	}
 	for i := range retries {
 		checkBodyGone(t, db, &retries[i])
 	}
 	balance(t, db, "reader0", 4)
-	balance(t, db, "reader1", 6)
+	balance(t, db, "reader1", 8)
 	_, err = db.run(votes, "up", now, "reader1", it.ID)
-	refused(t, err)
+	must(t, err)
+	balance(t, db, "reader1", 6)
 	_, err = db.run(votes, "undo", now+1, "reader1", it.ID)
 	must(t, err)
 	balance(t, db, "reader1", 8)

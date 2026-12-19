@@ -252,7 +252,8 @@ function whenParsed(root, selector, ready, subtree = true) {
 function updateComposer(form) {
   const balance = Number($('[data-balance]').textContent);
   const locked = balance < 1;
-  $('textarea',form).disabled = locked;
+  const text = $('textarea',form);
+  text.disabled = locked && !text.hasAttribute('data-draft');
   $('button[value=named]',form).disabled = locked;
   $('button[value=anonymous]',form).disabled = balance < 12;
   $('[data-locked]',form).hidden = !locked;
@@ -266,6 +267,8 @@ function showBalance(balance) {
   $('.story-form')?.dispatchEvent(new Event('balance'));
   // A vote on the story can finish before the top-level editor arrives.
   if ($('.lead')) {
+    const separate = $('[data-separate-price]');
+    if (separate) separate.disabled = Number(balance) < Number(separate.dataset.separatePrice);
     whenParsed($('main'),'.thread-compose button[value=anonymous],.thread-compose>p',button => {
       if (button.form) updateComposer(button.form);
     });

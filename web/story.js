@@ -83,8 +83,7 @@
     } else if (lookup && link && !short && !titled) {
       message = 'Add a title to publish a new story.';
     } else if (lookup && link && short) {
-      message = lookup.value === 'find' ? 'Open an existing discussion without voting.' :
-        'You’ll only pay if you upvote an existing story.';
+      message = 'Find an existing discussion for free.';
     } else if (short) {
       message = 'You need ' + (charge - balance) + ' more streetcred for this length.';
     } else if (link) {

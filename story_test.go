@@ -175,7 +175,7 @@ func TestDuplicateLinkSubmission(t *testing.T) {
 	story := &item{content: content{Title: "The original", URL: link}}
 	_, err = s.insert(story, "david", hash, "", now)
 	must(t, err)
-	repost := func(name, byline string, expanded, charged bool) {
+	repost := func(name, byline string, expanded, suggest bool) {
 		t.Helper()
 		q := authorRequest(t, s, name, now+1)
 		q.CSRF = token()
@@ -202,19 +202,25 @@ func TestDuplicateLinkSubmission(t *testing.T) {
 		q.w = httptest.NewRecorder()
 		must(t, q.read(story.Permalink()))
 		page := q.w.(*httptest.ResponseRecorder)
-		notice := "No new vote or charge."
-		if charged {
-			notice = "You upvoted this story for 2 streetcred."
+		body := page.Body.String()
+		if !strings.Contains(body, "This link was already posted here.") ||
+			strings.Contains(body, "Consider upvoting") != suggest ||
+			!strings.Contains(body, `Add to the discussion…">My draft</textarea>`) ||
+			!strings.Contains(body, "Publish separately") ||
+			strings.Contains(body, "Use my username instead") != (byline == "anonymous") {
+			t.Fatal("missing duplicate notice, draft, or byline")
 		}
-		if !strings.Contains(page.Body.String(), notice) {
-			t.Fatalf("expected duplicate notice %q", notice)
+		q.w = httptest.NewRecorder()
+		must(t, q.read(story.Permalink()))
+		if strings.Contains(q.w.(*httptest.ResponseRecorder).Body.String(), "My draft") {
+			t.Fatal("receipt replayed a private draft")
 		}
 		if cleared := page.Result().Cookies(); len(cleared) != 1 || cleared[0].MaxAge >= 0 {
 			t.Fatal("receipt must be cleared on arrival")
 		}
 	}
 	repost("david", "named", false, false)
-	repost("elena", "anonymous", true, false)
+	repost("elena", "anonymous", true, true)
 	balance(t, s, "david", 38)
 	balance(t, s, "elena", 42)
 	voted, err := redis.Bool(s.do("EXISTS", s.prefix+"i:"+num(story.ID)+":votes"))
@@ -223,21 +229,25 @@ func TestDuplicateLinkSubmission(t *testing.T) {
 		t.Fatal("self-submission or anonymous submission left a vote")
 	}
 	repost("elena", "named", false, true)
-	repost("elena", "named", true, false)
-	balance(t, s, "elena", 40)
+	repost("elena", "named", true, true)
+	balance(t, s, "elena", 42)
 	got, err := s.get(story.ID, "elena")
 	must(t, err)
-	if got.Vote != "up" || !got.pendingVote || got.Text != "" || got.Title != story.Title {
-		t.Fatal("expected a pending upvote and the original story")
+	if got.Vote != "" || got.pendingVote || got.Text != "" || got.Title != story.Title {
+		t.Fatal("a duplicate changed the story or voted")
 	}
 	_, err = s.run(votes, "settle", now+61)
 	must(t, err)
-	balance(t, s, "david", 39)
+	balance(t, s, "david", 38)
 	got, err = s.get(story.ID, "")
 	must(t, err)
-	if got.Score != 1 || got.Count != 0 {
-		t.Fatal("a resubmission should settle as one upvote and no comments")
+	if got.Score != 0 || got.Count != 0 {
+		t.Fatal("duplicate posted or voted")
 	}
+	_, err = s.run(votes, "up", now+62, "elena", story.ID)
+	must(t, err)
+	repost("elena", "named", false, false)
+	balance(t, s, "elena", 40)
 }
 
 func TestDuplicateLinkScopeAndWindow(t *testing.T) {
@@ -376,7 +386,7 @@ func TestLowBalanceLinkLookup(t *testing.T) {
 		{"find", 0, 0}, {"find", 1, 1},
 		{"find", 5, 5},   // Credit arrived after opening the free lookup form.
 		{"upvote", 1, 1}, // Credit was spent in another tab.
-		{"upvote", 2, 0},
+		{"upvote", 2, 2},
 	} {
 		setBalance(tc.before)
 		w := find(tc.mode, story.URL)
@@ -386,7 +396,7 @@ func TestLowBalanceLinkLookup(t *testing.T) {
 		balance(t, s, "elena", int64(tc.after))
 		got, err := s.get(story.ID, "elena")
 		must(t, err)
-		if got.pendingVote != (tc.before != tc.after) {
+		if got.pendingVote || got.Vote != "" {
 			t.Fatal("lookup vote disagrees with charge")
 		}
 	}
@@ -419,7 +429,7 @@ func TestDuplicateUsesLiveBalance(t *testing.T) {
 		name          string
 		before, after int64
 	}{
-		{"alice", 0, 0}, {"bruno", 1, 1}, {"carol", 3, 1},
+		{"alice", 0, 0}, {"bruno", 1, 1}, {"carol", 3, 3},
 	} {
 		q := authorRequest(t, s, tc.name, now+1)
 		q.r = httptest.NewRequest("POST", "/submit", nil)
@@ -432,7 +442,7 @@ func TestDuplicateUsesLiveBalance(t *testing.T) {
 		balance(t, s, tc.name, tc.after)
 		got, err := s.get(story.ID, tc.name)
 		must(t, err)
-		if got.pendingVote != (tc.before != tc.after) {
+		if got.pendingVote || got.Vote != "" {
 			t.Fatal("charged a different balance than the one in Redis")
 		}
 	}

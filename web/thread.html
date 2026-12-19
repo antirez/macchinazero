@@ -1,4 +1,36 @@
+{{define "duplicate-notice"}}
+<aside class="notice duplicate">
+  <p><strong>This link was already posted here.</strong> No vote or charge.
+    {{if .SuggestUpvote}}Consider upvoting the original (2 {{template "coin"}}).{{end}}
+  </p>
+  {{if .Duplicate.Text}}
+    {{if or .Closed (not .User)}}<label>Your unpublished text<textarea rows="5" readonly>{{.Duplicate.Text}}</textarea></label>
+    {{else}}<p>Review your <a href="#comments">comment draft</a> below. Nothing has been published.</p>{{end}}
+  {{end}}
+  {{if .Duplicate.Confirmation}}
+  <details>
+    <summary>Publish separately</summary>
+    <p>Starting another discussion splits the conversation. Only do this if the original title or accompanying text has serious problems.</p>
+    <form method="post" action="{{.ScopedURL "/submit"}}" class="stack" autocomplete="off">
+      {{template "csrf" .}}
+      <input type="hidden" name="reviewed" value="{{.Duplicate.Reviewed}}">
+      <input type="hidden" name="separate" value="{{.Duplicate.Confirmation}}">
+      <label>Title<input name="title" value="{{.Duplicate.Title}}" maxlength="140" required></label>
+      <label>URL<input name="url" type="url" value="{{.Duplicate.URL}}" readonly></label>
+      <label>Story text<textarea name="text" rows="4">{{.Duplicate.Text}}</textarea></label>
+      {{if .Duplicate.Text}}<small>Edits here and in the comment box are independent.</small>{{end}}
+      <label class="confirm-separate"><input type="checkbox" name="confirm" value="separate" required> I’ve read the original and want to start a separate discussion.</label>
+      <div class="inline post-options">
+        <button class="priced" data-separate-price="{{.Duplicate.Price}}" {{if lt .User.Balance .Duplicate.Price}}disabled {{end}}name="byline" value="{{if .Duplicate.Anonymous}}anonymous{{else}}named{{end}}"><span>Publish separately {{if .Duplicate.Anonymous}}anonymously{{else}}as {{.User.Name}}{{end}}</span> {{template "button-price" .Duplicate.Price}}</button>
+      </div>
+    </form>
+  </details>
+  {{end}}
+</aside>
+{{end}}
+
 {{define "thread"}}
+{{if .Duplicate}}{{template "duplicate-notice" .}}{{end}}
 {{with .Message}}<p class="notice" role="status">{{.}}</p>{{end}}
 {{with .Target}}<p class="notice" id="c{{.ID}}">The linked comment was deleted.</p>{{end}}
 <section class="lead">
@@ -50,15 +82,28 @@
   {{template "composer-fields" .}}</form>
 {{end}}
 
-{{define "composer-fields"}}<textarea name="text" aria-label="Comment" rows="3" maxlength="4000" required {{if lt .User.Balance 1}}disabled{{end}} placeholder="Add to the discussion…"></textarea>
+{{define "composer-fields"}}
+  {{$draft := and .Item.Story .Duplicate .Duplicate.Text}}
+  {{if $draft}}
+    <strong>Comment draft{{if .Duplicate.Anonymous}} · Anonymous{{end}}</strong>
+    {{if .Duplicate.TooLong}}<small>Your entire text is here. Shorten it to 4,000 characters before posting a comment.</small>{{end}}
+  {{end}}
+  <textarea name="text" aria-label="Comment" rows="{{if $draft}}6{{else}}3{{end}}" maxlength="4000" required {{if $draft}}data-draft{{if .Duplicate.TooLong}} data-shorten{{end}}{{else if lt .User.Balance 1}}disabled{{end}} placeholder="Add to the discussion…">{{if $draft}}{{$draft}}{{end}}</textarea>
   <small data-locked {{if ge .User.Balance 1}}hidden{{end}}>You need 1 streetcred to comment. {{if .DailyLimitReached}}You can earn more after midnight UTC.{{else}}Keep reading to earn it.{{end}}</small>
   <details data-hint {{if lt .User.Balance 1}}hidden{{end}}>
     <summary>Formatting help</summary>
     <small>{{template "comment-help"}}</small>
   </details>
   <div class="inline post-options">
-    <button class="priced" name="byline" value="named"{{if lt .User.Balance 1}} disabled{{end}}><span>Comment</span> {{template "button-price" 1}}</button>
-    {{template "post-anonymously" .}}
+    {{if and $draft .Duplicate.Anonymous}}
+      {{template "post-anonymously" .}}
+      <details><summary>Use my username instead</summary>
+        <button class="priced" name="byline" value="named"{{if lt .User.Balance 1}} disabled{{end}}><span>Comment as {{.User.Name}}</span> {{template "button-price" 1}}</button>
+      </details>
+    {{else}}
+      <button class="priced" name="byline" value="named"{{if lt .User.Balance 1}} disabled{{end}}><span>Comment</span> {{template "button-price" 1}}</button>
+      {{template "post-anonymously" .}}
+    {{end}}
     {{if not .Item.Story}}<button type="button" class="cancel-reply" hidden>Cancel</button>{{end}}
   </div>
 {{end}}

@@ -207,6 +207,7 @@ type item struct {
 	editedText                  *string
 	article                     bool
 	storyPaid                   int
+	reviewed                    string // Original ID and version for a confirmed separate story.
 	HasComments                 bool
 	Score, Count                int
 	Vote, Reaction              string
@@ -339,10 +340,9 @@ func (s *store) insert(it *item, user, duplicate, voucher string, now int64) (st
 		return "", err
 	}
 	result, err := s.runPublish(it.URL, duplicate, "submit", now, user, id, it.Root, it.Parent, it.Sub,
-		duplicate, voucher, it.Author, strings.Join(terms(it.Title), " "), price, article, storyDomain(it.URL))
+		duplicate, voucher, it.Author, strings.Join(terms(it.Title), " "), price, article, storyDomain(it.URL), it.reviewed)
 	var refusal *problem
-	// A duplicate can commit a vote, but its provisional body, like a
-	// refused submission's, is never published.
+	// Discard the provisional body on a refusal or duplicate redirect.
 	if errors.As(err, &refusal) || strings.HasPrefix(result, "duplicate:") {
 		c = d.pool.Get()
 		defer c.Close()

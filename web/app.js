@@ -12,6 +12,19 @@ if (globalThis.navigator && 'serviceWorker' in navigator && !$('[data-clear-devi
 // The header picker may already be in use while a long thread streams.
 initThemePicker($('footer .theme-picker'));
 
+// Native maxlength only applies to edits. Keep an oversized imported
+// draft intact, but require it to fit before its first submission.
+const longDraft = $('textarea[data-shorten]');
+if (longDraft) {
+  longDraft.setCustomValidity('Shorten this comment to 4,000 characters before posting.');
+  longDraft.addEventListener('input', function checkLength() {
+    if (Array.from(longDraft.value).length <= 4000) {
+      longDraft.setCustomValidity('');
+      longDraft.removeEventListener('input',checkLength);
+    }
+  });
+}
+
 const searchQuery = $('.search-query');
 if (searchQuery) {
   // Keep the entire query in the native input for selection, undo and Backspace.

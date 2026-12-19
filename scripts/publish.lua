@@ -43,7 +43,7 @@ end
 
 -- A lookup from the low-balance form can never create a story, even
 -- if the account received more streetcred while the form was open.
-local function recentLink(sub,hash,vote)
+local function recentLink(sub,hash)
     local prior = call('GET',p..'url:'..sub..':'..hash)
     local legacy, verified = ARGV[#ARGV-1], ARGV[#ARGV]
     local checkURL = not prior and verified == ''
@@ -61,18 +61,14 @@ local function recentLink(sub,hash,vote)
     for i = 1,8 do
         local into = get(key,'into')
         if not into then break end
-        prior, key, vote = into, p..'i:'..into, false
+        prior, key = into, p..'i:'..into
     end
     if not visible(p,key) then return unavailable end
-    -- The vote checks the live balance. Even a declined vote opens the story.
-    if vote and castVote(p,now,user,prior,'up') == 'up' then
-        return 'duplicate:'..prior..':up'
-    end
     return 'duplicate:'..prior
 end
 
 if op == 'lookup' then
-    return recentLink(ARGV[5],ARGV[6],ARGV[7] == 'upvote') or 'absent'
+    return recentLink(ARGV[5],ARGV[6]) or 'absent'
 end
 if op ~= 'submit' then return '!Unknown submission operation.' end
 local root, parent, sub, duplicate, ticket, alias = unpack(ARGV, 6)
@@ -87,9 +83,19 @@ local author = anonymous and alias or user
 if story then
     if sub ~= '' and not call('ZSCORE', p..'subs', sub) then return '!Choose an open community.' end
     if duplicate ~= '' then
-        -- A vote names its voter. Never leave one for an anonymous submission.
-        local prior = recentLink(sub,duplicate,not anonymous)
-        if prior then return prior end
+        local prior = recentLink(sub,duplicate)
+        local reviewed = ARGV[16]
+        if prior then
+            -- Only a confirmed resubmission of this exact discussion revision
+            -- can pass. Replacement, edits and concurrent retries get a fresh
+            -- review. A refusal or legacy URL check must always propagate.
+            local target = string.match(prior,'^duplicate:(%d+)$')
+            if reviewed == '' or not target or reviewed ~= target..':'..(get(p..'i:'..target,'version') or '0') then
+                return prior
+            end
+        elseif reviewed ~= '' then
+            return '!The original link has expired. Review your story before submitting again.'
+        end
         duplicate = sub..':'..duplicate
     end
 else

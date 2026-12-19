@@ -1,19 +1,9 @@
-local function visible(p,k)
-    if redis.call('HGET',k,'status') ~= 'live' then return false end
-    local root = p..'i:'..redis.call('HGET',k,'root')
-    local status = redis.call('HGET',root,'status')
-    local author = redis.call('HGET',k,'author')
-    if not author or not (string.match(author,'^ghost%-') or redis.call('HGET',p..'u:'..author,'created')) then return false end
-    return status == 'live' or status == 'discussion'
-end
-
 local function earningLimit(key)
     local cap = redis.call('HGET',key,'founder') == '1' and 4096 or 255
     return cap - tonumber(redis.call('HGET',key,'held') or 0)
 end
 
--- Both an explicit vote and a resubmitted link use the same eligibility,
--- charge and undo window. No state changes until all checks pass.
+-- No state changes until all checks pass.
 local function castVote(p,now,user,id,op,quote)
     local call = redis.call
     local function get(k,f) return call('HGET',k,f) end

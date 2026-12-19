@@ -700,12 +700,18 @@ difference above the highest tier already paid, stored in `story_paid`.
 Shortening gives no refund. Anonymous posting stays at 12.
 
 Within each community, including Home, submitting the same URL within
-24 hours opens the existing discussion. An eligible named submission
-casts an ordinary, undoable upvote for 2 streetcred. Below 2 the reader
-can still find the discussion for free. Anonymous submissions, existing
-votes, self-submissions and merged links never trigger a new vote. No
-duplicate uses a story slot or restarts the posting cooldown. A removed
-discussion stays unavailable for the rest of the window.
+24 hours opens the existing discussion for free. No vote or comment is
+sent. A one-use draft bound to the browser session and target story expires
+after one minute in Redis. The discussion shows the submitted text in the
+top-level comment box, with the original title, link and text available
+separately under **Publish separately**. A long draft stays intact so the
+writer can shorten it to the 4,000-character comment limit.
+
+Use a separate story only for serious problems with the original title or
+text. Confirmation preserves the byline and checks the link, community and
+original story revision. The usual posting price, limits and cooldowns apply
+only when publishing. The new story becomes the destination for subsequent
+submissions. A removed discussion stays unavailable for the rest of the window.
 
 Redis maps a community and normalized URL digest to the story ID for
 24 hours from publication. The index ignores host case, common trackers

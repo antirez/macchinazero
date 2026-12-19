@@ -182,7 +182,7 @@
 {{define "story-form"}}
 {{$editing := eq .View "edit"}}
 {{if eq .Path "/submit"}}
-  <p>Share a link or leave the URL empty to write a story. If someone <a href="/search">posted the link here</a> in the last 24 hours, you’ll open that discussion and your text will stay unpublished. Eligible upvotes cost 2 {{template "coin"}} and happen automatically unless you post anonymously.</p>
+  <p>Share a link or leave the URL empty to write a story. If the link was posted here in the last 24 hours, we’ll open that discussion for free and put your text in the comment box for review.</p>
 {{else if eq .Path "/anonymous"}}
   <p>This page accepts previously purchased passes. A pass works once within 30 calendar days of purchase. You won’t be charged again.</p>
   <p>To comment instead, use <code>/anonymous/comment?parent=ID</code> with the story or comment number. For new anonymous posts, use the regular posting form.</p>
@@ -214,8 +214,7 @@
   {{else}}
   <div class="inline post-options">
     {{if lt .User.Balance 4}}
-      {{if lt .User.Balance 2}}<button name="lookup" value="find" formnovalidate>Find discussion</button>
-      {{else}}<button name="lookup" value="upvote" formnovalidate class="priced"><span>Find discussion &amp; upvote</span> {{template "button-price" 2}}</button>{{end}}
+      <button name="lookup" value="find" formnovalidate>Find discussion</button>
     {{end}}
     <button name="byline" value="named" data-story-button{{if lt .User.Balance 4}} disabled{{end}}><span class="priced"><span class="compact-label">Post to {{scope .Sub}}</span><span class="review-label" hidden>Post as {{.User.Name}}</span> <span class="price" data-charge>{{$form.Charge}}</span> {{template "coin"}}</span><span data-extra {{if not $form.Extra}}hidden{{end}}>Includes {{$form.Extra}} for length</span></button>
     {{template "post-anonymously" .}}
@@ -346,7 +345,7 @@
       </tbody>
     </table>
     <p>Leave the URL empty to write up to <strong>100,000 characters</strong>. You can include links in the text. A story with a URL allows up to 5,000 characters of accompanying text. Comments and replies allow 4,000. Only the text counts toward the price, including its formatting.</p>
-    <p>If you submit a link posted here in the last 24 hours, you’ll go to the existing discussion. Your title and text stay private. A normal upvote costs 2 streetcred and you can undo it for 60 seconds. If you have less than 2 streetcred, submit anonymously or can’t vote, the discussion simply opens for free.</p>
+    <p>Submitting a link already posted here in the last 24 hours opens the discussion for free. Upvoting is optional and costs 2 streetcred.</p>
     <p>The Post button shows the price as you type. If you expand a story later, you pay only the difference above the highest price you’ve already paid. Shortening it gives no refund. For example, expanding a 4,000-character story to 9,000 costs 2 extra. Anonymous stories always cost 12 in total.</p>
     <h3 id="rewards">Votes and rewards</h3>
     <p>Only you see your vote for the first 60 seconds. Undo it during that time for a refund. After that it counts toward the public score and ranking. Wait two minutes to repeat a refunded vote. Downvotes lower the score without taking streetcred from the author.</p>
@@ -398,7 +397,8 @@
     <p>One founder vote can run at a time per community. Founder votes are final and private. Founders can vote before the candidate accepts. The decision comes when everyone responds or seven days pass. Changes appear in that community’s moderation log. A founder change closes any pending role votes there.</p>
     <p>The <a href="/modlog">Home moderation log</a> and each community’s log show moderation actions and role changes. Individual votes stay private. Find a community’s log in the same panel or in the footer.</p>
     <h2 id="writing-stories">Writing a story</h2>
-    <p>If someone shared the same link here in the last 24 hours, Submit opens that discussion. Your title and text stay unpublished. You upvote the story for 2 streetcred if eligible. If you have less than 2, already voted, posted the story yourself or submit anonymously, there’s no new vote or charge. Each community, including Home, checks its own links.</p>
+    <p>Each community, including Home, checks its own links. If someone posted your link in the last 24 hours, you’ll see the existing discussion. Consider upvoting it. Your text appears in the comment box as a private draft. Review it before posting. Comments can contain up to 4,000 characters.</p>
+    <p>Choose <strong>Publish separately</strong> only if the existing title or accompanying text has serious problems. A separate story starts a new discussion and costs the usual price. Edits to the comment draft and the separate story are independent.</p>
     <p>On <a href="/submit">Submit</a> or Edit story, choose <strong>Expand editor</strong> for a live preview that scrolls with your text. On a phone, switch between Write and Preview. Review the full story and any extra charge before publishing or saving changes.</p>
     <p>Writing mode keeps one new draft per community in this browser for 30 days. Return to Submit in the same community to resume it. Edits to published stories are saved separately. Reopen Edit story within 24 hours of posting to resume an edit. Under <strong>Draft options</strong> you can download Markdown, disable autosave or discard the draft.</p>
     <p>Anyone with access to this browser may be able to read a local draft, even if you intend to post anonymously. Turning autosave off removes the saved copy. Logging out clears drafts on this device. Download a copy before switching devices.</p>

@@ -18,10 +18,10 @@ var (
 	communities   = script("community", "ledger", "founding_team", "holds")
 	accounts      = script("account", "ledger", "earnings", "revoke")
 	sessions      = script("session", "revoke")
-	publish       = script("publish", "front", "ledger", "inbox", "cast_vote")
+	publish       = script("publish", "front", "ledger", "inbox", "visible")
 	moderate      = script("moderate", "front", "ledger", "inbox", "authority", "modlog")
 	mergeBatch    = script("merge", "front")
-	votes         = script("vote", "front", "ledger", "earnings", "cast_vote")
+	votes         = script("vote", "front", "ledger", "earnings", "visible", "cast_vote")
 	username      = regexp.MustCompile("^[a-z0-9][a-z0-9_]{2,15}$")
 	communityName = regexp.MustCompile("^[a-z0-9]{2,20}$")
 )
@@ -413,10 +413,11 @@ func (q *request) returnDraft(sub string, f url.Values, code int, message string
 func (q *request) submitStory(sub string, f url.Values, prepaid bool) error {
 	if f.Has("lookup") {
 		mode := f.Get("lookup")
-		if prepaid || f.Has("pass") || f.Has("byline") || len(f["lookup"]) != 1 || (mode != "find" && mode != "upvote") {
+		if prepaid || f.Has("pass") || f.Has("byline") || f.Has("separate") || len(f["lookup"]) != 1 || (mode != "find" && mode != "upvote") {
 			return bad("Invalid link lookup.")
 		}
-		return q.findDiscussion(sub, mode, f)
+		// Older open forms may still send "upvote". Lookups are always free.
+		return q.findDiscussion(sub, f)
 	}
 	title, err := storyTitle(f)
 	if err != nil {
@@ -435,23 +436,33 @@ func (q *request) submitStory(sub string, f url.Values, prepaid bool) error {
 			return err
 		}
 	}
+	if f.Has("separate") {
+		if prepaid || duplicate == "" || !q.reviewedLink(f, sub, duplicate) {
+			return bad("This confirmation is no longer valid. Review your story before submitting again.")
+		}
+		it.reviewed = f.Get("reviewed")
+	}
 	return q.publishItem(it, duplicate, f, prepaid)
 }
 
 // A reader who cannot afford a story can still open an existing link.
-// The button specifies what the reader agreed to, even if their balance changes.
-func (q *request) findDiscussion(sub, mode string, f url.Values) error {
+func (q *request) findDiscussion(sub string, f url.Values) error {
 	link := strings.TrimSpace(f.Get("url"))
 	hash, err := linkKey(link)
 	if err != nil {
 		return err
 	}
-	result, err := q.runPublish(link, hash, "lookup", q.Now, q.viewer(), sub, hash, mode)
+	text, err := storyText(f.Get("text"), link)
+	if err != nil {
+		return err
+	}
+	result, err := q.runPublish(link, hash, "lookup", q.Now, q.viewer(), sub, hash)
 	if err != nil {
 		return err
 	}
 	if result != "absent" {
-		return q.existingStory(result)
+		title, _ := storyTitle(f) // A free lookup does not require a title.
+		return q.existingStory(result, content{Title: title, URL: link, Text: text}, false)
 	}
 	const message = "No one posted this link here in the last 24 hours. A new story costs 4 streetcred."
 	if q.storyRequest() {
@@ -513,29 +524,9 @@ func (q *request) publishItem(it *item, duplicate string, f url.Values, prepaid 
 		return err
 	}
 	if strings.HasPrefix(result, "duplicate:") {
-		return q.existingStory(result)
+		return q.existingStory(result, it.content, prepaid || byline == "anonymous")
 	}
 	return q.storySaved(it, http.StatusCreated)
-}
-
-func (q *request) existingStory(result string) error {
-	receipt := strings.TrimPrefix(result, "duplicate:")
-	raw, _, _ := strings.Cut(receipt, ":")
-	id, err := parseID(raw)
-	if err != nil {
-		return err
-	}
-	original, err := q.get(id, "")
-	if err != nil {
-		return err
-	}
-	if original.Status != "live" && original.Status != "discussion" && original.Into == 0 {
-		return bad("This discussion is no longer available.")
-	}
-	// Keep the receipt out of shared URLs. Only this browser's next visit
-	// to the matching story should say whether this submission spent credit.
-	q.setCookie("duplicate", q.sign("duplicate", q.CSRF, receipt), 60)
-	return q.storySaved(original, http.StatusOK)
 }
 
 func (q *request) unreadReplies() (int, error) {
