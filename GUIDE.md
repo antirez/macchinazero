@@ -14,6 +14,27 @@ removes the override. Changes apply to open tabs without reloading them.
 The site and offline page run `web/theme.js` before the stylesheet to apply
 the colors before the first paint. The skyline keeps its own Rome clock.
 
+## Keyboard navigation
+
+On feeds and discussions, optional shortcuts avoid the mouse. Press `?` for
+the list and `Esc` to clear the selection or close the dialog. Shortcuts are
+ignored while typing in a field, while an input method is composing, or while
+a dialog or menu is open.
+
+`j` and `k` move to the next and previous visible story or comment. In a
+discussion, `h` selects the parent comment and `l` opens the first reply,
+expanding a collapsed branch first. On a listing, `h` and `l` follow the
+Previous and More links. `Enter` opens the story title or comment link, and
+`c` opens the story discussion. `a` and `z` vote, `s` saves or removes the
+bookmark, `r` opens the reply editor, and `x` collapses or expands a comment
+branch. Actions use the same buttons as the page, so pricing, confirmation
+dialogs and undo work unchanged.
+
+Selection is visual and separate from keyboard focus; Tab, links and native
+forms need no JavaScript. The script queries items when a key is pressed,
+so shortcuts work for comments already streamed, skips branches hidden by
+folding, and uses the stylesheet's reduced-motion scroll setting.
+
 ## Header artwork
 
 The header follows the approximate daylight hours in Rome. Two cached
