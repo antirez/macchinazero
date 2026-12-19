@@ -320,6 +320,13 @@ SCAN of `mz:u:*` on stdin. The operation is safe to repeat. Stop older
 writers before indexing and keep them stopped until upgrades finish. The app itself needs no SCAN privilege.
 New accounts receive a sequence number at registration.
 
+On the first start with profile filters and domain search, the server builds
+separate story and comment indexes from each member's public history. It
+also reads live story URLs from the body shards and indexes up to 500 recent
+stories per normalized domain. Both jobs run in batches before serving
+requests. They resume from `upgrade:profile-feeds` and `upgrade:domains`
+in Redis after an interruption.
+
 Deletion requires the current key and a ten-minute confirmation bound to
 the member, key generation and session. A Redis script immediately retires
 the name, revokes access, closes pending proposals and queues cleanup.
