@@ -356,7 +356,7 @@ dialog.panel [value=cancel] {background:var(--tint);box-shadow:none;color:var(--
 .mod-badge {display:inline-block;background:var(--active);color:var(--paper);font:700 10px/1.5 var(--mono);letter-spacing:.04em;padding:0 4px;vertical-align:middle}
 [data-tip] {position:relative;white-space:nowrap}
 [data-tip]:hover::after,[data-tip]:focus-visible::after {
-  content:attr(data-tip);position:absolute;z-index:4;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);
+  content:attr(data-tip);pointer-events:none;position:absolute;z-index:4;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);
   background:var(--night);color:white;padding:5px 9px;box-shadow:2px 2px var(--active);font:13px/1.35 var(--mono);
 }
 .score [data-tip]::after {left:100%;bottom:50%;transform:translateY(50%)}
