@@ -59,50 +59,50 @@ func (q *request) sitemap() error {
 
 func (q *request) sitemapData() ([]byte, error) {
 	path := q.r.URL.Path
-	var doc any
-	if path == "/sitemap.xml" {
-		if err := q.checkAccess(""); err != nil {
-			return nil, err
-		}
-		index, err := q.sitemapIndex()
-		if err != nil {
-			return nil, err
-		}
-		doc = index
-	} else {
+	// The index counts stories in every community. Reuse it until the
+	// community list or a story count changes. Child maps share the New
+	// feed revision so title edits also invalidate cached permalinks.
+	feed := "sitemap"
+	var sub string
+	var n int64
+	var err error
+	if path != "/sitemap.xml" {
 		raw := strings.TrimSuffix(strings.TrimPrefix(path, "/sitemap-"), ".xml")
-		sub, page, ok := strings.Cut(raw, "-")
+		var page string
+		var ok bool
+		sub, page, ok = strings.Cut(raw, "-")
 		if !ok {
 			sub, page = "", raw
 		} else if !validCommunity(sub) {
 			return nil, missing()
 		}
-		n, err := parseID(page)
+		n, err = parseID(page)
 		if err != nil || n > sitemapLimit {
 			return nil, missing()
 		}
-		// Share the New feed revision so title edits and unlisting invalidate
-		// cached permalinks. Never consult a session or issue a guest cookie.
-		if err := q.checkAccess(sitemapFeed(sub)); err != nil {
-			return nil, err
-		}
-		if data := q.cache.lookup(&q.public, q.Now); data != nil {
-			return data, nil
-		}
-		set, err := q.sitemapPage(sub, n)
-		if err != nil {
-			return nil, err
-		}
-		doc = set
+		feed = sitemapFeed(sub)
+	}
+	if err := q.checkAccess(feed); err != nil {
+		return nil, err
+	}
+	if data := q.cache.lookup(&q.public, q.Now); data != nil {
+		return data, nil
+	}
+	var doc any
+	if path == "/sitemap.xml" {
+		doc, err = q.sitemapIndex()
+	} else {
+		doc, err = q.sitemapPage(sub, n)
+	}
+	if err != nil {
+		return nil, err
 	}
 	data, err := xml.Marshal(doc)
 	if err != nil {
 		return nil, err
 	}
 	data = append([]byte(xml.Header), data...)
-	if path != "/sitemap.xml" {
-		q.cache.put(q.public, q.Now, data)
-	}
+	q.cache.put(q.public, q.Now, data)
 	return data, nil
 }
 

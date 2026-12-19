@@ -59,6 +59,11 @@ func TestPublicSitemaps(t *testing.T) {
 		return locs
 	}
 	index := read("/sitemap.xml")
+	hits := a.cache.listings.Hits
+	read("/sitemap.xml")
+	if a.cache.listings.Hits != hits+1 {
+		t.Fatal("sitemap index was rebuilt on a repeated request")
+	}
 	slices.Sort(index)
 	if !slices.Equal(index, []string{"/sitemap-1.xml", "/sitemap-home-1.xml", "/sitemap-music-1.xml"}) {
 		t.Fatal(index)
@@ -104,6 +109,13 @@ func TestPublicSitemaps(t *testing.T) {
 	if cached.Code != http.StatusNotModified || cached.Body.Len() != 0 {
 		t.Fatal("sitemap revalidation failed", cached.Code)
 	}
+	for _, name := range []string{"alice", "bruno"} {
+		_, err = s.run(communities, "back", now, name, "pending", 2)
+		must(t, err)
+	}
+	if !slices.Contains(read("/sitemap.xml"), "/sitemap-pending-1.xml") {
+		t.Fatal("new community missing from cached sitemap index")
+	}
 }
 
 func TestSitemapPagination(t *testing.T) {
@@ -113,6 +125,9 @@ func TestSitemapPagination(t *testing.T) {
 	must(t, err)
 	var last *item
 	for i := 0; i <= sitemapStories; i++ {
+		if i == sitemapStories {
+			getPage(t, a, "/sitemap.xml", 200, nil)
+		}
 		last = &item{content: content{Title: "Story"}}
 		_, err = s.insert(last, "writer", "", "", a.started.Unix())
 		must(t, err)
@@ -128,5 +143,10 @@ func TestSitemapPagination(t *testing.T) {
 	if strings.Count(first, "/item/") != sitemapStories || strings.Contains(first, last.Permalink()) ||
 		len(second.URLs) != 1 || second.URLs[0].Loc != a.origin+last.Permalink() {
 		t.Fatal("sitemap page boundary")
+	}
+	_, err = s.run(moderate, "remove", a.started.Unix(), "writer", last.ID, "")
+	must(t, err)
+	if strings.Contains(getPage(t, a, "/sitemap.xml", 200, nil).Body.String(), "/sitemap-2.xml") {
+		t.Fatal("empty page still in cached sitemap index")
 	}
 }

@@ -22,6 +22,7 @@ local function publish(root, parent, sub, author)
         index(top,now)
         recordFront(p,top,id,now)
         invalidateStories(p,sub)
+        invalidateFeed(p,'sitemap')
         for word in string.gmatch(get(item,'terms') or '', '%S+') do
             index('word:'..word, seq)
             call('ZREMRANGEBYRANK',p..'word:'..word,0,-501)

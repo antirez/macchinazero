@@ -173,14 +173,15 @@ uncached reads with rendering, and guest cache hits including Redis checks.
 Each worker caches up to 64 public responses for five seconds, with a 4 MiB
 limit per entry and a 16 MiB total budget. Eligible pages are the first
 Home Top, New and Comments pages, canonical discussions, public RSS feeds
-and individual sitemaps.
+and sitemaps, including the index.
 Signed-in HTML and HTML with a query string always bypass this cache.
 
 Workers check the site revision and one feed or discussion revision in
 the same Redis round trip as the network block check. A comment updates
 its discussion and its community's Comments feed, including RSS. A new
-story updates Top and New. Editing or removing a story also refreshes
-its discussion and Comments. Replacing a pin updates both discussions.
+story updates Top and New. The sitemap index refreshes when a community
+opens or a story is published or unlisted. Editing or removing a story also
+refreshes its discussion and Comments. Replacing a pin updates both discussions.
 Scores, reactions, listing counts and ordinary avatar changes can lag by
 five seconds. Moderator grants and removals, avatar locks and account
 retirements invalidate all pages. Update all workers together when moving

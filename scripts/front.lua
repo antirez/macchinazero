@@ -183,6 +183,7 @@ local function unlistStory(p, sub, id, now)
     call('ZREM',p..top,id)
     call('ZREM',p..'rss:'..top,id)
     call('ZREM',p..feedKey('new',sub),id)
+    invalidateFeed(p,'sitemap')
     updateDirectory(p,sub,now-directoryLifetime)
     recordFront(p,top,id,now)
 end

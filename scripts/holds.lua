@@ -51,6 +51,7 @@ local function finish(community, reason)
     else
         -- Search includes empty communities. Popular still needs a recent story.
         call('ZADD',p..'subs',now,community)
+        call('HINCRBY',p..'feed-revisions','sitemap',1)
         call('ZADD',p..'directory:names',0,community)
         foundingTeam(p,community)
     end
