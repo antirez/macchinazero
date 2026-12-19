@@ -426,14 +426,14 @@ func TestComposerAndModeratorControls(t *testing.T) {
 	save := strings.Index(controls, `data-tip="Save"`)
 	share := strings.Index(controls, `data-tip="Share"`)
 	report := strings.Index(controls, `value="report"`)
-	if react < 0 || reply <= react || save <= reply || share <= save || report <= share {
-		t.Fatal("expected React, Reply, Save, Share and Report in that order")
+	if react < 0 || save <= react || share <= save || report <= share || reply <= report {
+		t.Fatal("expected React, Save, Share, Report and Reply in that order")
 	}
 	if !strings.Contains(controls[report:], `aria-haspopup="dialog">Report</button>`) {
 		t.Fatal("expected a text-only Report button")
 	}
 	cancel := strings.Index(controls, `<button type="button" class="cancel-reply" hidden>Cancel</button>`)
-	if strings.Count(page, `class="cancel-reply"`) != 1 || cancel <= strings.Index(controls, `value="anonymous"`) || cancel >= save {
+	if strings.Count(page, `class="cancel-reply"`) != 1 || cancel <= strings.Index(controls, `value="anonymous"`) || cancel <= reply {
 		t.Fatal("expected a non-submitting Cancel button after the reply submission buttons only")
 	}
 	for _, text := range []string{"Hello", "mod-link", `class="reaction-picker"`, `value="love"`, `value="fun"`, `value="insightful"`, `value="thanks"`, `value="wtf"`, `value="sad"`} {
