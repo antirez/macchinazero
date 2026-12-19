@@ -338,6 +338,7 @@ button:disabled {opacity:.65;cursor:progress}
   #mining-status span {position:absolute;clip-path:inset(50%)}
 }
 @media (prefers-reduced-motion:no-preference) {
+  :root {scroll-behavior:smooth}
   #mining-status:not(:empty):not(.earned)::before {animation:coin-spin .48s steps(4) infinite}
   #mining-status.earned {animation:credit-rise 4s steps(6) both}
   #mining-status.earned::before,body:has(#mining-status.earned) .balance .coin {animation:coin-hop .6s steps(5)}
