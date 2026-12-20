@@ -245,7 +245,8 @@ function markReplies(bar) {
   // Only live comments from other readers have a publication marker.
   const fresh = [...document.querySelectorAll('.comment[data-seq]')].filter(el => +el.dataset.seq > start);
   if (!fresh.length) return;
-  fresh.forEach(el => el.classList.add('new-reply'));
+  const label = bar.dataset.newLabel;
+  for (const el of fresh) $('.comment-heading',el).dataset.newLabel = label;
   const jump = $('[data-jump]');
   jump.hidden = false;
   jump.onclick = () => {

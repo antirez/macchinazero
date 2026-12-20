@@ -188,7 +188,7 @@ main>.story .save-share {margin-left:calc(var(--action-gap) + 6px)}
  .from-bar:hover .from-switch {color:var(--ink)}
  #from-communities:not([open]) .from-bar:hover {background:var(--tint)}
 }
-#from-communities ul {list-style:none;padding:0;margin:0;display:grid;grid-template-columns:max-content minmax(0,1fr) max-content 50px;column-gap:18px}
+#from-communities ul {list-style:none;padding:0;margin:0;display:grid;grid-template-columns:max-content minmax(0,1fr) max-content minmax(50px,max-content);column-gap:18px}
 #from-communities li {display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;padding:7px 25px;min-height:50px}
 #from-communities li+li {border-top:1px solid var(--line)}
 #from-communities li:hover {background:var(--tint)}
@@ -248,14 +248,15 @@ footer a:hover,footer .link:hover {color:var(--active)}
 .server {font-size:14px}
 .server dl {margin:6px 0}
 .server dd,.server td {margin:0;text-align:right;font:14px var(--mono);white-space:pre-wrap}
-.server .vitals {display:grid;grid-template-columns:repeat(3,1fr);background:var(--tint);border-left:3px solid var(--active);padding:12px 0}
-.vitals div {padding:0 12px}
+.server .vitals {display:flex;background:var(--tint);border-left:3px solid var(--active);padding:12px 0}
+.vitals div {flex:auto;overflow-wrap:normal;display:grid;grid-template-rows:1fr auto;padding:0 12px}
 .vitals div+div {border-left:1px solid var(--border)}
-.vitals dt {color:var(--muted);font-size:13px}
-.vitals dd {margin-top:3px;text-align:left;color:var(--active);font-size:19px;font-weight:700}
+.vitals dt {color:var(--muted);font-size:13px;text-wrap:balance}
+.server .vitals dd {white-space:nowrap;margin-top:3px;text-align:left;color:var(--active);font-size:19px;font-weight:700}
 .server table {border-collapse:collapse;width:100%;margin:10px 0}
 .server th,.server td,.server-groups dl>div {padding:6px 0;border-bottom:1px solid var(--line)}
 .server th {text-align:left;font-weight:500}
+.server tr>:not(:first-child) {padding-left:6px}
 .server thead th {font-size:13px;color:var(--muted)}
 .server thead th:not(:first-child) {text-align:right}
 .server tfoot :is(th,td) {font-weight:700}
@@ -264,7 +265,7 @@ footer a:hover,footer .link:hover {color:var(--active)}
 .server-groups dl>div {display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 @media(max-width:520px) {
   .vitals div {padding:0 6px}
-  .vitals dd {font-size:15px}
+  .server .vitals dd {font-size:15px}
   .vitals dt,.server thead th {font-size:12px}
   .server table,.server td {font-size:13px}
 }
@@ -328,6 +329,17 @@ footer a:hover,footer .link:hover {color:var(--active)}
 input,textarea,select,.search-query {font:16px/1.45 system-ui,sans-serif}
 input,textarea,select {display:block;min-width:0;width:100%;border:1px solid var(--field-border,var(--border));background:var(--paper);padding:9px 11px}
 :root[data-theme=dark] :is(input,textarea)::placeholder {color:#a1a2b6;opacity:1}
+/* Match the pixel arrow in navigation. Keep the system arrow in forced colors. */
+@media (forced-colors:none) {
+  select {
+    --step:linear-gradient(currentColor 0 0);
+    appearance:none;padding-right:32px;
+    background-image:var(--step),var(--step),var(--step);
+    background-size:10px 2px,6px 2px,2px 2px;
+    background-position:calc(100% - 11px) calc(50% - 2px),calc(100% - 13px) 50%,calc(100% - 15px) calc(50% + 2px);
+    background-repeat:no-repeat
+  }
+}
 input:focus,textarea:focus,select:focus {border-color:var(--active)}
 textarea {resize:vertical;min-height:90px}
 input[readonly] {font:14px var(--mono)}
@@ -437,8 +449,8 @@ button:disabled {opacity:.65;cursor:progress}
 dialog.panel {width:min(410px,calc(100% - 32px));padding:22px;border:1px solid var(--border);background:var(--paper);color:var(--ink);box-shadow:4px 4px var(--active);font-size:15px}
 dialog.panel::backdrop {background:#17142b80}
 dialog.panel h2 {margin:0;font-size:19px}
-dialog.panel .inline {justify-content:flex-end;margin-bottom:0}
-dialog.panel button {min-height:42px}
+dialog.panel .inline {justify-content:flex-end;margin-bottom:0;gap:12px}
+dialog.panel button {min-height:42px;padding-inline:clamp(8px,3%,15px)}
 dialog.panel button:disabled {cursor:not-allowed}
 dialog.panel [value=cancel] {background:var(--tint);box-shadow:none;color:var(--ink)}
 
@@ -522,8 +534,8 @@ details.composer>form,details.composer>.inline {order:1;flex-basis:100%;min-widt
 .reaction-picker b {font:600 12px var(--mono)}
 .reaction-icon,.comment-controls .icon {width:16px;height:16px;shape-rendering:crispEdges}
 .reaction-options {
-  position:absolute;z-index:3;left:0;bottom:100%;width:408px;max-width:100%;display:grid;
-  grid-template-columns:repeat(6,minmax(0,1fr));padding:4px;background:var(--paper);color:var(--ink);
+  position:absolute;z-index:3;left:0;bottom:100%;width:max-content;min-width:min(408px,100%);max-width:100%;display:grid;
+  grid-template-columns:repeat(6,minmax(max-content,1fr));padding:4px;background:var(--paper);color:var(--ink);
   border:1px solid var(--border);box-shadow:3px 3px var(--active);font-size:12px;
 }
 .reaction-picker.below .reaction-options {bottom:auto;top:100%}
@@ -532,10 +544,10 @@ details.composer>form,details.composer>.inline {order:1;flex-basis:100%;min-widt
   .actions :is([value=report],.report-status) {font-size:12px}
   .reactions {column-gap:6px}
 }
-.reaction-options>* {position:relative;display:grid;justify-items:center;gap:4px;padding:6px 0}
+.reaction-options>* {position:relative;display:grid;justify-items:center;gap:4px;padding:6px 4px}
 .reaction-options .reaction-icon {width:32px;height:32px}
 @container (max-width:382px) {
-  .reaction-options {width:225px;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .reaction-options {min-width:min(225px,100%);grid-template-columns:repeat(3,minmax(max-content,1fr))}
 }
 .reaction-options [aria-pressed=true] {box-shadow:inset 0 -3px var(--active);font-weight:600}
 .reaction-options b {position:absolute;right:2px;top:2px;padding:1px 3px;background:var(--night);color:white}
@@ -584,8 +596,7 @@ details.composer>summary {color:inherit;gap:5px}
 .collapsed>.comment-row>.score {grid-template-rows:0 30px 0;align-items:center;margin-top:0}
 .collapsed>.branch,.collapsed>.comment-row>.score>:not(b),.collapsed>.comment-row>.comment-controls,
 .collapsed>.comment-row>.comment-content>:not(.comment-heading) {display:none}
-.new-reply>.comment-row>.comment-content>.comment-heading:after {content:"NEW";font:600 11px/30px var(--mono);color:var(--voted)}
-html:lang(it) .new-reply>.comment-row>.comment-content>.comment-heading:after {content:"NUOVO"}
+.comment-heading[data-new-label]::after {content:attr(data-new-label);font:600 11px/30px var(--mono);color:var(--voted)}
 /* Shade the row alone, leaving its replies and the thread indentation intact.
    Native fragment links also work before the script loads or without it. */
 .comments:not(.tracking) .comment:target>.comment-row,
@@ -894,7 +905,10 @@ footer .theme-picker>div {inset:auto auto 100% 0}
 #site-settings label,#site-settings small {flex-basis:100%}
 #site-settings label {font-size:14px;font-weight:600}
 #site-settings select {width:auto;min-width:0;max-width:100%}
-#site-settings #site-timezone {flex:1 1 10em;max-width:20em}
+#site-settings #site-timezone {flex:1 1 10em;max-width:min(100%,22em)}
+@supports (field-sizing:content) {
+  #site-settings #site-timezone {field-sizing:content;flex:0 1 auto;min-width:min(100%,10em);max-width:100%}
+}
 #site-settings form+form {margin-top:4px}
 #site-settings select,#site-settings button {height:42px}
 #site-settings [role=status] {color:var(--active)}

@@ -56,10 +56,12 @@
   <output role="status"></output>
   <div class="art-actions">
     <button type="button" data-default>{{t "avatar_editor.restore_default"}}</button>
-    <button type="button" data-cancel>{{t "avatar_editor.cancel"}}</button>
     <button type="button" data-discard hidden>{{t "avatar_editor.cancel_crop"}}</button>
-    <button type="button" data-use hidden>{{t "avatar_editor.edit_pixels"}}</button>
-    <button type="submit">{{t "avatar_editor.save_avatar"}}</button>
+    <div>
+      <button type="button" data-cancel>{{t "avatar_editor.cancel"}}</button>
+      <button type="button" data-use hidden>{{t "avatar_editor.edit_pixels"}}</button>
+      <button type="submit">{{t "avatar_editor.save_avatar"}}</button>
+    </div>
   </div>
 </form>
 {{end}}

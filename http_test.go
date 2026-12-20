@@ -836,13 +836,20 @@ function visit(search, hash='', boundary=80) {
   const link = new URL("https://example.test/item/33?show=new&since=0#comments");
   link.hidden = true;
   const elements = {
-    "[data-thread]": {dataset:{thread:"33", latest:"83", since:"0"}, querySelector:s=>elements[s]},
+    "[data-thread]": {dataset:{thread:"33", latest:"83", since:"0", newLabel:"NUOVO"}, querySelector:s=>elements[s]},
     "[data-open-all]": {},
     "[data-since-link]": link,
     "[data-jump]": {}
   };
   const comments = ["75", "82"].map(seq => ({
-    dataset:{seq}, classList:{add(){ highlights.push(seq); }}
+    dataset:{seq},
+    querySelector(selector) {
+      assert.equal(selector, ".comment-heading");
+      return {dataset:{set newLabel(value) {
+        assert.equal(value, "NUOVO");
+        highlights.push(seq);
+      }}};
+    }
   }));
   const context = vm.createContext({
     URLSearchParams, location:{pathname:"/item/33", search, hash},
