@@ -250,6 +250,17 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method != "POST" && strings.HasPrefix(r.URL.Path, "/static/") {
 		name := strings.TrimPrefix(r.URL.Path, "/static/")
+		if strings.HasPrefix(name, "launch/") && strings.HasSuffix(name, ".png") {
+			b, err := files.ReadFile("web/" + name)
+			if err != nil {
+				http.NotFound(w, r)
+				return
+			}
+			h.Set("Cache-Control", "public, max-age=86400")
+			h.Set("Content-Type", "image/png")
+			w.Write(b)
+			return
+		}
 		switch name {
 		case "app.js", "refresh.js", "controls.js", "story.js", "preview.js", "writer.js", "writer.css", "proof.js", "avatar.js", "portraits.js", "pixel.js", "sky.js", "landscape.js",
 			"miniere.ttf", "miniere.js", "miniere-art.js", "miniere-rope.js", "miniere-live.js", "miniere.css", "miniere.svg",

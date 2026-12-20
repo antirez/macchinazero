@@ -42,7 +42,7 @@
 <script src="/static/sky.js?v=6"></script>
 {{end}}
 {{if not $earlyControls}}<script src="/static/controls.js?v=6{{if eq lang "it"}}&amp;lang=it{{end}}" defer></script>{{end}}
-<script src="/static/app.js?v=65{{if eq lang "it"}}&amp;lang=it{{end}}" defer></script>
+<script src="/static/app.js?v=67{{if eq lang "it"}}&amp;lang=it{{end}}" defer></script>
 {{if or (eq .View "submit") (eq .View "edit")}}<script src="/static/story.js?v=6{{if eq lang "it"}}&amp;lang=it{{end}}" defer></script>{{end}}
 {{$writing := .WritingMode}}
 {{if $writing}}<link rel="stylesheet" href="/static/writer.css?v=2">{{end}}

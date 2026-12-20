@@ -1,5 +1,21 @@
 'use strict';
 
+// Apple reads these links when adding the site to the Home Screen, so
+// include Safari tabs too. Advertise just this screen's two orientations.
+if (typeof globalThis.navigator?.standalone === 'boolean') {
+  const sizes = /*launch-sizes*/[];
+  const w = Math.round(Math.min(screen.width, screen.height) * devicePixelRatio);
+  const h = Math.round(Math.max(screen.width, screen.height) * devicePixelRatio);
+  for (const [orientation, size] of [['portrait', w+'x'+h], ['landscape', h+'x'+w]]) {
+    if (!sizes.includes(size)) continue;
+    const link = document.createElement('link');
+    link.rel = 'apple-touch-startup-image';
+    link.media = '(orientation: ' + orientation + ')';
+    link.href = '/static/launch/' + size + '.png';
+    document.head.append(link);
+  }
+}
+
 if (globalThis.matchMedia?.('(display-mode: standalone)')?.matches || globalThis.navigator?.standalone) {
   document.documentElement.classList.add('installed');
   if ($('#refresh')) import('/static/refresh.js?v=2').catch(() => {});

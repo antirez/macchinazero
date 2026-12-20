@@ -62,6 +62,30 @@ func TestInstallAssets(t *testing.T) {
 	getPage(t, a, "/static/favicon.svg", 200, nil)
 }
 
+func TestAppleLaunchImages(t *testing.T) {
+	a, err := newApp(testStore(t), "https://example.test")
+	must(t, err)
+	script := getPage(t, a, "/static/app.js", 200, nil).Body.String()
+	if !strings.Contains(script, "apple-touch-startup-image") || !strings.Contains(script, `"1170x2532"`) {
+		t.Fatal("missing startup images in the installation script")
+	}
+	images, err := files.ReadDir("web/launch")
+	must(t, err)
+	for _, image := range images {
+		path := "/static/launch/" + image.Name()
+		r := getPage(t, a, path, 200, nil)
+		cfg, err := png.DecodeConfig(r.Body)
+		must(t, err)
+		if r.Header().Get("Content-Type") != "image/png" || image.Name() != fmt.Sprintf("%dx%d.png", cfg.Width, cfg.Height) {
+			t.Errorf("incorrect launch image %s", path)
+		}
+		if !strings.Contains(script, fmt.Sprintf(`"%dx%d"`, cfg.Height, cfg.Width)) {
+			t.Errorf("missing other orientation of %s", path)
+		}
+	}
+	getPage(t, a, "/static/launch/1x1.png", 404, nil)
+}
+
 func TestAppRefresh(t *testing.T) {
 	a, err := newApp(testStore(t), "https://example.test")
 	must(t, err)

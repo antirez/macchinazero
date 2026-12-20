@@ -290,11 +290,12 @@ def computer():
     return canvas
 
 
+def chunk(tag, data):
+    return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
+
+
 def png(canvas, scale=1):
     """Integer enlargement keeps the pixel grid aligned at every output size."""
-    def chunk(tag, data):
-        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
-
     colors = {None: bytes(4)}
     for row in canvas.rows:
         for color in set(row) - colors.keys():
@@ -368,6 +369,52 @@ def icons():
         yield name + ".png", png(tile)
 
 
+def launch_images():
+    # Apple matches startup images by exact screen pixels and orientation.
+    # Work in points to keep the mascot the same size across displays.
+    screens = {
+        2: [(320, 568), (375, 667), (375, 812), (414, 896),
+            (744, 1133), (768, 1024), (810, 1080), (820, 1180), (834, 1112),
+            (834, 1194), (834, 1210), (1024, 1366), (1032, 1376)],
+        3: [(360, 780), (375, 812), (390, 844), (393, 852), (402, 874),
+            (414, 736), (414, 896), (420, 912), (428, 926), (430, 932), (440, 956)],
+    }
+    art = Canvas(224, 136)
+    art.rect(0, 0, art.width, art.height, NAVY)
+    for x, y in [(21, 54), (52, 23), (170, 45), (199, 72), (187, 15), (43, 82)]:
+        art.rect(x - 3, y, 8, 2, "9385d5")
+        art.rect(x, y - 3, 2, 8, "9385d5")
+        art.rect(x, y, 2, 2, LIGHT)
+    for graphic, y, scale in [(computer(), 17, 3), (logo(), 102, 2)]:
+        left = (art.width - graphic.width * scale) // 2
+        for j, row in enumerate(graphic.rows):
+            for i, pixel in enumerate(row):
+                if pixel:
+                    art.rect(left + i * scale, y + j * scale, scale, scale, pixel)
+
+    # Index zero is the background. Pad the small illustration with blank
+    # scanlines instead of allocating a full tablet-sized canvas per image.
+    colors = {NAVY: 0}
+    for row in art.rows:
+        for color in row:
+            colors.setdefault(color, len(colors))
+    palette = bytes.fromhex("".join(colors))
+    for scale, sizes in screens.items():
+        rows = [bytes(colors[c] for c in row for _ in range(scale)) for row in art.rows]
+        for w, h in sizes:
+            for width, height in [(w * scale, h * scale), (h * scale, w * scale)]:
+                x = (width - art.width * scale) // 2
+                y = (height - art.height * scale) // 2
+                left, right = bytes(x + 1), bytes(width - len(rows[0]) - x)
+                middle = b"".join((left + row + right) * scale for row in rows)
+                pixels = bytes((width + 1) * y) + middle
+                pixels += bytes((width + 1) * height - len(pixels))
+                header = struct.pack(">IIBBBBB", width, height, 8, 3, 0, 0, 0)
+                yield f"launch/{width}x{height}.png", (
+                    b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"PLTE", palette)
+                    + chunk(b"IDAT", zlib.compress(pixels, 9)) + chunk(b"IEND", b""))
+
+
 def social(sky):
     # A 400 x 210 scene at 3x gives a 1200 x 630 social image.
     bg = Canvas(400, 210)
@@ -416,12 +463,13 @@ def main():
     sky, _ = scene(static=True)
     for name, data in [("sky.svg", sky.svg(stretch=True)), ("landscape.js", landscape()),
                        ("logo.svg", logo().svg()), ("computer.svg", computer().svg()),
-                       *icons(), *social(sky)]:
+                       *icons(), *social(sky), *launch_images()]:
         path = WEB / name
         if args.check:
             if not path.exists() or path.read_bytes() != data:
                 raise SystemExit(f"{path.name} differs. Run python3 scripts/art.py to rebuild.")
         else:
+            path.parent.mkdir(exist_ok=True)
             path.write_bytes(data)
 
 
