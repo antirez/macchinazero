@@ -902,6 +902,7 @@ function draw(now){
   aim.striding=!!pressed||held.has('Left')||held.has('Right');
   art.play(t,state,aim,animation,camera,myTurn(),power);
 }
-$('lobby').inert=true;
-send('poll').finally(()=>{$('lobby').inert=false;});
+// Keep controls hidden from first paint until handlers and the initial
+// seat lookup are ready, including on a slow first module download.
+send('poll').finally(()=>document.querySelector('main').classList.remove('loading'));
 requestAnimationFrame(draw);

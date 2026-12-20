@@ -6,11 +6,13 @@
 <meta name="theme-color" content="#100e20">
 <title>Miniere · Macchina Zero</title>
 <link rel="icon" href="/static/miniere.svg">
-<link rel="stylesheet" href="/static/miniere.css?v=9">
-<script type="module" src="/static/miniere.js?v=21"></script>
+<link rel="stylesheet" href="/static/miniere.css?v=10">
+<link rel="modulepreload" href="/static/miniere-art.js?v=17">
+<link rel="modulepreload" href="/static/miniere-rope.js?v=2">
+<script type="module" src="/static/miniere.js?v=22"></script>
 </head>
 <body data-csrf="{{.CSRF}}" data-ticket="{{.Ticket}}" data-price="{{.Price}}" data-prize="{{.Prize}}">
-<main>
+<main class="loading">
 <header>
   <a class="brand" href="/" title="Return to Macchina Zero"><img src="/static/computer.svg" width="30" height="27" alt=""><img src="/static/logo.svg" height="16" alt="Macchina Zero"></a>
   <span class="space"></span>
@@ -30,6 +32,7 @@
   <div class="scene">
     <canvas id="world" width="1920" height="1080" aria-label="Miniere. Click to aim, scroll to zoom, drag to pan. Hold Space to build power and release to shoot."></canvas>
     <div id="menu">
+      <span id="loading" role="status">Loading Miniere…</span>
       <div id="lobby">
         <h1 class="sr">Miniere</h1>
         {{if .User}}<button id="join" class="button gold">{{else}}<a href="/login?next=/miniere" id="login" class="button gold">{{end}}

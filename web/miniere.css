@@ -30,6 +30,11 @@ header a:hover,header button:hover,.turn button:hover{color:var(--gold)}
 .playing #world.zoomed:active{cursor:grabbing}
 #menu,#result{position:absolute;top:48%;width:29%;left:35.5%;text-align:center;z-index:1}
 #lobby,#queue,#result{display:grid;gap:1.28cqw}
+.loading header button,.loading #lobby{visibility:hidden}
+#loading{display:none}
+@media(scripting:enabled){
+  .loading #loading{display:block;position:absolute;inset:0 0 auto;padding:10px;background:var(--ink);color:var(--gold);line-height:1.3}
+}
 .button{width:100%;min-height:5.1cqw;font:1.8cqw/1 var(--pixel);text-transform:uppercase;letter-spacing:.025em;gap:.56em;color:#251625;border:0;padding:.1em .45em .28em;position:relative;box-shadow:inset 0 .17em var(--top),inset 0 -.28em var(--edge),inset .16em 0 var(--mid),inset -.16em 0 var(--mid),0 0 0 .2em #171126,0 .29em 0 .19em #120e21;background:var(--face);user-select:none}
 .button svg,.price img{width:1.22em;height:1.22em}
 .gold{--face:#ffd14e;--mid:#ffa332;--edge:#bf5523;--top:#fff2a1}
