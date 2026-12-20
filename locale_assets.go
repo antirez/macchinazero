@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"strings"
 )
 
 // Only marked string literals are messages. Keep the English source executable
@@ -26,6 +28,20 @@ func (l locale) scripts() (map[string][]byte, error) {
 		// Include the shared helper without adding a request.
 		if name == "controls.js" || name == "miniere.js" {
 			src = append(src, balance...)
+		}
+		if name == "app.js" {
+			// Keep the device list in the cacheable script, off each page's
+			// critical path. Only advertise sizes we actually ship.
+			images, err := files.ReadDir("web/launch")
+			if err != nil {
+				return nil, err
+			}
+			var sizes []string
+			for _, image := range images {
+				sizes = append(sizes, strings.TrimSuffix(image.Name(), ".png"))
+			}
+			data, _ := json.Marshal(sizes)
+			src = bytes.Replace(src, []byte("/*launch-sizes*/[]"), data, 1)
 		}
 		var mismatch error
 		src = scriptMessage.ReplaceAllFunc(src, func(match []byte) []byte {

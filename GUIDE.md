@@ -45,7 +45,7 @@ a 1 in 1,000 chance of a UFO sighting. The renderer hashes the time so
 all visitors see the same encounters, even across reloads.
 
 Run `python3 scripts/art.py` to regenerate the header, skyline data, icons,
-social image and card background. Add `--check` to compare the generated
+launch screens, social image and card background. Add `--check` to compare the generated
 files byte for byte without writing them. The generator uses the Python
 standard library. Go embeds the checked-in files directly.
 
@@ -97,9 +97,11 @@ intervals such as a 24-hour window keep their original duration.
 
 Use the browser’s install or Add to Home Screen command. The manifest
 starts a standalone window at Home and offers New, Replies, Following and
-Submit shortcuts on supporting platforms. The browser controls the launch
-screen. In the installed app, **Refresh app** in the footer reloads the
-current page without signing you out. It asks before discarding a draft.
+Submit shortcuts on supporting platforms. Android builds its launch screen
+from the manifest icon and background color. On Apple devices the site
+links the portrait and landscape PNGs matching the screen's pixel dimensions.
+Unlisted sizes and iPad multitasking windows may use the system default.
+The OS controls the duration. The site adds no delay to navigation.
 
 On platforms that support incoming web shares, choose Macchina Zero in
 the system share sheet. A read-only GET to `/share` fills the Home submission
