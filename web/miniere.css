@@ -17,7 +17,7 @@ header a:hover,header button:hover,.turn button:hover{color:var(--gold)}
 .brand{gap:12px}
 .brand img:last-child{width:auto;height:16px}
 #user{color:#fff3d4;font-weight:600;gap:5px;min-width:0}
-#user span,.crew span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#user span,.scoreLabel>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #user b{color:var(--gold);margin-left:4px}
 #help b{border:2px solid;width:18px;height:18px;line-height:14px;text-align:center}
 .space{flex:1}
@@ -187,14 +187,14 @@ dialog ul{padding-left:20px}
   body.playing header{position:absolute;z-index:2;height:32px;left:calc(50% - 15px);top:0}
   .playing header>:not(#sound){display:none}
   .playing #sound{min-height:30px}
-  .playing .wind{gap:36px;width:42%;font-size:11px;white-space:nowrap}
+  .playing .wind{gap:36px;width:42%;min-width:calc(36px + 18ch);font-size:clamp(10px,1.8vw,11px);white-space:nowrap}
   .playing .wind>*{flex:1}
   .playing #round{text-align:right}
   .playing #wind{text-align:left}
   .walk button{height:28px}
   body.playing main{width:100vw;padding-bottom:0}
   .playing .scene{background:#100d20}
-  #hud{height:32px;font-size:12px;padding:2px 2%}
+  #hud{height:32px;font-size:clamp(10px,1.9vw,12px);padding:2px 2%;gap:6px}
   .crew{gap:2px}
   meter{height:7px}
   .wind{display:flex;justify-content:center;gap:12px}
@@ -255,7 +255,7 @@ dialog ul{padding-left:20px}
     #hud{position:absolute;z-index:1;inset:0 0 auto;height:2.5cqw;padding:0 136px 0 2%;background:#15112ae6;border:0}
     .crew{display:flex;align-items:center;gap:16px}
     .blue{flex-direction:row-reverse}
-    .crew span{max-width:65%}
+    .crew .scoreLabel{max-width:65%}
     meter{flex:1;min-width:0}
     .wind{display:flex;align-items:center;justify-content:center;gap:18px}
     #controls{position:absolute;inset:auto 0 0}
@@ -277,8 +277,10 @@ dialog ul{padding-left:20px}
 #places i{height:.75em;flex:1;background:#3c335b}
 #places .filled{background:var(--blue);box-shadow:inset 0 -.22em #3385a7}
 .crew{justify-content:stretch;grid-template-columns:minmax(0,1fr);text-align:left}
-.crew.blue{text-align:right}
-.crew:enabled span{text-decoration:underline;text-underline-offset:2px}
+.scoreLabel{display:flex;gap:.45em;min-width:0}
+.crew.blue .scoreLabel{justify-content:flex-end}
+.scoreLabel>span:last-child{flex:none}
+.crew:enabled .scoreLabel{text-decoration:underline;text-underline-offset:2px}
 #roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
 #roster section:first-child{color:var(--gold)}
 #roster section:last-child{color:var(--blue)}

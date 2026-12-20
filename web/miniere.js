@@ -427,13 +427,25 @@ function prepare(exitPath,starting=false){
   updateAim();
 }
 
+// A committed shot advances the server's turn before the viewer has seen
+// the explosion and retreat. Keep the HUD and roster on the same player.
+function visibleSeat(){
+  if(animation||aim?.exit)return state.LastSeat;
+  return state.Board.Reason?-1:state.Actor;
+}
 function score(b,values){
+  const seat=visibleSeat();
   for(let i=0;i<2;i++){
-    const name=state.Size>2?crews[i]+(i===state.You?' (you)':''):state.Players[i];
+    const team=state.Size>2;
+    const active=seat%2===i;
+    const name=team?(active?state.Players[seat]:crews[i]):state.Players[i];
     const hp=b.Miners.slice(i*4,i*4+4).reduce((sum,m,j)=>sum+(values?values[i*4+j]:m.HP),0);
-    $(i?'blue':'gold').textContent=name+' '+hp;
+    const label=$(i?'blue':'gold');
+    label.textContent=name+(team&&active&&seat===state.Seat?' (you)':'');
+    label.title=team&&active?crews[i]+' · '+label.textContent:name;
+    $('points'+i).textContent=hp;
     $('hp'+i).value=hp;
-    $('hp'+i).setAttribute('aria-label',name+' health');
+    $('hp'+i).setAttribute('aria-label',(team?crews[i]:name)+' health');
   }
 }
 
@@ -477,7 +489,7 @@ function roster(){
       const row=document.createElement('div');
       row.textContent=state.Players[j]+(j===state.Seat?' (you)':'');
       if(state.Out&(1<<j))row.className='gone';
-      else if(j===state.Actor&&!state.Board.Reason)row.className='acting';
+      else if(j===visibleSeat())row.className='acting';
       section.append(row);
     }
     return section;
@@ -667,12 +679,12 @@ function travel(now){
   if(exit.path){
     // The animation can finish and create this path within the current frame.
     const step=Math.max(0,Math.floor((now-exit.start)*.06));
-    if(step>=exit.path.length){prepare();return;}
+    if(step>=exit.path.length){prepare();display();return;}
     aim.dir=Math.sign(exit.path[step][0]-exit.x)||aim.dir;
     [exit.x,exit.y]=exit.path[step];aim.walk=step;
   }else if(exit.own){
     if(now>=exit.end)finishExit();
-  }else if(clock()>=state.Ready)prepare();
+  }else if(clock()>=state.Ready){prepare();display();}
 }
 function fire(power){
   if(!canAct())return;
