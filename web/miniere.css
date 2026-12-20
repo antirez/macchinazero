@@ -2,6 +2,7 @@
 :root{color-scheme:dark;--ink:#110e21;--gold:#ffda69;--blue:#69e8ef;--line:#575076;--paper:#fff3d4;--pixel:Miniera,monospace}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+html{touch-action:manipulation}
 body{margin:0;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 40%,#282044,transparent 72%),#100e20;color:var(--paper);font:15px/1.5 ui-monospace,Menlo,Consolas,monospace}
 main{width:min(1440px,94vw,calc(167svh - 140px));padding-bottom:clamp(12px,3vh,36px);container-type:inline-size}
 body.playing main{width:min(1920px,96vw,calc(171svh - 446px));min-width:min(96vw,680px);padding-bottom:0}
@@ -25,7 +26,11 @@ header a:hover,header button:hover,.turn button:hover{color:var(--gold)}
 .cabinet{background:#211c37;border:3px solid #574974;box-shadow:0 0 0 3px #09091a,0 6px 0 3px #080718,0 18px 56px #05051866;position:relative}
 .scene{position:relative;isolation:isolate;background:#191735;line-height:1}
 #world{width:100%;height:auto;display:block;aspect-ratio:16/9}
-.playing #world{touch-action:none;cursor:crosshair}
+/* The canvas handles its own two-finger camera. Include the score, controls
+   and gaps between buttons in the same gesture area. Dialogs live outside main. */
+.playing main{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.playing .cabinet{touch-action:none}
+.playing #world{cursor:crosshair}
 .playing #world.zoomed{cursor:grab}
 .playing #world.zoomed:active{cursor:grabbing}
 /* Keep the artwork visible around short labels and let longer ones use the available space. */
@@ -192,7 +197,6 @@ dialog ul{padding-left:20px}
 }
 @media(pointer:coarse){
   #weapons button:before{display:none}
-  .panel,.turn{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
   #angle{height:32px;touch-action:none}
 }
 @media(orientation:landscape) and (max-height:610px){
