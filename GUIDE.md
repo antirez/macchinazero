@@ -12,11 +12,11 @@ and dark. Light and Dark override it for this browser. Returning to System
 removes the override. Changes apply to open tabs without reloading them.
 
 The site and offline page run `web/theme.js` before the stylesheet to apply
-the colors before the first paint. The skyline keeps its own Rome clock.
+the colors before the first paint. The skyline follows the site clock.
 
 ## Header artwork
 
-The header follows the approximate daylight hours in Rome. Two cached
+The header centers its seasonal daylight cycle on local noon. Two cached
 scripts load in order in the page head so the sky is drawn before the
 first paint, even on a long thread. While the tab is visible,
 `web/sky.js` normally redraws the sky once a minute. Cloud shapes and
@@ -24,7 +24,7 @@ positions come from the time, so they continue across page loads without
 cookies or server requests. The original sunset SVG stays in place if
 JavaScript or canvas is unavailable.
 
-From December 8 through January 6 (Rome time), the same clock adds snow,
+From December 8 through January 6 (site time), the same clock adds snow,
 a decorated tree and a strand of lights between street lamps. Adjust
 `decemberStart` and `januaryEnd` in `web/sky.js` to change the dates.
 On the first visit of the season a comet reveals the snowy skyline.
@@ -35,7 +35,7 @@ Reduced motion or unavailable local storage skips the entrance. At each
 seasonal midnight a shooting star crosses the header for one minute,
 advancing once a second. With reduced motion the star stays still.
 
-Three events run from 00:00 until 06:00 in Rome. Santa crosses the sky
+Three events run from 00:00 until 06:00 site time. Santa crosses the sky
 on December 25, fireworks light up the new year on January 1 and La Befana
 flies over Rome on January 6. Presents stay under the tree from December 25
 through January 6. Every five-minute window throughout the season has
@@ -72,6 +72,24 @@ as `/*t:copy_link*/'Copy link'`. The server checks the matching
 the scripts at startup. Bump affected asset versions for changes to those
 messages. Go and Lua validation errors use the English text of an `error.*`
 entry as their lookup value. Run `make test` to check both catalogs.
+
+## Site time zone
+
+Use `-timezone Europe/Rome` on first startup or when creating the first
+founder to use Italian time, including daylight saving. The default is UTC,
+independent of `-lang`. The first server startup saves the zone in Redis.
+On an existing site, Home founders can change it under Account → Site
+settings. Restarting with a different flag leaves the saved choice intact.
+A change is logged and invalidates cached pages and feeds. Reload an open
+page to pick up the new clock.
+
+The server and settings form share `locales/timezones.txt`, containing UTC
+and the sorted location names from the IANA time zone database's `zone.tab`.
+The site clock drives displayed dates, drafts, feeds, the skyline and
+holiday events. Daily allowances reset at local midnight, even on a short
+or long day. Changing zones preserves the current counters until the next
+midnight. A date-only anonymous receipt keeps its original date. Elapsed
+intervals such as a 24-hour window keep their original duration.
 
 ## Installation and link previews
 
@@ -442,7 +460,7 @@ withdrawing or expiring a proposal returns the held amount.
 The Lua script changing a balance prepends the actual signed amount, resulting
 balance, time, reason and a short reference to a capped Redis list per account.
 A sequence orders changes within one second. Upvote rewards omit the voter.
-Anonymous charges record the UTC day without a post reference.
+Anonymous charges record the local date without a post reference.
 History starts at rollout. Direct administrative edits outside the app
 bypass this log. Keep it private when handling backups or retiring accounts.
 
@@ -781,7 +799,7 @@ The downvote confirmation shows the fee before submitting. Redis checks it
 against the item type and records the amount paid for the 60-second refund.
 Older votes without a recorded price are refunded at their original cost of 2.
 
-Each voter can reward the same author twice per UTC day across stories and
+Each voter can reward the same author twice per site day across stories and
 comments. Once the voter reaches that limit, further votes still affect the
 score but do not advance rewards. Anonymous stories and comments earn nothing. Each
 qualifying comment upvote pays 1 streetcred.
@@ -828,7 +846,7 @@ upgrading and keep all processes on the same inbox format.
 Report opens a reason picker on stories and comments. Only an explicit
 confirmation for the displayed version counts. Cancel sends nothing.
 Moderators see reason totals without reporter names. Each accepted report
-costs 1 streetcred. The limit of 10 reports per member per UTC day covers
+costs 1 streetcred. The limit of 10 reports per member per site day covers
 stories and comments together.
 
 Reports from three different members put a story or comment in **Review reports**
@@ -915,7 +933,7 @@ until their original 30-day expiry at `/anonymous` (optionally with
 `?sub=name`) or `/anonymous/comment?parent=ID`. These legacy routes ignore
 the session and never charge again. The old receipt links to redemption
 until expiry. Anonymous activity advances the mining clock to the start
-of the UTC day if it was earlier.
+of the site day if it was earlier.
 
 An older release cannot read the new `anonymous` receipts and may publish
 a new form under a real name. After enabling writes, keep the byline
@@ -928,7 +946,7 @@ their first 5 streetcred after ten minutes of active reading while signed
 in and can spend them as soon as the server accepts the proof.
 
 Mining and settled story and comment upvotes share a limit of 100 earned
-streetcred per account per UTC day. Spending does not replenish it. Gifts,
+streetcred per account per site day. Spending does not replenish it. Gifts,
 transfers, refunds and released holds are excluded. Capped upvotes still
 affect scores without advancing story rewards. The first startup counts
 that day's retained mining and upvote receipts in batches. Later awards
@@ -990,7 +1008,7 @@ the first vote and needs nine other members (`-backers 9`). The maximum is
 outstanding three-person proposals to ten without changing votes, holds or
 start times. Other targets stay as proposed.
 
-Each member can have three open proposals and start five per UTC day,
+Each member can have three open proposals and start five per site day,
 including cancellations. The creator and each backer reserve 8 streetcred.
 The creator can cancel and refund everyone. Backers can withdraw their own
 vote. If the threshold is reached within seven days, the community opens,
@@ -1084,7 +1102,7 @@ visible as plain text.
 
 A worker solves chained 16-bit SHA-256 generalized birthday puzzles. Signup
 uses 96 rounds, rising to 192 after three registrations from the same
-network in a UTC hour. Redis enforces the minimum when the key is confirmed.
+network in a site clock hour. Redis enforces the minimum when the key is confirmed.
 Prefetching cheap tickets cannot bypass the increase, and other networks
 keep their own difficulty. Reading uses six rounds.
 Increasing the round count keeps the solver's peak table size constant.
@@ -1094,7 +1112,7 @@ The work raises the cost of automation. A sufficiently resourced attacker
 can still solve puzzles and rotate networks.
 
 There is no global signup cutoff. Redis caps registrations at eight per
-IPv4 /24 or IPv6 /48 per UTC hour. Hourly counters use rotating keyed
+IPv4 /24 or IPv6 /48 per site clock hour. Hourly counters use rotating keyed
 digests. The separate welcome limit stores only the latest three grant
 timestamps and serial numbers under a keyed network digest for 24 hours.
 

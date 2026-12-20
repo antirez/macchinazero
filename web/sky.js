@@ -37,12 +37,30 @@ if (typeof skyArt !== 'undefined') {
     '303f88 346aca 4083d9 559ee7 70b8ec 87d1ef a4e3ef cef4eb f7f9d6',
     'dcf8ff fffbec 7193c6 4d72ad 3c569b 373d76 231f59 9381a3 5a72aa 51649d 696395 fa9982 ffd098 946689 f4ae8b b17189');
 
-  // The sun crosses Rome's meridian around 11:10 UTC. Using UTC keeps the
-  // arc continuous through daylight saving changes everywhere in the world.
+  // Express the site's wall clock as date fields independent of the
+  // visitor's time zone. Keep absolute time for animation and shared events.
+  function siteClock({timezone, zoneOffset}) {
+    try {
+      const format = new Intl.DateTimeFormat('en-GB', {
+        timeZone:timezone, year:'numeric', month:'numeric', day:'numeric',
+        hour:'numeric', minute:'numeric', hourCycle:'h23'
+      });
+      return date => {
+        const parts = {};
+        for (const {type,value} of format.formatToParts(date)) parts[type] = Number(value);
+        return new Date(Date.UTC(parts.year,parts.month-1,parts.day,parts.hour,parts.minute));
+      };
+    } catch {
+      // The browser's time zone database may predate a new IANA location.
+      return date => new Date(date.getTime()+Number(zoneOffset)*1000);
+    }
+  }
+
+  // Keep the illustrated skyline's seasonal arc around local noon.
   function skyTime(date) {
     const day = (date - Date.UTC(date.getUTCFullYear(), 0, 1)) / 86400000;
     const halfDay = 360 + 91 * cos((day - 172) * 2 * PI / 365.25);
-    const offset = (date.getUTCHours() * 60 + date.getUTCMinutes() + 50) % 1440 - 720;
+    const offset = date.getUTCHours() * 60 + date.getUTCMinutes() - 720;
     return {offset, halfDay, light: halfDay - abs(offset)};
   }
 
@@ -113,18 +131,17 @@ if (typeof skyArt !== 'undefined') {
   const threshold = (x, y) => (bayer[(y & 3) * 4 + (x & 3)] + .5) / 16;
   const town = landscape.map(row => Uint8Array.from(row, digit => parseInt(digit, 16)));
 
-  // Rome is on CET throughout the holidays. Both dates are inclusive.
+  // Both dates are inclusive in the site time zone.
   const decemberStart = 8, januaryEnd = 6;
-  function christmasTime(date) {
-    const rome = new Date(date.getTime() + 3600000);
-    const month = rome.getUTCMonth(), day = rome.getUTCDate();
+  function christmasTime(date, local) {
+    const month = local.getUTCMonth(), day = local.getUTCDate();
     if (!(month === 11 && day >= decemberStart || month === 0 && day <= januaryEnd)) return null;
-    const minute = rome.getUTCHours() * 60 + rome.getUTCMinutes();
+    const minute = local.getUTCHours() * 60 + local.getUTCMinutes();
     const night = minute < 6 * 60;
     const utcMinute = floor(date.getTime() / 60000);
     return {
       eve: month === 11 && day === 24,
-      season: String(rome.getUTCFullYear() - Number(month === 0)),
+      season: String(local.getUTCFullYear() - Number(month === 0)),
       santa: month === 11 && day === 25 && night,
       befana: month === 0 && day === 6 && night,
       fireworks: month === 0 && day === 1 && night,
@@ -476,7 +493,7 @@ if (typeof skyArt !== 'undefined') {
     };
   }
 
-  function draw(ctx, date, holiday, onFinish) {
+  function draw(ctx, date, local, holiday, onFinish) {
     const canvas = ctx.canvas;
     const mast = canvas.parentElement;
     const rect = mast.getBoundingClientRect();
@@ -510,7 +527,7 @@ if (typeof skyArt !== 'undefined') {
       return [data[i], data[i + 1], data[i + 2]];
     }
 
-    const clock = skyTime(date), colors = lighting(clock);
+    const clock = skyTime(local), colors = lighting(clock);
     const day = clamp(clock.light / 105);
     const bands = [0, 11, 17, 22, 26, 30, 34, 38, 42].map((y, i) =>
       i ? round(y - day * (9 - i) * 1.48 - extra * (1 - y / 45)) : -extra);
@@ -612,6 +629,7 @@ if (typeof skyArt !== 'undefined') {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const localTime = siteClock(document.body.dataset);
     const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     let timer, cancel, season, size;
     function update() {
@@ -620,14 +638,15 @@ if (typeof skyArt !== 'undefined') {
       cancel = undefined;
       if (document.hidden) return;
       const date = new Date();
-      const holiday = christmasTime(date);
+      const local = localTime(date);
+      const holiday = christmasTime(date, local);
       const current = holiday?.season || null;
       const reveal = current !== season && firstVisit(holiday) && !motion?.matches;
       season = current;
       const movingStar = holiday?.midnight && !motion?.matches;
       if (holiday) holiday.second = movingStar ? date.getUTCSeconds() : 30;
       size = canvas.parentElement.getBoundingClientRect();
-      cancel = draw(ctx, date, holiday, reveal ? update : null);
+      cancel = draw(ctx, date, local, holiday, reveal ? update : null);
       if (cancel) return;
       const interval = movingStar ? 1000 : 60000;
       timer = setTimeout(update, interval - Date.now() % interval + 5);

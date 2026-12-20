@@ -170,7 +170,7 @@ func (q *request) read(path string) error {
 				return err
 			}
 			p.ShowWelcome = gifts < 1000
-			joins, err := redis.Int(q.do("GET", q.prefix+"joins:"+num(q.Now/3600)+":"+q.signupNetwork()))
+			joins, err := redis.Int(q.do("GET", q.prefix+"joins:"+q.signupNetwork()))
 			if err != nil && err != redis.ErrNil {
 				return err
 			}
@@ -213,7 +213,7 @@ func (q *request) read(path string) error {
 			// A member can still recover or download a local draft.
 			p.Message = q.lang.text("notice.stories_start_at_4_streetcred_you_can")
 			if q.DailyLimitReached() {
-				p.Message = q.lang.text("notice.stories_start_at_4_streetcred_you_can_utc")
+				p.Message = q.lang.text("notice.stories_start_at_4_streetcred_limit", q.ZoneLabel())
 			}
 		}
 	case "/moderators":

@@ -55,7 +55,7 @@
 <p>{{t "privacy_requests.private_requests_expire_after_30_days"}}</p>
 {{range .Notes}}
 <article class="private-note">
-  <strong>{{.Contact}}</strong> · {{date .Time}}
+  <strong>{{.Contact}}</strong> · {{$.DateTime .Time}}
   <p>{{.Text}}</p>
   <form action="/privacy/requests" method="post">{{template "csrf" $}}
     <button name="id" value="{{.ID}}" class="secondary">{{t "privacy_requests.close_and_erase_request"}}</button>

@@ -7,8 +7,9 @@ local function member(serial)
 end
 local rows = call('ZREVRANGE',p..'modlog:'..sub,start,start+count)
 for i,row in ipairs(rows) do
-    local at,actor,action,id,other = string.match(row,'^%d+:(%d+):(%d+):(%a+):(%d+):(%d+)$')
+    local at,actor,action,id,other = string.match(row,'^%d+:(%d+):(%d+):(%a+):([^:]+):(%d+)$')
     local target = ''
+    if action == 'timezone' then target,id = id,'0' end
     if action == 'appoint' or action == 'dismiss' then target = member(id) end
     rows[i] = {at,member(actor),action,id,other,target}
 end

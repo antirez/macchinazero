@@ -86,7 +86,7 @@ for i=1,#members,2 do
             call('LSET',key,j-1,(string.gsub(row,':[^:]+$',':[deleted]')))
         end
     end
-    for day=math.floor(now/86400)-1,math.floor(now/86400) do
+    for day=siteDay-3,siteDay do
         call('DEL',p..'pair:'..name..':'..other..':'..day,p..'pair:'..other..':'..name..':'..day)
     end
 end

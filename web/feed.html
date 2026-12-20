@@ -40,7 +40,7 @@
     <div>
       <div class="inline">
         <h1><span>{{.Profile.Name}}</span> {{if .Profile.Mod}}{{template "mod-badge" (t "role.home_founder")}}{{end}}</h1>
-        <span>{{t "feed.joined"}} <time title="{{date .Profile.Created}}">{{day .Profile.Created}}</time></span>
+        <span>{{t "feed.joined"}} <time title="{{$.DateTime .Profile.Created}}">{{$.Day .Profile.Created}}</time></span>
         <span class="profile-stats">
           <span><strong>{{.Profile.Stories}}</strong> {{if eq .Profile.Stories 1}}{{t "feed.story"}}{{else}}{{t "feed.stories"}}{{end}}</span>
           <span><strong>{{.Profile.Comments}}</strong> {{if eq .Profile.Comments 1}}{{t "feed.comment"}}{{else}}{{t "feed.comments"}}{{end}}</span>
@@ -133,7 +133,7 @@
         <li>
           <a class="community-label" href="/s/{{.Sub}}">{{scope .Sub}}</a>
           <a class="headline" href="{{$discussion}}">{{.Title}}</a>
-          <time title="{{date .Time}}">{{age $.Now .Time}}</time>
+          <time title="{{$.DateTime .Time}}">{{$.Age .Time}}</time>
           <a class="community-count" aria-label="{{.Count}} {{if eq .Count 1}}{{t "feed.comment"}}{{else}}{{t "feed.comments"}}{{end}}" href="{{$discussion}}#comments">{{icon "bubble"}}<span>{{.Count}}</span></a>
         </li>
       {{end}}
@@ -191,7 +191,7 @@
     {{end}}
     <div class="meta">
       {{template "author" .Item}}<span class="dot">·</span>
-      <a href="{{$discussion}}" title="{{date .Item.Time}}">{{age .Now .Item.Time}}</a>
+      <a href="{{$discussion}}" title="{{$.DateTime .Item.Time}}">{{$.Age .Item.Time}}</a>
       {{if and .Item.Sub (not .Opened)}}<span class="dot">·</span><a class="tag" href="/s/{{.Item.Sub}}">{{scope .Item.Sub}}</a>{{end}}
       {{.AuthorActions}}
       {{template "story-report" .}}

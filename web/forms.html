@@ -101,6 +101,17 @@
       <small id="language-help">{{t "site.everyone"}}</small>
       {{if eq .Query "language"}}<small role="status">{{t "site.saved"}}</small>{{end}}
     </form>
+    <form method="post" class="inline" action="/account/timezone">
+      {{template "csrf" .}}
+      <label for="site-timezone">{{t "site.timezone"}}</label>
+      <select id="site-timezone" name="timezone" aria-describedby="timezone-help">
+        {{$zone := .TimeZone}}
+        {{range .TimeZones}}<option{{if eq . $zone}} selected{{end}}>{{.}}</option>{{end}}
+      </select>
+      <button>{{t "site.save_timezone"}}</button>
+      <small id="timezone-help">{{t "site.zone_help"}}</small>
+      {{if eq .Query "timezone"}}<small role="status">{{t "site.zone_saved"}}</small>{{end}}
+    </form>
   </section>
   {{end}}
   <div class="account-settings">
@@ -312,7 +323,7 @@
     <h2 id="streetcred">{{t "about.streetcred"}}</h2>
     <p>{{t "about.balance"}} <strong>0 streetcred</strong>.</p>
     <p>{{t "about.read"}} <a href="#mining">{{t "about.10_minutes_of_active_reading"}}</a>{{t "about.first_reward"}} <strong>5 streetcred</strong>. {{t "about.enough"}}</p>
-    <p>{{t "about.you_can_earn_up_to"}} <strong>{{dailyEarningLimit}} {{t "about.streetcred_per_utc_day"}}</strong> {{t "about.across_all_communities_mining_and_rewards"}}</p>
+    <p>{{t "about.you_can_earn_up_to"}} <strong>{{dailyEarningLimit}} {{t "about.streetcred_per_day"}}</strong> {{t "about.across_all_communities_mining_and_rewards" .ZoneLabel}}</p>
     <p>{{t "about.your"}} <a href="/account/streetcred">{{t "about.private_history"}}</a> {{t "about.shows_how_much_you_ve_earned"}}</p>
     <p>{{t "about.your_public_profile_shows_your_streetcred"}}</p>
     <h3 id="mining">{{t "about.earning_by_reading"}}</h3>
@@ -329,7 +340,7 @@
     <p>{{t "about.we_check_your_balance_when_the"}}</p>
     <p>{{t "about.mining_and_upvote_rewards_share_the"}}</p>
     <p>{{t "about.time_adds_up_across_visits_five"}}</p>
-    <p>{{t "about.reading_takes_six_rounds_of_work"}}</p>
+    <p>{{t "about.reading_takes_six_rounds_of_work" .TimeZone}}</p>
     <p>{{t "about.after_each_reward_the_wait_for"}}</p>
     <table>
       <thead><tr><th>{{t "about.days_since_participating"}}</th><th>{{t "about.minimum_time_to_next_reward"}}</th></tr></thead>
@@ -372,7 +383,7 @@
     <p>{{t "about.miniere_timeout"}}</p>
     <h3 id="rewards">{{t "about.votes_and_rewards"}}</h3>
     <p>{{t "about.only_you_see_your_vote_for"}}</p>
-    <p>{{t "about.you_can_reward_the_same_author"}}</p>
+    <p>{{t "about.you_can_reward_the_same_author" .TimeZone}}</p>
     <p>{{t "about.a_story_can_earn_up_to"}} <strong>{{t "about.12_streetcred"}}</strong>{{t "about.to_cover_a_posting_cost_of"}}</p>
     <table>
       <thead><tr><th>{{t "about.upvotes"}}</th><th>{{t "about.reward"}}</th><th>{{t "about.paid_on"}}</th></tr></thead>
@@ -396,7 +407,7 @@
     <h2>{{t "about.posting_and_moderation"}}</h2>
     <p>{{t "about.in_a_community_top_new_comments"}}</p>
     <p>{{t "about.in_comments_and_story_text_use"}} <code>{{t "example.link"}}</code> {{t "about.to_give_a_link_a_name"}}</p>
-    <p>{{t "about.stories_and_comments_appear_as_soon"}}</p>
+    <p>{{t "about.stories_and_comments_appear_as_soon" .TimeZone}}</p>
     <p>{{t "about.for_24_hours_after_posting_you"}}</p>
     <p>{{t "about.you_can_delete_a_comment_posted"}} <strong>{{t "about.deleted_comment"}}</strong> {{t "about.placeholder_keeps_the_original_posting_time"}}</p>
     <h3 id="anonymous">{{t "about.posting_anonymously"}}</h3>
@@ -406,10 +417,10 @@
     <p>{{t "about.anonymous_posts_stay_off_your_profile"}}</p>
     <h3><a href="/communities">{{t "about.communities"}}</a></h3>
     <p>{{t "about.search_by_the_first_letters_of"}}</p>
-    {{template "founding-rules" .Required}}
+    {{template "founding-rules" .}}
     <p>{{t "about.streetcred_held_for_a_proposal_counts"}}</p>
     <h3>{{t "about.reporting_stories_and_comments"}}</h3>
-    <p>{{t "about.choose_report_under_a_story_or"}}</p>
+    <p>{{t "about.choose_report_under_a_story_or" .TimeZone}}</p>
     <p>{{t "about.after"}} {{.Reports}} {{t "about.distinct_reports_the_community_s_moderators"}}</p>
     <h3>{{t "about.founders_and_admins"}}</h3>
     <p>{{t "about.home_and_each_community_have_their"}}</p>

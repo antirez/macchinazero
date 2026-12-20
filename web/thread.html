@@ -89,7 +89,7 @@
     {{if .Duplicate.TooLong}}<small>{{t "duplicate.length"}}</small>{{end}}
   {{end}}
   <textarea name="text" aria-label="{{t "composer_fields.comment"}}" rows="{{if $draft}}6{{else}}3{{end}}" maxlength="4000" required {{if $draft}}data-draft{{if .Duplicate.TooLong}} data-shorten{{end}}{{else if lt .User.Balance 1}}disabled{{end}} placeholder="{{template "writing-hint"}}">{{if $draft}}{{$draft}}{{end}}</textarea>
-  <small data-locked {{if ge .User.Balance 1}}hidden{{end}}>{{t "composer_fields.you_need_1_streetcred_to_comment"}} {{if .DailyLimitReached}}{{t "composer_fields.you_can_earn_more_after_midnight"}}{{else}}{{t "composer_fields.keep_reading_to_earn_it"}}{{end}}</small>
+  <small data-locked {{if ge .User.Balance 1}}hidden{{end}}>{{t "composer_fields.you_need_1_streetcred_to_comment"}} {{if .DailyLimitReached}}{{t "composer_fields.you_can_earn_more_after_midnight" .ZoneLabel}}{{else}}{{t "composer_fields.keep_reading_to_earn_it"}}{{end}}</small>
   <details data-hint {{if lt .User.Balance 1}}hidden{{end}}>
     <summary>{{t "composer_fields.formatting_help"}}</summary>
     <small>{{template "comment-help"}}</small>

@@ -29,21 +29,33 @@ func missing() error             { return &problem{404, "Page not found."} }
 
 type request struct {
 	*app
-	w      http.ResponseWriter
-	r      *http.Request
-	Now    int64
-	User   *account
-	CSRF   string
-	renew  bool
-	Work   *challenge
-	public cacheRead
-	lang   locale
-	ip     net.IP
-	source string
+	w        http.ResponseWriter
+	r        *http.Request
+	Now      int64
+	User     *account
+	CSRF     string
+	renew    bool
+	Work     *challenge
+	public   cacheRead
+	lang     locale
+	zone     *time.Location
+	dayShift int64
+	ip       net.IP
+	source   string
 }
 
 func (q *request) signupNetwork() string {
-	return q.sign("signup-network", num(q.Now/3600), q.networkPrefix())
+	// Include the absolute hour boundary so repeated hours during a
+	// fall-back are distinct, even in zones with fractional offsets.
+	at := time.Unix(q.Now, 0).In(q.siteLocation())
+	start := q.Now - int64(at.Minute()*60+at.Second())
+	hour := num(start / 3600)
+	// Preserve existing whole-hour keys across upgrades. A half-hour DST
+	// change (Lord Howe Island) can place two starts in one UTC hour.
+	if remainder := start % 3600; remainder != 0 {
+		hour += "." + num(remainder)
+	}
+	return hour + ":" + q.sign("signup-network", hour, q.networkPrefix())
 }
 
 // Count registrations per IPv4 /24 or IPv6 /48, across workers.
@@ -278,7 +290,11 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		q.public.path = ""
 		q.Work = nil
-		p.message = q.lang.problem(p.message)
+		if p.message == "Daily earning limit reached." {
+			p.message = q.lang.text("notice.daily_earning_limit", q.ZoneLabel())
+		} else {
+			p.message = q.lang.problem(p.message)
+		}
 		if q.storyRequest() {
 			http.Error(w, p.message, p.code)
 			return

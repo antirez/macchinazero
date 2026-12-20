@@ -20,7 +20,7 @@
           <div>
             <h2>{{if .Removal}}{{t "admins.remove"}}{{else}}{{t "admins.add"}}{{end}} <a href="/u/{{.Name}}">{{.Name}}</a> {{t "admins.as_admin"}}</h2>
             <strong>{{.Approvals}}/{{$.Board.Required}} {{t "admins.approvals"}}</strong>
-            <small>{{t "admins.closes"}} {{date .Expires}}</small>
+            <small>{{t "admins.closes"}} {{$.DateTime .Expires}}</small>
           </div>
         </div>
         <form class="role-actions" method="post" action="/admins">

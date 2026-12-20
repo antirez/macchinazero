@@ -487,7 +487,6 @@ func TestDailyLimitDuringProof(t *testing.T) {
 func TestEarningsUpgrade(t *testing.T) {
 	s := testStore(t)
 	now := time.Now().Unix()
-	day := now / 86400
 	for i := range 9 {
 		founder(t, s, fmt.Sprintf("reader%d", i))
 	}
@@ -500,12 +499,12 @@ func TestEarningsUpgrade(t *testing.T) {
 			"6:"+num(now)+":12:25:received:reader1")
 		must(t, err)
 	}
-	cursor, err := s.run(earningsUpgrade, day)
+	cursor, err := s.run(earningsUpgrade, now)
 	must(t, err)
 	if cursor == "done" {
 		t.Fatal("expected resumable upgrade")
 	}
-	must(t, s.upgrade(earningsUpgrade, day))
+	must(t, s.upgrade(earningsUpgrade, now))
 	for _, name := range []string{"reader0", "reader8"} {
 		q := authorRequest(t, s, name, now)
 		if q.EarnedToday() != 6 || q.User.Balance != 4096 {
@@ -514,7 +513,7 @@ func TestEarningsUpgrade(t *testing.T) {
 	}
 	_, err = s.do("DEL", s.prefix+"transactions:reader0")
 	must(t, err)
-	must(t, s.upgrade(earningsUpgrade, day))
+	must(t, s.upgrade(earningsUpgrade, now))
 	if authorRequest(t, s, "reader0", now).EarnedToday() != 6 {
 		t.Fatal("restart lost daily earnings")
 	}

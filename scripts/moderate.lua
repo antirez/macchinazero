@@ -29,14 +29,14 @@ if op == 'report' then
     if ARGV[9] and ARGV[9] ~= (field('version') or '0') then
         return '!This item changed. Reload and read the new version before reporting.'
     end
-    local daily = p..'report-limit:'..user..':'..math.floor(now/86400)
+    local daily = p..'report-limit:'..user..':'..siteDay
     if tonumber(call('GET',daily) or 0) >= 10 then return '!Daily report limit reached.' end
     if tonumber(call('HGET',account,'balance')) < 1 then return '!Reporting costs 1 streetcred.' end
     -- Charge only the first accepted report of this version. Never affect
     -- the author's balance or the public score.
     change(p,now,user,-1,'report',id)
     call('INCR',daily)
-    call('EXPIRE',daily,86400)
+    call('EXPIRE',daily,dailyTTL)
     call('SADD',reports,user)
     call('SADD',onVersion,user)
     call('HINCRBY',reasons,ARGV[8] or 'other',1)

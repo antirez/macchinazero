@@ -21,12 +21,13 @@
         {{else if eq .Action "elected"}}{{t "modlog.became_a_founder_of"}} {{scope $.Sub}}
         {{else if eq .Action "removed"}}{{t "modlog.was_removed_as_a_founder_of"}} {{scope $.Sub}}
         {{else if eq .Action "resigned"}}{{t "modlog.stepped_down_as_a_founder_of"}} {{scope $.Sub}}
+        {{else if eq .Action "timezone"}}{{t "site.zone_changed"}} <bdi>{{.Target}}</bdi>
         {{else if eq .Action "languageen"}}{{t "site.changed"}} <span lang="en">English</span>
         {{else if eq .Action "languageit"}}{{t "site.changed"}} <span lang="it">Italiano</span>
         {{else if eq .Action "description"}}{{t "modlog.updated_the_community_description"}}
         {{end}}
       </div>
-      <small>{{date .Time}}</small>
+      <small>{{$.DateTime .Time}}</small>
     </div>
   {{else}}<p>{{t "modlog.no_decisions_recorded_here_yet"}}</p>{{end}}
   {{template "pager" .}}

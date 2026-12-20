@@ -100,11 +100,11 @@ func TestSiteLanguage(t *testing.T) {
 
 func TestItalianTimes(t *testing.T) {
 	for diff, want := range map[int64]string{0: "adesso", 60: "1 min fa", 180: "3 min fa", 3600: "1 ora fa", 10800: "3 ore fa", 86400: "1 giorno fa", 172800: "2 giorni fa"} {
-		if got := italian.age(diff, 0); got != want {
+		if got := (&request{lang: italian, Now: diff}).Age(0); got != want {
 			t.Errorf("%d: %s", diff, got)
 		}
 	}
-	if got := italian.dateTime(time.Date(2026, 12, 16, 15, 4, 0, 0, time.UTC).Unix()); got != "16 dic 2026, 15:04 UTC" {
+	if got := (&request{lang: italian}).DateTime(time.Date(2026, 12, 16, 15, 4, 0, 0, time.UTC).Unix()); got != "16 dic 2026, 15:04 UTC" {
 		t.Fatal(got)
 	}
 }

@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/gomodule/redigo/redis"
 )
@@ -15,13 +16,13 @@ const (
 
 var (
 	ledgerUpgrade   = script("ledger_upgrade")
-	earningsUpgrade = script("earnings_upgrade")
+	earningsUpgrade = calendarScript("earnings_upgrade", 0)
 	ledgerPage      = script("ledger_page")
 	spentUpgrade    = script("spent_upgrade", "ledger")
 )
 
 func (q *request) EarnedToday() int64 {
-	if q.User != nil && q.User.earnedDay == q.Now/86400 {
+	if q.User != nil && q.User.earnedDay == civilDay(time.Unix(q.Now, 0).In(q.siteLocation()))+q.dayShift {
 		return q.User.earned
 	}
 	return 0

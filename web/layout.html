@@ -32,14 +32,14 @@
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" sizes="any">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="manifest" href="/static/site.webmanifest">
-<link rel="stylesheet" href="/static/site.css?v=149">
+<link rel="stylesheet" href="/static/site.css?v=150">
 {{$earlyControls := or .Followed (eq .View "thread" "feed" "submit")}}
 {{if $earlyControls}}<link rel="preload" href="/static/controls.js?v=6{{if eq lang "it"}}&amp;lang=it{{end}}" as="script">{{end}}
 {{range .Feeds}}<link rel="alternate" type="application/rss+xml" title="{{.Title}}" href="{{.URL}}">
 {{end}}
 {{if not .Offer}}
 <script src="/static/landscape.js?v=2"></script>
-<script src="/static/sky.js?v=5"></script>
+<script src="/static/sky.js?v=6"></script>
 {{end}}
 {{if not $earlyControls}}<script src="/static/controls.js?v=6{{if eq lang "it"}}&amp;lang=it{{end}}" defer></script>{{end}}
 <script src="/static/app.js?v=63{{if eq lang "it"}}&amp;lang=it{{end}}" defer></script>
@@ -48,14 +48,14 @@
 {{if $writing}}<link rel="stylesheet" href="/static/writer.css?v=2">{{end}}
 {{if or $writing (eq .View "edit-comment") (eq .View "anonymous-comment")}}
 <script type="application/json" id="code-languages">{{codeLanguages}}</script>
-<script type="module" src="/static/preview.js?v=14{{if eq lang "it"}}&amp;lang=it{{end}}"></script>
+<script type="module" src="/static/preview.js?v=15{{if eq lang "it"}}&amp;lang=it{{end}}"></script>
 {{end}}
 {{if eq .View "account"}}
 <link rel="stylesheet" href="/static/avatar.css?v=3">
 {{if not .User.AvatarLocked}}<script type="module" src="/static/avatar.js?v=3{{if eq lang "it"}}&amp;lang=it{{end}}"></script>{{end}}
 {{end}}
 </head>
-<body>
+<body data-timezone="{{.TimeZone}}" data-zone-offset="{{.ZoneOffset}}">
 {{if .Offer}}
   {{template "save-key" .}}
 {{else}}
@@ -140,7 +140,7 @@
   <h1>{{.Title}}</h1>
   {{if eq .View "vote-credit"}}
     <p class="notice"><span data-vote-help><strong>{{t "layout.not_enough_streetcred"}}</strong> {{t "layout.this_vote_costs"}} {{.Message}}.
-      {{if .DailyLimitReached}}{{t "layout.you_ve_reached_today_s_earning"}}{{else}}{{t "layout.keep_reading_to_earn_streetcred_automatically"}}{{end}}
+      {{if .DailyLimitReached}}{{t "layout.you_ve_reached_today_s_earning" .ZoneLabel}}{{else}}{{t "layout.keep_reading_to_earn_streetcred_automatically"}}{{end}}
       <a href="/about#mining">{{t "layout.how_it_works"}}</a></span></p>
     <p><a href="{{.Return}}" data-back>{{t "layout.go_back"}}</a></p>
   {{else if eq .View "error"}}<p class="notice">{{.Message}}</p><p><a href="/" data-back>{{t "layout.go_back"}}</a></p>

@@ -13,8 +13,7 @@ if op == 'register' or op == 'founder' then
     if op == 'register' then
         -- Count successful creations across workers. The network identifier
         -- is a keyed, hourly digest, never an address or an account attribute.
-        local hour = math.floor(now/3600)
-        local net = p..'joins:'..hour..':'..ARGV[7]
+        local net = p..'joins:'..ARGV[7]
         local count = tonumber(call('GET',net) or 0)
         if count >= 8 then
             return '!This network reached its signup limit. Try again next hour.'
@@ -89,7 +88,7 @@ elseif op == 'rotate' then
 elseif op == 'reading' then
     -- Count time only between nearby signals. Parallel tabs share one clock.
     -- Neither a long absence nor a burst of requests adds reading time.
-    if readingReward() == 0 or earnedToday(key,now) >= dailyLimit then return 'full' end
+    if readingReward() == 0 or earnedToday(key) >= dailyLimit then return 'full' end
     local last = tonumber(field('last') or now)
     local elapsed = now - last
     local seconds = tonumber(field('reading') or 0)
@@ -111,8 +110,8 @@ elseif op == 'visit' then
     local inactive = now - tonumber(field('active') or created)
     local pause = 600 * 2^math.min(7,math.floor(inactive/86400))
     -- Report the actual award. The balance in a browser tab can be stale.
-    local updated, earned = award(p,now,name,earnedToday(key,now),points,'mined')
-    if not updated then return '!Daily earning limit reached. Try again after midnight UTC.' end
+    local updated, earned = award(p,now,name,earnedToday(key),points,'mined')
+    if not updated then return '!Daily earning limit reached.' end
     -- Requests can reach Redis out of order. Never move the clock backwards.
     local last = math.max(now,tonumber(field('last') or now))
     call('HSET',key,'next',last+pause,'reading',0,'last',last)

@@ -68,7 +68,7 @@
         {{if .Story}}<span>{{t "review_content.story"}}</span>{{else if not .HiddenComment}}<span>{{t "review_content.comment"}}</span>{{end}}
         {{if $.Target}}<span class="tag">{{scope .Sub}}</span>
         {{else if and (not $.Story) (not $.ScopedReview)}}<a class="tag" href="/review?sub={{.Sub}}" title="{{t "review_content.review_reports_in"}} {{scope .Sub}}">{{scope .Sub}}</a>{{end}}
-        <span title="{{date .Time}}">{{age $.Now .Time}}</span>
+        <span title="{{$.DateTime .Time}}">{{$.Age .Time}}</span>
         {{if and .Version (not .HiddenComment)}}<span>{{t "review_content.edited"}}</span>{{end}}
         {{if .OffTop}}<span>{{t "review_content.off_top"}}</span>{{end}}
         {{if and $.Story .Story}}<span>{{.Count}} {{if eq .Count 1}}{{t "comments.one"}}{{else}}{{t "comments.many"}}{{end}}</span>{{end}}

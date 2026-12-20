@@ -104,6 +104,7 @@ func main() {
 	addr := flag.String("listen", "127.0.0.1:8080", "HTTP listen address or systemd")
 	origin := flag.String("origin", "http://127.0.0.1:8080", "public origin")
 	proxy := flag.Bool("proxy", false, "trust a loopback or Unix socket proxy that overwrites X-Real-IP")
+	zone := flag.String("timezone", "", "initial IANA time zone (defaults to UTC)")
 	lang := flag.String("lang", "", "initial site language (en or it, defaults to en)")
 	founder := flag.String("founder", "", "create a founder and moderator, print their key, then exit")
 	demo := flag.Bool("demo", false, "serve example content in a separate Redis namespace on loopback")
@@ -114,6 +115,11 @@ func main() {
 	flag.Parse()
 	if *lang != "" && !locale(*lang).valid() {
 		log.Fatal("use -lang en or -lang it")
+	}
+	if *zone != "" {
+		if _, err := loadZone(*zone); err != nil {
+			log.Fatalf("use an IANA time zone such as Europe/Rome or UTC, got %q", *zone)
+		}
 	}
 	if *reports < 1 || *reports > 1000 {
 		log.Fatal("reports must be between 1 and 1000")
@@ -156,13 +162,21 @@ func main() {
 		}
 		return
 	}
-	// Founder creation can precede the first server start with -lang.
+	// Founder creation can precede the first server start with site settings.
 	if *lang != "" || *founder == "" {
 		initial := locale(*lang)
 		if initial == "" {
 			initial = english
 		}
 		if err := db.initLanguage(initial); err != nil {
+			log.Fatal(err)
+		}
+	}
+	if *zone != "" || *founder == "" {
+		if *zone == "" {
+			*zone = "UTC"
+		}
+		if err := db.initTimeZone(*zone); err != nil {
 			log.Fatal(err)
 		}
 	}
@@ -255,7 +269,7 @@ func main() {
 	if err := db.upgrade(spentUpgrade); err != nil {
 		log.Fatal(err)
 	}
-	if err := db.upgrade(earningsUpgrade, time.Now().Unix()/86400); err != nil {
+	if err := db.upgrade(earningsUpgrade, time.Now().Unix()); err != nil {
 		log.Fatal(err)
 	}
 	if err := db.upgrade(profileCounts); err != nil {

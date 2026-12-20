@@ -87,7 +87,7 @@
       <div>
         <h2><a href="/u/{{$e.Candidate}}">{{$e.Candidate}}</a></h2>
         <strong>{{if $e.Removal}}{{t "founder_proposal.removal_proposed"}}{{else if $e.Accepted}}{{t "founder_proposal.nomination_accepted"}}{{else if $e.CanVote}}{{t "founder_proposal.awaiting_acceptance"}}{{else}}{{t "founder_proposal.awaiting_your_decision"}}{{end}}</strong>
-        <small>{{t "founder_proposal.closes"}} {{date $e.Expires}}</small>
+        <small>{{t "founder_proposal.closes"}} {{$.DateTime $e.Expires}}</small>
       </div>
     </div>
     {{template "founder-rules" .}}

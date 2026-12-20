@@ -76,7 +76,7 @@ func (p *page) Metadata() *metadata {
 		m.Description = p.lang.storyDescription(it, plain)
 		if !it.Anonymous() && plain != "" {
 			m.Schema = map[string]any{"@context": "https://schema.org", "@type": "DiscussionForumPosting", "url": p.origin + p.Path,
-				"headline": it.Title, "text": plain, "commentCount": it.Count, "datePublished": time.Unix(it.Time, 0).UTC().Format(time.RFC3339),
+				"headline": it.Title, "text": plain, "commentCount": it.Count, "datePublished": time.Unix(it.Time, 0).In(p.siteLocation()).Format(time.RFC3339),
 				"author": map[string]string{"@type": "Person", "name": it.Author, "url": p.origin + "/u/" + it.Author}}
 		}
 		if supportedText(it.Title) {

@@ -32,7 +32,7 @@ for _,prefix in ipairs({'tg:invite:','tg:pair:','tg:recover:','backup:chat:',
         'cool:story:','cool:comment:','voting:','pass:','avatar-saves:','profile-saves:'}) do
     call('DEL',p..prefix..name)
 end
-for day=math.floor(now/86400)-1,math.floor(now/86400) do
+for day=siteDay-3,siteDay do
     for _,prefix in ipairs({'story:','comment:','report-limit:','proposal-limit:'}) do
         call('DEL',p..prefix..name..':'..day)
     end

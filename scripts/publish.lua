@@ -134,21 +134,20 @@ else
     if not founder then
         local limit = story and 4 or 60
         local kind = story and 'story:' or 'comment:'
-        local daily = p..kind..user..':'..math.floor(now/86400)
+        local daily = p..kind..user..':'..siteDay
         if tonumber(call('GET', daily) or 0) >= limit then return '!Daily posting limit reached. Try again tomorrow.' end
         if not call('SET', p..'cool:'..kind..user, 1, 'NX', 'EX', story and 600 or 30) then
             return '!Give others a moment before posting again.'
         end
         call('INCR', daily)
-        call('EXPIRE', daily, 86400)
+        call('EXPIRE', daily, dailyTTL)
     end
     if anonymous then
         -- No item reference or exact posting time in the private receipt
         -- or mining activity marker. Never move a later marker backwards.
-        local day = now - now%86400
-        change(p,day,user,-cost,'anonymous')
-        if tonumber(get(account,'active') or created) < day then
-            call('HSET',account,'active',day)
+        change(p,civilDay*86400,user,-cost,'anonymous')
+        if tonumber(get(account,'active') or created) < dayStart then
+            call('HSET',account,'active',dayStart)
         end
     else
         change(p,now,user,-cost,story and 'story' or 'comment',id)

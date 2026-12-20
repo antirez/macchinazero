@@ -5,7 +5,6 @@ import (
 	"html/template"
 	"net/url"
 	"strings"
-	"time"
 )
 
 // Render these same fixed bytes before the stylesheet and hash them for
@@ -75,27 +74,6 @@ func (p *page) ScopedURL(path string) string {
 		return path
 	}
 	return path + "?sub=" + url.QueryEscape(sub)
-}
-
-func dateTime(t int64) string {
-	return time.Unix(t, 0).UTC().Format("2 Jan 2006, 15:04 UTC")
-}
-
-func age(now, t int64) string {
-	seconds := now - t
-	if seconds < 60 {
-		return "just now"
-	}
-	if seconds < 3600 {
-		return num(seconds/60) + "m ago"
-	}
-	if seconds < 86400 {
-		return num(seconds/3600) + "h ago"
-	}
-	if seconds < 604800 {
-		return num(seconds/86400) + "d ago"
-	}
-	return time.Unix(t, 0).UTC().Format("2 Jan 2006")
 }
 
 const smile = "M5 5h2v2H5zM9 5h2v2H9zM4 9h2v1h4V9h2v1h-1v1h-1v1H6v-1H5v-1H4z"

@@ -94,17 +94,17 @@ local function settle(tag)
     end
     local author = get(item,'author')
     if direction ~= 'up' or string.match(author,'^ghost%-') then return end
-    local pair = p..'pair:'..voter..':'..author..':'..math.floor(now/86400)
+    local pair = p..'pair:'..voter..':'..author..':'..siteDay
     if tonumber(call('GET',pair) or 0) >= 2 then return end
     -- A capped author still gets the score. Do not consume a payment
     -- from the voter or advance a story tier while no reward is possible.
     local key = p..'u:'..author
-    local used = earnedToday(key,now)
+    local used = earnedToday(key)
     if used >= dailyLimit or tonumber(get(key,'balance')) >= earningLimit(key) then return end
     if get(item,'root') == id and not advanceStoryReward(item) then return end
     -- Partial progress doesn't use up a daily reward.
     call('INCR',pair)
-    call('EXPIRE',pair,86400)
+    call('EXPIRE',pair,dailyTTL)
     call('HINCRBY',item,'paid',1)
     award(p,now,author,used,1,'reward',id)
 end

@@ -15,13 +15,13 @@ import (
 )
 
 var (
-	communities   = script("community", "ledger", "founding_team", "holds")
-	accounts      = script("account", "ledger", "earnings", "revoke")
+	communities   = calendarScript("community", 1, "ledger", "founding_team", "holds")
+	accounts      = calendarScript("account", 1, "ledger", "earnings", "revoke")
 	sessions      = script("session", "revoke")
-	publish       = script("publish", "front", "ledger", "inbox", "visible")
-	moderate      = script("moderate", "front", "ledger", "inbox", "authority", "modlog")
+	publish       = calendarScript("publish", 1, "front", "ledger", "inbox", "visible")
+	moderate      = calendarScript("moderate", 1, "front", "ledger", "inbox", "authority", "modlog")
 	mergeBatch    = script("merge", "front")
-	votes         = script("vote", "front", "ledger", "earnings", "visible", "cast_vote")
+	votes         = calendarScript("vote", 1, "front", "ledger", "earnings", "visible", "cast_vote")
 	username      = regexp.MustCompile("^[a-z0-9][a-z0-9_]{2,15}$")
 	communityName = regexp.MustCompile("^[a-z0-9]{2,20}$")
 )
@@ -102,7 +102,7 @@ func (s *store) createFounder(name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	_, err = s.run(accounts, "founder", now[0], name, digest(key), s.retiredID(name))
+	_, err = s.run(accounts, "founder", number(now[0]), name, digest(key), s.retiredID(name))
 	return key, err
 }
 
@@ -200,6 +200,8 @@ func (q *request) post(path string, f url.Values) error {
 		return q.exportAccount(f)
 	case "/account/profile":
 		return q.changeProfile(f)
+	case "/account/timezone":
+		return q.setTimeZone(f.Get("timezone"))
 	case "/account/language":
 		return q.setLanguage(locale(f.Get("language")))
 	case "/account/links":

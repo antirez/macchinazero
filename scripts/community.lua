@@ -73,7 +73,7 @@ if op == 'propose' then
         if call('LRANGE',p..'founders:'..other,0,0)[1] == name then active = active+1 end
     end
     if active >= 3 then return '!You already have three open proposals.' end
-    daily = p..'proposal-limit:'..name..':'..math.floor(now/86400)
+    daily = p..'proposal-limit:'..name..':'..siteDay
     if tonumber(call('GET',daily) or 0) >= 5 then return '!Daily proposal limit reached.' end
     required = tonumber(ARGV[6])
 elseif op == 'back' or op == 'withdraw' then
@@ -103,7 +103,7 @@ call('HINCRBY',account,'held',price)
 local count = call('RPUSH',founders,name)
 if op == 'propose' then
     call('INCR',daily)
-    call('EXPIRE',daily,86400)
+    call('EXPIRE',daily,dailyTTL)
     call('HSET',quorum,sub,required)
     call('ZADD',pending,now,sub)
     newVersion(sub)

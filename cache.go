@@ -87,9 +87,9 @@ func (q *request) checkAccess(index string) error {
 	if err := c.Send("EXISTS", key); err != nil {
 		return err
 	}
-	// Read the language and global revision atomically. An older response
-	// must never be published under a newer language's cache revision.
-	if err := c.Send("MGET", q.prefix+"language", q.prefix+"revision"); err != nil {
+	// Read site settings and the global revision atomically. An older
+	// response must never be cached under a newer settings revision.
+	if err := c.Send("MGET", q.prefix+"language", q.prefix+"revision", q.prefix+"timezone", q.prefix+"day-shift"); err != nil {
 		return err
 	}
 	if index != "" {
@@ -110,11 +110,14 @@ func (q *request) checkAccess(index string) error {
 	if _, err = redis.Scan(values, &blocked, &site); err != nil {
 		return err
 	}
-	var code string
-	if _, err = redis.Scan(site, &code, &q.public.rev.global); err != nil {
+	var code, zone string
+	if _, err = redis.Scan(site, &code, &q.public.rev.global, &zone, &q.dayShift); err != nil {
 		return err
 	}
 	q.lang = locale(code)
+	if q.zone, err = q.locationFor(zone); err != nil {
+		return err
+	}
 	q.w.Header().Set("Content-Language", q.lang.code())
 	if index != "" {
 		if _, err = redis.Scan(values[2:], &q.public.rev.local); err != nil {

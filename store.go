@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode"
 
@@ -19,6 +20,7 @@ type store struct {
 	primary *redis.Pool
 	shards  []*shard
 	secret  []byte
+	zone    atomic.Pointer[time.Location]
 }
 
 type shard struct {
@@ -167,7 +169,18 @@ func script(name string, helpers ...string) *redis.Script {
 func (s *store) run(sc *redis.Script, args ...any) (string, error) {
 	c := s.primary.Get()
 	defer c.Close()
-	result, err := redis.String(sc.Do(c, append([]any{s.prefix}, args...)...))
+	data := append([]any{s.prefix}, args...)
+	var result string
+	var err error
+	if index, ok := calendarScripts[sc]; ok {
+		now, ok := args[index].(int64)
+		if !ok {
+			return "", fmt.Errorf("missing calendar timestamp")
+		}
+		result, err = s.runCalendar(c, sc, data, now)
+	} else {
+		result, err = redis.String(sc.Do(c, data...))
+	}
 	if err != nil {
 		return "", err
 	}
