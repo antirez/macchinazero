@@ -31,7 +31,7 @@
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" sizes="any">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="manifest" href="/static/site.webmanifest">
-<link rel="stylesheet" href="/static/site.css?v=148">
+<link rel="stylesheet" href="/static/site.css?v=149">
 {{$earlyControls := or .Followed (eq .View "thread" "feed" "submit")}}
 {{if $earlyControls}}<link rel="preload" href="/static/controls.js?v=5" as="script">{{end}}
 {{range .Feeds}}<link rel="alternate" type="application/rss+xml" title="{{.Title}}" href="{{.URL}}">
@@ -41,7 +41,9 @@
 <script src="/static/sky.js?v=5"></script>
 {{end}}
 {{if not $earlyControls}}<script src="/static/controls.js?v=5" defer></script>{{end}}
-<script src="/static/app.js?v=62" defer></script>
+<script src="/static/app.js?v=63" defer></script>
+{{if or (eq .View "thread") (eq .View "submit") (eq .View "edit") (eq .View "edit-comment")}}<script src="/static/mentions.js?v=1" defer></script>
+{{end}}
 {{if or (eq .View "submit") (eq .View "edit")}}<script src="/static/story.js?v=5" defer></script>{{end}}
 {{$writing := .WritingMode}}
 {{if $writing}}<link rel="stylesheet" href="/static/writer.css?v=2">{{end}}
@@ -102,9 +104,9 @@
       <a class="search" href="/search" aria-label="Search stories" title="Search stories">{{icon "search"}}</a>
       <a class="submit" title="Submit to {{scope .CurrentSub}}" href="{{.ScopedURL "/submit"}}">{{icon "plus"}} <span>Submit</span></a>
       {{if .User}}
-        {{$inbox := "Replies"}}
-        {{if eq .UnreadReplies 1}}{{$inbox = "1 unread reply"}}
-        {{else if .UnreadReplies}}{{$inbox = printf "%d unread replies" .UnreadReplies}}{{end}}
+        {{$inbox := "Replies and mentions"}}
+        {{if eq .UnreadReplies 1}}{{$inbox = "1 unread reply or mention"}}
+        {{else if .UnreadReplies}}{{$inbox = printf "%d unread replies or mentions" .UnreadReplies}}{{end}}
         <a id="inbox" href="/replies" data-csrf="{{.CSRF}}" {{if .UnreadReplies}}class="unread"{{end}} title="{{$inbox}}" aria-label="{{$inbox}}">{{icon "mail"}}</a>
         <a class="login" href="/account">{{avatar .User.Name .User.Avatar}} <span>{{.User.Name}}</span>
           <b class="balance" aria-live="polite" aria-atomic="true"><span data-balance>{{.User.Balance}}</span> {{template "coin"}}</b>

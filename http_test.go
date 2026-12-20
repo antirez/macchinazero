@@ -338,7 +338,7 @@ func TestUnreadCommentReplies(t *testing.T) {
 		t.Fatal("a story response or self-reply triggered the envelope")
 	}
 	first := post("bob", story.ID, parent.ID)
-	if !strings.Contains(view("/"), `aria-label="1 unread reply"`) {
+	if !strings.Contains(view("/"), `aria-label="1 unread reply or mention"`) {
 		t.Fatal("missing unread indicator")
 	}
 	page := view("/replies")
@@ -351,7 +351,7 @@ func TestUnreadCommentReplies(t *testing.T) {
 	// browser acknowledges the visible comment. Duplicate receipts are safe.
 	second := post("carol", story.ID, parent.ID)
 	other := post("carol", story.ID, first.ID)
-	if !strings.Contains(view("/account"), `aria-label="2 unread replies"`) {
+	if !strings.Contains(view("/account"), `aria-label="2 unread replies or mentions"`) {
 		t.Fatal("wrong unread count")
 	}
 	for i := 0; i < 2; i++ {

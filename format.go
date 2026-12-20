@@ -15,6 +15,8 @@ import (
 type formatter struct {
 	out               *bytes.Buffer
 	links, highlights int
+	mentions          int
+	collect           func(string)
 }
 
 func (f *formatter) literal(s string) {
@@ -101,13 +103,13 @@ func body(text string) template.HTML {
 
 func storyBody(text string) template.HTML {
 	var out bytes.Buffer
-	f := formatter{out: &out, links: 128, highlights: 2048}
+	f := formatter{out: &out, links: 128, highlights: 2048, mentions: storyMentionLimit}
 	f.render(text, true)
 	return template.HTML(out.String())
 }
 
 func writeBody(out *bytes.Buffer, text string) {
-	f := formatter{out: out, links: 16, highlights: 128}
+	f := formatter{out: out, links: 16, highlights: 128, mentions: commentMentionLimit}
 	f.render(text, false)
 }
 
@@ -180,10 +182,11 @@ func (f *formatter) render(text string, story bool) {
 const urlChar = "[^\\s\\p{Z}<>\"'`()]"
 
 var inlineToken = regexp.MustCompile(
-	"\\\\[\\\\*_+>`-]|" +
+	"\\\\[\\\\*_+>`@-]|" +
 		"`[^`]+`|" +
 		`\[[^\[\]]+\]\(https?://(?:` + urlChar + `|\(` + urlChar + `*\))+\)|` +
 		"https?://[^\\s\\p{Z}<>\"'`]+|" +
+		"@[A-Za-z0-9][A-Za-z0-9_]{2,15}|" +
 		`\*+|_+`)
 
 func word(r rune) bool {
@@ -253,7 +256,7 @@ func bareURL(token string) string {
 func (f *formatter) inline(line string) {
 	// Plain prose is common. Skip it before asking the regexp engine
 	// for tokens, preserving the prefix for word-boundary checks.
-	start := strings.IndexAny(line, "\\`[*_")
+	start := strings.IndexAny(line, "\\`[*_@")
 	// Without other markup the only possible tokens are bare URLs.
 	// Once the link budget is exhausted the rest is escaped prose.
 	limit := -1
@@ -281,6 +284,17 @@ func (f *formatter) inline(line string) {
 		switch token[0] {
 		case '\\':
 			f.literal(token[1:])
+		case '@':
+			if f.mentions == 0 || !mentionBoundary(line, start, end) {
+				f.literal(token)
+				break
+			}
+			name := strings.ToLower(token[1:])
+			f.mentions--
+			if f.collect != nil {
+				f.collect(name)
+			}
+			f.out.WriteString(`<a rel="ugc nofollow noreferrer" href="/u/` + name + `" class="mention">@` + name + `</a>`)
 		case '`':
 			f.out.WriteString("<code>")
 			f.literal(token[1 : len(token)-1])

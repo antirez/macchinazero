@@ -99,6 +99,8 @@ func (q *request) changeItem(path string, f url.Values) error {
 			Title: "Edit comment", Draft: text, Message: "Unsaved changes"})
 	}
 	args := []any{path[1:], q.Now, q.viewer(), id, strings.Join(terms(it.Title), " "), f.Get("version")}
+	mentionChanged := false
+	mentionCandidates := ""
 	if path == "/edit" {
 		unchanged := false
 		if it.Story() {
@@ -121,6 +123,8 @@ func (q *request) changeItem(path string, f url.Values) error {
 					}
 					opening, article, price := splitStory(text)
 					args = append(args, opening, price, article)
+					mentionChanged = true
+					mentionCandidates = mentionList(mentionNames(text, true))
 					unchanged = false
 				}
 			}
@@ -131,6 +135,8 @@ func (q *request) changeItem(path string, f url.Values) error {
 				return err
 			}
 			args = append(args, text)
+			mentionChanged = true
+			mentionCandidates = mentionList(mentionNames(text, false))
 			unchanged = text == it.Text
 		}
 		// Avoid a write and guest cache eviction for unmodified forms.
@@ -139,6 +145,12 @@ func (q *request) changeItem(path string, f url.Values) error {
 		}
 	} else if f.Get("confirm") != "yes" {
 		return bad("Confirm deletion first.")
+	}
+	if mentionChanged {
+		for len(args) < 11 {
+			args = append(args, "")
+		}
+		args = append(args, mentionCandidates)
 	}
 	result, err := q.run(moderate, args...)
 	if err != nil {

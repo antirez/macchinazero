@@ -7,6 +7,7 @@ if not call('ZSCORE',p..'erase-items:'..name,id) then return 'done' end
 if get('author') ~= name then return 'purge' end
 if get('incoming') or get('status') == 'merging' then return 'wait' end
 local root = get('root')
+dropMentions(p,id,false)
 if root == id then
     call('DEL',item..':article')
     call('HDEL',item,'article')

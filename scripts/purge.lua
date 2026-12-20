@@ -23,6 +23,7 @@ for _,cid in ipairs(batch) do
         end
     end
     removeReply(p,sub,parent,cid)
+    dropMentions(p,cid,false)
 end
 -- The story is already hidden, but removing its rows can bring older
 -- comments back onto the first page.

@@ -63,3 +63,106 @@ local function removeReply(p,sub,parent,id,hiding)
         redis.call('ZREM',p..'activity:'..recipient,parent)
     end
 end
+
+-- Mentions live in the same inbox as replies. A direct reply alert already
+-- reaches the parent author, so a duplicate mention there only keeps the link.
+local function validMentionName(name)
+    if not name or #name < 3 or #name > 16 then return false end
+    return string.match(name, '^[a-z0-9][a-z0-9_]*$') ~= nil
+end
+
+local function mentionSkip(p, root, parent, author)
+    if not parent or parent == root or parent == '0' then return nil end
+    local recipient = redis.call('HGET', p..'i:'..parent, 'author')
+    if recipient and recipient ~= author and redis.call('HGET', p..'u:'..recipient, 'created') then
+        return recipient
+    end
+end
+
+local function mentionRecipients(p, root, parent, author, candidates)
+    local names, seen = {}, {}
+    local skip = mentionSkip(p, root, parent, author)
+    for name in string.gmatch(candidates or '', '%S+') do
+        if validMentionName(name) and name ~= author and name ~= skip and not seen[name]
+            and redis.call('HGET', p..'u:'..name, 'created') then
+            seen[name] = true
+            names[#names+1] = name
+        end
+    end
+    return names
+end
+
+local function publishMentions(p, id, root, parent, author, seq, candidates)
+    local names = mentionRecipients(p, root, parent, author, candidates)
+    if #names == 0 then return end
+    for _, name in ipairs(names) do
+        redis.call('ZADD', p..'mentions:'..name, seq, id)
+        redis.call('ZADD', p..'alerts:'..name, seq, id)
+    end
+    redis.call('HSET', p..'i:'..id, 'mentions', table.concat(names, ' '))
+end
+
+local function updateMentions(p, id, root, parent, author, seq, candidates)
+    local item = p..'i:'..id
+    local old = redis.call('HGET', item, 'mentions') or ''
+    local oldSet = {}
+    for name in string.gmatch(old, '%S+') do oldSet[name] = true end
+    local names = mentionRecipients(p, root, parent, author, candidates)
+    local newSet = {}
+    for _, name in ipairs(names) do
+        newSet[name] = true
+        if not oldSet[name] then
+            redis.call('ZADD', p..'mentions:'..name, seq, id)
+            redis.call('ZADD', p..'alerts:'..name, seq, id)
+        end
+    end
+    for name in pairs(oldSet) do
+        if not newSet[name] then
+            redis.call('ZREM', p..'mentions:'..name, id)
+            redis.call('ZREM', p..'alerts:'..name, id)
+        end
+    end
+    if #names == 0 then
+        redis.call('HDEL', item, 'mentions')
+    else
+        redis.call('HSET', item, 'mentions', table.concat(names, ' '))
+    end
+end
+
+local function dropMentions(p, id, hiding)
+    local item = p..'i:'..id
+    local names = redis.call('HGET', item, 'mentions') or ''
+    local kept = {}
+    for name in string.gmatch(names, '%S+') do
+        redis.call('ZREM', p..'mentions:'..name, id)
+        if redis.call('ZREM', p..'alerts:'..name, id) == 1 and hiding then
+            kept[#kept+1] = name
+        end
+    end
+    if hiding then
+        if #kept > 0 then
+            redis.call('HSET', item, 'hidden_mentions_unread', table.concat(kept, ' '))
+        else
+            redis.call('HDEL', item, 'hidden_mentions_unread')
+        end
+    else
+        redis.call('HDEL', item, 'mentions', 'hidden_mentions_unread')
+    end
+end
+
+local function restoreMentions(p, id, seq)
+    local item = p..'i:'..id
+    local names = redis.call('HGET', item, 'mentions') or ''
+    local unread = redis.call('HGET', item, 'hidden_mentions_unread') or ''
+    for name in string.gmatch(names, '%S+') do
+        if redis.call('HGET', p..'u:'..name, 'created') then
+            redis.call('ZADD', p..'mentions:'..name, seq, id)
+        end
+    end
+    for name in string.gmatch(unread, '%S+') do
+        if redis.call('HGET', p..'u:'..name, 'created') then
+            redis.call('ZADD', p..'alerts:'..name, seq, id)
+        end
+    end
+    redis.call('HDEL', item, 'hidden_mentions_unread')
+end

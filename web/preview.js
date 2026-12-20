@@ -1,7 +1,7 @@
 // The editor mirrors format.go locally so the next paint always shows the
 // current draft. The server formats published text. All user text
 // goes through DOM text nodes, including link labels and highlighted code.
-const inlineToken = /\\[\\*_+>`-]|`[^`]+`|\[[^\[\]]+\]\(https?:\/\/(?:[^ \t\r\n\f\p{Z}<>"'`()]|\([^ \t\r\n\f\p{Z}<>"'`()]*\))+\)|https?:\/\/[^ \t\r\n\f\p{Z}<>"'`]+|\*+|_+/gu;
+const inlineToken = /\\[\\*_+>`@-]|`[^`]+`|\[[^\[\]]+\]\(https?:\/\/(?:[^ \t\r\n\f\p{Z}<>"'`()]|\([^ \t\r\n\f\p{Z}<>"'`()]*\))+\)|https?:\/\/[^ \t\r\n\f\p{Z}<>"'`]+|@[A-Za-z0-9][A-Za-z0-9_]{2,15}|\*+|_+/gu;
 const bullet = /^( {0,3})[-*+][ \t]+([^ \t].*)$/s;
 const numbered = /^( {0,3})[0-9]{1,9}\.[ \t]+([^ \t].*)$/s;
 const blankLine = /^[ \t]*$/;
@@ -81,7 +81,13 @@ function validLink(raw) {
   }
 }
 
+function validMention(line, start, end) {
+  const before = line.slice(Math.max(0,start-2),start), after = line.slice(end,end+2);
+  return !/[\p{L}\p{M}\p{N}_@]$/u.test(before) && !/^[\p{L}\p{M}\p{N}_@]/u.test(after);
+}
+
 function previewBody(text, budget = {links:16, highlights:128}, plain = false) {
+  if (budget.mentions === undefined) budget.mentions = budget.story ? 64 : 16;
   const out = document.createDocumentFragment();
   // A cached section only resumes in plain text after an empty line.
   let blank = plain;
@@ -101,6 +107,18 @@ function previewBody(text, budget = {links:16, highlights:128}, plain = false) {
       } else if (raw[0] === '*' || raw[0] === '_') parent.append(raw);
       else if (raw[0] === '\\') parent.append(raw.slice(1));
       else if (raw[0] === '`') child(parent,'code').textContent = raw.slice(1,-1);
+      else if (raw[0] === '@') {
+        const end = token.index + raw.length;
+        if (budget.mentions > 0 && validMention(line,token.index,end)) {
+          budget.mentions--;
+          const name = raw.slice(1).toLowerCase();
+          const a = child(parent,'a');
+          a.rel = 'ugc nofollow noreferrer';
+          a.setAttribute('href','/u/'+name);
+          a.className = 'mention';
+          a.textContent = '@'+name;
+        } else parent.append(raw);
+      }
       else {
         const cut = raw[0] === '[' ? raw.indexOf('](') : -1;
         const href = cut < 0 ? bareURL(raw) : raw.slice(cut+2,-1);
@@ -292,7 +310,7 @@ function* sections(text) {
 function storyPreview(container) {
   let previous = [];
   return text => {
-    const budget = {story:true, links:128, highlights:2048};
+    const budget = {story:true, links:128, highlights:2048, mentions:64};
     const parts = Array.from(sections(text));
     const next = [];
     let suffix = 0;
@@ -303,9 +321,9 @@ function storyPreview(container) {
       let part = remaining <= suffix ? previous.at(-remaining) :
         i < previous.length - suffix ? previous[i] : null;
       if (!part || part.source !== source || part.first !== (i === 0) ||
-          part.links !== budget.links || part.highlights !== budget.highlights) {
+          part.links !== budget.links || part.highlights !== budget.highlights || part.mentions !== budget.mentions) {
         const node = document.createElement('div');
-        part = {node, source, first:i === 0, links:budget.links, highlights:budget.highlights};
+        part = {node, source, first:i === 0, links:budget.links, highlights:budget.highlights, mentions:budget.mentions};
         node.append(previewBody(source,budget,i > 0));
         part.after = {...budget};
       } else Object.assign(budget,part.after);
