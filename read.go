@@ -74,7 +74,21 @@ type page struct {
 
 // Neither manual nor automatic refresh should replay a form submission.
 func (p *page) CanReload() bool {
-	return p.request != nil && p.r != nil && p.r.Method == "GET" && p.Offer == nil && p.Retry == nil
+	return p.request != nil && p.r != nil && p.r.Method == http.MethodGet && p.Offer == nil && p.Retry == nil && p.Draft == "" && p.Duplicate == nil
+}
+
+// Only offer app refresh on reading pages. Reloading a POST can repeat an
+// action, and a fresh GET can lose a draft or an account recovery key.
+func (p *page) CanRefresh() bool {
+	if !p.CanReload() {
+		return false
+	}
+	switch p.View {
+	case "feed", "thread", "communities", "pending", "unclaimed", "account", "streetcred",
+		"review", "modlog", "admins", "founders", "server", "about", "privacy":
+		return true
+	}
+	return false
 }
 
 // Only idle reading views may reload automatically.

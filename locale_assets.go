@@ -18,7 +18,7 @@ func (l locale) scripts() (map[string][]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, name := range []string{"app.js", "controls.js", "story.js", "avatar.js", "pixel.js", "preview.js", "writer.js", "miniere.js", "miniere-chat.js", "chat.js", "chat-ban.js", "chat-images.js", "chat-mentions.js"} {
+	for _, name := range []string{"app.js", "refresh.js", "controls.js", "story.js", "avatar.js", "pixel.js", "preview.js", "writer.js", "miniere.js", "miniere-chat.js", "chat.js", "chat-ban.js", "chat-images.js", "chat-mentions.js"} {
 		src, err := files.ReadFile("web/" + name)
 		if err != nil {
 			return nil, err
