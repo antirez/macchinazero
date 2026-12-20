@@ -27,7 +27,15 @@ while [ ! -S "$REDIS_URL" ]; do
     fi
     sleep .05
 done
-printf 'Disposable demo. Sign in as operator with this temporary access key\n'
-"$dir/mz" -demo -founder operator
 addr="127.0.0.1:${PORT:-8080}"
+if [ "${1:-}" = miniere ]; then
+    printf 'Open http://%s/miniere for free practice. For a duel, use two browser profiles.\n' "$addr"
+    for player in orso talpa; do
+        printf '%s  ' "$player"
+        "$dir/mz" -demo -founder "$player"
+    done
+else
+    printf 'Disposable demo. Sign in as operator with this temporary access key\n'
+    "$dir/mz" -demo -founder operator
+fi
 "$dir/mz" -demo -listen "$addr" -origin "http://$addr"

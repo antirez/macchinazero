@@ -1,4 +1,4 @@
-.PHONY: build demo test bench release check-go
+.PHONY: build demo miniere test bench release check-go
 
 GO_VERSION := $(shell awk '/^go / {print "go" $$2}' go.mod)
 OUT ?= dist
@@ -15,6 +15,9 @@ bench: check-go
 
 demo: check-go
 	@sh scripts/demo.sh
+
+miniere: check-go
+	@sh scripts/demo.sh miniere
 
 check-go:
 	@test "$$(GOTOOLCHAIN=local go env GOVERSION)" = "$(GO_VERSION)" || \

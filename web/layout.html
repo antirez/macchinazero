@@ -31,7 +31,7 @@
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" sizes="any">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="manifest" href="/static/site.webmanifest">
-<link rel="stylesheet" href="/static/site.css?v=146">
+<link rel="stylesheet" href="/static/site.css?v=147">
 {{$earlyControls := or .Followed (eq .View "thread" "feed" "submit")}}
 {{if $earlyControls}}<link rel="preload" href="/static/controls.js?v=5" as="script">{{end}}
 {{range .Feeds}}<link rel="alternate" type="application/rss+xml" title="{{.Title}}" href="{{.URL}}">
@@ -98,6 +98,7 @@
       {{template "theme-picker" "header"}}
     </div>
     <div class="tools">
+      <a class="arcade" href="/miniere" aria-label="Play Miniere" title="Play Miniere"><img src="/static/miniere.svg" alt="" width="24" height="22"></a>
       <a class="search" href="/search" aria-label="Search stories" title="Search stories">{{icon "search"}}</a>
       <a class="submit" title="Submit to {{scope .CurrentSub}}" href="{{.ScopedURL "/submit"}}">{{icon "plus"}} <span>Submit</span></a>
       {{if .User}}

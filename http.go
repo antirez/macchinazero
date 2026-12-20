@@ -219,6 +219,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(r.URL.Path, "/static/")
 		switch name {
 		case "app.js", "controls.js", "story.js", "preview.js", "writer.js", "writer.css", "proof.js", "avatar.js", "portraits.js", "pixel.js", "sky.js", "landscape.js",
+			"miniere.ttf", "miniere.js", "miniere-art.js", "miniere-rope.js", "miniere.css", "miniere.svg",
 			"avatar.css", "site.css", "sky.svg", "logo.svg", "computer.svg", "reactions.svg", "coin.svg", "deleted.svg",
 			"site.webmanifest", "favicon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png",
 			"maskable.png", "monochrome.png", "rss.png", "social.png":
@@ -352,7 +353,13 @@ func (q *request) handle() error {
 			q.w.Header().Set("Retry-After", "60")
 			return &problem{429, "Please slow down."}
 		}
+		if path == "/miniere" || path == "/miniere/poll" {
+			return q.playMine(r.PostForm)
+		}
 		return q.post(path, r.PostForm)
+	}
+	if path == "/miniere" {
+		return q.minePage()
 	}
 	return q.read(path)
 }

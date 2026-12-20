@@ -1,0 +1,373 @@
+package main
+
+import (
+	"crypto/rand"
+	"encoding/binary"
+	"encoding/json"
+	"net/url"
+	"strconv"
+
+	"github.com/gomodule/redigo/redis"
+	"macchinazero.com/internal/miniere"
+)
+
+const (
+	minePrice = 5
+	mineShare = 4 // One point of each entry leaves circulation.
+)
+
+var mines = script("miniere", "ledger")
+
+// The server owns the board. Only the most recent replay is needed, since
+// every reply also includes a complete snapshot for reconnecting clients.
+type mineRound struct {
+	Board           miniere.Board
+	Last            *miniere.Shot
+	Ready, Deadline int64
+	Misses          [2]int
+	Retreat         *mineRetreat `json:",omitempty"`
+}
+
+type mineRetreat struct {
+	Left        int
+	Walk        []int
+	At, Handoff int64
+}
+
+type mineView struct {
+	Status, ID, Ticket string
+	Players            [2]string
+	You, Rev           int
+	Practice           bool
+	Paired             bool `json:",omitempty"`
+	Now, Balance       int64
+	Landings           [][2]miniere.Point `json:",omitempty"`
+	Original           *miniere.Terrain   `json:",omitempty"`
+	*mineRound
+}
+
+func (q *request) minePlayer() string {
+	if q.User != nil {
+		return q.User.Name
+	}
+	// Guests may practice. A guest cookie is never a paid seat or a byline.
+	return "~" + q.sign("practice", q.CSRF, "")
+}
+
+func (q *request) minePage() error {
+	if q.renew {
+		if err := q.renewSession(); err != nil {
+			return err
+		}
+	}
+	q.w.Header().Set("Content-Security-Policy", contentSecurityPolicy+"; font-src 'self'")
+	q.w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	return q.pages.ExecuteTemplate(q.w, "miniere", struct {
+		*request
+		Price, Prize int
+		Ticket       string
+	}{q, minePrice, 2 * mineShare, q.issue("miniere", q.CSRF, q.Now)})
+}
+
+func (q *request) mineState(op, id string, round *mineRound, rev int) (*mineView, error) {
+	var raw []byte
+	result := ""
+	if round != nil {
+		var err error
+		raw, err = json.Marshal(round)
+		if err != nil {
+			return nil, err
+		}
+		if round.Board.Reason != "" {
+			result = strconv.Itoa(round.Board.Winner)
+		}
+	}
+	player := q.minePlayer()
+	c := q.primary.Get()
+	defer c.Close()
+	row, err := redis.Strings(mines.Do(c, q.prefix, op, player, id, q.Now, minePrice, raw, rev, result, mineShare))
+	if err != nil {
+		return nil, err
+	}
+	if row[0][0] == '!' {
+		return nil, bad(row[0][1:])
+	}
+	v := &mineView{Status: row[0], Now: q.Now}
+	if q.User != nil {
+		v.Balance = q.User.Balance
+		if (op == "ready" || op == "save") && v.Status == "play" {
+			v.Balance, err = redis.Int64(c.Do("HGET", q.prefix+"u:"+player, "balance"))
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	if v.Status == "lobby" {
+		return v, nil
+	}
+	v.ID = row[1]
+	if v.Status == "waiting" {
+		v.Paired = len(row) > 2 && row[2] == "paired"
+	}
+	if v.Status == "play" {
+		v.Players = [2]string{row[2], row[3]}
+		if row[3] == player {
+			v.You = 1
+		}
+		if row[3] == "" {
+			v.Practice = true
+			v.Players = [2]string{"You", "CPU"}
+		}
+		v.Rev, err = strconv.Atoi(row[4])
+		if err != nil {
+			return nil, err
+		}
+		v.mineRound = &mineRound{}
+		if err = json.Unmarshal([]byte(row[5]), v.mineRound); err != nil {
+			return nil, err
+		}
+	}
+	return v, nil
+}
+
+func mineMove(f url.Values) (miniere.Move, error) {
+	var m miniere.Move
+	if f.Has("fuse") {
+		n, err := strconv.Atoi(f.Get("fuse"))
+		if err != nil || n < 1 || n > 3 {
+			return m, bad("Invalid grenade fuse.")
+		}
+		m.Fuse = n
+	}
+	for k, dst := range map[string]*int{"x": &m.X, "angle": &m.Angle, "power": &m.Power, "weapon": &m.Weapon, "target": &m.Target} {
+		n, err := strconv.Atoi(f.Get(k))
+		if err != nil {
+			return m, bad("Invalid shot.")
+		}
+		*dst = n
+	}
+	return m, nil
+}
+
+// The shooter can reposition once on the post-blast terrain. The reserved
+// time expires even if the player disconnects. Never consume the rival's clock.
+func (v *mineView) retreat(f url.Values) (bool, error) {
+	s := v.Last
+	x, err := strconv.Atoi(f.Get("x"))
+	if s == nil || s.Shooter/miniere.Crew != v.You || v.Now < v.Retreat.At || err != nil ||
+		x < v.Retreat.Left || x >= v.Retreat.Left+len(v.Retreat.Walk) {
+		return false, bad("Invalid retreat.")
+	}
+	s.Exit = v.Board.Retreat(s.Shooter, x)
+	v.Ready = max(v.Now, v.Retreat.Handoff) + 1 + int64(len(s.Exit))/60
+	v.Retreat = nil
+	if !v.Practice {
+		v.Deadline = v.Ready + 30
+	}
+	return true, nil
+}
+
+// Resolve timeouts and bot turns on the next request. There are no timers,
+// waiting goroutines or persistent connections per game.
+func (v *mineView) advance(op string, f url.Values) (bool, error) {
+	b := &v.Board
+	if b.Reason != "" {
+		return false, nil
+	}
+	practice := v.Practice
+	side := b.Side()
+	if v.Now >= v.Ready {
+		v.Retreat = nil
+	} else if v.Retreat != nil && op == "retreat" && f.Get("id") == v.ID && f.Get("rev") == strconv.Itoa(v.Rev) {
+		return v.retreat(f)
+	}
+	// Either browser can be first to observe a deadline. An already
+	// decided timeout takes precedence over a late resignation.
+	leave := op == "leave" && f.Get("id") == v.ID
+	if !practice && v.Now >= v.Deadline && (!leave || v.Misses[side] > 0) {
+		v.Last = nil
+		v.Misses[side]++
+		if v.Misses[side] >= 2 {
+			b.Reason, b.Winner = "Time out", 1-side
+		} else {
+			b.Skip()
+			v.Ready, v.Deadline = v.Now, v.Now+30
+		}
+		return true, nil
+	}
+	if leave {
+		v.Last = nil
+		v.Retreat = nil
+		b.Reason, b.Winner = "Forfeit", 1-v.You
+		return true, nil
+	}
+	if v.Now < v.Ready {
+		return false, nil
+	}
+	var m miniere.Move
+	if practice && side == 1 {
+		m = b.CPU()
+	} else {
+		if (op != "fire" && op != "jump" && op != "rope") || f.Get("id") != v.ID || f.Get("rev") != strconv.Itoa(v.Rev) {
+			return false, nil
+		}
+		if v.You != side {
+			return false, bad("Wait for your turn.")
+		}
+		if op == "rope" {
+			x, ex := strconv.Atoi(f.Get("x"))
+			dx, eu := strconv.Atoi(f.Get("dx"))
+			dy, ev := strconv.Atoi(f.Get("dy"))
+			if ex != nil || eu != nil || ev != nil {
+				return false, bad("Invalid rope aim.")
+			}
+			shot, ok := b.Swing(x, dx, dy, f.Get("keys"))
+			if !ok {
+				return false, bad("No safe rope route. Try another angle.")
+			}
+			v.Last = &shot
+			if side != b.Side() || b.Reason != "" {
+				v.Misses[side] = 0
+				v.Ready = v.Now + 1 + int64(shot.Landing)/60
+				if !practice {
+					v.Deadline = v.Ready + 30
+				}
+			}
+			return true, nil
+		} else if op == "jump" {
+			x, errX := strconv.Atoi(f.Get("x"))
+			dir, errDir := strconv.Atoi(f.Get("dir"))
+			m = miniere.Move{X: x, Jump: dir}
+			if errX != nil || errDir != nil || dir == 0 || !b.Legal(m) {
+				return false, bad("No safe landing there. Try moving first.")
+			}
+		} else {
+			var err error
+			m, err = mineMove(f)
+			if err != nil || !b.Legal(m) {
+				return false, bad("Invalid shot.")
+			}
+		}
+	}
+	previous := v.Last
+	shooter := b.Active
+	hp := b.Miners[shooter].HP
+	shot := b.Play(m)
+	shot.Shooter = shooter
+	v.Last = &shot
+	if m.Jump != 0 {
+		// Still the same turn. Never extend a player's deadline by jumping.
+		if practice && side == 1 {
+			v.Ready = v.Now + int64(len(shot.Route)+59)/60 + 1
+		}
+		return true, nil
+	}
+	v.Misses[side] = 0
+	frames := shot.End
+	if !practice || side == 1 {
+		frames += len(shot.Route) + 18 // Walk and line up the shot.
+	}
+	// A movement and shot can both happen between rival polls. Keep
+	// the approach, including a locally predicted rope ride, in the replay.
+	if previous != nil && previous.End == 0 && previous.Landing > 0 && previous.Shooter == shooter {
+		shot.Route = append(previous.Route, shot.Route...)
+		shot.Takeoff, shot.Landing = previous.Takeoff, previous.Landing
+		shot.Rope = previous.Rope
+		if shot.Rope != nil && !practice {
+			frames += previous.Landing
+		}
+	}
+	if practice {
+		if side == 0 {
+			frames += 105 // Give the CPU a moment to survey the damage.
+		} else {
+			frames += 42 // Extra aiming time before the CPU fires.
+		}
+	}
+	v.Ready = v.Now + int64(frames+59)/60
+	if b.Reason == "" && b.Miners[shooter].HP == hp && (!practice || side == 0) {
+		left, walk := b.RetreatRange(shooter)
+		if len(walk) > 1 {
+			v.Retreat = &mineRetreat{left, walk, v.Now + int64(shot.End)/60, v.Ready}
+			v.Ready = max(v.Ready, v.Now+int64(shot.End+59)/60+4)
+		}
+	}
+	if !practice {
+		v.Deadline = v.Ready + 30
+	}
+	return true, nil
+}
+
+func (q *request) playMine(f url.Values) error {
+	op, id := f.Get("op"), f.Get("id")
+	if (q.r.URL.Path == "/miniere/poll") != (op == "poll" || op == "ready") {
+		return missing()
+	}
+	switch op {
+	case "join", "practice":
+		if op == "join" && q.User == nil {
+			return &problem{401, "Log in to play online."}
+		}
+		ticket := f.Get("ticket")
+		if _, ok := q.check(ticket, "miniere", q.CSRF, q.Now, 1800); !ok {
+			return bad("Reload the game to start a new match.")
+		}
+		id = digest(ticket)
+	case "ready", "cancel", "poll", "jump", "rope", "retreat", "fire", "leave", "dismiss":
+		if len(id) > 64 {
+			return bad("Invalid game.")
+		}
+	default:
+		return missing()
+	}
+	var view *mineView
+	var err error
+	if op != "practice" {
+		view, err = q.mineState(op, id, nil, 0)
+		if err != nil {
+			return err
+		}
+	}
+	if op == "practice" || view.Status == "start" {
+		var seed [4]byte
+		if _, err := rand.Read(seed[:]); err != nil {
+			return err
+		}
+		start := &mineRound{Board: miniere.New(binary.BigEndian.Uint32(seed[:]), op == "practice"), Ready: q.Now}
+		if op == "ready" {
+			start.Deadline = q.Now + 30
+		}
+		view, err = q.mineState(op, id, start, 0)
+		if err != nil {
+			return err
+		}
+	}
+	if view.Status == "play" {
+		change, err := view.advance(op, f)
+		if err != nil {
+			return err
+		}
+		if change {
+			view, err = q.mineState("save", view.ID, view.mineRound, view.Rev)
+			if err != nil {
+				return err
+			}
+		}
+	}
+	// Do not send an entire board and replay with every idle heartbeat.
+	if op == "poll" && view.Status == "play" && id == view.ID && f.Get("rev") == strconv.Itoa(view.Rev) {
+		view.Status = "unchanged"
+		view.mineRound = nil
+	}
+	if view.Status == "play" && view.Board.Side() == view.You {
+		view.Landings = view.Board.Landings()
+	}
+	if op == "poll" && id == "" && view.Status == "play" && view.Board.Turn > 0 {
+		view.Original = miniere.OriginalTerrain(view.Board.Seed)
+	}
+	if view.Status == "lobby" {
+		view.Ticket = q.issue("miniere", q.CSRF, q.Now)
+	}
+	q.w.Header().Set("Content-Type", "application/json")
+	return json.NewEncoder(q.w).Encode(view)
+}
