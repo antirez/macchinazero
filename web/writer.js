@@ -28,7 +28,7 @@ function drafts(form, open, close) {
   }
 
   function saved(date) {
-    message('Saved on this device · ' + new Date(date).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}),true);
+    message(/*t:saved_on_this_device*/'Saved on this device · ' + new Date(date).toLocaleTimeString(document.documentElement.lang, {hour:'2-digit', minute:'2-digit'}),true);
   }
 
   function pause(reason) {
@@ -45,12 +45,12 @@ function drafts(form, open, close) {
     clearTimeout(timer);
     if (!active || !autosave || !dirty) return;
     try {
-      if (logout !== localStorage.getItem('mz:logged-out')) return pause('Signed out. Autosave off.');
-      if (changed()) return pause('Draft changed elsewhere. Autosave paused.');
+      if (logout !== localStorage.getItem('mz:logged-out')) return pause(/*t:signed_out_autosave_off*/'Signed out. Autosave off.');
+      if (changed()) return pause(/*t:draft_changed_elsewhere_autosave_paused*/'Draft changed elsewhere. Autosave paused.');
       if (empty()) {
         localStorage.removeItem(key);
         last = null;
-        message('Autosave on this device');
+        message(/*t:autosave_on_this_device*/'Autosave on this device');
       } else {
         const time = Date.now();
         const next = JSON.stringify({...fields(), time});
@@ -60,7 +60,7 @@ function drafts(form, open, close) {
       }
       dirty = false;
     } catch {
-      pause('Not saved. Download a copy.');
+      pause(/*t:not_saved_download_a_copy*/'Not saved. Download a copy.');
     }
   }
 
@@ -68,7 +68,7 @@ function drafts(form, open, close) {
     if (!active) return;
     dirty = true;
     if (!autosave) return;
-    message('Saving on this device…');
+    message(/*t:saving_on_this_device*/'Saving on this device…');
     clearTimeout(timer);
     timer = setTimeout(save,1000);
   }
@@ -92,9 +92,9 @@ function drafts(form, open, close) {
       offer.hidden = !draft;
       if (draft) {
         const stale = editing && draft.version !== version;
-        offer.querySelector('small').textContent = stale ? 'The published story has changed since this draft.' :
-          (draft.title || 'Untitled') + ' · ' + new Date(draft.time).toLocaleString();
-        byID('resume-draft').textContent = stale ? 'Download draft' : 'Resume';
+        offer.querySelector('small').textContent = stale ? /*t:the_published_story_has_changed_since_this*/'The published story has changed since this draft.' :
+          (draft.title || /*t:untitled*/'Untitled') + ' · ' + new Date(draft.time).toLocaleString(document.documentElement.lang);
+        byID('resume-draft').textContent = stale ? /*t:download_draft*/'Download draft' : /*t:resume*/'Resume';
       }
     } catch { offer.hidden = true; }
   }
@@ -112,10 +112,10 @@ function drafts(form, open, close) {
       saved(resume.time);
       form.dispatchEvent(new Event('balance'));
     } else {
-      message('Autosave on this device');
+      message(/*t:autosave_on_this_device*/'Autosave on this device');
       try {
-        if (changed()) pause('Another draft is saved. Autosave off.');
-      } catch { pause('Storage unavailable. Download a copy.'); }
+        if (changed()) pause(/*t:another_draft_is_saved_autosave_off*/'Another draft is saved. Autosave off.');
+      } catch { pause(/*t:storage_unavailable_download_a_copy*/'Storage unavailable. Download a copy.'); }
       if (!empty()) edited();
     }
   }
@@ -126,16 +126,16 @@ function drafts(form, open, close) {
     if (!draft) return showOffer();
     // Never submit an old draft under a newer version number.
     if (editing && draft.version !== version) return download(draft);
-    if (!empty() && !confirm('Replace the current form with the saved draft?')) return;
+    if (!empty() && !confirm(/*t:replace_the_current_form_with_the_saved*/'Replace the current form with the saved draft?')) return;
     start(draft);
     open();
   };
   byID('discard-offer').onclick = () => {
-    if (!confirm('Discard the saved draft on this device?')) return;
+    if (!confirm(/*t:discard_the_saved_draft_on_this_device*/'Discard the saved draft on this device?')) return;
     try {
       localStorage.removeItem(key);
       showOffer();
-    } catch { offer.querySelector('small').textContent = 'Could not remove the draft.'; }
+    } catch { offer.querySelector('small').textContent = /*t:could_not_remove_the_draft*/'Could not remove the draft.'; }
   };
 
   function download(draft = fields()) {
@@ -155,7 +155,7 @@ function drafts(form, open, close) {
   }
 
   byID('draft-options').onclick = () => {
-    toggle.textContent = autosave ? 'Disable autosave' : 'Enable autosave';
+    toggle.textContent = autosave ? /*t:disable_autosave*/'Disable autosave' : /*t:enable_autosave*/'Enable autosave';
     menu.returnValue = 'cancel';
     menu.showModal();
   };
@@ -169,16 +169,16 @@ function drafts(form, open, close) {
         if (autosave) {
           remove();
           dirty = !empty();
-          pause('Autosave off');
+          pause(/*t:autosave_off*/'Autosave off');
         } else {
-          if (changed() && !confirm('Use this version and replace any draft saved in another tab?')) return;
+          if (changed() && !confirm(/*t:use_this_version_and_replace_any_draft*/'Use this version and replace any draft saved in another tab?')) return;
           last = localStorage.getItem(key);
           autosave = dirty = true;
           save();
         }
         break;
       case 'discard':
-        if (!confirm(editing ? 'Discard these changes and restore the original story?' : 'Discard this draft and clear the form?')) return;
+        if (!confirm(editing ? /*t:discard_these_changes_and_restore_the_original*/'Discard these changes and restore the original story?' : /*t:discard_this_draft_and_clear_the_form*/'Discard this draft and clear the form?')) return;
         remove();
         active = dirty = false;
         autosave = bar.hidden = true;
@@ -188,7 +188,7 @@ function drafts(form, open, close) {
         close();
         showOffer();
       }
-    } catch { message('Could not update the draft on this device.'); }
+    } catch { message(/*t:could_not_update_the_draft_on_this*/'Could not update the draft on this device.'); }
   };
 
   form.addEventListener('input',edited);
@@ -208,8 +208,8 @@ function drafts(form, open, close) {
         return;
       }
       if (!active) showOffer();
-      else if (autosave && changed()) pause('Draft changed elsewhere. Autosave paused.');
-    } catch { pause('Storage unavailable. Download a copy.'); }
+      else if (autosave && changed()) pause(/*t:draft_changed_elsewhere_autosave_paused*/'Draft changed elsewhere. Autosave paused.');
+    } catch { pause(/*t:storage_unavailable_download_a_copy*/'Storage unavailable. Download a copy.'); }
   }
   window.addEventListener('storage',event => {
     if (event.key === key || event.key === 'mz:logged-out' || event.key === null) check();
@@ -266,7 +266,7 @@ export function setup(form, storyPreview) {
       reader.querySelector('small').textContent = url.value.trim();
     }
     // An oversized paste is still recoverable, but don't build its DOM.
-    render(text.validity.customError ? 'Shorten the story to continue previewing.' : text.value.trim());
+    render(text.validity.customError ? /*t:shorten_the_story_to_continue_previewing*/'Shorten the story to continue previewing.' : text.value.trim());
     followEditor();
   }
 
@@ -280,7 +280,7 @@ export function setup(form, storyPreview) {
     form.classList.toggle('has-url',!!url.value);
     const reviewMode = mode === 'review';
     if (mode === 'write') form.dispatchEvent(new Event('balance'));
-    leave.textContent = mode === 'write' ? 'Compact view ↙' : 'Back to writing';
+    leave.textContent = mode === 'write' ? /*t:compact_view*/'Compact view ↙' : /*t:back_to_writing*/'Back to writing';
     if (!editing) {
       form.querySelector('.compact-label').hidden = reviewMode;
       form.querySelector('.review-label').hidden = !reviewMode;
@@ -319,7 +319,7 @@ export function setup(form, storyPreview) {
 
   function showReview() {
     const empty = !url.value.trim() && !text.value.trim();
-    if (empty) text.setCustomValidity('Write some text before reviewing your story.');
+    if (empty) text.setCustomValidity(/*t:write_some_text_before_reviewing_your_story*/'Write some text before reviewing your story.');
     if (!form.checkValidity()) {
       if (form.dataset.view === 'preview') view('write');
       form.reportValidity();
@@ -368,8 +368,8 @@ export function setup(form, storyPreview) {
     draft.save();
     sending = form.inert = true;
     error.hidden = true;
-    const unknown = editing ? 'Could not confirm the save. Check the story before trying again.' :
-      'Could not confirm publication. Check New before trying again.';
+    const unknown = editing ? /*t:could_not_confirm_the_save_check_the*/'Could not confirm the save. Check the story before trying again.' :
+      /*t:could_not_confirm_publication_check_new_before*/'Could not confirm publication. Check New before trying again.';
     try {
       const result = await fetch(form.action,{method:'POST',body,headers:{'X-Fragment':'story'},redirect:'error'});
       const path = result.headers.get('Location');
@@ -382,7 +382,7 @@ export function setup(form, storyPreview) {
       }
       if (result.status === (editing ? 204 : 201) && path?.startsWith('/item/')) {
         try { draft.published(); }
-        catch { alert('Published. Clear site data to remove the draft on this device.'); }
+        catch { alert(/*t:published_clear_site_data_to_remove_the*/'Published. Clear site data to remove the draft on this device.'); }
         location.replace(path);
         return;
       }

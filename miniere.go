@@ -69,7 +69,7 @@ func (q *request) minePage() error {
 	}
 	q.w.Header().Set("Content-Security-Policy", contentSecurityPolicy+"; font-src 'self'")
 	q.w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	return q.pages.ExecuteTemplate(q.w, "miniere", struct {
+	return q.templates().ExecuteTemplate(q.w, "miniere", struct {
 		*request
 		Price, Prize int
 		Ticket       string
@@ -142,7 +142,7 @@ func (q *request) mineMatch(op, id string, round *mineRound, rev, size int) (*mi
 		v.You = v.Seat % 2
 		if v.Size == 1 {
 			v.Practice = true
-			v.Players = []string{"You", "CPU"}
+			v.Players = []string{q.lang.text("miniere.you"), "CPU"}
 		}
 		v.Rev, err = strconv.Atoi(row[3])
 		if err != nil {

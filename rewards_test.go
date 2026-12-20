@@ -54,7 +54,7 @@ func TestStoryRewardTiers(t *testing.T) {
 	}
 	var payments int
 	for _, tx := range history(t, writer) {
-		if tx.Reason == transactionNames["reward"] && tx.Amount == 1 {
+		if tx.Reason == "Upvote received on" && tx.Amount == 1 {
 			payments++
 		}
 	}

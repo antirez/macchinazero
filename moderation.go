@@ -193,11 +193,11 @@ func (p *page) moderationPreview(args url.Values) error {
 			return err
 		}
 	}
-	p.View, p.Title = "moderate", "Hide comment"
+	p.View, p.Title = "moderate", p.lang.text("title.hide_comment")
 	p.ScopedReview = args.Has("sub") && args.Get("sub") == p.Story.Sub
 	if !p.Story.Story() {
 		if p.Story.HiddenComment() {
-			p.Title = "Unhide comment"
+			p.Title = p.lang.text("title.unhide_comment")
 		}
 		roots, err := p.items([]int64{p.Story.Root}, "")
 		if err != nil {
@@ -206,7 +206,7 @@ func (p *page) moderationPreview(args url.Values) error {
 		p.Story.Source = roots[0]
 		return nil
 	}
-	p.Title = "Moderate story"
+	p.Title = p.lang.text("title.moderate_story")
 	if !args.Has("target") {
 		return p.loadPins(p.Story, true)
 	}
@@ -224,7 +224,7 @@ func (p *page) moderationPreview(args url.Values) error {
 	if !p.User.Mod && dest.Sub != p.Story.Sub {
 		return bad("Choose a story in the same community.")
 	}
-	p.Target, p.Title = dest, "Merge stories"
+	p.Target, p.Title = dest, p.lang.text("title.merge_stories")
 	return nil
 }
 
@@ -235,9 +235,9 @@ func (p *page) mergeError(err error) error {
 	if !ok || (refusal.code != 400 && refusal.code != 404) {
 		return err
 	}
-	p.Message = refusal.message
+	p.Message = p.lang.problem(refusal.message)
 	if refusal.code == 404 {
-		p.Message = "That destination story is unavailable."
+		p.Message = p.lang.text("notice.that_destination_story_is_unavailable")
 	}
 	if err := p.loadPins(p.Story, true); err != nil {
 		return err

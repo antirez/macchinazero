@@ -20,28 +20,28 @@
 {{$directory := or (eq .Path "/communities") .Proposal}}
 {{if .Followed}}
 <details class="community-menu">
-  <summary{{if or $directory (eq .Path "/following")}} class="selected"{{end}}>Communities
+  <summary{{if or $directory (eq .Path "/following")}} class="selected"{{end}}>{{t "community_menu.communities"}}
     <svg width="10" height="6" viewBox="0 0 10 6" fill="currentColor" aria-hidden="true"><path d="M0 0h10v2H8v2H6v2H4V4H2V2H0z"/></svg>
   </summary>
   <div class="destinations">
     <a href="/"{{if and (not $sub) (or (eq .Path "/") (eq .Path "/new") (eq .Path "/comments") .Story)}} aria-current="true"{{end}}>
-      <img src="/static/computer.svg" width="22" height="20" alt="">Macchina Zero <small>Main feed</small>
+      <img src="/static/computer.svg" width="22" height="20" alt="">Macchina Zero <small>{{t "community_menu.main_feed"}}</small>
     </a>
     <a href="/following"{{if eq .Path "/following"}} aria-current="page"{{end}}>
-      {{template "following-icon" .}}Following <small>All subscriptions</small>
+      {{template "following-icon" .}}{{t "community_menu.following"}} <small>{{t "community_menu.all_subscriptions"}}</small>
     </a>
-    <div class="subscriptions" role="group" aria-label="Your subscriptions">
+    <div class="subscriptions" role="group" aria-label="{{t "community_menu.your_subscriptions"}}">
       {{range .Followed}}
       <a href="/s/{{.}}"{{if eq . $sub}} aria-current="true"{{end}}>
         <svg width="22" height="20" aria-hidden="true"><use href="#folder"/></svg>{{scope .}}
       </a>
       {{end}}
     </div>
-    <a href="/communities"{{if $directory}} aria-current="page"{{end}}>Browse all communities →</a>
+    <a href="/communities"{{if $directory}} aria-current="page"{{end}}>{{t "community_menu.browse_all_communities"}}</a>
   </div>
 </details>
 {{else}}
-<a href="/communities" {{if $directory}}aria-current="page"{{end}}>Communities</a>
+<a href="/communities" {{if $directory}}aria-current="page"{{end}}>{{t "community_menu.communities"}}</a>
 {{end}}
 {{end}}
 
@@ -56,7 +56,7 @@
       </svg>{{end}}
     </a>
     {{if eq .View "thread"}}</div>{{else}}</h1>{{end}}
-    {{if .Proposal}}<strong class="proposal-tag">[proposal]</strong>
+    {{if .Proposal}}<strong class="proposal-tag">{{t "community_banner.proposal"}}</strong>
     {{else}}{{template "community-info" .}}{{end}}
   </div>
 {{end}}
@@ -65,42 +65,42 @@
     <details class="sub-info">
       <summary>
         {{with .Description}}<span>{{.}}</span>{{end}}
-        <strong>[info]</strong>
+        <strong>{{t "community_info.info"}}</strong>
       </summary>
       <div class="sub-details">
         <div class="sub-info-row">
-          <strong>Founders</strong>
-          <span>Opened {{date .Opened}}</span>
+          <strong>{{t "community_info.founders"}}</strong>
+          <span>{{t "community_info.opened"}} {{date .Opened}}</span>
         </div>
         <ul class="sub-founders">
           {{range $i, $name := .Founders}}
             <li>
-              {{if eq $name "[deleted]"}}[deleted]{{else}}
+              {{if eq $name "[deleted]"}}{{t "community_info.deleted"}}{{else}}
                 <a class="author" href="/u/{{$name}}">{{avatar $name (index $.FounderAvatars $i)}} <span>{{$name}}</span></a>
               {{end}}
-              {{if eq $name $.Creator}}<small>[creator]</small>{{end}}
+              {{if eq $name $.Creator}}<small>{{t "community_info.creator"}}</small>{{end}}
             </li>
-          {{else}}<li>No current founders</li>{{end}}
+          {{else}}<li>{{t "community_info.no_current_founders"}}</li>{{end}}
         </ul>
         {{if .Originals}}
           <div class="sub-originals">
-            <strong>Original creator and backers</strong>
+            <strong>{{t "community_info.original_creator_and_backers"}}</strong>
             {{range $i, $name := .Originals}}
-              <span>{{if eq $name "[deleted]"}}[deleted]{{else}}<a href="/u/{{$name}}">{{$name}}</a>{{end}}{{if not $i}} <small>[creator]</small>{{end}}</span>
+              <span>{{if eq $name "[deleted]"}}{{t "community_info.deleted"}}{{else}}<a href="/u/{{$name}}">{{$name}}</a>{{end}}{{if not $i}} <small>{{t "community_info.creator"}}</small>{{end}}</span>
             {{end}}
           </div>
         {{end}}
         <div class="sub-info-row">
           <div class="sub-links">
-            {{if .User.FounderOf .Sub}}<a href="/founders?sub={{.Sub}}">Manage founders</a>{{end}}
-            <a href="/admins?sub={{.Sub}}">Admins</a>
-            <a href="/modlog?sub={{.Sub}}">Moderation log</a>
+            {{if .User.FounderOf .Sub}}<a href="/founders?sub={{.Sub}}">{{t "community_info.manage_founders"}}</a>{{end}}
+            <a href="/admins?sub={{.Sub}}">{{t "community_info.admins"}}</a>
+            <a href="/modlog?sub={{.Sub}}">{{t "community_info.moderation_log"}}</a>
           </div>
           <div class="sub-links">
             <span class="rss">{{template "rss-icon"}} RSS</span>
-            <a href="/s/{{.Sub}}/rss">New</a>
-            <a href="/s/{{.Sub}}/top/rss">Top</a>
-            <a href="/s/{{.Sub}}/comments/rss">Comments</a>
+            <a href="/s/{{.Sub}}/rss">{{t "community_info.new"}}</a>
+            <a href="/s/{{.Sub}}/top/rss">{{t "community_info.top"}}</a>
+            <a href="/s/{{.Sub}}/comments/rss">{{t "community_info.comments"}}</a>
           </div>
         </div>
         {{if .User.CanModerate .Sub}}
@@ -109,37 +109,36 @@
             {{if eq .View "thread"}}<input type="hidden" name="next" value="{{.Return}}">
             {{else}}<input type="hidden" name="show" value="{{.Mode}}">{{end}}
             <input type="hidden" name="previous" value="{{.Description}}">
-            <label for="description">Description <small>Up to 80 characters. Clear to remove.</small></label>
+            <label for="description">{{t "community_info.description"}} <small>{{t "community_info.up_to_80_characters_clear_to"}}</small></label>
             <input id="description" name="description" value="{{.Description}}" maxlength="80">
-            <button>Save</button>
+            <button>{{t "community_info.save"}}</button>
           </form>
         {{end}}
       </div>
     </details>
     {{if .User}}<form class="subscribe" method="post" action="/subscribe">{{template "csrf" .}}<input type="hidden" name="sub" value="{{.Sub}}">
       {{if eq .View "thread"}}<input type="hidden" name="next" value="{{.Return}}">{{end}}
-      {{if .Follows .Sub}}<button name="action" value="unsubscribe" aria-label="Unsubscribe from {{scope .Sub}}">Unsubscribe</button>{{else}}<button name="action" value="subscribe" aria-label="Subscribe to {{scope .Sub}}">Subscribe</button>{{end}}
-    </form>{{else}}<a class="subscribe" href="/login?next={{.Return}}" title="Log in to subscribe">Subscribe</a>{{end}}
+      {{if .Follows .Sub}}<button name="action" value="unsubscribe" aria-label="{{t "community_info.unsubscribe_from"}} {{scope .Sub}}">{{t "community_info.unsubscribe"}}</button>{{else}}<button name="action" value="subscribe" aria-label="{{t "community_info.subscribe_to"}} {{scope .Sub}}">{{t "community_info.subscribe"}}</button>{{end}}
+    </form>{{else}}<a class="subscribe" href="/login?next={{.Return}}" title="{{t "community_info.log_in_to_subscribe"}}">{{t "community_info.subscribe"}}</a>{{end}}
 {{end}}
 
 {{define "communities"}}
   {{if not .Query}}
-    <p>Each community is completely separate from <a href="/">Home</a>. <strong>Community stories never enter the Home ranking.</strong>
-      Popular communities have at least one story in the past 7 days.
-      Start a community only if you have a group of people ready to run it and keep the discussion going.</p>
-    <p>Subscribe to add a community to the <strong>Communities</strong> menu and see recent stories below the Home list. Choose <a href="/following">Following</a> to read all your subscriptions together, newest first.</p>
+    <p>{{t "communities.each_community_is_completely_separate_from"}} <a href="/">Home</a>. <strong>{{t "communities.stories_posted_in_a_community_never"}}</strong>
+      {{t "communities.popular_communities_have_at_least_one"}}</p>
+    <p>{{t "communities.subscribe_to_add_a_community_to"}} <strong>{{t "communities.communities"}}</strong>{{t "communities.menu_choose"}} <a href="/following">{{t "communities.following"}}</a> {{t "communities.to_read_all_your_subscriptions_together"}}</p>
   {{end}}
   <form class="community-search" role="search" method="get" action="/communities">
-    <input type="search" name="q" value="{{.Query}}" maxlength="23" aria-label="Search all communities by name prefix" placeholder="Name starts with…" autocapitalize="none" spellcheck="false">
-    <button>Search</button>
+    <input type="search" name="q" value="{{.Query}}" maxlength="23" aria-label="{{t "communities.search_all_communities_by_name_prefix"}}" placeholder="{{t "communities.name_starts_with"}}" autocapitalize="none" spellcheck="false">
+    <button>{{t "communities.search"}}</button>
   </form>
   {{if .Query}}
-    <h2>Search results</h2>
+    <h2>{{t "communities.search_results"}}</h2>
     {{if .Directory}}
       {{template "directory" .}}
       {{template "pager" .}}
-    {{else}}<p>No open communities found for “{{.Query}}”.</p>{{end}}
-    <a href="/communities">← Back to popular communities and proposals</a>
+    {{else}}<p>{{t "communities.no_open_communities_found_for"}}{{.Query}}”.</p>{{end}}
+    <a href="/communities">{{t "communities.back_to_popular_communities_and_proposals"}}</a>
   {{else}}
     {{template "browse-communities" .}}
   {{end}}
@@ -151,7 +150,7 @@
       <li><a href="/s/{{.Name}}">
         <svg width="24" height="20" aria-hidden="true"><use href="#folder"/></svg>
         <span>{{scope .Name}}</span>
-        <small>{{.Posts}} {{if eq .Posts 1}}post{{else}}posts{{end}}</small>
+        <small>{{.Posts}} {{if eq .Posts 1}}{{t "directory.post"}}{{else}}{{t "directory.posts"}}{{end}}</small>
       </a></li>
     {{end}}
   </ol>
@@ -159,16 +158,16 @@
 
 {{define "browse-communities"}}
   {{if .Directory}}
-    <h2>Popular communities</h2>
+    <h2>{{t "browse_communities.popular_communities"}}</h2>
     {{template "directory" .}}
-  {{else}}<p>No community has posted a story in the past 7 days.</p>{{end}}
-  <h2 id="proposals">Proposals</h2>
+  {{else}}<p>{{t "browse_communities.no_community_has_posted_a_story"}}</p>{{end}}
+  <h2 id="proposals">{{t "browse_communities.proposals"}}</h2>
   {{template "founding-rules" .Required}}
   {{range .Proposals}}
     <div class="proposal">
       <div>
-        <strong><a href="/s/{{.Name}}">{{scope .Name}}</a></strong> by <a href="/u/{{.Creator}}">{{.Creator}}</a>
-        <small>{{len .Founders}}/{{plus .Required 1}} votes · <span title="{{date .Expires}}">{{.Remaining}}</span></small>
+        <strong><a href="/s/{{.Name}}">{{scope .Name}}</a></strong> {{t "browse_communities.by"}} <a href="/u/{{.Creator}}">{{.Creator}}</a>
+        <small>{{len .Founders}}/{{plus .Required 1}} {{t "browse_communities.votes"}} <span title="{{date .Expires}}">{{remaining .}}</span></small>
       </div>
       {{if .User}}
         <form method="post" action="{{if .Backed}}/withdraw{{else}}/back{{end}}">
@@ -179,82 +178,82 @@
     </div>
   {{end}}
   {{if .User}}{{template "propose" .}}
-  {{else}}<p><a href="/login?next=/communities">Log in to propose or back a community</a></p>{{end}}
+  {{else}}<p><a href="/login?next=/communities">{{t "browse_communities.log_in_to_propose_or_back"}}</a></p>{{end}}
 {{end}}
 
 {{define "founding-rules"}}
-  <p>Opening a community takes <strong>{{plus . 1}} votes within 7 days</strong>. The proposer casts the first vote and needs {{.}} {{if eq . 1}}backer{{else}}backers{{end}}. Each person sets aside 8 streetcred.</p>
-  <p>You can have three proposals open at a time and start five per UTC day, including cancellations.</p>
-  <p>Backers can withdraw for a refund. If the creator cancels or time runs out, everyone gets a refund. When the community opens, payments are final and all founders can moderate and vote on roles in that community.</p>
-  <p>If you propose or back a community, you’ll automatically subscribe when it opens unless you already follow 32 communities. You can unsubscribe at any time.</p>
+  <p>{{t "founding_rules.opening_a_community_takes"}} <strong>{{plus . 1}} {{t "founding_rules.votes_within_7_days"}}</strong>{{t "founding_rules.the_proposer_casts_the_first_vote"}} {{.}} {{if eq . 1}}{{t "founding_rules.backer"}}{{else}}{{t "founding_rules.backers"}}{{end}}{{t "founding_rules.each_person_sets_aside_8_streetcred"}}</p>
+  <p>{{t "founding_rules.you_can_have_three_proposals_open"}}</p>
+  <p>{{t "founding_rules.backers_can_withdraw_for_a_refund"}}</p>
+  <p>{{t "founding_rules.if_you_propose_or_back_a"}}</p>
 {{end}}
 
 {{define "unclaimed"}}
-  <p>This community doesn’t exist yet. Want to start it?</p>
+  <p>{{t "unclaimed.this_community_doesn_t_exist_yet"}}</p>
   {{template "founding-rules" .Required}}
   {{if .User}}{{template "propose" .}}
-  {{else}}<p><a href="/login?next={{.Path}}">Log in to propose {{scope .Proposal.Name}}</a></p>{{end}}
-  <a href="/communities">All communities</a>
+  {{else}}<p><a href="/login?next={{.Path}}">{{t "unclaimed.log_in_to_propose"}} {{scope .Proposal.Name}}</a></p>{{end}}
+  <a href="/communities">{{t "unclaimed.all_communities"}}</a>
 {{end}}
 
 {{define "pending"}}
   <section class="proposal-page">
     <div class="proposal-intro">
       <div>
-        <h2>{{.VotesNeeded}} more {{if eq .VotesNeeded 1}}vote{{else}}votes{{end}} to open {{scope .Name}}</h2>
-        <p>Proposed by <a href="/u/{{.Creator}}">{{.Creator}}</a> · <strong>{{len .Founders}} of {{plus .Required 1}} votes</strong></p>
+        <h2>{{if eq .VotesNeeded 1}}{{t "pending.need_one" .VotesNeeded}}{{else}}{{t "pending.need_many" .VotesNeeded}}{{end}} {{scope .Name}}</h2>
+        <p>{{t "pending.proposed_by"}} <a href="/u/{{.Creator}}">{{.Creator}}</a> · <strong>{{len .Founders}} {{t "pending.of"}} {{plus .Required 1}} {{t "pending.votes"}}</strong></p>
       </div>
       <div class="proposal-deadline">
         <strong><svg aria-hidden="true" viewBox="0 0 16 16" width="18" height="18" shape-rendering="crispEdges">
               <path fill="currentColor" d="M2 0H14V2H13V5H12V6H11V7H10V9H11V10H12V11H13V14H14V16H2V14H3V11H4V10H5V9H6V7H5V6H4V5H3V2H2Z"/>
               <path fill="#fffbed" d="M4 2H12V5H11V6H10V7H9V9H10V10H11V11H12V14H4V11H5V10H6V9H7V7H6V6H5V5H4Z"/>
               <path fill="#f3a332" d="M5 4H11V5H10V6H9V7H8V11H7V6H6V5H5ZM5 13H6V12H7V11H9V12H10V13H11V14H5Z"/>
-            </svg> {{.Remaining}}</strong>
-        <p>Closes {{date .Expires}}</p>
+            </svg> {{remaining .}}</strong>
+        <p>{{t "pending.closes"}} {{date .Expires}}</p>
       </div>
     </div>
-    <div class="proposal-votes" role="group" aria-label="Proposer, backers and empty slots">
+    <div class="proposal-votes" role="group" aria-label="{{t "pending.proposer_backers_and_empty_slots"}}">
       {{range $i, $name := .Founders}}
         <a href="/u/{{$name}}" title="{{$name}}">
           {{avatar $name (index $.Avatars $i)}}
-          <span>{{if and $.User (eq $.User.Name $name)}}you{{else}}{{$name}}{{end}}</span>
+          <span>{{if and $.User (eq $.User.Name $name)}}{{t "pending.you"}}{{else}}{{$name}}{{end}}</span>
         </a>
       {{end}}
-      {{range .VotesNeeded}}<div><span class="avatar" aria-hidden="true"></span>empty</div>{{end}}
+      {{range .VotesNeeded}}<div><span class="avatar" aria-hidden="true"></span>{{t "pending.empty"}}</div>{{end}}
     </div>
     <div class="proposal-actions">
       {{if .User}}
         <form class="inline" method="post" action="{{if .Backed}}/withdraw{{else}}/back{{end}}">
           {{template "founding-button" .}}
         </form>
-      {{else}}<a href="/login?next=/s/{{.Name}}">Log in to back {{scope .Name}}</a>{{end}}
-      <button class="link" type="button" data-copy-proposal hidden>{{icon "link"}} Copy link</button>
+      {{else}}<a href="/login?next=/s/{{.Name}}">{{t "pending.log_in_to_back"}} {{scope .Name}}</a>{{end}}
+      <button class="link" type="button" data-copy-proposal hidden>{{icon "link"}} {{t "pending.copy_link"}}</button>
     </div>
     <p class="proposal-hold">
-      {{if .IsCreator}}You’ve set aside 8 streetcred. If you cancel or time runs out, everyone gets a full refund.
-      {{else if .Backed}}You’ve set aside 8 streetcred. Withdraw before the community opens to get them back. If the proposal is cancelled or expires, the refund is automatic.
-      {{else}}If you back {{scope .Name}} and it opens, you become a founder and spend 8 streetcred. You get a full refund if you withdraw, the proposal is cancelled or time runs out.{{end}}
+      {{if .IsCreator}}{{t "pending.you_ve_set_aside_8_streetcred"}}
+      {{else if .Backed}}{{t "pending.you_ve_set_aside_8_streetcred2"}}
+      {{else}}{{t "pending.if_you_back"}} {{scope .Name}} {{t "pending.and_it_opens_you_become_a"}}{{end}}
     </p>
-    <a href="/communities#proposals">All proposals →</a>
+    <a href="/communities#proposals">{{t "pending.all_proposals"}}</a>
   </section>
 {{end}}
 
 {{define "propose"}}
-  {{if lt .User.Balance 8}}<p>You need 8 streetcred to propose a community. <a href="/about#mining">How to earn streetcred</a></p>
+  {{if lt .User.Balance 8}}<p>{{t "propose.you_need_8_streetcred_to_propose"}} <a href="/about#mining">{{t "propose.how_to_earn_streetcred"}}</a></p>
   {{else}}
     <form method="post" action="/propose" class="stack">
       {{template "csrf" .}}<input type="hidden" name="nonce" value="{{.Secret}}">
       {{if .Proposal}}<input type="hidden" name="sub" value="{{.Proposal.Name}}">
-      {{else}}<label>New community<input name="sub" minlength="2" maxlength="20" required pattern="[a-z0-9]{2,20}" placeholder="lowercase letters and digits"></label>{{end}}
-      <button class="priced"><span>Propose{{if .Proposal}} {{scope .Proposal.Name}}{{end}}</span> {{template "button-price" 8}}</button>
+      {{else}}<label>{{t "propose.new_community"}}<input name="sub" minlength="2" maxlength="20" required pattern="[a-z0-9]{2,20}" placeholder="{{t "propose.lowercase_letters_and_digits"}}"></label>{{end}}
+      <button class="priced"><span>{{t "propose.propose"}}{{if .Proposal}} {{scope .Proposal.Name}}{{end}}</span> {{template "button-price" 8}}</button>
     </form>
   {{end}}
 {{end}}
 
 {{define "founding-button"}}
   {{template "csrf" .}}<input type="hidden" name="sub" value="{{.Name}}"><input type="hidden" name="version" value="{{.Version}}">
-  {{if .IsCreator}}<button class="secondary">Cancel proposal</button>
-  {{else if .Backed}}<button class="secondary">Withdraw vote</button>
-  {{else if lt .User.Balance 8}}<small>You need 8 streetcred to back this proposal.</small>
-  {{else}}<button class="priced"><span>Back</span> {{template "button-price" 8}}</button>{{end}}
+  {{if .IsCreator}}<button class="secondary">{{t "founding_button.cancel_proposal"}}</button>
+  {{else if .Backed}}<button class="secondary">{{t "founding_button.withdraw_vote"}}</button>
+  {{else if lt .User.Balance 8}}<small>{{t "founding_button.you_need_8_streetcred_to_back"}}</small>
+  {{else}}<button class="priced"><span>{{t "founding_button.back"}}</span> {{template "button-price" 8}}</button>{{end}}
 {{end}}

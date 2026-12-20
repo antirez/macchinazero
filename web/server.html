@@ -1,66 +1,66 @@
 {{define "server"}}
 <div class="server">
   <dl class="vitals">
-    <div><dt>Users</dt><dd>{{.Users}}</dd></div>
-    <div><dt>Redis memory</dt><dd>{{with .Memory}}{{.Used}}{{else}}—{{end}}</dd></div>
-    <div><dt>Cache hit rate</dt><dd>{{.Cache.Total.Rate}}</dd></div>
+    <div><dt>{{t "server.users"}}</dt><dd>{{.Users}}</dd></div>
+    <div><dt>{{t "server.redis_memory"}}</dt><dd>{{with .Memory}}{{decimalText .Used}}{{else}}—{{end}}</dd></div>
+    <div><dt>{{t "server.cache_hit_rate"}}</dt><dd>{{decimalText .Cache.Total.Rate}}</dd></div>
   </dl>
-  <h2>Guest cache</h2>
-  <small>This worker has been running for {{.Uptime}}. Counts reset on restart.</small>
+  <h2>{{t "server.guest_cache"}}</h2>
+  <small>{{t "server.this_worker_has_been_running_for"}} {{.Uptime}}{{t "server.counts_reset_on_restart"}}</small>
   {{with .Cache}}
-    <table aria-label="Guest cache hit rates">
-      <thead><tr><th>Page</th><th>Requests</th><th>Hits</th><th>Hit rate</th></tr></thead>
-      <tbody>{{range .Rows}}<tr><th scope="row">{{.Name}}</th><td>{{.Requests}}</td><td>{{.Hits}}</td><td>{{.Rate}}</td></tr>{{end}}</tbody>
-      <tfoot><tr><th scope="row">All</th><td>{{.Total.Requests}}</td><td>{{.Total.Hits}}</td><td>{{.Total.Rate}}</td></tr></tfoot>
+    <table aria-label="{{t "server.guest_cache_hit_rates"}}">
+      <thead><tr><th>{{t "server.page"}}</th><th>{{t "server.requests"}}</th><th>{{t "server.hits"}}</th><th>{{t "server.hit_rate"}}</th></tr></thead>
+      <tbody>{{range .Rows}}<tr><th scope="row">{{cacheName .Name}}</th><td>{{.Requests}}</td><td>{{.Hits}}</td><td>{{decimalText .Rate}}</td></tr>{{end}}</tbody>
+      <tfoot><tr><th scope="row">{{t "server.all"}}</th><td>{{.Total.Requests}}</td><td>{{.Total.Hits}}</td><td>{{decimalText .Total.Rate}}</td></tr></tfoot>
     </table>
     <details>
-      <summary>Cache misses</summary>
-      <table aria-label="Cache misses by cause">
-        <thead><tr><th>Page</th><th>Cold</th><th>Expired</th><th>Changed</th></tr></thead>
-        <tbody>{{range .Rows}}<tr><th scope="row">{{.Name}}</th><td>{{.Cold}}</td><td>{{.Expired}}</td><td>{{.Changed}}</td></tr>{{end}}</tbody>
-        <tfoot><tr><th scope="row">All</th><td>{{.Total.Cold}}</td><td>{{.Total.Expired}}</td><td>{{.Total.Changed}}</td></tr></tfoot>
+      <summary>{{t "server.cache_misses"}}</summary>
+      <table aria-label="{{t "server.cache_misses_by_cause"}}">
+        <thead><tr><th>{{t "server.page"}}</th><th>{{t "server.cold"}}</th><th>{{t "server.expired"}}</th><th>{{t "server.changed"}}</th></tr></thead>
+        <tbody>{{range .Rows}}<tr><th scope="row">{{cacheName .Name}}</th><td>{{.Cold}}</td><td>{{.Expired}}</td><td>{{.Changed}}</td></tr>{{end}}</tbody>
+        <tfoot><tr><th scope="row">{{t "server.all"}}</th><td>{{.Total.Cold}}</td><td>{{.Total.Expired}}</td><td>{{.Total.Changed}}</td></tr></tfoot>
       </table>
-      <small>Cold means the page was absent. Expired means five seconds had passed. Changed means a newer revision invalidated a page before it expired.</small>
+      <small>{{t "server.cold_means_the_page_was_absent"}}</small>
     </details>
   {{end}}
   <div class="server-groups">
     <section>
-      <h2>Site</h2>
+      <h2>{{t "server.site"}}</h2>
       <dl>
-        <div><dt>Communities</dt><dd>{{.Communities}}</dd></div>
-        <div><dt>Open proposals</dt><dd>{{.Proposals}}</dd></div>
-        <div><dt>Stories on Home</dt><dd>{{.Stories}}</dd></div>
-        <div><dt>Comments on Home</dt><dd>{{.Comments}}</dd></div>
-        <div><dt>Awaiting review</dt><dd>{{.Reviews}}</dd></div>
+        <div><dt>{{t "server.communities"}}</dt><dd>{{.Communities}}</dd></div>
+        <div><dt>{{t "server.open_proposals"}}</dt><dd>{{.Proposals}}</dd></div>
+        <div><dt>{{t "server.stories_on_home"}}</dt><dd>{{.Stories}}</dd></div>
+        <div><dt>{{t "server.comments_on_home"}}</dt><dd>{{.Comments}}</dd></div>
+        <div><dt>{{t "server.awaiting_review"}}</dt><dd>{{.Reviews}}</dd></div>
       </dl>
     </section>
     <section>
-      <h2>This worker</h2>
+      <h2>{{t "server.this_worker"}}</h2>
       <dl>
-        <div><dt>Cached pages</dt><dd>{{.Cache.Pages}} / {{.Cache.Limit}}</dd></div>
-        <div><dt>Cache size</dt><dd>{{.Cache.Space}} / {{.Cache.Budget}}</dd></div>
-        <div><dt>Go heap</dt><dd>{{.Heap}}</dd></div>
-        <div><dt>Goroutines</dt><dd>{{.Goroutines}}</dd></div>
-        <div><dt>Threads &amp; RSS waiting</dt><dd>{{.Queued}}</dd></div>
+        <div><dt>{{t "server.cached_pages"}}</dt><dd>{{.Cache.Pages}} / {{.Cache.Limit}}</dd></div>
+        <div><dt>{{t "server.cache_size"}}</dt><dd>{{decimalText .Cache.Space}} / {{decimalText .Cache.Budget}}</dd></div>
+        <div><dt>{{t "server.go_heap"}}</dt><dd>{{decimalText .Heap}}</dd></div>
+        <div><dt>{{t "server.goroutines"}}</dt><dd>{{.Goroutines}}</dd></div>
+        <div><dt>{{t "server.threads_rss_waiting"}}</dt><dd>{{.Queued}}</dd></div>
       </dl>
     </section>
     <section>
-      <h2>Primary Redis</h2>
+      <h2>{{t "server.primary_redis"}}</h2>
       {{with .Memory}}
       <dl>
-        <div><dt>Allocated</dt><dd>{{.Used}}</dd></div>
-        <div><dt>Dataset</dt><dd>{{.Dataset}}</dd></div>
-        <div><dt>Peak</dt><dd>{{.Peak}}</dd></div>
+        <div><dt>{{t "server.allocated"}}</dt><dd>{{decimalText .Used}}</dd></div>
+        <div><dt>{{t "server.dataset"}}</dt><dd>{{decimalText .Dataset}}</dd></div>
+        <div><dt>{{t "server.peak"}}</dt><dd>{{decimalText .Peak}}</dd></div>
       </dl>
-      {{else}}<small>Memory statistics unavailable.</small>{{end}}
+      {{else}}<small>{{t "server.memory_statistics_unavailable"}}</small>{{end}}
     </section>
     <section>
-      <h2>Host</h2>
+      <h2>{{t "server.host"}}</h2>
       <dl>
-        <div><dt>Logical CPUs</dt><dd>{{.CPUs}}</dd></div>
-        <div><dt>Load average</dt><dd>{{if .Load}}{{.Load}}{{else}}—{{end}}</dd></div>
+        <div><dt>{{t "server.logical_cpus"}}</dt><dd>{{.CPUs}}</dd></div>
+        <div><dt>{{t "server.load_average"}}</dt><dd>{{if .Load}}{{decimalText .Load}}{{else}}—{{end}}</dd></div>
       </dl>
-      <small>Over the last 1, 5 and 15 minutes.</small>
+      <small>{{t "server.over_the_last_1_5_and"}}</small>
     </section>
   </div>
 </div>

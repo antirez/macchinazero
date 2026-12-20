@@ -15,9 +15,9 @@ type keyOffer struct {
 func (q *request) offerKey(action, name, key, proof string) error {
 	data := name + "." + digest(key) + "." + proof
 	confirmation := data + "." + q.issue(action+"-confirm", q.CSRF+"."+data, q.Now)
-	title := "Save your new access key"
+	title := q.lang.text("title.save_your_new_access_key")
 	if action == "join" {
-		title = "Save your access key"
+		title = q.lang.text("title.save_your_access_key")
 	}
 	return q.render(200, &page{request: q, Title: title,
 		Offer: &keyOffer{Action: action, Name: name, Key: key, Confirmation: confirmation}})

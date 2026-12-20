@@ -8,8 +8,6 @@ import (
 	"time"
 )
 
-const tagline = "News and discussion from Italy’s hacker community."
-
 type metadata struct {
 	Title, Description, URL, Image, Alt, Type string
 	Schema                                    map[string]any
@@ -41,7 +39,7 @@ func storyPlain(raw string) string {
 	return strings.TrimSpace(html.UnescapeString(formattingTags.ReplaceAllString(rendered, "")))
 }
 
-func storyDescription(it *item, plain string) string {
+func (l locale) storyDescription(it *item, plain string) string {
 	if text := excerpt(plain); text != "" {
 		return text
 	}
@@ -50,9 +48,9 @@ func storyDescription(it *item, plain string) string {
 		where += " " + communityLabel(it.Sub)
 	}
 	if host := domain(it.URL); host != "" {
-		return "Discuss this link from " + host + " on " + where + "."
+		return l.text("meta.link", host, where)
 	}
-	return "Join the discussion on " + where + "."
+	return l.text("meta.join", where)
 }
 
 // Allow only public views. A form, error, private feed or deleted story
@@ -66,7 +64,7 @@ func (p *page) Metadata() *metadata {
 	if p.Prev != "" && len(p.Items) == 0 && len(p.Decisions) == 0 {
 		return nil
 	}
-	m := &metadata{Title: p.Title + " · Macchina Zero", Type: "website", Image: p.origin + "/static/social.png", Alt: "Macchina Zero above the Rome skyline at sunset"}
+	m := &metadata{Title: p.Title + " · Macchina Zero", Type: "website", Image: p.origin + "/static/social.png", Alt: p.lang.text("meta.alt")}
 	switch p.View {
 	case "thread":
 		it := p.Story
@@ -75,7 +73,7 @@ func (p *page) Metadata() *metadata {
 		}
 		m.Type = "article"
 		plain := storyPlain(it.Text)
-		m.Description = storyDescription(it, plain)
+		m.Description = p.lang.storyDescription(it, plain)
 		if !it.Anonymous() && plain != "" {
 			m.Schema = map[string]any{"@context": "https://schema.org", "@type": "DiscussionForumPosting", "url": p.origin + p.Path,
 				"headline": it.Title, "text": plain, "commentCount": it.Count, "datePublished": time.Unix(it.Time, 0).UTC().Format(time.RFC3339),
@@ -91,24 +89,24 @@ func (p *page) Metadata() *metadata {
 			m.Type = "profile"
 			m.Description = excerpt(p.Profile.Bio)
 			if m.Description == "" {
-				m.Description = "Stories and comments by " + p.Profile.Name + " on Macchina Zero."
+				m.Description = p.lang.text("meta.profile", p.Profile.Name)
 			}
 			m.Image = p.origin + "/card/u/" + p.Profile.Name + ".png"
-			m.Alt = p.Profile.Name + " on Macchina Zero"
+			m.Alt = p.lang.text("meta.on", p.Profile.Name)
 		case p.Sub != "" && p.Opened != 0:
 			m.Description = p.Description
 			if m.Description == "" {
-				m.Description = "News and discussion in " + communityLabel(p.Sub) + " on Macchina Zero."
+				m.Description = p.lang.text("meta.community", communityLabel(p.Sub))
 			}
 			m.Image = p.origin + "/card/s/" + p.Sub + ".png"
-			m.Alt = communityLabel(p.Sub) + " on Macchina Zero"
+			m.Alt = p.lang.text("meta.on", communityLabel(p.Sub))
 		case p.Path == "/":
 			m.Title = "Macchina Zero"
-			m.Description = tagline
+			m.Description = p.lang.text("meta.tagline")
 		case p.Path == "/new":
-			m.Description = "The latest stories submitted to Macchina Zero."
+			m.Description = p.lang.text("meta.new")
 		case p.Path == "/comments":
-			m.Description = "Recent comments across discussions on Macchina Zero."
+			m.Description = p.lang.text("meta.comments")
 		default:
 			return nil
 		}
@@ -116,19 +114,22 @@ func (p *page) Metadata() *metadata {
 		if p.Query != "" {
 			return nil
 		}
-		m.Description = "Explore the communities on Macchina Zero."
+		m.Description = p.lang.text("meta.explore")
 	case "about":
-		m.Description = "A guide to stories, communities and streetcred on Macchina Zero."
+		m.Description = p.lang.text("meta.guide")
 	case "privacy":
-		m.Description = "How Macchina Zero handles personal data and privacy requests."
+		m.Description = p.lang.text("meta.privacy")
 	case "modlog":
-		m.Description = "Public moderation decisions on Macchina Zero."
+		m.Description = p.lang.text("meta.modlog")
 	default:
 		return nil
 	}
 	m.URL = p.publicURL()
 	if m.URL == p.origin+"/" {
 		m.Schema = map[string]any{"@context": "https://schema.org", "@type": "WebSite", "name": "Macchina Zero", "url": m.URL, "description": m.Description}
+	}
+	if m.Schema != nil {
+		m.Schema["inLanguage"] = p.lang.code()
 	}
 	return m
 }

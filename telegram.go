@@ -173,10 +173,11 @@ func (a *app) telegramHelp(id int64, chat string, now int64) map[string]any {
 		return nil
 	}
 	b.help[chat] = now
-	text := "To link Telegram, open " + a.origin + "/account in your browser. Choose Set up Telegram recovery → Link Telegram. " +
-		"Copy the full command from the page and send it here. Return to the same tab to confirm.\n\n" +
-		"Already linked and lost your key? Send /recover and enter the code at " + a.origin + "/recover.\n\n" +
-		"Never send your access key in this chat."
+	lang, err := a.siteLanguage()
+	if err != nil {
+		return nil
+	}
+	text := lang.text("telegram.help", a.origin, a.origin)
 	return map[string]any{"chat_id": id, "text": text}
 }
 
@@ -208,16 +209,20 @@ func (a *app) telegramReply(update telegramUpdate) (map[string]any, error) {
 		// Delivery needs a real chat ID. Only the configured operator can
 		// opt in, from their previously verified private recovery chat.
 		id := num(msg.Chat.ID)
-		text := "Backup alerts enabled. This saves your chat ID for delivery. Send /backupalerts off to stop."
+		text := "telegram.enabled"
 		if arg == "off" {
 			id = ""
-			text = "Backup alerts disabled."
+			text = "telegram.disabled"
 		}
 		result, err := a.run(recovery, "alerts", a.bot.operator, chat, id)
 		if err != nil || result != "ok" {
 			return nil, err
 		}
-		return map[string]any{"chat_id": msg.Chat.ID, "text": text}, nil
+		lang, err := a.siteLanguage()
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"chat_id": msg.Chat.ID, "text": lang.text(text)}, nil
 	case command == "/start" && invitation.MatchString(arg):
 		op, secret = "pair", digest(arg)
 	case command == "/recover" && arg == "", command == "/start" && arg == "recover":
@@ -245,12 +250,16 @@ func (a *app) telegramReply(update telegramUpdate) (map[string]any, error) {
 	if result != "sent" {
 		return nil, nil
 	}
-	instructions := "Enter this code at " + a.origin + "/recover with your Macchina Zero username to replace your access key."
-	if op == "pair" {
-		instructions = "Return to the original browser tab and enter this code to link Telegram."
+	lang, err := a.siteLanguage()
+	if err != nil {
+		return nil, err
 	}
-	text := code + "\n\n" + instructions + "\n\nExpires in five minutes. Never share this code or send your access key in chat."
-	button := map[string]any{"text": "Copy code", "copy_text": map[string]string{"text": code}}
+	instructions := lang.text("telegram.recover", a.origin)
+	if op == "pair" {
+		instructions = lang.text("telegram.pair")
+	}
+	text := code + "\n\n" + instructions + "\n\n" + lang.text("telegram.expiry")
+	button := map[string]any{"text": lang.text("telegram.copy"), "copy_text": map[string]string{"text": code}}
 	return map[string]any{
 		"chat_id": msg.Chat.ID, "text": text, "protect_content": true,
 		"reply_markup": map[string]any{"inline_keyboard": [][]any{{button}}},
@@ -294,7 +303,7 @@ func (q *request) telegramAction(path string, f url.Values) error {
 		if _, err := q.run(recovery, "begin", name, digest(nonce), "", binding); err != nil {
 			return err
 		}
-		return q.render(200, &page{request: q, View: "link", Title: "Link Telegram", Secret: nonce})
+		return q.render(200, &page{request: q, View: "link", Title: q.lang.text("title.link_telegram"), Secret: nonce})
 	case "/telegram/confirm":
 		if !q.User.accepts(strings.TrimSpace(f.Get("key"))) {
 			return bad("Incorrect access key.")

@@ -250,7 +250,7 @@ func TestRotateFailure(t *testing.T) {
 }
 
 func TestTelegramHelpBudget(t *testing.T) {
-	a := &app{bot: &telegram{}}
+	a := &app{store: testStore(t), bot: &telegram{}}
 	for i := int64(1); i <= 12; i++ {
 		if a.telegramHelp(i, num(i), 100) == nil {
 			t.Fatal("missing help")

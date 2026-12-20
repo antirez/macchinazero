@@ -25,20 +25,20 @@ type alternate struct{ Title, URL string }
 func (p *page) Feeds() []alternate {
 	switch p.View {
 	case "thread":
-		return []alternate{{"Comments on " + p.Title, p.origin + p.Story.Link() + "/rss"}}
+		return []alternate{{p.lang.text("rss.thread", p.Title), p.origin + p.Story.Link() + "/rss"}}
 	case "feed":
 		if p.Sub != "" {
 			base := p.origin + "/s/" + p.Sub
 			return []alternate{
-				{communityLabel(p.Sub) + " · New", base + "/rss"},
-				{communityLabel(p.Sub) + " · Top", base + "/top/rss"},
-				{communityLabel(p.Sub) + " · Comments", base + "/comments/rss"},
+				{communityLabel(p.Sub) + " · " + p.lang.text("title.new"), base + "/rss"},
+				{communityLabel(p.Sub) + " · " + p.lang.text("title.top"), base + "/top/rss"},
+				{communityLabel(p.Sub) + " · " + p.lang.text("title.comments"), base + "/comments/rss"},
 			}
 		}
 		return []alternate{
-			{"Macchina Zero · New", p.origin + "/rss"},
-			{"Macchina Zero · Top", p.origin + "/top/rss"},
-			{"Macchina Zero · Comments", p.origin + "/comments/rss"},
+			{"Macchina Zero · " + p.lang.text("title.new"), p.origin + "/rss"},
+			{"Macchina Zero · " + p.lang.text("title.top"), p.origin + "/top/rss"},
+			{"Macchina Zero · " + p.lang.text("title.comments"), p.origin + "/comments/rss"},
 		}
 	}
 	return nil
@@ -52,6 +52,7 @@ type rssDocument struct {
 	Title       string    `xml:"channel>title"`
 	Link        string    `xml:"channel>link"`
 	Description string    `xml:"channel>description"`
+	Language    string    `xml:"channel>language"`
 	Self        rssSelf   `xml:"channel>atom:link"`
 	Image       rssImage  `xml:"channel>image"`
 	Items       []rssItem `xml:"channel>item"`
@@ -160,7 +161,7 @@ func (q *request) buildRSS(path, key string) (*rssDocument, error) {
 		if !story.Story() || (story.Status != "live" && story.Status != "discussion") {
 			return nil, missing()
 		}
-		title, pageURL = "Comments on "+story.Title, story.Link()
+		title, pageURL = q.lang.text("rss.thread", q.lang.storyTitle(story)), story.Link()
 	} else {
 		if err := q.checkCommunity(sub); err != nil {
 			return nil, err
@@ -171,18 +172,18 @@ func (q *request) buildRSS(path, key string) (*rssDocument, error) {
 		}
 		switch kind {
 		case "new":
-			title, pageURL = title+"New stories", base+"?show=new"
+			title, pageURL = title+q.lang.text("rss.new"), base+"?show=new"
 			if sub == "" {
 				pageURL = "/new"
 			}
 		case "top":
 			// Top syndicates first appearances, not the current ranking.
-			key, title, pageURL = "rss:"+key, title+"Front page", base
+			key, title, pageURL = "rss:"+key, title+q.lang.text("rss.top"), base
 			if sub == "" {
 				pageURL = "/"
 			}
 		case "comments":
-			title, pageURL = title+"Latest comments", base+"?show=comments"
+			title, pageURL = title+q.lang.text("rss.comments"), base+"?show=comments"
 			if sub == "" {
 				pageURL = "/comments"
 			}
@@ -218,7 +219,7 @@ func (q *request) buildRSS(path, key string) (*rssDocument, error) {
 	feed := &rssDocument{
 		Version: "2.0", Atom: "http://www.w3.org/2005/Atom", DC: "http://purl.org/dc/elements/1.1/",
 		Title: "Macchina Zero · " + title, Link: q.origin + pageURL,
-		Description: title + " on Macchina Zero", Self: rssSelf{q.origin + path, "self", "application/rss+xml"},
+		Description: q.lang.text("meta.on", title), Language: q.lang.code(), Self: rssSelf{q.origin + path, "self", "application/rss+xml"},
 	}
 	feed.Image = rssImage{q.origin + "/static/rss.png", feed.Title, feed.Link, 96, 96}
 	for _, it := range items {
@@ -234,19 +235,19 @@ func (q *request) buildRSS(path, key string) (*rssDocument, error) {
 		if strings.HasPrefix(key, "rss:top") {
 			published = it.TopAt
 		}
-		feed.Items = append(feed.Items, rssEntry(q.origin, it, published))
+		feed.Items = append(feed.Items, q.lang.rssEntry(q.origin, it, published))
 	}
 	return feed, nil
 }
 
-func rssEntry(origin string, it *item, published int64) rssItem {
+func (l locale) rssEntry(origin string, it *item, published int64) rssItem {
 	local := origin + it.Link()
 	entry := rssItem{
 		Title: it.Title, Link: local, Comments: local, GUID: rssID{true, local},
 		Date: time.Unix(published, 0).UTC().Format(time.RFC1123Z), Author: it.Byline(), Community: it.Sub,
 	}
 	if !it.Story() {
-		entry.Title = entry.Author + " on " + it.Source.Title
+		entry.Title = l.text("rss.by", entry.Author, l.storyTitle(it.Source))
 		// Moving a comment during a merge changes its URL but not its identity.
 		entry.GUID = rssID{false, origin + "/comment/" + num(it.ID)}
 		entry.Comments = origin + it.Source.Link()
@@ -262,11 +263,11 @@ func rssEntry(origin string, it *item, published int64) rssItem {
 		}
 		entry.Description = strings.ReplaceAll(string(render(it.Text)), "\n", "<br>") + "<br><br>"
 	}
-	label := "Discussion on Macchina Zero"
+	label := l.text("rss.discussion")
 	if it.article {
-		label = "Read the full story and discussion on Macchina Zero"
+		label = l.text("rss.full")
 	}
-	entry.Description += `<a href="` + html.EscapeString(entry.Comments) + `">` + label + "</a>"
+	entry.Description += `<a href="` + html.EscapeString(entry.Comments) + `">` + html.EscapeString(label) + "</a>"
 	return entry
 }
 
@@ -293,7 +294,7 @@ func (q *request) opml() error {
 	if err := p.subscriptions(); err != nil {
 		return err
 	}
-	doc := opmlDocument{Version: "2.0", Title: "Macchina Zero · Following"}
+	doc := opmlDocument{Version: "2.0", Title: "Macchina Zero · " + q.lang.text("title.following")}
 	for _, name := range p.Followed {
 		base := q.origin + "/s/" + name
 		doc.Feeds = append(doc.Feeds, opmlFeed{"rss", "Macchina Zero · " + communityLabel(name), base + "/rss", base})

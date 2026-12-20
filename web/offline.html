@@ -1,12 +1,12 @@
 {{define "offline"}}<!doctype html>
-<html lang="en">
+<html lang="{{lang}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#e7e6f0">
-<title>Offline · Macchina Zero</title>
+<title>{{t "offline.offline_macchina_zero"}}</title>
 <script>{{themeInit}}</script>
 <style>{{.Style}}</style>
 </head>
@@ -39,13 +39,13 @@
     </svg>
   </div>
   <section>
-    <h1>You’re offline</h1>
-    <p>Check your connection and try again.</p>
+    <h1>{{t "offline.you_re_offline"}}</h1>
+    <p>{{t "offline.check_your_connection_and_try_again"}}</p>
     <button type="button">
       <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
         <path d="M17 8a7 7 0 1 0 0 5M17 2v6h-6"/>
       </svg>
-      Retry
+      {{t "offline.retry"}}
     </button>
   </section>
 </main>

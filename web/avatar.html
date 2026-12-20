@@ -6,60 +6,60 @@
   <input type="hidden" name="art">
   <div class="studio">
     <div class="drawing">
-      <div class="paint-tools" role="group" aria-label="Drawing tools">
-        <button type="button" data-tool="pencil" aria-pressed="true" title="Pencil (P)">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11 1h2v1h1v1h1v2h-1v1h-1L10 3V2h1zM9 4l3 3-7 7-4 1 1-4zm-6 7v2h2z"/></svg>Pen</button>
-        <button type="button" data-tool="fill" aria-pressed="false" title="Flood fill (F)">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M4 1h2v2l1-1 6 6-6 6H5L0 9V8l4-4zm0 6L2 9h8l1-1-4-4-1 1v3H4zm9 3h1v2h1v3h-3v-3h1z"/></svg>Fill</button>
-        <button type="button" data-tool="pick" aria-pressed="false" title="Pick color (I)">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M12 1h2v1h1v2l-3 3 1 1-1 1-1-1-6 6H3l-2 1 1-4 6-6-1-1 1-1 1 1zM4 11v1h1l5-5-1-1z"/></svg>Pick</button>
-        <button type="button" data-mirror aria-pressed="false" title="Mirror strokes (M)">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 1h2v14H7zM5 3v10H1V9h1V7h1V5h1V3zm6 0h1v2h1v2h1v2h1v4h-4z"/></svg>Mirror</button>
+      <div class="paint-tools" role="group" aria-label="{{t "avatar_editor.drawing_tools"}}">
+        <button type="button" data-tool="pencil" aria-pressed="true" title="{{t "avatar_editor.pencil_p"}}">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11 1h2v1h1v1h1v2h-1v1h-1L10 3V2h1zM9 4l3 3-7 7-4 1 1-4zm-6 7v2h2z"/></svg>{{t "avatar_editor.pen"}}</button>
+        <button type="button" data-tool="fill" aria-pressed="false" title="{{t "avatar_editor.flood_fill_f"}}">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M4 1h2v2l1-1 6 6-6 6H5L0 9V8l4-4zm0 6L2 9h8l1-1-4-4-1 1v3H4zm9 3h1v2h1v3h-3v-3h1z"/></svg>{{t "avatar_editor.fill"}}</button>
+        <button type="button" data-tool="pick" aria-pressed="false" title="{{t "avatar_editor.pick_color_i"}}">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M12 1h2v1h1v2l-3 3 1 1-1 1-1-1-6 6H3l-2 1 1-4 6-6-1-1 1-1 1 1zM4 11v1h1l5-5-1-1z"/></svg>{{t "avatar_editor.pick"}}</button>
+        <button type="button" data-mirror aria-pressed="false" title="{{t "avatar_editor.mirror_strokes_m"}}">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 1h2v14H7zM5 3v10H1V9h1V7h1V5h1V3zm6 0h1v2h1v2h1v2h1v4h-4z"/></svg>{{t "avatar_editor.mirror"}}</button>
       </div>
-      <canvas id="pixel-grid" tabindex="0" role="application" aria-label="16 by 16 drawing. Arrow keys move, Space paints, I picks a color, F fills." width="576" height="576"></canvas>
+      <canvas id="pixel-grid" tabindex="0" role="application" aria-label="{{t "avatar_editor.16_by_16_drawing_arrow_keys"}}" width="576" height="576"></canvas>
       <div class="paint-history">
-        <button type="button" data-undo disabled title="Undo (Ctrl or Command Z)">↶ Undo</button>
-        <button type="button" data-redo disabled title="Redo (Ctrl or Command Shift Z)">↷ Redo</button>
-        <button type="button" data-clear title="Fill the canvas with the selected color">Clear</button>
+        <button type="button" data-undo disabled title="{{t "avatar_editor.undo_ctrl_or_command_z"}}">{{t "avatar_editor.undo"}}</button>
+        <button type="button" data-redo disabled title="{{t "avatar_editor.redo_ctrl_or_command_shift_z"}}">{{t "avatar_editor.redo"}}</button>
+        <button type="button" data-clear title="{{t "avatar_editor.fill_the_canvas_with_the_selected"}}">{{t "avatar_editor.clear"}}</button>
       </div>
       <div class="crop-tools" hidden>
-        <strong>Drag to frame your photo</strong>
-        <canvas tabindex="0" id="photo-crop" width="576" height="576" role="application" aria-label="Drag to frame your photo or use arrow keys to move it."></canvas>
-        <label>Zoom<input type="range" min="1" max="6" step=".01" value="1" data-zoom></label>
+        <strong>{{t "avatar_editor.drag_to_frame_your_photo"}}</strong>
+        <canvas tabindex="0" id="photo-crop" width="576" height="576" role="application" aria-label="{{t "avatar_editor.drag_to_frame_your_photo_or"}}"></canvas>
+        <label>{{t "avatar_editor.zoom"}}<input type="range" min="1" max="6" step=".01" value="1" data-zoom></label>
       </div>
     </div>
     <div class="art-options">
       <div class="examples">
-        <canvas width="16" height="16" class="preview" aria-label="Avatar preview"></canvas>
-        <span>{{.User.Name}}<small>16 × 16 pixels</small></span>
-        <canvas width="16" height="16" class="preview small" aria-label="Story size"></canvas>
+        <canvas width="16" height="16" class="preview" aria-label="{{t "avatar_editor.avatar_preview"}}"></canvas>
+        <span>{{.User.Name}}<small>{{t "avatar_editor.16_16_pixels"}}</small></span>
+        <canvas width="16" height="16" class="preview small" aria-label="{{t "avatar_editor.story_size"}}"></canvas>
       </div>
-      <div class="palettes" aria-label="Palette" role="group">
+      <div class="palettes" aria-label="{{t "avatar_editor.palette"}}" role="group">
         <button type="button" data-palette="c">C64</button>
         <button type="button" data-palette="z">ZX Spectrum</button>
       </div>
-      <div class="inks" role="group" aria-label="Colors"></div>
+      <div class="inks" role="group" aria-label="{{t "avatar_editor.colors"}}"></div>
       <div class="art-sources">
-        <strong>Generate</strong><small>Tap again to reroll</small>
-        <div class="creatures" role="group" aria-label="Generate a drawing"></div>
-        <button class="import" type="button">Import a photo</button>
-        <input hidden type="file" accept="image/png,image/jpeg" aria-label="Choose a PNG or JPEG">
-        <small>PNG or JPG · 12 MB max. Photos stay on this device.</small>
+        <strong>{{t "avatar_editor.generate"}}</strong><small>{{t "avatar_editor.tap_again_to_reroll"}}</small>
+        <div class="creatures" role="group" aria-label="{{t "avatar_editor.generate_a_drawing"}}"></div>
+        <button class="import" type="button">{{t "avatar_editor.import_a_photo"}}</button>
+        <input hidden type="file" accept="image/png,image/jpeg" aria-label="{{t "avatar_editor.choose_a_png_or_jpeg"}}">
+        <small>{{t "avatar_editor.png_or_jpg_12_mb_max"}}</small>
       </div>
       <div class="adjustments" hidden>
-        <label>Light<input data-light type="range" min="-40" max="40" value="-4"></label>
-        <label>Contrast<input data-contrast type="range" min="50" max="200" value="115"></label>
-        <label><input data-dither type="checkbox">Dither</label>
+        <label>{{t "avatar_editor.light"}}<input data-light type="range" min="-40" max="40" value="-4"></label>
+        <label>{{t "avatar_editor.contrast"}}<input data-contrast type="range" min="50" max="200" value="115"></label>
+        <label><input data-dither type="checkbox">{{t "avatar_editor.dither"}}</label>
       </div>
     </div>
   </div>
   <output role="status"></output>
   <div class="art-actions">
-    <button type="button" data-default>Restore default</button>
-    <button type="button" data-cancel>Cancel</button>
-    <button type="button" data-discard hidden>Cancel crop</button>
-    <button type="button" data-use hidden>Edit pixels</button>
-    <button type="submit">Save avatar</button>
+    <button type="button" data-default>{{t "avatar_editor.restore_default"}}</button>
+    <button type="button" data-cancel>{{t "avatar_editor.cancel"}}</button>
+    <button type="button" data-discard hidden>{{t "avatar_editor.cancel_crop"}}</button>
+    <button type="button" data-use hidden>{{t "avatar_editor.edit_pixels"}}</button>
+    <button type="submit">{{t "avatar_editor.save_avatar"}}</button>
   </div>
 </form>
 {{end}}

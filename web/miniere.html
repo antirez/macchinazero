@@ -1,5 +1,5 @@
 {{define "miniere"}}<!doctype html>
-<html lang="en">
+<html lang="{{lang}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -10,19 +10,19 @@
 <link rel="modulepreload" href="/static/miniere-art.js?v=17">
 <link rel="modulepreload" href="/static/miniere-rope.js?v=2">
 <link rel="modulepreload" href="/static/miniere-live.js?v=1">
-<script type="module" src="/static/miniere.js?v=24"></script>
+<script type="module" src="/static/miniere.js?v=25{{if eq lang "it"}}&amp;lang=it{{end}}"></script>
 </head>
 <body data-csrf="{{.CSRF}}" data-ticket="{{.Ticket}}" data-price="{{.Price}}" data-prize="{{.Prize}}">
 <main class="loading">
 <header>
-  <a class="brand" href="/" title="Return to Macchina Zero"><img src="/static/computer.svg" width="30" height="27" alt=""><img src="/static/logo.svg" height="16" alt="Macchina Zero"></a>
+  <a class="brand" href="/" title="{{t "miniere.home"}}"><img src="/static/computer.svg" width="30" height="27" alt=""><img src="/static/logo.svg" height="16" alt="Macchina Zero"></a>
   <span class="space"></span>
   {{if .User}}<a id="user" href="/account"><span>{{.User.Name}}</span> <b id="balance">{{.User.Balance}}</b><img src="/static/coin.svg" width="17" alt="streetcred"></a>{{end}}
-  <button id="help"><b>?</b> <span>How to play</span></button>
-  <button id="sound" aria-label="Sound" title="Toggle sound" aria-pressed="true">
+  <button id="help"><b>?</b> <span>{{t "miniere.help"}}</span></button>
+  <button id="sound" aria-label="{{t "miniere.sound"}}" title="{{t "miniere.toggle_sound"}}" aria-pressed="true">
     <svg viewBox="0 0 20 18" aria-hidden="true"><path d="M1 6h4V4h2V2h3v14H7v-2H5v-2H1z"/><path id="waves" d="M12 5h2v2h1v4h-1v2h-2v-2h1V7h-1zM15 2h2v2h1v2h1v6h-1v2h-1v2h-2v-2h1v-2h1V6h-1V4h-1z"/><path id="silent" d="M12 6h2v2h2V6h2v2h-2v2h2v2h-2v-2h-2v2h-2v-2h2V8h-2z"/></svg>
   </button>
-  <button id="expand" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 20 18" aria-hidden="true"><path d="M1 1h7v2H3v4H1zM12 1h7v6h-2V3h-5zM1 11h2v4h5v2H1zM17 11h2v6h-7v-2h5z"/></svg></button>
+  <button id="expand" aria-label="{{t "miniere.full"}}" title="{{t "miniere.full"}}"><svg viewBox="0 0 20 18" aria-hidden="true"><path d="M1 1h7v2H3v4H1zM12 1h7v6h-2V3h-5zM1 11h2v4h5v2H1zM17 11h2v6h-7v-2h5z"/></svg></button>
 </header>
 <section class="cabinet" aria-label="Miniere">
   <div id="hud" hidden>
@@ -31,117 +31,117 @@
     <button class="crew blue" disabled><span class="scoreLabel"><span id="blue"></span> <span id="points1"></span></span><meter id="hp1" max="400"></meter></button>
   </div>
   <div class="scene">
-    <canvas id="world" width="1920" height="1080" aria-label="Miniere. Click to aim, scroll to zoom, drag to pan. Hold Space to build power and release to shoot."></canvas>
+    <canvas id="world" width="1920" height="1080" aria-label="{{t "miniere.canvas"}}"></canvas>
     <div id="menu">
-      <span id="loading" role="status">Loading Miniere…</span>
+      <span id="loading" role="status">{{t "miniere.loading"}}</span>
       <div id="lobby">
         <h1 class="sr">Miniere</h1>
         <section id="waitingGames" aria-labelledby="waitingTitle">
-          <h2 id="waitingTitle">Players waiting</h2>
+          <h2 id="waitingTitle">{{t "miniere.waiting"}}</h2>
           <ul id="gameList" aria-live="polite"></ul>
           <template id="openGame">
             <li>
               <strong></strong>
               <span class="seats"><img src="/static/miniere.svg" alt="" width="24" height="22"><span></span></span>
-              {{if .User}}<button class="button gold">Join <span class="price">{{.Price}}<img src="/static/coin.svg" alt="streetcred"></span></button>
-              {{else}}<a class="button gold">Log in</a>{{end}}
+              {{if .User}}<button class="button gold">{{t "miniere.join"}} <span class="price">{{.Price}}<img src="/static/coin.svg" alt="streetcred"></span></button>
+              {{else}}<a class="button gold">{{t "miniere.login"}}</a>{{end}}
             </li>
           </template>
         </section>
         <div id="options">
-          <div id="sizes" role="group" aria-label="Online match size">
-            <button data-size="2" aria-pressed="true" title="2 players"><span>1 vs 1</span></button>
-            <button data-size="4" aria-pressed="false" title="4 players"><span>2 vs 2</span></button>
-            <button data-size="8" aria-pressed="false" title="8 players"><span>4 vs 4</span></button>
+          <div id="sizes" role="group" aria-label="{{t "miniere.size"}}">
+            <button data-size="2" aria-pressed="true" title="{{t "miniere.players" 2}}"><span>1 vs 1</span></button>
+            <button data-size="4" aria-pressed="false" title="{{t "miniere.players" 4}}"><span>2 vs 2</span></button>
+            <button data-size="8" aria-pressed="false" title="{{t "miniere.players" 8}}"><span>4 vs 4</span></button>
           </div>
           {{if .User}}<button id="join" class="button gold">{{else}}<a href="/login?next=/miniere" id="login" class="button gold">{{end}}
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1h3v1h1v1h1v1h1v1h1v1h1V5h1V4h1V3h1V2h1V1h3v3h-1v1h-1v1h-1v1h-1v1h-1v1h2V8h1v2h-1v1h1v1h1v1h1v2h-2v-1h-1v-1h-1v-1h-1v1h-1v1H9v-2h1v-1H9v-1H8v1H7v1h1v2H6v-1H5v-1H4v1H3v1H2v1H0v-2h1v-1h1v-1h1v-1H2V9H1V8h2v1h2V8H4V7H3V6H2V5H1z"/></svg>
-          <span id="matchAction">{{if .User}}Play online{{else}}Log in to play{{end}}</span><span class="price">{{.Price}}<img src="/static/coin.svg" alt="streetcred"></span>
+          <span id="matchAction">{{if .User}}{{t "miniere.play"}}{{else}}{{t "miniere.login_play"}}{{end}}</span><span class="price">{{.Price}}<img src="/static/coin.svg" alt="streetcred"></span>
           {{if .User}}</button>{{else}}</a>{{end}}
-          <button id="practice" class="button violet"><svg viewBox="0 0 18 16" aria-hidden="true"><path fill-rule="evenodd" d="M8 0h3v2h-1v2h5v1h1v2h2v5h-2v2h-1v1H3v-1H2v-2H0V7h2V5h1V4h5V2zm-4 6v7h10V6zm2 2h2v3H6zm4 0h2v3h-2z"/></svg> Practice vs CPU</button>
+          <button id="practice" class="button violet"><svg viewBox="0 0 18 16" aria-hidden="true"><path fill-rule="evenodd" d="M8 0h3v2h-1v2h5v1h1v2h2v5h-2v2h-1v1H3v-1H2v-2H0V7h2V5h1V4h5V2zm-4 6v7h10V6zm2 2h2v3H6zm4 0h2v3h-2z"/></svg> {{t "miniere.practice"}}</button>
         </div>
       </div>
       <div id="queue" hidden>
-        <strong role="status"><span id="searching">Finding players…</span><span id="paired" hidden>Match ready!</span></strong>
+        <strong role="status"><span id="searching">{{t "miniere.search"}}</span><span id="paired" hidden>{{t "miniere.paired"}}</span></strong>
         <span id="occupancy"></span>
         <div id="places" aria-hidden="true"></div>
-        <button id="cancel" class="button violet">Cancel</button>
+        <button id="cancel" class="button violet">{{t "miniere.cancel"}}</button>
       </div>
     </div>
-    <div id="result" hidden><span id="reason"></span><strong id="winner"></strong><button class="button gold" id="again">Back to menu</button></div>
+    <div id="result" hidden><span id="reason"></span><strong id="winner"></strong><button class="button gold" id="again">{{t "miniere.back"}}</button></div>
     <output id="message" hidden></output>
   </div>
-  <div id="strip"><span><i></i><span id="mode">Four miners per team</span></span><span>Pay {{.Price}} at start <em>·</em> {{.Prize}} streetcred per winner</span></div>
-  <section id="controls" hidden aria-label="Turn controls">
-    <div class="turn"><strong id="status" role="status"></strong><b id="clock"></b><span id="hint"></span><button id="fit" hidden title="Show the whole mine (0)">Fit</button><button id="exit">Leave</button></div>
+  <div id="strip"><span><i></i><span id="mode">{{t "miniere.miners"}}</span></span><span>{{t "miniere.fee" .Price}} <em>·</em> {{t "miniere.prize" .Prize}}</span></div>
+  <section id="controls" hidden aria-label="{{t "miniere.controls"}}">
+    <div class="turn"><strong id="status" role="status"></strong><b id="clock"></b><span id="hint"></span><button id="fit" hidden title="{{t "miniere.fit_title"}}">{{t "miniere.fit"}}</button><button id="exit">{{t "miniere.leave"}}</button></div>
     <div class="panel">
-      <div id="weapons" aria-label="Weapons">
-        <button aria-label="Rocket" aria-keyshortcuts="1"><canvas width="20" height="16"></canvas><span>Rocket</span></button>
-        <button aria-label="Banana split" aria-keyshortcuts="2"><canvas width="20" height="16"></canvas><span>Banana</span><b></b></button>
-        <button aria-label="Scattergun" aria-keyshortcuts="3"><canvas width="20" height="16"></canvas><span>Scatter</span><b></b></button>
-        <button aria-label="Sky drill" aria-keyshortcuts="4"><canvas width="20" height="16"></canvas><span>Drill</span><b></b></button>
-        <button aria-label="Grenade" aria-keyshortcuts="5"><canvas width="20" height="16"></canvas><span>Grenade</span><b></b></button>
-        <button aria-label="Vortex" aria-keyshortcuts="6"><canvas width="20" height="16"></canvas><span>Vortex</span><b></b></button>
-        <button aria-label="Railgun" aria-keyshortcuts="7"><canvas width="20" height="16"></canvas><span>Rail</span><b></b></button>
-        <button aria-label="Meteor shower" aria-keyshortcuts="8"><canvas width="20" height="16"></canvas><span>Meteors</span><b></b></button>
-        <button id="grapple" aria-label="Rope" aria-keyshortcuts="R"><canvas width="20" height="16"></canvas><span>Rope</span></button>
+      <div id="weapons" aria-label="{{t "miniere.weapons"}}">
+        <button aria-label="{{t "miniere.rocket"}}" aria-keyshortcuts="1"><canvas width="20" height="16"></canvas><span>{{t "miniere.rocket"}}</span></button>
+        <button aria-label="{{t "miniere.split"}}" aria-keyshortcuts="2"><canvas width="20" height="16"></canvas><span>Banana</span><b></b></button>
+        <button aria-label="{{t "miniere.scattergun"}}" aria-keyshortcuts="3"><canvas width="20" height="16"></canvas><span>{{t "miniere.scatter"}}</span><b></b></button>
+        <button aria-label="{{t "miniere.sky_drill"}}" aria-keyshortcuts="4"><canvas width="20" height="16"></canvas><span>{{t "miniere.drill"}}</span><b></b></button>
+        <button aria-label="{{t "miniere.grenade"}}" aria-keyshortcuts="5"><canvas width="20" height="16"></canvas><span>{{t "miniere.grenade"}}</span><b></b></button>
+        <button aria-label="{{t "miniere.vortex"}}" aria-keyshortcuts="6"><canvas width="20" height="16"></canvas><span>{{t "miniere.vortex"}}</span><b></b></button>
+        <button aria-label="{{t "miniere.railgun"}}" aria-keyshortcuts="7"><canvas width="20" height="16"></canvas><span>{{t "miniere.rail"}}</span><b></b></button>
+        <button aria-label="{{t "miniere.shower"}}" aria-keyshortcuts="8"><canvas width="20" height="16"></canvas><span>{{t "miniere.meteors"}}</span><b></b></button>
+        <button id="grapple" aria-label="{{t "miniere.rope"}}" aria-keyshortcuts="R"><canvas width="20" height="16"></canvas><span>{{t "miniere.rope"}}</span></button>
       </div>
       <div class="walk" id="reel" hidden>
-        <button data-key="Up" aria-label="Shorten rope">▲</button><span>Reel</span><button data-key="Down" aria-label="Lengthen rope">▼</button>
-        <button data-key="Left" aria-label="Swing left">◀</button><span>Swing</span><button data-key="Right" aria-label="Swing right">▶</button>
+        <button data-key="Up" aria-label="{{t "miniere.shorter"}}">▲</button><span>{{t "miniere.reel"}}</span><button data-key="Down" aria-label="{{t "miniere.longer"}}">▼</button>
+        <button data-key="Left" aria-label="{{t "miniere.swing_left"}}">◀</button><span>{{t "miniere.swing"}}</span><button data-key="Right" aria-label="{{t "miniere.swing_right"}}">▶</button>
       </div>
       <div class="walk" id="walk">
-        <button id="jumpLeft" aria-label="Jump left" aria-keyshortcuts="Q" title="Jump left (Q)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 2h2v3h2V3h6v2h2v2h2v6h-2V8h-2V6H6v2h3v2H1z"/></svg></button>
-        <span>Jump</span>
-        <button id="jumpRight" aria-label="Jump right" aria-keyshortcuts="E" title="Jump right (E)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 2h2v3h2V3h6v2h2v2h2v6h-2V8h-2V6H6v2h3v2H1z"/></svg></button>
-        <button id="left" aria-label="Move left" aria-keyshortcuts="ArrowLeft">◀</button>
-        <span>Move</span>
-        <button id="right" aria-label="Move right" aria-keyshortcuts="ArrowRight">▶</button>
+        <button id="jumpLeft" aria-label="{{t "miniere.jump_left"}}" aria-keyshortcuts="Q" title="{{t "miniere.jump_q"}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 2h2v3h2V3h6v2h2v2h2v6h-2V8h-2V6H6v2h3v2H1z"/></svg></button>
+        <span>{{t "miniere.jump"}}</span>
+        <button id="jumpRight" aria-label="{{t "miniere.jump_right"}}" aria-keyshortcuts="E" title="{{t "miniere.jump_e"}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 2h2v3h2V3h6v2h2v2h2v6h-2V8h-2V6H6v2h3v2H1z"/></svg></button>
+        <button id="left" aria-label="{{t "miniere.move_left"}}" aria-keyshortcuts="ArrowLeft">◀</button>
+        <span>{{t "miniere.move"}}</span>
+        <button id="right" aria-label="{{t "miniere.move_right"}}" aria-keyshortcuts="ArrowRight">▶</button>
       </div>
       <div class="sliders">
-        <label><span id="aimLabel">Angle</span><input id="angle" type="range" min="-90" max="270"><b id="degrees"></b></label>
-        <label><span>Power</span><progress id="power" max="100" value="0" aria-label="Shot power"></progress><b id="strength"></b></label>
+        <label><span id="aimLabel">{{t "miniere.angle"}}</span><input id="angle" type="range" min="-90" max="270"><b id="degrees"></b></label>
+        <label><span>{{t "miniere.power"}}</span><progress id="power" max="100" value="0" aria-label="{{t "miniere.shot_power"}}"></progress><b id="strength"></b></label>
       </div>
-      <button id="fire" class="button gold" aria-keyshortcuts="Space">Hold fire</button>
+      <button id="fire" class="button gold" aria-keyshortcuts="Space">{{t "miniere.hold"}}</button>
     </div>
   </section>
 </section>
-<noscript>Miniere needs JavaScript to play.</noscript>
+<noscript>{{t "miniere.noscript"}}</noscript>
 </main>
 <dialog id="teams">
-  <h2>Teams</h2>
+  <h2>{{t "miniere.teams"}}</h2>
   <div id="roster"></div>
-  <p>Teammates take turns controlling the four miners. Ammo is shared.</p>
-  <form method="dialog"><button class="button gold">Back to game</button></form>
+  <p>{{t "miniere.sharing"}}</p>
+  <form method="dialog"><button class="button gold">{{t "miniere.resume"}}</button></form>
 </dialog>
 <dialog id="rules">
-  <h2>How to play</h2>
-  <p>Knock out the four rival miners. Each crew has miners on both sides. Match your helmet color to the scoreboard and look for the arrow over the active miner. Keep clear of the lava, which starts rising after round eight.</p>
-  <p><b>Camera.</b> Scroll or pinch to zoom and drag to pan. Tracking resumes when you fire. Press 0 or tap Fit to keep the whole mine in view for the shot. Home or Auto resumes tracking immediately.</p>
-  <p><b>Buried dynamite.</b> Look for pairs of red sticks in the rock. Blast or drill near one to light its fuse. The second explosion can take out a whole ledge, so stand clear.</p>
-  <p><b>On a phone</b> turn sideways for a larger view. Tap to aim, pinch to zoom and drag to pan. Use the Move and Jump arrows, then hold Fire and release to shoot. For the rope, aim up, tap Hook, swing with the arrows and tap Release.</p>
-  <p><b>Move</b> with ← and →. Walking stops at steep edges. Enter jumps forward, Backspace jumps back. Q and E jump left and right. Each turn gives you a jump or a rope ride. You can still walk and fire after landing.</p>
-  <p><b>Rope (R or 9).</b> Aim up at rock or the overhead cable. Press Space to hook on. Swing with ← → and reel in or out with ↑ ↓. Press Space again to let go, or the hook releases after six seconds. Your momentum carries you, so watch out for lava.</p>
-  <p><b>Retreat.</b> If your shot leaves you unhurt, you have three seconds to walk to cover after the action. Press Space or Done to finish sooner.</p>
-  <p><b>Aim</b> with ↑ and ↓ or click in the mine. The sight shows direction. Allow for gravity and wind. Choose a weapon with 1–8, F1–F8 or its icon.</p>
-  <p><b>Hold Space or the fire button</b> to build power, then release to shoot. Press Esc to cancel. Scatter, drill, railgun and meteors fire immediately at fixed power.</p>
+  <h2>{{t "miniere.help"}}</h2>
+  <p>{{t "miniere.rules_goal"}}</p>
+  <p><b>{{t "miniere.camera"}}</b> {{t "miniere.rules_view"}}</p>
+  <p><b>{{t "miniere.dynamite"}}</b> {{t "miniere.rules_fuse"}}</p>
+  <p><b>{{t "miniere.phone"}}</b> {{t "miniere.rules_mobile"}}</p>
+  <p><b>{{t "miniere.move"}}</b> {{t "miniere.rules_movement"}}</p>
+  <p><b>{{t "miniere.hook"}}</b> {{t "miniere.rules_swinging"}}</p>
+  <p><b>{{t "miniere.retreat"}}</b> {{t "miniere.rules_cover"}}</p>
+  <p><b>{{t "miniere.aim"}}</b> {{t "miniere.rules_aiming"}}</p>
+  <p><b>{{t "miniere.charge"}}</b> {{t "miniere.rules_shooting"}}</p>
   <ul>
-    <li><b>Rocket</b> · unlimited. Blast rivals off a ledge.</li>
-    <li><b>Banana</b> · five bouncing fragments burst in a fan.</li>
-    <li><b>Scatter</b> · five pellets lose force over distance.</li>
-    <li><b>Drill</b> · tap a column. Bores into rock before detonating.</li>
-    <li><b>Grenade</b> · ricochets off rock. Select it again or press 5 to cycle between two, three and one seconds. A direct hit sets it off early.</li>
-    <li><b>Vortex</b> · pulls nearby miners together, then explodes.</li>
-    <li><b>Railgun</b> · a straight shot through miners and thin walls.</li>
-    <li><b>Meteors</b> · pick a spot for three staggered strikes.</li>
+    <li><b>{{t "miniere.rocket"}}</b> {{t "miniere.rules_rockets"}}</li>
+    <li><b>Banana</b> {{t "miniere.rules_bananas"}}</li>
+    <li><b>{{t "miniere.scatter"}}</b> {{t "miniere.rules_pellets"}}</li>
+    <li><b>{{t "miniere.drill"}}</b> {{t "miniere.rules_drilling"}}</li>
+    <li><b>{{t "miniere.grenade"}}</b> {{t "miniere.rules_grenades"}}</li>
+    <li><b>{{t "miniere.vortex"}}</b> {{t "miniere.rules_vortices"}}</li>
+    <li><b>{{t "miniere.railgun"}}</b> {{t "miniere.rules_railguns"}}</li>
+    <li><b>{{t "miniere.meteors"}}</b> {{t "miniere.rules_strikes"}}</li>
   </ul>
-  <p><b>Online.</b> Join a game under Players waiting or start a new one. The helmet count shows how many seats are taken. Choose 1 vs 1, 2 vs 2 or 4 vs 4. In team games, the server shuffles players into two equal crews at the start. Tap a team’s health bar to see who plays next. Teammates take turns controlling the surviving miners and share ammo.</p>
-  <p>You have 30 seconds to fire, even if you disconnect. Reopen Miniere to rejoin. Miss two of your own turns in a row or choose Leave to forfeit your place and prize. Your teammates can keep playing.</p>
-  <p>Cancel for free while waiting. Each player spends {{.Price}} streetcred at the start. Each winner receives {{.Prize}}. A draw pays 4 each. After 15 minutes without a game update the match expires without a payout or refund. Practice is free and has no turn clock.</p>
-  <form method="dialog"><button class="button gold">Got it</button></form>
+  <p><b>Online.</b> {{t "miniere.rules_online"}}</p>
+  <p>{{t "miniere.rules_timeout"}}</p>
+  <p>{{t "miniere.rules_costs" .Price .Prize}}</p>
+  <form method="dialog"><button class="button gold">{{t "miniere.ok"}}</button></form>
 </dialog>
 <dialog id="confirm">
-  <h2 id="question">Leave match?</h2><p id="warning"></p>
-  <form method="dialog"><button value="no" class="button violet">Stay</button><button value="yes" class="button gold">Leave</button></form>
+  <h2 id="question">{{t "miniere.quit"}}</h2><p id="warning"></p>
+  <form method="dialog"><button value="no" class="button violet">{{t "miniere.stay"}}</button><button value="yes" class="button gold">{{t "miniere.leave"}}</button></form>
 </dialog>
 </body></html>{{end}}

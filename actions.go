@@ -169,7 +169,7 @@ func (q *request) post(path string, f url.Values) error {
 		// A mistyped or spent pass shouldn't cost the writer their draft.
 		// Redisplay only for the same, still-open discussion. Never echo the pass.
 		if refusal, ok := err.(*problem); ok && refusal.code == 400 {
-			p := &page{request: q, Path: path, Message: refusal.message, Draft: f.Get("text")}
+			p := &page{request: q, Path: path, Message: q.lang.problem(refusal.message), Draft: f.Get("text")}
 			if p.anonymousComment(f.Get("parent")) == nil && num(p.Story.ID) == f.Get("root") {
 				return q.render(refusal.code, p)
 			}
@@ -200,6 +200,8 @@ func (q *request) post(path string, f url.Values) error {
 		return q.exportAccount(f)
 	case "/account/profile":
 		return q.changeProfile(f)
+	case "/account/language":
+		return q.setLanguage(locale(f.Get("language")))
 	case "/account/links":
 		headline, tab := f.Get("headline"), f.Get("tab")
 		if (headline != "external" && headline != "comments") || (tab != "same" && tab != "new") {
@@ -406,7 +408,7 @@ func (q *request) submit(f url.Values, prepaid bool) error {
 
 func (q *request) returnDraft(sub string, f url.Values, code int, message string) error {
 	return q.render(code, &page{request: q, View: "submit", Path: "/submit", Sub: sub,
-		Title: "Submit to " + communityLabel(sub), Message: message,
+		Title: q.lang.text("title.submit_to", communityLabel(sub)), Message: q.lang.problem(message),
 		Submission: &content{Title: f.Get("title"), URL: f.Get("url"), Text: f.Get("text")}})
 }
 
@@ -584,7 +586,7 @@ func (q *request) vote(f url.Values) error {
 			if it.Status != "live" {
 				return missing()
 			}
-			return q.render(200, &page{request: q, View: "downvote", Title: "Are you sure?",
+			return q.render(200, &page{request: q, View: "downvote", Title: q.lang.text("title.are_you_sure"),
 				Return: localPath(f.Get("next")), Target: it})
 		}
 		result, err = q.run(votes, op, q.Now, name, id, f.Get("cost"))
@@ -601,9 +603,9 @@ func (q *request) vote(f url.Values) error {
 			if it.Status != "live" || it.Author == name {
 				return bad("You can only report another member’s story or comment.")
 			}
-			title := "Report comment"
+			title := q.lang.text("title.report_comment")
 			if it.Story() {
-				title = "Report story"
+				title = q.lang.text("title.report_story")
 			}
 			return q.render(200, &page{request: q, View: "report", Title: title,
 				Return: localPath(f.Get("next")), Target: it})
@@ -621,7 +623,7 @@ func (q *request) vote(f url.Values) error {
 	if cost, short := strings.CutPrefix(result, "insufficient:"); short {
 		// Use the price Redis checked, even if this tab has an old balance.
 		return q.render(http.StatusBadRequest, &page{request: q, View: "vote-credit",
-			Title: "Vote not recorded", Message: cost, Return: localPath(f.Get("next"))})
+			Title: q.lang.text("notice.vote_not_recorded"), Message: cost, Return: localPath(f.Get("next"))})
 	}
 	if result == "absent" {
 		if q.r.Header.Get("X-Fragment") == "vote" {
@@ -644,7 +646,7 @@ func (q *request) vote(f url.Values) error {
 		}
 		p := &page{request: q, Return: localPath(f.Get("next")), Message: result}
 		q.w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		return q.pages.ExecuteTemplate(q.w, "vote-result", row{p, it})
+		return q.templates().ExecuteTemplate(q.w, "vote-result", row{p, it})
 	}
 	return q.redirect(localPath(f.Get("next")))
 }
@@ -671,6 +673,6 @@ func (q *request) transfer(f url.Values) error {
 		return err
 	}
 	q.User.Balance -= amount
-	return q.render(200, &page{request: q, View: "message", Title: "Transfer sent",
-		Message: fmt.Sprintf("%s received %s streetcred. The fee was %d.", to, net, amount-number(net))})
+	return q.render(200, &page{request: q, View: "message", Title: q.lang.text("title.transfer_sent"),
+		Message: q.lang.text("notice.s_received_s_streetcred_the_fee_was", to, net, amount-number(net))})
 }

@@ -49,11 +49,17 @@ small {font-size:13px;color:var(--muted);font-weight:400}
 .mast.christmas .hat {display:block}
 .mast small {display:block;font:13px/1 var(--mono);letter-spacing:.015em;margin-top:3px;color:#e3ddfa}
 .cursor {display:inline-block;width:7px;height:11px;background:#92ecc4;margin-left:7px;vertical-align:-1px}
-nav,.tabs,.tools,.tools a,.tabs a {display:flex;align-items:center}
+nav,.tools,.tools a,.tabs a {display:flex;align-items:center}
 nav {justify-content:space-between;padding:0 23px;background:var(--night);font:600 14px/1.1 var(--mono);color:#e5e3fc}
 nav a {color:inherit;position:relative;min-height:43px;gap:7px}
 nav a:hover {color:white;text-decoration:none}
-.tabs {--tab-gap:26px;gap:var(--tab-gap);flex:auto}
+/* Each tab spans its label and a flexible spacer. Share spare width up to
+   26px per gap, then leave the rest before the fixed-size theme button. */
+.tabs {
+  display:grid;grid-auto-flow:column;align-items:center;position:relative;flex:1;
+  grid-template-columns:repeat(4,max-content minmax(0,21px)) auto;column-gap:5px
+}
+.tabs>:not(.theme-picker) {grid-column:span 2;justify-self:start}
 .tabs>a[aria-current],.community-menu .selected {color:var(--sun)}
 .tabs>a[aria-current]:after,.community-menu .selected:after {content:"";position:absolute;inset:auto 0 0;height:3px;background:var(--sun)}
 .tools {gap:20px;min-width:0}
@@ -462,6 +468,7 @@ dialog.panel [value=cancel] {background:var(--tint);box-shadow:none;color:var(--
 /* Only the byline wraps. Keep the branch control on the first line. */
 .comment-heading {display:flex;align-items:flex-start;gap:8px;margin-bottom:6px}
 .comment .meta {flex:1;min-width:0;margin:0;min-height:var(--byline-avatar-size);gap:2px 12px;font-size:12px}
+.meta time,.meta a[title],.comment-time,.ledger td:first-child {white-space:nowrap}
 .comment-links {display:flex;align-items:center;gap:inherit;flex-wrap:wrap}
 .comment .meta .parent-link {display:flex;align-items:center;gap:3px;color:var(--active);font-weight:500;overflow-wrap:anywhere}
 .parent-link .icon {width:1em;height:1em}
@@ -578,6 +585,7 @@ details.composer>summary {color:inherit;gap:5px}
 .collapsed>.branch,.collapsed>.comment-row>.score>:not(b),.collapsed>.comment-row>.comment-controls,
 .collapsed>.comment-row>.comment-content>:not(.comment-heading) {display:none}
 .new-reply>.comment-row>.comment-content>.comment-heading:after {content:"NEW";font:600 11px/30px var(--mono);color:var(--voted)}
+html:lang(it) .new-reply>.comment-row>.comment-content>.comment-heading:after {content:"NUOVO"}
 /* Shade the row alone, leaving its replies and the thread indentation intact.
    Native fragment links also work before the script loads or without it. */
 .comments:not(.tracking) .comment:target>.comment-row,
@@ -594,7 +602,6 @@ details.composer>summary {color:inherit;gap:5px}
 .link {color:var(--active)}
 @media(max-width:850px) {
   .shell {margin:0 auto;width:100%;box-shadow:none}
-  .tabs {--tab-gap:17px}
   .tools {gap:12px}
   nav {padding:0 15px;font-size:13px}
   .tools .login>span {max-width:72px}
@@ -611,10 +618,9 @@ details.composer>summary {color:inherit;gap:5px}
   nav {flex-direction:column-reverse;align-items:stretch;padding:0;gap:0}
   .tools,.tabs {padding:0 13px}
   .review-alert {order:4;min-height:40px;padding-inline:13px;font-size:13px}
-  .tools {gap:15px;border-bottom:1px solid #494570}
+  .tools {gap:min(15px,3%);border-bottom:1px solid #494570}
   .tools .login {margin-left:auto}
   .tools .login>span {max-width:110px}
-  .tabs {--tab-gap:clamp(9px,calc(25vw - 71px),26px)}
   nav a {min-height:39px}
   .tools .submit {min-height:25px;padding:0 8px 0 5px}
   main {--vote-inset:3px;--vote-width:36px}
@@ -708,18 +714,25 @@ footer .theme-picker>div {inset:auto auto 100% 0}
 .subscriptions a {min-height:36px;font-weight:500;overflow-wrap:anywhere}
 .subscriptions svg,.subscriptions a::after {flex:none}
 .destinations>a:last-child {color:#92ecc4;font-size:13px}
+@media(min-width:691px) {
+  /* Size for the longest label and reserve the checkmark on every page. */
+  .destinations {width:max-content;min-width:280px;max-width:380px}
+  .destinations small {margin-right:12px}
+  .destinations>a:not([aria-current])::after {content:"";width:12px}
+}
 @media(max-width:690px) {
   nav .theme-picker {margin-right:-8px}
   nav .theme-picker summary {height:39px}
+  .community-menu summary {gap:4px}
   .community-menu summary,footer .theme-picker summary {min-height:39px}
   .destinations a,.theme-picker button {min-height:44px}
 }
-@media(max-width:510px) {
-  .tabs {position:relative}
+@media(max-width:540px) {
   .community-menu {position:static}
   .destinations {inset-inline:10px;width:auto;max-height:min(520px,max(280px,100dvh - 244px))}
 }
-.community-header .tabs>a[href="/communities"]::before,.community-header .community-menu summary::before {content:"";position:absolute;left:calc(var(--tab-gap) / -2);top:calc(50% - 7px);height:14px;width:1px;background:#635e88}
+/* Center the divider in the spacer after Comments and its 5px gutter. */
+.community-header .tabs::before {content:"";position:absolute;grid-column:6/7;left:calc(50% + 2px);top:calc(50% - 7px);height:14px;width:1px;background:#635e88}
 .community-banner {
   --active:#9ceacb;--muted:#dedaf8;--line:#514d82;
   display:flex;align-items:center;flex-wrap:wrap;gap:4px 20px;padding:9px 24px;
@@ -837,7 +850,7 @@ footer .theme-picker>div {inset:auto auto 100% 0}
 .panel.account,.panel.role-page,.panel.review {max-width:none}
 .panel-heading,.account-overview,.panel-links {display:flex;align-items:center;flex-wrap:wrap;gap:12px 20px}
 .panel-heading,.account-overview {justify-content:space-between}
-.panel-heading h1,.account-moderation h2,.account-settings h2 {margin:0}
+.panel-heading h1,.account-moderation h2,#site-settings h2,.account-settings h2 {margin:0}
 .panel-links {font-size:14px;font-weight:550;row-gap:8px}
 .panel-links a {display:flex;align-items:center;gap:6px}
 .review .panel-heading {font-size:14px;color:var(--active)}
@@ -874,7 +887,15 @@ footer .theme-picker>div {inset:auto auto 100% 0}
 .account-overview {margin:18px 0 24px;padding:14px 18px;background:var(--tint)}
 .account-overview .identity {row-gap:4px}
 .account-overview strong {font:600 15px var(--mono);gap:5px}
-.account-moderation {display:flex;align-items:center;flex-wrap:wrap;gap:8px 24px;padding-bottom:18px;margin-bottom:20px;border-bottom:1px solid var(--line)}
+.account-moderation,#site-settings {padding-bottom:18px;margin-bottom:20px;border-bottom:1px solid var(--line)}
+.account-moderation {display:flex;align-items:center;flex-wrap:wrap;gap:8px 24px}
+#site-settings {display:grid;gap:12px}
+#site-settings form {margin:0;gap:8px 12px}
+#site-settings label,#site-settings small {flex-basis:100%}
+#site-settings label {font-size:14px;font-weight:600}
+#site-settings select {width:auto}
+#site-settings select,#site-settings button {height:42px}
+#site-settings [role=status] {color:var(--active)}
 .account-settings {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 44px;font-size:14px}
 .account-settings>section:nth-child(n+3) {border-top:1px solid var(--border);padding-top:20px}
 .account-settings .inline {row-gap:7px}

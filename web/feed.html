@@ -3,35 +3,35 @@
 {{if eq .Path "/search"}}
   <form class="bar title-search" role="search" method="get" action="/search">
     <div class="search-query">
-      <input aria-label="Search by title keyword, site or author" name="q" value="{{.Query}}" placeholder="Search by keyword" maxlength="259" enterkeyhint="search" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+      <input aria-label="{{t "feed.query"}}" name="q" value="{{.Query}}" placeholder="{{t "feed.placeholder"}}" maxlength="259" enterkeyhint="search" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required>
       <span class="search-token" aria-hidden="true" hidden></span>
       <span class="search-hint" aria-hidden="true" hidden></span>
-      <div id="search-filters" role="listbox" aria-label="Search filters" hidden>
-        <div id="filter-site" role="option"><code>site:</code>Stories from a website</div>
-        <div id="filter-author" role="option"><code>author:</code>Stories by a user</div>
+      <div id="search-filters" role="listbox" aria-label="{{t "feed.filters"}}" hidden>
+        <div id="filter-site" role="option"><code>site:</code>{{t "feed.site"}}</div>
+        <div id="filter-author" role="option"><code>author:</code>{{t "feed.author"}}</div>
       </div>
     </div>
-    <button>Search<span> stories</span></button>
+    <button>{{t "feed.search"}}<span> {{t "feed.stories"}}</span></button>
   </form>
   {{if not .Query}}
-    <div class="empty search-tips">Enter a word from a story title, or try <code>site:example.com</code> or <code>author:marta</code>.</div>
+    <div class="empty search-tips">{{t "feed.try"}} <code>site:example.com</code> {{t "about.or"}} <code>author:marta</code>.</div>
   {{else if not .Items}}
-    <div class="empty search-feedback" role="status">{{if .Message}}{{.Message}}{{else}}No stories match “{{.Query}}”.{{end}}</div>
+    <div class="empty search-feedback" role="status">{{if .Message}}{{.Message}}{{else}}{{t "feed.no_matches" .Query}}{{end}}</div>
   {{end}}
-{{else if eq .Path "/following"}}<div class="bar"><h1>Following</h1><span>Newest stories from your communities</span>
-  {{if .Followed}}<a href="/following.opml" download title="Download your community feeds for a news reader">Export OPML</a>{{end}}</div>
+{{else if eq .Path "/following"}}<div class="bar"><h1>{{t "feed.following"}}</h1><span>{{t "feed.newest_stories_from_your_communities"}}</span>
+  {{if .Followed}}<a href="/following.opml" download title="{{t "feed.download_your_community_feeds_for_a"}}">{{t "feed.export_opml"}}</a>{{end}}</div>
 {{else if eq .Path "/replies"}}
   <div class="bar" data-replies>
-    <h1>Replies</h1>
+    <h1>{{t "feed.replies"}}</h1>
     <div class="view-tabs">
-      <a href="/replies?show=unread" {{if eq .Mode "unread"}}aria-current="page"{{end}}>Unread</a>
-      <a href="/replies?show=comments" {{if eq .Mode "comments"}}aria-current="page"{{end}}>My comments</a>
-      <a href="/replies?show=subscribed" {{if eq .Mode "subscribed"}}aria-current="page"{{end}}>Subscribed</a>
-      <a href="/replies?show=all" {{if eq .Mode "all"}}aria-current="page"{{end}}>All replies</a>
+      <a href="/replies?show=unread" {{if eq .Mode "unread"}}aria-current="page"{{end}}>{{t "feed.unread"}}</a>
+      <a href="/replies?show=comments" {{if eq .Mode "comments"}}aria-current="page"{{end}}>{{t "feed.my_comments"}}</a>
+      <a href="/replies?show=subscribed" {{if eq .Mode "subscribed"}}aria-current="page"{{end}}>{{t "feed.subscribed"}}</a>
+      <a href="/replies?show=all" {{if eq .Mode "all"}}aria-current="page"{{end}}>{{t "feed.all_replies"}}</a>
     </div>
     {{if eq .Mode "subscribed"}}
-      {{if .ManageSubscriptions}}<a class="manage-stories" href="/replies?show=subscribed">Back to replies</a>
-      {{else}}<a class="manage-stories" href="/replies?show=subscribed&amp;manage=1">Manage subscriptions</a>{{end}}
+      {{if .ManageSubscriptions}}<a class="manage-stories" href="/replies?show=subscribed">{{t "feed.back_to_replies"}}</a>
+      {{else}}<a class="manage-stories" href="/replies?show=subscribed&amp;manage=1">{{t "feed.manage_subscriptions"}}</a>{{end}}
     {{end}}
   </div>
 {{else if .Profile}}
@@ -39,33 +39,33 @@
     {{avatar .Profile.Name .Profile.Avatar}}
     <div>
       <div class="inline">
-        <h1><span>{{.Profile.Name}}</span> {{if .Profile.Mod}}{{template "mod-badge" "Home founder"}}{{end}}</h1>
-        <span>Joined <time title="{{date .Profile.Created}}">{{day .Profile.Created}}</time></span>
+        <h1><span>{{.Profile.Name}}</span> {{if .Profile.Mod}}{{template "mod-badge" (t "role.home_founder")}}{{end}}</h1>
+        <span>{{t "feed.joined"}} <time title="{{date .Profile.Created}}">{{day .Profile.Created}}</time></span>
         <span class="profile-stats">
-          <span><strong>{{.Profile.Stories}}</strong> {{if eq .Profile.Stories 1}}story{{else}}stories{{end}}</span>
-          <span><strong>{{.Profile.Comments}}</strong> {{if eq .Profile.Comments 1}}comment{{else}}comments{{end}}</span>
-          <span{{if .Profile.SpentPartial}} title="Some earlier transactions are missing. This is the minimum spent."{{end}}><strong>{{.Profile.Spent}}{{if .Profile.SpentPartial}}+{{end}}</strong> {{template "coin"}} spent</span>
+          <span><strong>{{.Profile.Stories}}</strong> {{if eq .Profile.Stories 1}}{{t "feed.story"}}{{else}}{{t "feed.stories"}}{{end}}</span>
+          <span><strong>{{.Profile.Comments}}</strong> {{if eq .Profile.Comments 1}}{{t "feed.comment"}}{{else}}{{t "feed.comments"}}{{end}}</span>
+          <span{{if .Profile.SpentPartial}} title="{{t "feed.some_earlier_transactions_are_missing_this"}}"{{end}}><strong>{{.Profile.Spent}}{{if .Profile.SpentPartial}}+{{end}}</strong> {{template "coin"}} {{if eq .Profile.Spent 1}}{{t "feed.spent_one"}}{{else}}{{t "feed.spent"}}{{end}}</span>
         </span>
-        {{if and .User (eq .User.Name .Profile.Name)}}<a href="/account">Edit profile</a>
+        {{if and .User (eq .User.Name .Profile.Name)}}<a href="/account">{{t "feed.edit_profile"}}</a>
         {{else if and .User .User.Mod (ne .User.Name .Profile.Name) (or .Profile.Avatar .Profile.AvatarLocked)}}
-        <details><summary>Moderate avatar</summary>
+        <details><summary>{{t "feed.moderate_avatar"}}</summary>
           <form method="post" class="inline" action="/account/avatar">{{template "csrf" .}}
             <input type="hidden" name="name" value="{{.Profile.Name}}"><input type="hidden" name="previous" value="{{.Profile.Avatar}}">
-            {{if .Profile.AvatarLocked}}<button name="action" value="unlock">Allow custom avatars again</button>
-            {{else}}<button name="action" value="lock">Remove avatar and disable editing</button>{{end}}
+            {{if .Profile.AvatarLocked}}<button name="action" value="unlock">{{t "feed.allow_custom_avatars_again"}}</button>
+            {{else}}<button name="action" value="lock">{{t "feed.remove_avatar_and_disable_editing"}}</button>{{end}}
           </form>
         </details>{{end}}
         {{template "moderate-profile" .}}
       </div>
       {{template "public-profile" .Profile}}
-      {{if .Profile.Moderates}}<div class="profile-roles">Moderates {{range .Profile.Moderates}}<a href="{{if .}}/s/{{.}}{{else}}/{{end}}">{{scope .}}</a> {{end}}</div>{{end}}
+      {{if .Profile.Moderates}}<div class="profile-roles">{{t "feed.moderates"}} {{range .Profile.Moderates}}<a href="{{if .}}/s/{{.}}{{else}}/{{end}}">{{scope .}}</a> {{end}}</div>{{end}}
     </div>
   </div>
-  <div class="bar" role="navigation" aria-label="Profile posts">
+  <div class="bar" role="navigation" aria-label="{{t "feed.profile_posts"}}">
     <div class="view-tabs">
-      <a href="{{.Path}}"{{if not .Mode}} aria-current="page"{{end}}>Show all</a>
-      <a href="{{.Path}}?show=stories"{{if eq .Mode "stories"}} aria-current="page"{{end}}>Stories</a>
-      <a href="{{.Path}}?show=comments"{{if eq .Mode "comments"}} aria-current="page"{{end}}>Comments</a>
+      <a href="{{.Path}}"{{if not .Mode}} aria-current="page"{{end}}>{{t "feed.show_all"}}</a>
+      <a href="{{.Path}}?show=stories"{{if eq .Mode "stories"}} aria-current="page"{{end}}>{{t "feed.tab_stories"}}</a>
+      <a href="{{.Path}}?show=comments"{{if eq .Mode "comments"}} aria-current="page"{{end}}>{{t "layout.comments"}}</a>
     </div>
   </div>
 {{else if and (not .Sub) (ne .Path "/") (ne .Path "/new") (ne .Path "/comments")}}
@@ -76,7 +76,7 @@
   <form class="bar" method="post" action="/replies/read" data-mark-read>
     {{template "csrf" $}}<input type="hidden" name="next" value="{{if eq $.Mode "unread"}}/replies{{else}}{{$.Return}}{{end}}">
     {{range .}}<input type="hidden" name="id" value="{{.}}">{{end}}
-    <button>Mark replies on this page as read</button>
+    <button>{{t "feed.mark_replies_on_this_page_as"}}</button>
   </form>
 {{end}}{{end}}
 {{range .Items}}
@@ -85,29 +85,29 @@
       {{template "csrf" $}}<input type="hidden" name="id" value="{{.ID}}">
       <input type="hidden" name="next" value="{{$.Return}}">
       {{if eq .Status "live"}}<a href="{{.Permalink}}">{{.Title}}</a>
-      {{else if .Into}}<span>Story #{{.ID}} was merged. <a href="/item/{{.Into}}">Open the new discussion</a> to follow it.</span>
-      {{else}}<span>Unavailable story #{{.ID}}</span>{{end}}
-      <button class="link" name="action" value="unsubscribe">Unsubscribe</button>
+      {{else if .Into}}<span>{{t "feed.story2"}}{{.ID}} {{t "feed.was_merged"}} <a href="/item/{{.Into}}">{{t "feed.open_the_new_discussion"}}</a> {{t "feed.to_follow_it"}}</span>
+      {{else}}<span>{{t "feed.unavailable_story"}}{{.ID}}</span>{{end}}
+      <button class="link" name="action" value="unsubscribe">{{t "feed.unsubscribe"}}</button>
     </form>
   {{else if .Story}}{{template "story" (row $ .)}}
     {{if eq $.PinID .ID}}{{template "fresh" $}}{{end}}
   {{else}}{{(row $ .).CommentHTML}}{{end}}
 {{else}}{{if ne .Path "/search"}}
   <div class="empty">
-    {{if and .Sub (eq .Mode "comments")}}No comments yet. <a href="/s/{{.Sub}}">See stories</a>
-    {{else if eq .Path "/following"}}No stories here yet. <a href="/communities">Browse communities</a>
-    {{else if eq .Path "/saved"}}No bookmarks yet. Use the bookmark beside a story or comment to save it here.
-    {{else if and (eq .Path "/replies") (eq .Mode "unread")}}You’re caught up. <a href="/replies?show=comments">See my comments</a>
-    {{else if and (eq .Path "/replies") (eq .Mode "comments")}}You haven’t commented yet. <a href="/replies?show=all">See replies to your stories</a>
-    {{else if .ManageSubscriptions}}You’re not subscribed to any posts. Choose <strong>Subscribe</strong> above a post’s comments.
-    {{else if and (eq .Path "/replies") .Next}}No visible replies on this page. Choose More to check older replies.
-    {{else if and (eq .Path "/replies") (eq .Mode "subscribed")}}New top-level comments on posts you subscribe to will appear here.
-    {{else if eq .Path "/replies"}}Replies to your stories, comments and subscribed posts will appear here.
-    {{else if eq .Path "/activity"}}You haven’t posted yet.
-    {{else if and .Profile (eq .Mode "stories")}}No stories yet.
-    {{else if and .Profile (eq .Mode "comments")}}No comments yet.
-    {{else if or .Profile (eq .Path "/comments")}}Nothing here yet.
-    {{else}}<h2>No stories yet</h2><a href="{{.ScopedURL "/submit"}}">Submit the first story</a>{{end}}
+    {{if and .Sub (eq .Mode "comments")}}{{t "feed.no_comments_yet"}} <a href="/s/{{.Sub}}">{{t "feed.see_stories"}}</a>
+    {{else if eq .Path "/following"}}{{t "feed.no_stories_here_yet"}} <a href="/communities">{{t "feed.browse_communities"}}</a>
+    {{else if eq .Path "/saved"}}{{t "feed.no_bookmarks_yet_use_the_bookmark"}}
+    {{else if and (eq .Path "/replies") (eq .Mode "unread")}}{{t "feed.you_re_caught_up"}} <a href="/replies?show=comments">{{t "feed.see_my_comments"}}</a>
+    {{else if and (eq .Path "/replies") (eq .Mode "comments")}}{{t "feed.you_haven_t_commented_yet"}} <a href="/replies?show=all">{{t "feed.see_replies_to_your_stories"}}</a>
+    {{else if .ManageSubscriptions}}{{t "feed.you_re_not_subscribed_to_any"}} <strong>{{t "feed.subscribe"}}</strong> {{t "feed.above_a_post_s_comments"}}
+    {{else if and (eq .Path "/replies") .Next}}{{t "feed.no_visible_replies_on_this_page"}}
+    {{else if and (eq .Path "/replies") (eq .Mode "subscribed")}}{{t "feed.new_top_level_comments_on_posts"}}
+    {{else if eq .Path "/replies"}}{{t "feed.replies_to_your_stories_comments_and"}}
+    {{else if eq .Path "/activity"}}{{t "feed.you_haven_t_posted_yet"}}
+    {{else if and .Profile (eq .Mode "stories")}}{{t "feed.no_stories_yet"}}.
+    {{else if and .Profile (eq .Mode "comments")}}{{t "feed.no_comments_yet"}}
+    {{else if or .Profile (eq .Path "/comments")}}{{t "feed.nothing_here_yet"}}
+    {{else}}<h2>{{t "feed.no_stories_yet"}}</h2><a href="{{.ScopedURL "/submit"}}">{{t "feed.submit_the_first_story"}}</a>{{end}}
   </div>
 {{end}}{{end}}
 {{if .CommunityStories}}
@@ -121,12 +121,12 @@
 {{define "home-communities"}}
   {{$count := len .CommunityStories}}
   <details id="from-communities" open>
-    <summary class="from-bar" aria-label="From your communities, {{$count}} {{if eq $count 1}}story{{else}}stories{{end}}" title="Show or hide stories from your communities">
-      <h2>{{template "following-icon" .}}<span class="from-title">From your communities</span>
+    <summary class="from-bar" aria-label="{{t "feed.communities"}}, {{$count}} {{if eq $count 1}}{{t "feed.story"}}{{else}}{{t "feed.stories"}}{{end}}" title="{{t "feed.toggle_communities"}}">
+      <h2>{{template "following-icon" .}}<span class="from-title">{{t "feed.communities"}}</span>
         <span class="from-switch" aria-hidden="true"><span class="less">[−]</span><span class="more">[+ {{$count}}]</span></span>
       </h2>
     </summary>
-    <a class="from-all" href="/following">See all<span>&nbsp;→</span></a>
+    <a class="from-all" href="/following">{{t "feed.see_all"}}<span>&nbsp;→</span></a>
     <ul>
       {{range .CommunityStories}}
         {{$discussion := .Permalink}}
@@ -134,7 +134,7 @@
           <a class="community-label" href="/s/{{.Sub}}">{{scope .Sub}}</a>
           <a class="headline" href="{{$discussion}}">{{.Title}}</a>
           <time title="{{date .Time}}">{{age $.Now .Time}}</time>
-          <a class="community-count" aria-label="{{.Count}} {{if eq .Count 1}}comment{{else}}comments{{end}}" href="{{$discussion}}#comments">{{icon "bubble"}}<span>{{.Count}}</span></a>
+          <a class="community-count" aria-label="{{.Count}} {{if eq .Count 1}}{{t "feed.comment"}}{{else}}{{t "feed.comments"}}{{end}}" href="{{$discussion}}#comments">{{icon "bubble"}}<span>{{.Count}}</span></a>
         </li>
       {{end}}
     </ul>
@@ -143,20 +143,20 @@
 {{end}}
 
 {{define "fresh"}}
-  {{if .Fresh}}<div class="fresh just-posted" data-nosnippet><b>Just posted</b>
+  {{if .Fresh}}<div class="fresh just-posted" data-nosnippet><b>{{t "fresh.just_posted"}}</b>
     {{range .Fresh}}
       <span data-fresh-for="{{$.FreshSeconds .}}" data-published="{{.Seq}}">
-        <a href="{{.Permalink}}" title="Open discussion">{{.Title}}</a>
+        <a href="{{.Permalink}}" title="{{t "fresh.open_discussion"}}">{{.Title}}</a>
       </span>
     {{end}}
-    <button type="button" aria-label="Dismiss just posted stories" title="Dismiss these stories" hidden>×</button>
+    <button type="button" aria-label="{{t "fresh.dismiss_just_posted_stories"}}" title="{{t "fresh.dismiss_these_stories"}}" hidden>×</button>
     <script>{{justPostedInit}}</script>
   </div>{{end}}
 {{end}}
 
 {{define "mod-badge"}}<span class="mod-badge" title="{{.}}">MOD</span>{{end}}
 
-{{define "author"}}{{.AuthorHTML}}{{end}}
+{{define "author"}}{{authorHTML .}}{{end}}
 
 {{define "vote-fields"}}{{.VoteFields}}{{end}}
 {{define "score"}}{{.ScoreHTML}}{{end}}
@@ -177,8 +177,8 @@
   <div class="story-main"{{if and (eq .Path "/") (not .Prev)}} data-nosnippet{{end}}>
     {{$useSource := and .Item.URL (not (and .User (eq .User.Headline "comments")))}}
     {{$blank := .NewTabFor .Item.URL}}
-    {{if eq .View "thread"}}<h1>{{else}}<h2>{{end}}{{if $pinned}}<span class="pin-badge" title="Pinned by a moderator">{{icon "pin"}}Pinned</span> {{end -}}
-      <a class="headline" {{if $useSource}}rel="ugc nofollow noreferrer noopener" href="{{.Item.URL}}"{{if $blank}} target="_blank"{{end}}{{else}}href="{{$discussion}}"{{end}}>{{.Item.Title}}</a>
+    {{if eq .View "thread"}}<h1>{{else}}<h2>{{end}}{{if $pinned}}<span class="pin-badge" title="{{t "story.pinned_by_a_moderator"}}">{{icon "pin"}}{{t "story.pinned"}}</span> {{end -}}
+      <a class="headline" {{if $useSource}}rel="ugc nofollow noreferrer noopener" href="{{.Item.URL}}"{{if $blank}} target="_blank"{{end}}{{else}}href="{{$discussion}}"{{end}}>{{storyTitle .Item}}</a>
       {{if and .Item.URL (not .Story)}}
         {{if $useSource}}<span class="domain">{{domain .Item.URL}}</span>
         {{else}}<a class="domain" href="{{.Item.URL}}" rel="ugc nofollow noreferrer noopener"{{if $blank}} target="_blank"{{end}}>{{domain .Item.URL}}{{icon "external"}}</a>{{end}}
@@ -186,7 +186,7 @@
     {{if eq .View "thread"}}</h1>{{else}}</h2>{{end}}
     {{if and .Story .Item.URL}}
     <a class="story-source" href="{{.Item.URL}}" rel="ugc nofollow noreferrer noopener"{{if $blank}} target="_blank"{{end}} title="{{.Item.URL}}">
-      <span dir="ltr">{{.Item.URL}}</span><b>Open ↗</b>
+      <span dir="ltr">{{.Item.URL}}</span><b>{{t "story.open"}}</b>
     </a>
     {{end}}
     <div class="meta">
@@ -196,12 +196,12 @@
       {{.AuthorActions}}
       {{template "story-report" .}}
       {{if .User.CanModerate .Item.Sub}}
-        {{if .Item.OffTop}}<span>Off Top</span>{{end}}
-        <a class="mod-link" href="/review?id={{.Item.ID}}">Moderate</a>
+        {{if .Item.OffTop}}<span>{{t "story.off_top"}}</span>{{end}}
+        <a class="mod-link" href="/review?id={{.Item.ID}}">{{t "story.moderate"}}</a>
       {{end}}
     </div>
   </div>
-  {{if ne .View "thread"}}<a class="discussion" href="{{$discussion}}" title="Discussion" aria-label="{{.Item.Count}} comments">{{icon "bubble"}} <span>{{.Item.Count}}</span></a>{{end}}
+  {{if ne .View "thread"}}<a class="discussion" href="{{$discussion}}" title="{{t "story.discussion"}}" aria-label="{{.Item.Count}} {{if eq .Item.Count 1}}{{t "feed.comment"}}{{else}}{{t "feed.comments"}}{{end}}">{{icon "bubble"}} <span>{{.Item.Count}}</span></a>{{end}}
   {{.SaveShareHTML}}
 </article>
 {{end}}

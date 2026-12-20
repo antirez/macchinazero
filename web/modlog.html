@@ -1,31 +1,33 @@
-{{define "log-user"}}{{if .}}<a href="/u/{{.}}">{{.}}</a>{{else}}[deleted]{{end}}{{end}}
+{{define "log-user"}}{{if .}}<a href="/u/{{.}}">{{.}}</a>{{else}}{{t "log_user.deleted"}}{{end}}{{end}}
 
 {{define "modlog"}}
-  <p>Latest 500 decisions, newest first. Reports and removed text stay private.</p>
+  <p>{{t "modlog.latest_500_decisions_newest_first_reports"}}</p>
   {{range .Decisions}}
     <div class="proposal">
       <div><strong>{{template "log-user" .By}}</strong>
-        {{if eq .Action "keep"}}kept {{if .Other}}<a href="/item/{{.Other}}#c{{.ID}}">comment #{{.ID}}</a>{{else}}<a href="/item/{{.ID}}">story #{{.ID}}</a>{{end}} visible
-        {{else if eq .Action "hide"}}hid <a href="/item/{{.Other}}#c{{.ID}}">comment #{{.ID}}</a>
-        {{else if eq .Action "unhide"}}unhid <a href="/item/{{.Other}}#c{{.ID}}">comment #{{.ID}}</a>
-        {{else if eq .Action "pin"}}pinned <a href="/item/{{.ID}}">story #{{.ID}}</a>{{if .Other}}, replacing #{{.Other}}{{end}}
-        {{else if eq .Action "unpin"}}unpinned <a href="/item/{{.ID}}">story #{{.ID}}</a>
-        {{else if eq .Action "exclude"}}kept <a href="/item/{{.ID}}">story #{{.ID}}</a> off Top
-        {{else if eq .Action "restore"}}allowed <a href="/item/{{.ID}}">story #{{.ID}}</a> back on Top
-        {{else if eq .Action "remove"}}removed story #{{.ID}}
-        {{else if eq .Action "merge"}}merged story #{{.ID}} into <a href="/item/{{.Other}}">story #{{.Other}}</a>
-        {{else if eq .Action "appoint"}}appointed {{template "log-user" .Target}} as moderator
-        {{else if eq .Action "dismiss"}}removed {{template "log-user" .Target}} as moderator
-        {{else if eq .Action "adminadded"}}was appointed as admin
-        {{else if eq .Action "adminremoved"}}was removed as admin
-        {{else if eq .Action "elected"}}became a founder of {{scope $.Sub}}
-        {{else if eq .Action "removed"}}was removed as a founder of {{scope $.Sub}}
-        {{else if eq .Action "resigned"}}stepped down as a founder of {{scope $.Sub}}
-        {{else if eq .Action "description"}}updated the community description
+        {{if eq .Action "keep"}}{{t "modlog.kept"}} {{if .Other}}<a href="/item/{{.Other}}#c{{.ID}}">{{t "modlog.comment"}}{{.ID}}</a>{{else}}<a href="/item/{{.ID}}">{{t "modlog.story"}}{{.ID}}</a>{{end}} {{t "modlog.visible"}}
+        {{else if eq .Action "hide"}}{{t "modlog.hid"}} <a href="/item/{{.Other}}#c{{.ID}}">{{t "modlog.comment"}}{{.ID}}</a>
+        {{else if eq .Action "unhide"}}{{t "modlog.unhid"}} <a href="/item/{{.Other}}#c{{.ID}}">{{t "modlog.comment"}}{{.ID}}</a>
+        {{else if eq .Action "pin"}}{{t "modlog.pinned"}} <a href="/item/{{.ID}}">{{t "modlog.story"}}{{.ID}}</a>{{if .Other}}{{t "modlog.replacing"}}{{.Other}}{{end}}
+        {{else if eq .Action "unpin"}}{{t "modlog.unpinned"}} <a href="/item/{{.ID}}">{{t "modlog.story"}}{{.ID}}</a>
+        {{else if eq .Action "exclude"}}{{t "modlog.kept"}} <a href="/item/{{.ID}}">{{t "modlog.story"}}{{.ID}}</a> {{t "modlog.off_top"}}
+        {{else if eq .Action "restore"}}{{t "modlog.allowed"}} <a href="/item/{{.ID}}">{{t "modlog.story"}}{{.ID}}</a> {{t "modlog.back_on_top"}}
+        {{else if eq .Action "remove"}}{{t "modlog.removed_story"}}{{.ID}}
+        {{else if eq .Action "merge"}}{{t "modlog.merged_story"}}{{.ID}} {{t "modlog.into"}} <a href="/item/{{.Other}}">{{t "modlog.destination"}}{{.Other}}</a>
+        {{else if eq .Action "appoint"}}{{t "modlog.appointed"}} {{template "log-user" .Target}} {{t "modlog.as_moderator"}}
+        {{else if eq .Action "dismiss"}}{{t "modlog.removed"}} {{template "log-user" .Target}} {{t "modlog.dismissed_from"}}
+        {{else if eq .Action "adminadded"}}{{t "modlog.was_appointed_as_admin"}}
+        {{else if eq .Action "adminremoved"}}{{t "modlog.was_removed_as_admin"}}
+        {{else if eq .Action "elected"}}{{t "modlog.became_a_founder_of"}} {{scope $.Sub}}
+        {{else if eq .Action "removed"}}{{t "modlog.was_removed_as_a_founder_of"}} {{scope $.Sub}}
+        {{else if eq .Action "resigned"}}{{t "modlog.stepped_down_as_a_founder_of"}} {{scope $.Sub}}
+        {{else if eq .Action "languageen"}}{{t "site.changed"}} <span lang="en">English</span>
+        {{else if eq .Action "languageit"}}{{t "site.changed"}} <span lang="it">Italiano</span>
+        {{else if eq .Action "description"}}{{t "modlog.updated_the_community_description"}}
         {{end}}
       </div>
       <small>{{date .Time}}</small>
     </div>
-  {{else}}<p>No decisions recorded here yet.</p>{{end}}
+  {{else}}<p>{{t "modlog.no_decisions_recorded_here_yet"}}</p>{{end}}
   {{template "pager" .}}
 {{end}}

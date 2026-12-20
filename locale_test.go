@@ -1,0 +1,254 @@
+package main
+
+import (
+	"bytes"
+	"io/fs"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestSiteLanguage(t *testing.T) {
+	s, now, key := moderatorFixture(t)
+	ownerKey := founder(t, s, "second")
+	must(t, s.initLanguage(italian))
+	must(t, s.initLanguage(english))
+	other, err := newApp(s, "https://example.test")
+	must(t, err)
+	check := func(l string) {
+		t.Helper()
+		for _, path := range []string{"/", "/new", "/comments", "/about", "/miniere", "/sw.js"} {
+			w := getPage(t, other, path, 200, nil)
+			if w.Header().Get("Content-Language") != l || path != "/sw.js" && !strings.Contains(w.Body.String(), `<html lang="`+l+`">`) {
+				t.Fatalf("expected %s on %s", l, path)
+			}
+		}
+	}
+	check("it")
+	getPage(t, other, "/rss", 200, nil)
+	member := func(name, secret string, allowed bool) (*request, *http.Cookie) {
+		t.Helper()
+		q := authorRequest(t, s, name, now)
+		must(t, q.login(name, secret))
+		cookie := q.w.(*httptest.ResponseRecorder).Result().Cookies()[0]
+		page := getPage(t, q.app, "/account", 200, cookie).Body.String()
+		if strings.Contains(page, `action="/account/language"`) != allowed {
+			t.Fatalf("incorrect permissions for %s", name)
+		}
+		return q, cookie
+	}
+	post := func(q *request, c *http.Cookie, lang string, want int) {
+		t.Helper()
+		form := url.Values{"language": {lang}, "csrf": {q.CSRF}}
+		r := httptest.NewRequest("POST", q.origin+"/account/language", strings.NewReader(form.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.Header.Set("Origin", q.origin)
+		r.AddCookie(c)
+		w := httptest.NewRecorder()
+		q.ServeHTTP(w, r)
+		if w.Code != want {
+			t.Fatalf("%s: got %d want %d", q.viewer(), w.Code, want)
+		}
+	}
+	// A community founder, a Home admin, a community admin and a regular member.
+	_, err = s.run(accounts, "register", now, "franca", digest(key), token(), "franca", "franca", 192)
+	must(t, err)
+	_, err = s.do("HSET", s.prefix+"u:franca", "mod:music", 1)
+	must(t, err)
+	_, err = s.do("HSET", s.prefix+"u:david", "mod:", 1)
+	must(t, err)
+	for _, name := range []string{"alice", "david", "franca", "elena"} {
+		q, c := member(name, key, false)
+		post(q, c, "en", 403)
+	}
+	check("it")
+	q, c := member("second", ownerKey, true)
+	csrf := q.CSRF
+	q.CSRF = ""
+	post(q, c, "en", 403)
+	q.CSRF = csrf
+	post(q, c, "de", 400)
+	check("it")
+	post(q, c, "en", 303)
+	check("en")
+	if rss := getPage(t, other, "/rss", 200, nil).Body.String(); !strings.Contains(rss, "<language>en</language>") {
+		t.Error("stale RSS language")
+	}
+	if sw := getPage(t, other, "/sw.js", 200, nil).Body.String(); strings.Contains(sw, "Sei offline") {
+		t.Error("stale offline page")
+	}
+	if !strings.Contains(getPage(t, other, "/modlog", 200, nil).Body.String(), "changed the site language to") {
+		t.Fatal("missing log entry")
+	}
+	post(q, c, "it", 303)
+	check("it")
+	if log := getPage(t, other, "/modlog", 200, nil).Body.String(); !strings.Contains(log, italian.text("site.changed")) {
+		t.Fatal("missing translated log entry")
+	}
+	_, err = s.do("HDEL", s.prefix+"u:second", "mod")
+	must(t, err)
+	if err := q.setLanguage(english); err == nil {
+		t.Fatal("stale founder grant accepted")
+	}
+	check("it")
+}
+
+func TestItalianTimes(t *testing.T) {
+	for diff, want := range map[int64]string{0: "adesso", 60: "1 min fa", 180: "3 min fa", 3600: "1 ora fa", 10800: "3 ore fa", 86400: "1 giorno fa", 172800: "2 giorni fa"} {
+		if got := italian.age(diff, 0); got != want {
+			t.Errorf("%d: %s", diff, got)
+		}
+	}
+	if got := italian.dateTime(time.Date(2026, 12, 16, 15, 4, 0, 0, time.UTC).Unix()); got != "16 dic 2026, 15:04 UTC" {
+		t.Fatal(got)
+	}
+}
+
+func TestCatalogs(t *testing.T) {
+	// Templates can render rarely reached branches long after startup.
+	placeholders := regexp.MustCompile(`%[ds]`)
+	for key, en := range englishText {
+		it := italianText[key]
+		if en == "" || it == "" {
+			t.Errorf("missing text for %q", key)
+		}
+		if !slices.Equal(placeholders.FindAllString(en, -1), placeholders.FindAllString(it, -1)) {
+			t.Errorf("format mismatch for %q", key)
+		}
+	}
+	for key := range italianText {
+		if englishText[key] == "" {
+			t.Errorf("unknown translation %q", key)
+		}
+	}
+	paths, err := fs.Glob(files, "web/*.html")
+	must(t, err)
+	messages := regexp.MustCompile(`\bt "([.a-z_0-9]+)"`)
+	for _, path := range paths {
+		page, err := files.ReadFile(path)
+		must(t, err)
+		for _, m := range messages.FindAllSubmatch(page, -1) {
+			if englishText[string(m[1])] == "" {
+				t.Errorf("%s: unknown template message %s", path, m[1])
+			}
+		}
+	}
+	for _, lang := range []locale{english, italian} {
+		resources, err := buildResources(lang)
+		must(t, err)
+		for name, script := range resources.scripts {
+			if bytes.Contains(script, []byte("/*t:")) {
+				t.Errorf("%s: unresolved script message", name)
+			}
+		}
+	}
+}
+
+func TestLanguageSurfaces(t *testing.T) {
+	db := testStore(t)
+	founder(t, db, "writer")
+	a, err := newApp(db, "https://example.test")
+	must(t, err)
+	// A pre-localization database and a reader-supplied language both default to English.
+	r := httptest.NewRequest("GET", a.origin+"/?lang=it", nil)
+	r.Header.Set("Accept-Language", "it")
+	w := httptest.NewRecorder()
+	a.ServeHTTP(w, r)
+	if w.Header().Get("Content-Language") != "en" || !strings.Contains(w.Body.String(), `<html lang="en">`) {
+		t.Fatal("reader changed the site language")
+	}
+	if err = db.initLanguage(locale("fr")); err == nil {
+		t.Fatal("unsupported installation language accepted")
+	}
+	must(t, db.initLanguage(italian))
+	now := time.Now().Unix()
+	story := &item{content: content{Title: "Save", Text: "Link copied"}}
+	_, err = db.insert(story, "writer", "", "", now)
+	must(t, err)
+	comment := &item{Root: story.ID, Parent: story.ID, content: content{Text: "Page not found."}}
+	_, err = db.insert(comment, "writer", "", "", now)
+	must(t, err)
+	check := func(path string, status int, lang string, wants ...string) string {
+		t.Helper()
+		w := getPage(t, a, path, status, nil)
+		if w.Header().Get("Content-Language") != lang {
+			t.Errorf("%s: expected %s", path, lang)
+		}
+		body := w.Body.String()
+		for _, want := range wants {
+			if !strings.Contains(body, want) {
+				t.Errorf("%s: missing %q", path, want)
+			}
+		}
+		return body
+	}
+	home := check("/", 200, "it", `lang="it"`, `property="og:locale" content="it_IT"`, `"inLanguage":"it"`, "Notizie e discussioni dalla comunità hacker italiana.", `&amp;lang=it`, "Recenti")
+	// Both pickers use the rendered labels for the current theme and its tooltip.
+	for _, label := range []string{`aria-label="Tema"`, "Sistema</button>", "Chiaro</button>", "Scuro</button>"} {
+		if strings.Count(home, label) != 2 {
+			t.Errorf("expected %q in both theme pickers", label)
+		}
+	}
+	// Three strings matching UI, JS and validation messages are user content here.
+	check(story.Permalink(), 200, "it", `<title>Save · Macchina Zero</title>`, "Link copied", "Page not found.", "Rispondi", "Comprimi conversazione", "Accedi per votare a favore", "1 commento")
+	check("/rss", 200, "it", "<language>it</language>", "Ultimi post", "<title>Save</title>")
+	check("/comments/rss", 200, "it", "Ultimi commenti", "writer su Save")
+	check("/sw.js", 200, "it", "Sei offline", "Riprova")
+	check("/static/site.webmanifest", 200, "it", `"lang":"it"`, "Recenti", "Risposte", "Seguiti", "Pubblica")
+	check("/static/controls.js?lang=it", 200, "it", "Espandi conversazione", "Segnala post")
+	check("/static/controls.js", 200, "en", "Expand branch", "Report story")
+	check("/static/preview.js?lang=it", 200, "it", "writer.js?v=", "&lang=it", "Anteprima in tempo reale")
+	check("/static/avatar.js?lang=it", 200, "it", "pixel.js?v=", "&lang=it", "Modifica avatar")
+	check("/search", 200, "it", "Cerca per parola chiave", "<code>site:</code>Post da un sito", "<code>author:</code>Post di un utente")
+	check("/search?q=site:", 400, "it", "Inserisci un dominio come site:example.com")
+	check("/search?q=author:", 400, "it", "Inserisci un nome utente come author:marta")
+	check("/search?q=author:writer", 200, "it", "Save", "1 commento")
+	check("/u/writer?show=stories", 200, "it", "Post di writer", "Mostra tutto", "Save")
+	check("/u/writer?show=comments", 200, "it", "Commenti di writer", "Page not found.")
+	check("/miniere", 200, "it", "Come si gioca", "Allenati con la CPU", "miniere.js?v=", "&amp;lang=it")
+	check("/static/miniere.js?lang=it", 200, "it", "Tocca a te", "Il tempo del turno continua a scorrere.")
+	check("/static/miniere.js", 200, "en", "Your turn", "The turn clock keeps running.")
+	check("/item/999999", 404, "it", "Pagina non trovata.")
+	if got := italian.problem("Not enough streetcred."); got != "Non hai abbastanza streetcred." {
+		t.Fatal(got)
+	}
+	if got := italian.problem("No translation yet"); got != "No translation yet" {
+		t.Fatal(got)
+	}
+}
+
+func TestItalianDuplicateDraft(t *testing.T) {
+	s, now, _ := moderatorFixture(t)
+	link := "https://example.test/article"
+	hash, err := linkKey(link)
+	must(t, err)
+	story := &item{content: content{Title: "The original", URL: link}}
+	_, err = s.insert(story, "david", hash, "", now)
+	must(t, err)
+	q := authorRequest(t, s, "elena", now+1)
+	q.lang, q.CSRF = italian, token()
+	q.r = httptest.NewRequest("POST", "/submit", nil)
+	must(t, q.post("/submit", url.Values{
+		"title": {"A different title"}, "url": {link}, "text": {"Save"}, "byline": {"anonymous"},
+	}))
+	cookies := q.w.(*httptest.ResponseRecorder).Result().Cookies()
+	if len(cookies) != 1 {
+		t.Fatal("expected a private draft receipt")
+	}
+	q.r = httptest.NewRequest("GET", story.Permalink(), nil)
+	q.r.AddCookie(cookies[0])
+	q.w = httptest.NewRecorder()
+	must(t, q.read(story.Permalink()))
+	body := q.w.(*httptest.ResponseRecorder).Body.String()
+	for _, want := range []string{"Questo link è già stato pubblicato qui.", "Pubblica a parte in forma anonima",
+		"Usa il mio nome utente", "Commenta come elena", "The original", ">Save</textarea>"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("missing %q in duplicate discussion", want)
+		}
+	}
+}

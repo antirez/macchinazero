@@ -1,34 +1,24 @@
 package main
 
-import "github.com/gomodule/redigo/redis"
+import (
+	"github.com/gomodule/redigo/redis"
+	"slices"
+)
 
 type reportReason struct{ Code, Label string }
 
 // Stable codes keep stored counts independent of the wording in the UI.
-var reasons = []reportReason{
-	{"spam", "Spam or advertising"},
-	{"scam", "Scam or phishing"},
-	{"abuse", "Harassment or personal attacks"},
-	{"hate", "Hate speech"},
-	{"threat", "Threats or incitement to violence"},
-	{"privacy", "Sharing private information"},
-	{"impersonation", "Impersonation"},
-	{"malware", "Malicious links or files"},
-	{"flood", "Flooding or repeated posts"},
-	{"offtopic", "Off-topic disruption"},
-	{"other", "Other"},
-}
+var reasonCodes = []string{"spam", "scam", "abuse", "hate", "threat", "privacy", "impersonation", "malware", "flood", "offtopic", "other"}
 
-func (p *page) ReportReasons() []reportReason { return reasons }
-
-func validReason(code string) bool {
-	for _, reason := range reasons {
-		if reason.Code == code {
-			return true
-		}
+func (p *page) ReportReasons() []reportReason {
+	list := make([]reportReason, 0, len(reasonCodes))
+	for _, code := range reasonCodes {
+		list = append(list, reportReason{code, p.lang.text("reason." + code)})
 	}
-	return false
+	return list
 }
+
+func validReason(code string) bool { return slices.Contains(reasonCodes, code) }
 
 var reviewScopes = script("review_scopes")
 
@@ -79,9 +69,9 @@ func (p *page) reportCounts(items []*item) error {
 		if err != nil {
 			return err
 		}
-		for _, reason := range reasons {
-			if count := counts[reason.Code]; count != "" {
-				it.ReportCounts = append(it.ReportCounts, reason.Label+" × "+count)
+		for _, reason := range reasonCodes {
+			if count := counts[reason]; count != "" {
+				it.ReportCounts = append(it.ReportCounts, p.lang.text("reason."+reason)+" × "+count)
 			}
 		}
 	}

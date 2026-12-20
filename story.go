@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -139,25 +138,25 @@ func (q *request) confirmStoryPrice(f url.Values, it *item, draft content) (bool
 	if it.ID != 0 && (f.Get("version") != num(it.Version) || q.Now-it.Time >= editWindow) {
 		return true, bad("This draft is out of date. Reload the story before editing.")
 	}
-	p := &page{request: q, Submission: &draft, Path: "/submit", View: "submit", Sub: it.Sub, Title: "Submit to " + communityLabel(it.Sub)}
+	p := &page{request: q, Submission: &draft, Path: "/submit", View: "submit", Sub: it.Sub, Title: q.lang.text("title.submit_to", communityLabel(it.Sub))}
 	editing := it.ID != 0
 	if editing {
-		p.Path, p.View, p.Title, p.Target = "/edit", "edit", "Edit story", it
+		p.Path, p.View, p.Title, p.Target = "/edit", "edit", q.lang.text("title.edit_story"), it
 	}
 	cost := p.StoryForm().Charge
 	confirmed := len(f["price"]) == 1 && f.Get("price") == num(int64(cost))
 	if cost == 0 || (!editing && cost == baseStoryPrice) || (confirmed && q.User.Balance >= int64(cost)) {
 		return false, nil
 	}
-	p.Message = fmt.Sprintf("This length costs %d streetcred. Check the price below and submit again to confirm.", cost)
+	p.Message = q.lang.text("notice.this_length_costs_d_streetcred_check_the", cost)
 	if editing {
-		p.Message = fmt.Sprintf("This edit costs %d extra streetcred for the longer text. Save again to confirm.", cost)
+		p.Message = q.lang.text("notice.this_edit_costs_d_extra_streetcred_for", cost)
 		if err := p.loadPins(it, false); err != nil {
 			return true, err
 		}
 	}
 	if q.User.Balance < int64(cost) {
-		p.Message = fmt.Sprintf("You need %d streetcred for this length. Your draft is still here.", cost)
+		p.Message = q.lang.text("notice.you_need_d_streetcred_for_this_length", cost)
 	}
 	if q.storyRequest() {
 		return true, bad(p.Message)

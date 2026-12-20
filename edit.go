@@ -42,18 +42,18 @@ func (p *page) authorForm(path, rawID string) error {
 		if !r.CanEdit() {
 			return bad("You can edit for 24 hours after posting.")
 		}
-		p.View, p.Title = "edit-comment", "Edit comment"
+		p.View, p.Title = "edit-comment", p.lang.text("title.edit_comment")
 		if p.Target.Story() {
-			p.View, p.Title = "edit", "Edit story"
+			p.View, p.Title = "edit", p.lang.text("title.edit_story")
 			return p.loadPins(p.Target, false)
 		}
 	} else {
 		if !r.CanDelete() {
 			return bad("You can delete a story within 24 hours and only before its first comment.")
 		}
-		p.View, p.Title = "delete", "Delete comment"
+		p.View, p.Title = "delete", p.lang.text("title.delete_comment")
 		if p.Target.Story() {
-			p.Title = "Delete story"
+			p.Title = p.lang.text("title.delete_story")
 		}
 	}
 	return nil
@@ -93,10 +93,10 @@ func (q *request) changeItem(path string, f url.Values) error {
 		}
 		if path == "/edit/preview" {
 			q.w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			return q.pages.ExecuteTemplate(q.w, "comment-preview", text)
+			return q.templates().ExecuteTemplate(q.w, "comment-preview", text)
 		}
 		return q.render(200, &page{request: q, Target: it, View: "edit-comment",
-			Title: "Edit comment", Draft: text, Message: "Unsaved changes"})
+			Title: q.lang.text("notice.edit_comment"), Draft: text, Message: q.lang.text("notice.unsaved_changes")})
 	}
 	args := []any{path[1:], q.Now, q.viewer(), id, strings.Join(terms(it.Title), " "), f.Get("version")}
 	if path == "/edit" {

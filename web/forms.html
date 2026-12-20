@@ -1,31 +1,31 @@
 {{define "access"}}
 {{if eq .View "join"}}
-  <p>Pick a username. You’ll get a private access key. There’s no email. {{if .BotName}}You can link Telegram later for recovery.{{else}}Keep the key safe. It’s your only way back in.{{end}}</p>
+  <p>{{t "access.pick_a_username_you_ll_get"}} {{if .BotName}}{{t "access.you_can_link_telegram_later_for"}}{{else}}{{t "access.keep_the_key_safe_it_s"}}{{end}}</p>
   <form id="join" method="post" action="/join" class="stack">
     {{template "proof" .}}
-    <label>Username<input name="name" autocomplete="username" minlength="3" maxlength="16" required pattern="[a-zA-Z0-9][a-zA-Z0-9_]{2,15}"></label>
-    <small>3–16 letters, digits or underscores. Start with a letter or digit.</small>
+    <label>{{t "access.username"}}<input name="name" autocomplete="username" minlength="3" maxlength="16" required pattern="[a-zA-Z0-9][a-zA-Z0-9_]{2,15}"></label>
+    <small>{{t "access.3_16_letters_digits_or_underscores"}}</small>
     {{if .ShowWelcome}}
-    <p>You may receive a welcome gift of <strong>42 streetcred</strong>, limited to three per network in 24 hours. If you start at zero, you can <a href="/about#mining">earn streetcred by reading</a>.</p>
+    <p>{{t "access.welcome"}} <strong>{{t "access.42_streetcred"}}</strong>{{t "access.network"}} <a href="/about#mining">{{t "access.earn_streetcred_by_reading"}}</a>.</p>
     {{else}}
-    <p>You start with 0 streetcred. After <a href="/about#mining">10 minutes of active reading</a> while signed in, your browser automatically mines your first 5 streetcred.</p>
+    <p>{{t "access.zero"}} <a href="/about#mining">{{t "about.10_minutes_of_active_reading"}}</a> {{t "access.first_reward"}}</p>
     {{end}}
-    <p>To slow down bots, your browser solves a puzzle when you sign up. Allow a few seconds, or longer on a phone or when several people join from your network.</p>
-    <small>You’ll stay signed in on this browser after signup. <a href="/privacy#sign-in">Privacy and cookies</a></small>
-    <button>Get access key</button>
+    <p>{{t "access.proof"}}</p>
+    <small>{{t "access.you_ll_stay_signed_in_on"}} <a href="/privacy#sign-in">{{t "access.privacy_and_cookies"}}</a></small>
+    <button>{{t "access.get_access_key"}}</button>
     <output aria-live="polite"></output>
-    <noscript>Signup requires JavaScript to solve the puzzle.</noscript>
+    <noscript>{{t "access.signup_requires_javascript_to_solve_the"}}</noscript>
   </form>
-  <a href="/login">Already a member? Log in</a>
+  <a href="/login">{{t "access.already_a_member_log_in"}}</a>
 {{else}}
   <form method="post" action="/login" class="stack">
     {{template "csrf" .}}<input type="hidden" name="next" value="{{.Return}}">
-    <label>Username<input name="name" autocomplete="username" maxlength="16" required></label>
-    <label>Access key<input name="key" type="password" autocomplete="current-password" maxlength="64" required></label>
-    <small>We use a <a href="/privacy#sign-in">cookie</a> to keep you signed in across visits. Log out on shared devices.</small>
-    <button>Log in and stay signed in</button>
+    <label>{{t "access.username"}}<input name="name" autocomplete="username" maxlength="16" required></label>
+    <label>{{t "access.access_key"}}<input name="key" type="password" autocomplete="current-password" maxlength="64" required></label>
+    <small>{{t "access.we_use_a"}} <a href="/privacy#sign-in">{{t "access.cookie"}}</a> {{t "access.to_keep_you_signed_in_across"}}</small>
+    <button>{{t "access.log_in_and_stay_signed_in"}}</button>
   </form>
-  <div class="inline"><a href="/join">Create an account</a>{{if .BotName}}<a href="/recover">Recover via Telegram</a>{{end}}</div>
+  <div class="inline"><a href="/join">{{t "access.create_an_account"}}</a>{{if .BotName}}<a href="/recover">{{t "access.recover_via_telegram"}}</a>{{end}}</div>
 {{end}}
 {{end}}
 
@@ -33,58 +33,74 @@
 <main class="key-screen panel">
   <img src="/static/computer.svg" width="48" height="42" alt="">
   <h1>{{.Title}}</h1>
-  <p>You’ll need this key to log in as <strong>{{.Offer.Name}}</strong>. Save it in your password manager. We can’t show it again.</p>
+  <p>{{t "save_key.you_ll_need_this_key_to"}} <strong>{{.Offer.Name}}</strong>{{t "save_key.save_it_in_your_password_manager"}}</p>
   <div class="key-copy">
-    <textarea id="secret" aria-label="Access key" readonly rows="2" spellcheck="false" autocomplete="off">{{.Offer.Key}}</textarea>
-    <button type="button" class="secondary" hidden data-copy>Copy key</button>
+    <textarea id="secret" aria-label="{{t "save_key.access_key"}}" readonly rows="2" spellcheck="false" autocomplete="off">{{.Offer.Key}}</textarea>
+    <button type="button" class="secondary" hidden data-copy>{{t "save_key.copy_key"}}</button>
   </div>
   <form id="confirm-key" method="post" action="/{{.Offer.Action}}/confirm" autocomplete="off">
     {{template "csrf" .}}<input type="hidden" name="confirmation" value="{{.Offer.Confirmation}}">
-    <label><input type="checkbox" name="saved" value="yes" required> I’ve saved my access key</label>
-    <p><small>A cookie keeps you signed in across visits. Log out on shared devices.</small></p>
-    <button>{{if eq .Offer.Action "join"}}Join{{else}}Save key{{end}} and stay signed in</button>
+    <label><input type="checkbox" name="saved" value="yes" required> {{t "save_key.i_ve_saved_my_access_key"}}</label>
+    <p><small>{{t "save_key.a_cookie_keeps_you_signed_in"}}</small></p>
+    <button>{{if eq .Offer.Action "join"}}{{t "save_key.join"}}{{else}}{{t "save_key.save_key"}}{{end}} {{t "save_key.and_stay_signed_in"}}</button>
   </form>
-  {{if eq .Offer.Action "join"}}<small>Confirm within 15 minutes to create your account.</small>
-  {{else}}<small>Continue to replace your current key and sign out other sessions. {{if eq .Offer.Action "recover"}}Your Telegram code must still be valid.{{else}}Confirm within 15 minutes.{{end}}</small>{{end}}
+  {{if eq .Offer.Action "join"}}<small>{{t "save_key.confirm_within_15_minutes_to_create"}}</small>
+  {{else}}<small>{{t "save_key.continue_to_replace_your_current_key"}} {{if eq .Offer.Action "recover"}}{{t "save_key.your_telegram_code_must_still_be"}}{{else}}{{t "save_key.confirm_within_15_minutes"}}{{end}}</small>{{end}}
 </main>
 {{end}}
 
-{{define "welcome"}}<span>Our first users welcome you to Macchina Zero with a gift of <strong>42 streetcred</strong>. <a href="/about#streetcred">How streetcred works</a></span>{{end}}
+{{define "welcome"}}<span>{{t "welcome.our_first_users_welcome_you_to"}} <strong>{{t "welcome.42_streetcred"}}</strong>. <a href="/about#streetcred">{{t "welcome.how_streetcred_works"}}</a></span>{{end}}
 
 {{define "account"}}
 <section class="panel account">
   <div class="panel-heading">
     <h1>{{.Title}}</h1>
     <div class="panel-links">
-      <a href="/saved">{{icon "save"}} Saved</a>
-      <a href="/replies">{{icon "mail"}} Replies</a>
-      <a href="/activity">{{icon "bubble"}} Your posts</a>
+      <a href="/saved">{{icon "save"}} {{t "account.saved"}}</a>
+      <a href="/replies">{{icon "mail"}} {{t "account.replies"}}</a>
+      <a href="/activity">{{icon "bubble"}} {{t "account.your_posts"}}</a>
     </div>
   </div>
-  {{if eq .Query "nomination-closed"}}<p class="notice">Nomination closed without an appointment.</p>{{end}}
-  {{if and (eq .Query "resigned") (not .User.Founder)}}<p class="notice">You’ve stepped down as a Home founder. Your account is still active.</p>{{end}}
+  {{if eq .Query "nomination-closed"}}<p class="notice">{{t "account.nomination_closed_without_an_appointment"}}</p>{{end}}
+  {{if and (eq .Query "resigned") (not .User.Founder)}}<p class="notice">{{t "account.you_ve_stepped_down_as_a"}}</p>{{end}}
   <div class="account-overview">
     <div class="identity">{{template "account-name" .}} <strong>{{.User.Balance}} {{template "coin"}}</strong>
-      {{if .User.AvatarLocked}}<small>A moderator disabled avatar editing.</small>{{else}}
-      <button class="edit-avatar" type="button" aria-expanded="false" aria-controls="avatar-editor" hidden>Edit avatar</button>
-      <noscript>Enable JavaScript to edit your avatar.</noscript>{{end}}
+      {{if .User.AvatarLocked}}<small>{{t "account.a_moderator_disabled_avatar_editing"}}</small>{{else}}
+      <button class="edit-avatar" type="button" aria-expanded="false" aria-controls="avatar-editor" hidden>{{t "account.edit_avatar"}}</button>
+      <noscript>{{t "account.enable_javascript_to_edit_your_avatar"}}</noscript>{{end}}
     </div>
     {{if or .Invitations .PrivacyOperator}}
     <div class="panel-links">
-      {{range .Invitations}}<a href="/founders?sub={{.}}">Your nomination for {{scope .}}</a>{{end}}
-      {{if .PrivacyOperator}}<a href="/privacy/requests">Privacy requests ({{.RequestCount}})</a>{{end}}
+      {{range .Invitations}}<a href="/founders?sub={{.}}">{{t "account.your_nomination_for"}} {{scope .}}</a>{{end}}
+      {{if .PrivacyOperator}}<a href="/privacy/requests">{{t "account.privacy_requests"}}{{.RequestCount}})</a>{{end}}
     </div>
     {{end}}
   </div>
   {{if not .User.AvatarLocked}}{{template "avatar-editor" .}}{{end}}
   {{if .User.Reviewer}}
   <section class="account-moderation">
-    <h2>Moderation</h2>
+    <h2>{{t "account.moderation"}}</h2>
     <div class="panel-links">
-      <a href="{{.ReviewURL}}">Review reports{{with .PendingReviews}} ({{.}}){{end}}</a>
-      <a href="/admins{{if not .User.Mod}}?sub={{index .User.Moderates 0}}{{end}}">Admins</a>
-      {{if .User.Mod}}<a href="/founders">Home founders</a>{{end}}
+      <a href="{{.ReviewURL}}">{{t "account.review_reports"}}{{with .PendingReviews}} ({{.}}){{end}}</a>
+      <a href="/admins{{if not .User.Mod}}?sub={{index .User.Moderates 0}}{{end}}">{{t "account.admins"}}</a>
+      {{if .User.Mod}}<a href="/founders">{{t "account.home_founders"}}</a>{{end}}
     </div>
+  </section>
+  {{end}}
+  {{if .User.Mod}}
+  <section id="site-settings">
+    <h2>{{t "site.settings"}}</h2>
+    <form method="post" class="inline" action="/account/language">
+      {{template "csrf" .}}
+      <label for="site-language">{{t "site.language"}}</label>
+      <select id="site-language" name="language" aria-describedby="language-help">
+        <option value="en" lang="en"{{if eq lang "en"}} selected{{end}}>English</option>
+        <option value="it" lang="it"{{if eq lang "it"}} selected{{end}}>Italiano</option>
+      </select>
+      <button>{{t "site.save"}}</button>
+      <small id="language-help">{{t "site.everyone"}}</small>
+      {{if eq .Query "language"}}<small role="status">{{t "site.saved"}}</small>{{end}}
+    </form>
   </section>
   {{end}}
   <div class="account-settings">
@@ -99,93 +115,93 @@
 {{define "account-name"}}<a class="author" href="/u/{{.User.Name}}">{{avatar .User.Name .User.Avatar}} <span>{{.User.Name}}</span></a>{{end}}
 
 {{define "account-streetcred"}}
-  <h2>Recent streetcred</h2>
+  <h2>{{t "account_streetcred.recent_streetcred"}}</h2>
   {{template "transactions" .}}
-  <p class="inline"><a href="/account/streetcred">View full history →</a><a href="/about#streetcred">How streetcred works</a></p>
-  {{if and (eq .User.Balance 0) (not .DailyLimitReached)}}<p>Read a feed or discussion to <a href="/about#mining">mine streetcred</a>. After ten minutes of active reading, your browser can earn up to 5 streetcred.</p>{{end}}
-  {{if .User.Held}}<p>Another {{.User.Held}} streetcred is held for <a href="/communities">community proposals</a>. It counts toward your balance limits.</p>{{end}}
-  {{if .User.Welcome}}<p>You received a one-time welcome gift of 42 streetcred from our first users.</p>{{end}}
+  <p class="inline"><a href="/account/streetcred">{{t "account_streetcred.view_full_history"}}</a><a href="/about#streetcred">{{t "account_streetcred.how_streetcred_works"}}</a></p>
+  {{if and (eq .User.Balance 0) (not .DailyLimitReached)}}<p>{{t "account_streetcred.read_a_feed_or_discussion_to"}} <a href="/about#mining">{{t "account_streetcred.mine_streetcred"}}</a>{{t "account_streetcred.after_ten_minutes_of_active_reading"}}</p>{{end}}
+  {{if .User.Held}}<p>{{t "account_streetcred.another"}} {{.User.Held}} {{t "account_streetcred.streetcred_is_held_for"}} <a href="/communities">{{t "account_streetcred.community_proposals"}}</a>{{t "account_streetcred.it_counts_toward_your_balance_limits"}}</p>{{end}}
+  {{if .User.Welcome}}<p>{{t "account_streetcred.you_received_a_one_time_welcome"}}</p>{{end}}
   {{if .User.Founder}}
-  <details><summary>Send streetcred</summary>
+  <details><summary>{{t "account_streetcred.send_streetcred"}}</summary>
     <form method="post" action="/send" class="stack">
       {{template "csrf" .}}<input type="hidden" name="nonce" value="{{.Secret}}">
-      <label>Recipient<input name="to" maxlength="16" required></label>
-      <label>Amount including fee<input name="amount" type="number" min="2" max="{{.User.Balance}}" required></label>
-      <small>The recipient gets the amount minus 10%, rounded down. Transfers are final.</small>
-      <label>Confirm with your access key<input type="password" name="key" required autocomplete="current-password"></label>
-      <button>Send streetcred</button>
+      <label>{{t "account_streetcred.recipient"}}<input name="to" maxlength="16" required></label>
+      <label>{{t "account_streetcred.amount_including_fee"}}<input name="amount" type="number" min="2" max="{{.User.Balance}}" required></label>
+      <small>{{t "account_streetcred.the_recipient_gets_the_amount_minus"}}</small>
+      <label>{{t "account_streetcred.confirm_with_your_access_key"}}<input type="password" name="key" required autocomplete="current-password"></label>
+      <button>{{t "account_streetcred.send_streetcred"}}</button>
     </form>
   </details>
   {{end}}
 {{end}}
 
 {{define "account-story-links"}}
-  <h2 id="story-links">Story links{{if .Message}} <span role="status">{{.Message}}</span>{{end}}</h2>
+  <h2 id="story-links">{{t "account_story_links.story_links"}}{{if .Message}} <span role="status">{{.Message}}</span>{{end}}</h2>
   <form method="post" action="/account/links" class="link-settings">
     {{template "csrf" .}}
     <fieldset>
-      <legend>Story titles open</legend>
+      <legend>{{t "account_story_links.story_titles_open"}}</legend>
       <label><input type="radio" name="headline" value="external"{{if ne .User.Headline "comments"}} checked{{end}}>
-        <span>{{icon "external"}}External link</span></label>
+        <span>{{icon "external"}}{{t "account_story_links.external_link"}}</span></label>
       <label><input type="radio" name="headline" value="comments"{{if eq .User.Headline "comments"}} checked{{end}}>
-        <span>{{icon "bubble"}}Comments</span></label>
+        <span>{{icon "bubble"}}{{t "account_story_links.comments"}}</span></label>
     </fieldset>
     <fieldset>
-      <legend>Open external links in</legend>
+      <legend>{{t "account_story_links.open_external_links_in"}}</legend>
       <label><input type="radio" name="tab" value="same"{{if not .User.NewTab}} checked{{end}}>
-        <span>{{icon "tab"}}Same tab</span></label>
+        <span>{{icon "tab"}}{{t "account_story_links.same_tab"}}</span></label>
       <label><input type="radio" name="tab" value="new"{{if .User.NewTab}} checked{{end}}>
-        <span>{{icon "new-tab"}}New tab</span></label>
+        <span>{{icon "new-tab"}}{{t "account_story_links.new_tab"}}</span></label>
     </fieldset>
-    <button>Save</button>
+    <button>{{t "account_story_links.save"}}</button>
   </form>
 {{end}}
 
 {{define "account-security"}}
-  <h2>Security and data</h2>
+  <h2>{{t "account_security.security_and_data"}}</h2>
   {{if .User.Linked}}
-    <details><summary>Telegram recovery · linked</summary>
-      <p>If you lose your key, send /recover in your linked private chat. Disconnecting removes that option.</p>
+    <details><summary>{{t "account_security.telegram_recovery_linked"}}</summary>
+      <p>{{t "account_security.if_you_lose_your_key_send"}}</p>
       <form class="stack" method="post" action="/telegram/unlink">
-        {{template "csrf" .}}<label>Current access key<input name="key" type="password" autocomplete="current-password" required></label>
-        <button>Disconnect Telegram</button>
+        {{template "csrf" .}}<label>{{t "account_security.current_access_key"}}<input name="key" type="password" autocomplete="current-password" required></label>
+        <button>{{t "account_security.disconnect_telegram"}}</button>
       </form>
     </details>
   {{else if .BotName}}
-    <details><summary>Set up Telegram recovery</summary>
-      <p>Optional. Anyone with access to the linked private chat could replace your key. We keep a keyed hash of the chat ID. We never need a phone number or Telegram username.</p>
-      <form class="stack" method="post" action="/telegram/link">{{template "csrf" .}}<button>Link Telegram</button></form>
+    <details><summary>{{t "account_security.set_up_telegram_recovery"}}</summary>
+      <p>{{t "account_security.optional_anyone_with_access_to_the"}}</p>
+      <form class="stack" method="post" action="/telegram/link">{{template "csrf" .}}<button>{{t "account_security.link_telegram"}}</button></form>
     </details>
   {{end}}
-  <details><summary>Replace access key</summary>
-    <p>Save the new key on the next screen. Confirming it signs out every other session. {{if .User.Linked}}Telegram recovery stays linked. Disconnect it first if you don’t recognize it.{{end}}</p>
+  <details><summary>{{t "account_security.replace_access_key"}}</summary>
+    <p>{{t "account_security.save_the_new_key_on_the"}} {{if .User.Linked}}{{t "account_security.telegram_recovery_stays_linked_disconnect_it"}}{{end}}</p>
     <form method="post" action="/rotate" class="stack">
-      {{template "csrf" .}}<label>Current access key<input name="key" type="password" autocomplete="current-password" required></label>
-      <button>Get a new key</button>
+      {{template "csrf" .}}<label>{{t "account_security.current_access_key"}}<input name="key" type="password" autocomplete="current-password" required></label>
+      <button>{{t "account_security.get_a_new_key"}}</button>
     </form>
   </details>
-  <details><summary>Download your data</summary>{{template "export-data" .}}</details>
-  <details><summary>Log out everywhere</summary>
+  <details><summary>{{t "account_security.download_your_data"}}</summary>{{template "export-data" .}}</details>
+  <details><summary>{{t "account_security.log_out_everywhere"}}</summary>
     <form method="post" action="/logout" class="stack">
       {{template "csrf" .}}<input type="hidden" name="scope" value="all">
-      <small>End every session, including this one. Your access key will still work.</small>
-      <label>Current access key<input type="password" name="key" required autocomplete="current-password"></label>
-      <button class="secondary">Log out everywhere</button>
+      <small>{{t "account_security.end_every_session_including_this_one"}}</small>
+      <label>{{t "account_security.current_access_key"}}<input type="password" name="key" required autocomplete="current-password"></label>
+      <button class="secondary">{{t "account_security.log_out_everywhere"}}</button>
     </form>
   </details>
   <div class="inline account-end">
-    <form method="post" action="/logout">{{template "csrf" .}}<button class="secondary">Log out</button></form>
-    <a href="/account/delete">Delete account…</a>
+    <form method="post" action="/logout">{{template "csrf" .}}<button class="secondary">{{t "account_security.log_out"}}</button></form>
+    <a href="/account/delete">{{t "account_security.delete_account"}}</a>
   </div>
 {{end}}
 
 {{define "story-form"}}
 {{$editing := eq .View "edit"}}
 {{if eq .Path "/submit"}}
-  <p>Share a link or leave the URL empty to write a story. If the link was posted here in the last 24 hours, we’ll open that discussion for free and put your text in the comment box for review.</p>
+  <p>{{t "story_form.share"}}</p>
 {{else if eq .Path "/anonymous"}}
-  <p>This page accepts previously purchased passes. A pass works once within 30 calendar days of purchase. You won’t be charged again.</p>
-  <p>To comment instead, use <code>/anonymous/comment?parent=ID</code> with the story or comment number. For new anonymous posts, use the regular posting form.</p>
+  <p>{{t "story_form.this_page_accepts_previously_purchased_passes"}}</p>
+  <p>{{t "story_form.to_comment_instead_use"}} <code>/anonymous/comment?parent=ID</code> {{t "story_form.with_the_story_or_comment_number"}}</p>
 {{end}}
 {{$form := .StoryForm}}
 {{if .Message}}<p class="notice" role="alert">{{.Message}}</p>{{end}}
@@ -193,30 +209,30 @@
   {{if $form.Writer}}{{template "writer-head" .}}{{end}}
   {{template "csrf" .}}
   {{if eq .Path "/anonymous"}}{{template "pass-field"}}{{end}}
-  <label class="story-title">Title<input name="title" maxlength="140" required value="{{$form.Title}}"></label>
+  <label class="story-title">{{t "story_form.title"}}<input name="title" maxlength="140" required value="{{$form.Title}}"></label>
   {{if $editing}}
     <input type="hidden" name="id" value="{{.Target.ID}}">
     <input type="hidden" name="version" value="{{.Target.Version}}">
     <input type="hidden" name="url" disabled value="{{.Target.URL}}">
     {{with .Target.URL}}<small class="story-url">{{.}}</small>{{end}}
   {{else}}
-    <label class="story-url">URL <small>optional for text posts</small><input type="url" name="url" placeholder="https://" maxlength="2048" value="{{$form.URL}}"></label>
+    <label class="story-url">URL <small>{{t "story_form.optional_for_text_posts"}}</small><input type="url" name="url" placeholder="https://" maxlength="2048" value="{{$form.URL}}"></label>
   {{end}}
   {{template "story-text" $form}}
   {{if $form.Writer}}{{template "writer-foot" .}}{{end}}
-  {{if eq .Path "/anonymous"}}<button>Redeem pass and post to {{scope .Sub}}</button>
+  {{if eq .Path "/anonymous"}}<button>{{t "story_form.redeem_pass_and_post_to"}} {{scope .Sub}}</button>
   {{else if $editing}}
-    <small class="edit-note">{{if .PinID}}This story will stay pinned after you save. {{end}}You can edit for 24 hours after posting. Changes are marked as edited.</small>
+    <small class="edit-note">{{if .PinID}}{{t "story_form.this_story_will_stay_pinned_after"}} {{end}}{{t "story_form.you_can_edit_for_24_hours"}}</small>
     <div class="inline post-options">
-      <button data-story-button>Save changes{{template "edit-charge" $form}}</button>
-      <a href="{{.Target.Permalink}}">Cancel</a>
+      <button data-story-button>{{t "story_form.save_changes"}}{{template "edit-charge" $form}}</button>
+      <a href="{{.Target.Permalink}}">{{t "story_form.cancel"}}</a>
     </div>
   {{else}}
   <div class="inline post-options">
     {{if lt .User.Balance 4}}
-      <button name="lookup" value="find" formnovalidate>Find discussion</button>
+      <button name="lookup" value="find" formnovalidate>{{t "story_form.lookup"}}</button>
     {{end}}
-    <button name="byline" value="named" data-story-button{{if lt .User.Balance 4}} disabled{{end}}><span class="priced"><span class="compact-label">Post to {{scope .Sub}}</span><span class="review-label" hidden>Post as {{.User.Name}}</span> <span class="price" data-charge>{{$form.Charge}}</span> {{template "coin"}}</span><span data-extra {{if not $form.Extra}}hidden{{end}}>Includes {{$form.Extra}} for length</span></button>
+    <button name="byline" value="named" data-story-button{{if lt .User.Balance 4}} disabled{{end}}><span class="priced"><span class="compact-label">{{t "story_form.post_to"}} {{scope .Sub}}</span><span class="review-label" hidden>{{t "story_form.post_as"}} {{.User.Name}}</span> <span class="price" data-charge>{{$form.Charge}}</span> {{template "coin"}}</span><span data-extra {{if not $form.Extra}}hidden{{end}}>{{t "story_form.includes"}} {{$form.Extra}} {{t "story_form.for_length"}}</span></button>
     {{template "post-anonymously" .}}
   </div>
   {{end}}
@@ -224,31 +240,31 @@
 {{if $form.Writer}}{{template "writer-dialogs" .}}{{end}}
 {{end}}
 
-{{define "edit-charge"}}<span data-extension {{if not .Charge}}hidden{{end}}> +<span data-charge>{{.Charge}}</span> {{template "coin"}} for length</span>{{end}}
+{{define "edit-charge"}}<span data-extension {{if not .Charge}}hidden{{end}}> +<span data-charge>{{.Charge}}</span> {{template "coin"}} {{t "edit_charge.for_length"}}</span>{{end}}
 
-{{define "writing-hint"}}Please use AI only for minor grammar corrections.{{end}}
+{{define "writing-hint"}}{{t "writing.hint"}}{{end}}
 
 {{define "story-text"}}
   <div class="story-fields">
     <div class="story-entry">
       <div class="story-tools">
-        <label for="story-text">Text</label>
+        <label for="story-text">{{t "story_text.text"}}</label>
         {{if .Writer}}
-          <button type="button" class="link" id="expand" hidden>Expand editor ↗</button>
-          <strong class="expanded">Write</strong>
-          <button type="button" class="link expanded mobile-view" id="show-preview">Preview</button>
-          <button type="button" class="link expanded" id="formatting">Formatting</button>
+          <button type="button" class="link" id="expand" hidden>{{t "story_text.expand_editor"}}</button>
+          <strong class="expanded">{{t "story_text.write"}}</strong>
+          <button type="button" class="link expanded mobile-view" id="show-preview">{{t "story_text.preview"}}</button>
+          <button type="button" class="link expanded" id="formatting">{{t "story_text.formatting"}}</button>
         {{end}}
         <small data-count></small>
       </div>
       <textarea id="story-text" name="text" rows="10" dir="auto" aria-describedby="story-hint"{{if not .Paid}} placeholder="{{template "writing-hint"}}"{{else if not .URL}} required{{end}}>{{.Text}}</textarea>
     </div>
     {{if .Writer}}
-    <section class="story-preview expanded" aria-label="Story preview">
+    <section class="story-preview expanded" aria-label="{{t "story_text.story_preview"}}">
       <div class="story-tools">
-        <button type="button" class="link mobile-view" id="show-write">Write</button>
-        <strong>Live preview</strong>
-        <button type="button" class="link" id="reader">Reader view ↗</button>
+        <button type="button" class="link mobile-view" id="show-write">{{t "story_text.write"}}</button>
+        <strong>{{t "story_text.live_preview"}}</strong>
+        <button type="button" class="link" id="reader">{{t "story_text.reader_view"}}</button>
       </div>
       <div class="reader" tabindex="0">
         <h1 dir="auto"></h1>
@@ -260,205 +276,205 @@
   </div>
   <input type="hidden" name="price" value="{{.Charge}}">
   <div class="story-meter" data-paid="{{.Paid}}" {{if and .Paid .URL}}data-link{{end}}>
-    <small id="story-hint" role="status">Up to 100,000 characters for text stories or 5,000 with a URL.</small>
+    <small id="story-hint" role="status">{{t "story_text.up_to_100_000_characters_for"}}</small>
     {{range .Tiers}}<span hidden data-limit="{{.Limit}}" data-price="{{.Price}}"></span>{{end}}
   </div>
 {{end}}
 
 {{define "post-anonymously"}}
-  <button class="secondary priced" name="byline" value="anonymous"{{if lt .User.Balance 12}} disabled{{end}}><span>{{if eq .View "submit"}}Post{{else}}Comment{{end}} anonymously</span> {{template "button-price" 12}}</button>
+  <button class="secondary priced" name="byline" value="anonymous"{{if lt .User.Balance 12}} disabled{{end}}><span>{{if eq .View "submit"}}{{t "post_anonymously.post"}}{{else}}{{t "post_anonymously.comment"}}{{end}} {{t "post_anonymously.anonymously"}}</span> {{template "button-price" 12}}</button>
 {{end}}
 
 {{define "pass-field"}}
-  <label>Single-use pass<input name="pass" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+  <label>{{t "pass_field.single_use_pass"}}<input name="pass" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
 {{end}}
 
 {{define "anonymous-comment"}}
-  <p>On <a href="{{.Story.Permalink}}">{{.Story.Title}}</a></p>
+  <p>{{t "anonymous_comment.on"}} <a href="{{.Story.Permalink}}">{{storyTitle .Story}}</a></p>
   {{if not .Target.Story}}
-    <blockquote class="reply-parent"><a href="{{.Target.Link}}">Replying to {{.Target.Byline}}</a><div class="body">{{preview .Target.Text}}</div></blockquote>
+    <blockquote class="reply-parent"><a href="{{.Target.Link}}">{{t "anonymous_comment.replying_to"}} {{.Target.Byline}}</a><div class="body">{{preview .Target.Text}}</div></blockquote>
   {{end}}
-  <p>You’ll post under a random name. You can’t edit or delete this comment, earn streetcred or receive reply notifications.</p>
+  <p>{{t "anonymous_comment.you_ll_post_under_a_random"}}</p>
   {{if .Message}}<p class="notice" role="alert">{{.Message}}</p>{{end}}
   <form method="post" action="/anonymous/comment" class="stack" id="anonymous-comment" autocomplete="off">
     {{template "csrf" .}}<input type="hidden" name="root" value="{{.Story.ID}}"><input type="hidden" name="parent" value="{{.Target.ID}}">
     {{template "pass-field"}}
-    <label>Comment<textarea name="text" rows="6" maxlength="4000" required aria-describedby="format-help" placeholder="{{template "writing-hint"}}">{{.Draft}}</textarea></label>
+    <label>{{t "anonymous_comment.comment"}}<textarea name="text" rows="6" maxlength="4000" required aria-describedby="format-help" placeholder="{{template "writing-hint"}}">{{.Draft}}</textarea></label>
     <small id="format-help">{{template "comment-help"}}</small>
-    <section hidden><strong>Live preview</strong>{{template "comment-preview" ""}}</section>
-    <div class="inline"><button>Use pass and post anonymously</button><a href="{{.Target.Permalink}}">Cancel</a></div>
+    <section hidden><strong>{{t "anonymous_comment.live_preview"}}</strong>{{template "comment-preview" ""}}</section>
+    <div class="inline"><button>{{t "anonymous_comment.use_pass_and_post_anonymously"}}</button><a href="{{.Target.Permalink}}">{{t "anonymous_comment.cancel"}}</a></div>
   </form>
 {{end}}
 
 {{define "about"}}
-  <p>Macchina Zero is a place for Italy’s hacker community to share technical work and discuss it in depth. Link to original sources, explain what you learned, and argue the point without attacking the person.</p>
+  <p>{{t "about.macchina_zero_is_a_place_for"}}</p>
   <section class="guide">
-    <h2 id="streetcred">Streetcred</h2>
-    <p>Streetcred is your private balance for posting, voting and opening communities. You start with <strong>0 streetcred</strong>.</p>
-    <p>Sign in and read a feed or discussion. After <a href="#mining">10 minutes of active reading</a>, your browser automatically mines your first <strong>5 streetcred</strong>. That’s enough to submit a link and post a comment.</p>
-    <p>You can earn up to <strong>{{dailyEarningLimit}} streetcred per UTC day</strong> across all communities. Mining and rewards from upvotes on stories and comments share this limit. It resets at midnight UTC. Spending doesn’t reset it. Gifts, transfers, refunds and returned holds don’t count toward it.</p>
-    <p>Your <a href="/account/streetcred">private history</a> shows how much you’ve earned today and your last 1,000 transactions. The After column shows how much you could spend after each change.</p>
-    <p>Your public profile shows your streetcred spending total. A plus sign after the number means some early transactions are missing. Votes count once they settle, and backing counts when the community opens. The total includes reports and transfers with fees. Anonymous posts leave it unchanged.</p>
-    <h3 id="mining">Earning by reading</h3>
-    <p>Each mining reward requires <strong>10 minutes of active reading</strong>. Your browser then solves a small proof-of-work puzzle. If you leave before it finishes, mining restarts on the next feed or discussion you open. A coin shows how much you earned when the server confirms the proof. You can spend it immediately.</p>
+    <h2 id="streetcred">{{t "about.streetcred"}}</h2>
+    <p>{{t "about.balance"}} <strong>0 streetcred</strong>.</p>
+    <p>{{t "about.read"}} <a href="#mining">{{t "about.10_minutes_of_active_reading"}}</a>{{t "about.first_reward"}} <strong>5 streetcred</strong>. {{t "about.enough"}}</p>
+    <p>{{t "about.you_can_earn_up_to"}} <strong>{{dailyEarningLimit}} {{t "about.streetcred_per_utc_day"}}</strong> {{t "about.across_all_communities_mining_and_rewards"}}</p>
+    <p>{{t "about.your"}} <a href="/account/streetcred">{{t "about.private_history"}}</a> {{t "about.shows_how_much_you_ve_earned"}}</p>
+    <p>{{t "about.your_public_profile_shows_your_streetcred"}}</p>
+    <h3 id="mining">{{t "about.earning_by_reading"}}</h3>
+    <p>{{t "about.mining_time"}} <strong>{{t "about.10_minutes_of_active_reading"}}</strong>{{t "about.mining"}}</p>
     <table>
-      <thead><tr><th>Balance before the reward</th><th>Streetcred earned</th></tr></thead>
+      <thead><tr><th>{{t "about.balance_before_the_reward"}}</th><th>{{t "about.streetcred_earned"}}</th></tr></thead>
       <tbody>
         <tr><td>0–9</td><td>+5</td></tr>
         <tr><td>10–49</td><td>+2</td></tr>
         <tr><td>50–99</td><td>+1</td></tr>
-        <tr><td>100 or more</td><td>Mining paused</td></tr>
+        <tr><td>{{t "about.100_or_more"}}</td><td>{{t "about.mining_paused"}}</td></tr>
       </tbody>
     </table>
-    <p>We check your balance when the proof is accepted. It includes streetcred held for community proposals and votes you can still undo. At 9, you earn 5 and reach 14. Your next reward is 2 if your balance stays there.</p>
-    <p>Mining and upvote rewards share the daily limit. If you have 1 streetcred left to earn today, even a 5-point reward pays only 1. Spending can move you back into a higher-paying range, but it won’t reset the daily limit.</p>
-    <p>Time adds up across visits. Five minutes in the morning and five in the afternoon count together. The browser checks in every 30 seconds. Hidden tabs and long idle periods don’t count. Opening more tabs won’t speed things up.</p>
-    <p>Reading takes six rounds of work. Signup takes 96 rounds, or 192 after three registrations on the same network in a UTC hour.</p>
-    <p>After each reward, the wait for the next one depends on how long it’s been since you last posted a story, commented or voted. Votes count only after the 60-second undo window closes and the vote is applied. Anonymous posts count from the start of their UTC day. If you haven’t done any of those yet, the clock starts at signup.</p>
+    <p>{{t "about.we_check_your_balance_when_the"}}</p>
+    <p>{{t "about.mining_and_upvote_rewards_share_the"}}</p>
+    <p>{{t "about.time_adds_up_across_visits_five"}}</p>
+    <p>{{t "about.reading_takes_six_rounds_of_work"}}</p>
+    <p>{{t "about.after_each_reward_the_wait_for"}}</p>
     <table>
-      <thead><tr><th>Days since participating</th><th>Minimum time to next reward</th></tr></thead>
+      <thead><tr><th>{{t "about.days_since_participating"}}</th><th>{{t "about.minimum_time_to_next_reward"}}</th></tr></thead>
       <tbody>
-        <tr><td>Less than 1 day</td><td>10 minutes</td></tr>
-        <tr><td>1 day</td><td>20 minutes</td></tr>
-        <tr><td>2 days</td><td>40 minutes</td></tr>
-        <tr><td>3 days</td><td>1 hour 20 minutes</td></tr>
-        <tr><td>4 days</td><td>2 hours 40 minutes</td></tr>
-        <tr><td>5 days</td><td>5 hours 20 minutes</td></tr>
-        <tr><td>6 days</td><td>10 hours 40 minutes</td></tr>
-        <tr><td>7 days or more</td><td>21 hours 20 minutes</td></tr>
+        <tr><td>{{t "about.less_than_1_day"}}</td><td>{{t "about.10_minutes"}}</td></tr>
+        <tr><td>{{t "about.1_day"}}</td><td>{{t "about.20_minutes"}}</td></tr>
+        <tr><td>{{t "about.2_days"}}</td><td>{{t "about.40_minutes"}}</td></tr>
+        <tr><td>{{t "about.3_days"}}</td><td>{{t "about.1_hour_20_minutes"}}</td></tr>
+        <tr><td>{{t "about.4_days"}}</td><td>{{t "about.2_hours_40_minutes"}}</td></tr>
+        <tr><td>{{t "about.5_days"}}</td><td>{{t "about.5_hours_20_minutes"}}</td></tr>
+        <tr><td>{{t "about.6_days"}}</td><td>{{t "about.10_hours_40_minutes"}}</td></tr>
+        <tr><td>{{t "about.7_days_or_more"}}</td><td>{{t "about.21_hours_20_minutes"}}</td></tr>
       </tbody>
     </table>
-    <p>The wait can pass while you’re away. You still need ten minutes of active reading for each reward. Posting or voting resets the inactivity clock for future rewards.</p>
-    <h3>Spending streetcred</h3>
+    <p>{{t "about.the_wait_can_pass_while_you"}}</p>
+    <h3>{{t "about.spending_streetcred"}}</h3>
     <table>
-      <thead><tr><th>Action</th><th>Streetcred</th></tr></thead>
+      <thead><tr><th>{{t "about.action"}}</th><th>{{t "about.streetcred"}}</th></tr></thead>
       <tbody>
-        <tr><td>Comment, reply or report a story or comment</td><td>1</td></tr>
-        <tr><td>Submit a link or a text story up to 5,000 characters</td><td>4</td></tr>
-        <tr><td>Text story of 5,001–20,000 characters</td><td>6</td></tr>
-        <tr><td>Text story of 20,001–50,000 characters</td><td>8</td></tr>
-        <tr><td>Text story of 50,001–100,000 characters</td><td>10</td></tr>
-        <tr><td>Upvote a story or comment</td><td>2</td></tr>
-        <tr><td>Downvote a comment</td><td>2</td></tr>
-        <tr><td>Downvote a story</td><td>3</td></tr>
-        <tr><td>Propose or back a community</td><td>8</td></tr>
-        <tr><td>Anonymous story, comment or reply</td><td>12</td></tr>
-        <tr><td><a href="/miniere">Miniere</a> match</td><td>5 per player</td></tr>
-        <tr><td>React, save or subscribe</td><td>Free</td></tr>
+        <tr><td>{{t "about.comment_reply_or_report_a_story"}}</td><td>1</td></tr>
+        <tr><td>{{t "about.submit_a_link_or_a_text"}}</td><td>4</td></tr>
+        <tr><td>{{t "about.text_story_of_5_001_20"}}</td><td>6</td></tr>
+        <tr><td>{{t "about.text_story_of_20_001_50"}}</td><td>8</td></tr>
+        <tr><td>{{t "about.text_story_of_50_001_100"}}</td><td>10</td></tr>
+        <tr><td>{{t "about.upvote_a_story_or_comment"}}</td><td>2</td></tr>
+        <tr><td>{{t "about.downvote_a_comment"}}</td><td>2</td></tr>
+        <tr><td>{{t "about.downvote_a_story"}}</td><td>3</td></tr>
+        <tr><td>{{t "about.propose_or_back_a_community"}}</td><td>8</td></tr>
+        <tr><td>{{t "about.anonymous_story_comment_or_reply"}}</td><td>12</td></tr>
+        <tr><td><a href="/miniere">{{t "about.match"}}</a></td><td>{{t "about.price_player"}}</td></tr>
+        <tr><td>{{t "about.react_save_or_subscribe"}}</td><td>{{t "about.free"}}</td></tr>
       </tbody>
     </table>
-    <p>Leave the URL empty to write up to <strong>100,000 characters</strong>. You can include links in the text. A story with a URL allows up to 5,000 characters of accompanying text. Comments and replies allow 4,000. Only the text counts toward the price, including its formatting.</p>
-    <p>Submitting a link already posted here in the last 24 hours opens the discussion for free. Upvoting is optional and costs 2 streetcred.</p>
-    <p>The Post button shows the price as you type. If you expand a story later, you pay only the difference above the highest price you’ve already paid. Shortening it gives no refund. For example, expanding a 4,000-character story to 9,000 costs 2 extra. Anonymous stories always cost 12 in total.</p>
+    <p>{{t "about.leave_the_url_empty_to_write"}} <strong>{{t "about.100_000_characters"}}</strong>{{t "about.you_can_include_links_in_the"}}</p>
+    <p>{{t "about.duplicates"}}</p>
+    <p>{{t "about.the_post_button_shows_the_price"}}</p>
     <h3 id="miniere"><a href="/miniere">Miniere</a></h3>
-    <p>Practice against the computer for free or play online. A green dot on the helmet means players are waiting. Open Miniere to see how many places are filled in each match. Choose 1 vs 1, 2 vs 2 or 4 vs 4. You can cancel for free while waiting.</p>
-    <p>When the match starts, each player spends 5 streetcred. In team games you join a random team and take turns controlling its four miners. Tap a health bar to see the teams. Each winner gets 8 streetcred, or each player gets 4 in a draw. Entries count toward public spending. Prizes don’t count toward the daily earning limit.</p>
-    <p>You have 30 seconds to fire. If you disconnect, reopen Miniere to rejoin. Missing two of your turns in a row or choosing Leave forfeits your seat and prize. Your teammates can keep playing. After 15 minutes without a game update, the match expires without a refund or prize.</p>
-    <h3 id="rewards">Votes and rewards</h3>
-    <p>Only you see your vote for the first 60 seconds. Undo it during that time for a refund. After that it counts toward the public score and ranking. Wait two minutes to repeat a refunded vote. Downvotes lower the score without taking streetcred from the author.</p>
-    <p>You can reward the same author twice per UTC day across stories and comments. Rewards count on the day the vote settles. If you’ve already rewarded that author twice or they’ve reached their limit, your upvote still costs 2 and raises the score. It won’t earn the author streetcred later or count toward a story’s next reward. Anonymous stories earn nothing.</p>
-    <p>A story can earn up to <strong>12 streetcred</strong>. To cover a posting cost of 4, 6, 8 or 10, you need 4, 8, 12 or 20 qualifying upvotes respectively.</p>
+    <p>{{t "about.miniere"}}</p>
+    <p>{{t "about.miniere_cost"}}</p>
+    <p>{{t "about.miniere_timeout"}}</p>
+    <h3 id="rewards">{{t "about.votes_and_rewards"}}</h3>
+    <p>{{t "about.only_you_see_your_vote_for"}}</p>
+    <p>{{t "about.you_can_reward_the_same_author"}}</p>
+    <p>{{t "about.a_story_can_earn_up_to"}} <strong>{{t "about.12_streetcred"}}</strong>{{t "about.to_cover_a_posting_cost_of"}}</p>
     <table>
-      <thead><tr><th>Upvotes</th><th>Reward</th><th>Paid on</th></tr></thead>
+      <thead><tr><th>{{t "about.upvotes"}}</th><th>{{t "about.reward"}}</th><th>{{t "about.paid_on"}}</th></tr></thead>
       <tbody>
-        <tr><td>1–4</td><td>1 each</td><td>1, 2, 3, 4</td></tr>
-        <tr><td>5–12</td><td>1 every 2</td><td>6, 8, 10, 12</td></tr>
-        <tr><td>13–28</td><td>1 every 4</td><td>16, 20, 24, 28</td></tr>
-        <tr><td>29+</td><td>None</td><td>—</td></tr>
+        <tr><td>1–4</td><td>{{t "about.1_each"}}</td><td>1, 2, 3, 4</td></tr>
+        <tr><td>5–12</td><td>{{t "about.1_every_2"}}</td><td>6, 8, 10, 12</td></tr>
+        <tr><td>13–28</td><td>{{t "about.1_every_4"}}</td><td>16, 20, 24, 28</td></tr>
+        <tr><td>29+</td><td>{{t "about.none"}}</td><td>—</td></tr>
       </tbody>
     </table>
-    <p>Each qualifying upvote on a comment earns 1 streetcred. There’s no per-comment limit.</p>
-    <p>Upvote rewards pause at a balance of 255 streetcred for regular accounts or 4,096 for Home founders. A one-time grant can put you above that limit. Home founders can transfer streetcred for a 10% fee rounded up.</p>
-    <p>Use React on someone else’s comment for free. Pick another reaction to switch, or the same one to remove it. Love, Fun, Insightful and Thank you each add 0.25 points to the comment’s rank. WTF and Sad have no effect on ranking. All reactions leave the displayed score and streetcred unchanged.</p>
-    <h2 id="rss">RSS feeds</h2>
-    <p>Follow <a href="/rss">new Home stories</a>, <a href="/top/rss">stories reaching the front page</a> or <a href="/comments/rss">comments on Home stories</a> in a feed reader. Top records a story once, when it first enters the top 25. Each feed holds up to 50 entries. Stories over 5,000 characters include an excerpt and a link to the full text.</p>
-    <p>Choose [info] above the tabs for a community’s New, Top and Comments feeds. In a discussion, RSS follows just that thread. Feed readers can keep copies even after a post or comment is deleted.</p>
-    <p>After you subscribe, open <strong>Communities</strong> to switch between Macchina Zero and your subscriptions. <a href="/following">Following</a> lists their newest stories together. You can export your subscriptions as an OPML file and import it into your reader. The file lists your communities and their public feeds. It contains no login keys.</p>
-    <h2 id="avatars">Avatars</h2>
-    <p>In <a href="/account#avatar">Account</a>, choose Edit avatar. Draw on the 16 × 16 grid, generate a character or crop a PNG or JPEG. Tap a generator again for a different drawing. You can edit any result before saving.</p>
-    <p>Your original photo stays on your device. The public drawing uses the C64 or ZX Spectrum palette. Keep it suitable for everyone. Home founders can remove an avatar and disable editing.</p>
-    <h2>Posting and moderation</h2>
-    <p>In a community, Top, New, Comments and Submit stay in that community. Select the Macchina Zero logo to return to Home. From Home and other site-wide pages, Submit posts to Home. You can’t move a story after posting.</p>
-    <p>In comments and story text, use <code>[label](https://example.com)</code> to give a link a name. Plain HTTP and HTTPS addresses also become links.</p>
-    <p>Stories and comments appear as soon as you post them. Members can post up to 4 stories and 60 comments per UTC day. Leave 10 minutes between stories and 30 seconds between comments.</p>
-    <p>For 24 hours after posting, you can edit a story’s title and text or edit a comment as often as you like. You can also delete a story within those 24 hours if it has never received a comment. The submitted link stays fixed. The discussion address follows the title, and earlier addresses still work.</p>
-    <p>You can delete a comment posted under your username at any time. Your name and text disappear. If there are replies, a <strong>deleted comment</strong> placeholder keeps the original posting time and score. Voting stops. Deleting a post or comment doesn’t refund streetcred.</p>
-    <h3 id="anonymous">Posting anonymously</h3>
-    <p>Choose <strong>Post anonymously</strong> for a story or <strong>Comment anonymously</strong> for a comment or reply. Both cost 12 streetcred. The usual posting limits apply.</p>
-    <p>Each post gets a fresh random name starting with <code>anonymous-</code>. Your public spending total and post counts stay the same. Your private history shows the charge and the UTC date without a link to the post.</p>
-    <p>The server sees your account when you post. The post itself stores only the random name as its author. Timing and your writing can still identify you. <a href="/privacy">Privacy</a></p>
-    <p>Anonymous posts stay off your profile. You can’t edit or delete them, earn streetcred from votes or receive replies in your inbox.</p>
-    <h3><a href="/communities">Communities</a></h3>
-    <p>Search by the first letters of a community’s name to find it even if it has no posts. Popular communities have at least one story in New from the past 7 days. The counts and ranking include all their posts.</p>
+    <p>{{t "about.each_qualifying_upvote_on_a_comment"}}</p>
+    <p>{{t "about.upvote_rewards_pause_at_a_balance"}}</p>
+    <p>{{t "about.use_react_on_someone_else_s"}}</p>
+    <h2 id="rss">{{t "about.rss_feeds"}}</h2>
+    <p>{{t "about.follow"}} <a href="/rss">{{t "about.new_home_stories"}}</a>, <a href="/top/rss">{{t "about.stories_reaching_the_front_page"}}</a> {{t "about.or"}} <a href="/comments/rss">{{t "about.comments_on_home_stories"}}</a> {{t "about.in_a_feed_reader_top_records"}}</p>
+    <p>{{t "about.choose_info_above_the_tabs_for"}}</p>
+    <p>{{t "about.after_you_subscribe_open"}} <strong>{{t "about.communities"}}</strong> {{t "about.to_switch_between_macchina_zero_and"}} <a href="/following">{{t "about.following"}}</a> {{t "about.lists_their_newest_stories_together_you"}}</p>
+    <h2 id="avatars">{{t "about.avatars"}}</h2>
+    <p>{{t "about.in"}} <a href="/account#avatar">{{t "about.account"}}</a>{{t "about.choose_edit_avatar_draw_on_the"}}</p>
+    <p>{{t "about.your_original_photo_stays_on_your"}}</p>
+    <h2>{{t "about.posting_and_moderation"}}</h2>
+    <p>{{t "about.in_a_community_top_new_comments"}}</p>
+    <p>{{t "about.in_comments_and_story_text_use"}} <code>{{t "example.link"}}</code> {{t "about.to_give_a_link_a_name"}}</p>
+    <p>{{t "about.stories_and_comments_appear_as_soon"}}</p>
+    <p>{{t "about.for_24_hours_after_posting_you"}}</p>
+    <p>{{t "about.you_can_delete_a_comment_posted"}} <strong>{{t "about.deleted_comment"}}</strong> {{t "about.placeholder_keeps_the_original_posting_time"}}</p>
+    <h3 id="anonymous">{{t "about.posting_anonymously"}}</h3>
+    <p>{{t "about.choose"}} <strong>{{t "about.post_anonymously"}}</strong> {{t "about.for_a_story_or"}} <strong>{{t "about.comment_anonymously"}}</strong> {{t "about.for_a_comment_or_reply_both"}}</p>
+    <p>{{t "about.each_post_gets_a_fresh_random"}} <code>anonymous-</code>{{t "about.your_public_spending_total_and_post"}}</p>
+    <p>{{t "about.the_server_sees_your_account_when"}} <a href="/privacy">{{t "about.privacy"}}</a></p>
+    <p>{{t "about.anonymous_posts_stay_off_your_profile"}}</p>
+    <h3><a href="/communities">{{t "about.communities"}}</a></h3>
+    <p>{{t "about.search_by_the_first_letters_of"}}</p>
     {{template "founding-rules" .Required}}
-    <p>Streetcred held for a proposal counts toward your balance limits. Your balance shows what you can spend.</p>
-    <h3>Reporting stories and comments</h3>
-    <p>Choose Report under a story or comment, pick a reason, then select Send report. Cancel sends nothing. Each report costs 1 streetcred. You can send up to 10 per UTC day across stories and comments. Reports leave the score and visibility unchanged.</p>
-    <p>After {{.Reports}} distinct reports, the community’s moderators get an alert. They see the reasons and counts without reporters’ names. They can keep the post, hide or unhide a comment while keeping replies visible, remove a story and its discussion, or merge duplicate discussions.</p>
-    <h3>Founders and admins</h3>
-    <p>Home and each community have their own founders and admins. Both can moderate stories, comments and reports. Only Home founders can moderate everywhere. They get no extra votes elsewhere.</p>
-    <p>The creator and backers become the first founders when a community opens. Open <strong>[info] → Manage founders</strong> or <strong>[info] → Admins</strong> in that community. For Home, use <strong>Account → Moderation → Home founders</strong>.</p>
-    <p>Only current founders of that community can propose and vote on roles. Admins have no role votes. It takes a strict majority of all founders to add or remove an admin. For ten founders, that means six approvals. The proposal counts as the first approval. You can withdraw it before a majority agrees. Proposals expire after seven days.</p>
-    <p>Each community can have up to 20 founders. A new founder must accept. A sole founder’s nomination counts as approval. With two founders, both must vote in favor. With more, at least two thirds of all founders must approve, rounded up.</p>
-    <p>With at least three founders, one can propose removing another. Two thirds of the other founders must approve, rounded up. The person under review has no vote or veto. A founder can step down at any time as long as another remains.</p>
-    <p>One founder vote can run at a time per community. Founder votes are final and private. Founders can vote before the candidate accepts. The decision comes when everyone responds or seven days pass. Changes appear in that community’s moderation log. A founder change closes any pending role votes there.</p>
-    <p>The <a href="/modlog">Home moderation log</a> and each community’s log show moderation actions and role changes. Individual votes stay private. Find a community’s log in the same panel or in the footer.</p>
-    <h2 id="writing-stories">Writing a story</h2>
-    <p>Each community, including Home, checks its own links. If someone posted your link in the last 24 hours, you’ll see the existing discussion. Consider upvoting it. Your text appears in the comment box as a private draft. Review it before posting. Comments can contain up to 4,000 characters.</p>
-    <p>Choose <strong>Publish separately</strong> only if the existing title or accompanying text has serious problems. A separate story starts a new discussion and costs the usual price. Edits to the comment draft and the separate story are independent.</p>
-    <p>On <a href="/submit">Submit</a> or Edit story, choose <strong>Expand editor</strong> for a live preview that scrolls with your text. On a phone, switch between Write and Preview. Review the full story and any extra charge before publishing or saving changes.</p>
-    <p>Writing mode keeps one new draft per community in this browser for 30 days. Return to Submit in the same community to resume it. Edits to published stories are saved separately. Reopen Edit story within 24 hours of posting to resume an edit. Under <strong>Draft options</strong> you can download Markdown, disable autosave or discard the draft.</p>
-    <p>Anyone with access to this browser may be able to read a local draft, even if you intend to post anonymously. Turning autosave off removes the saved copy. Logging out clears drafts on this device. Download a copy before switching devices.</p>
-    <h2 id="formatting">Formatting stories and comments</h2>
-    <p>Use <em>*italics*</em> or <em>_italics_</em>, <strong>**bold**</strong> or <strong><em>***both***</em></strong>. Write <code>[label](https://example.com)</code> for a link. Start a line with <code>&gt;</code> to quote.</p>
-    <p>For a bulleted list, start each line with <code>*</code>, <code>-</code> or <code>+</code> and a space. Indent a bullet by one to three spaces to nest it one level. A blank line ends the list.</p>
-    <p>In stories, write <code>## Heading</code> or <code>### Subheading</code> on a new line. For numbered lists, start items with <code>1.</code>, <code>2.</code> and a space. Use <code>---</code> on a line by itself for a divider. The first 128 link candidates in a story and 16 in a comment can become links.</p>
-    <p>Use backticks for <code>`inline code`</code>. Indent by four spaces for code or put <code>```</code> on a line before and after a block. Add a language such as <code>```go</code> for highlighting. A backslash escapes a formatting character, so <code>\* item</code> displays as <code>* item</code>.</p>
-    <h2>Reading</h2>
-    <p>Each community, including Home, has its own Top, New and Comments tabs. Comments shows only replies to stories in that community. Top balances settled votes against age. The first eight points gradually increase the advantage a story gets from being new. New lists stories in publication order.</p>
-    <p>At the bottom of the first page of Home, <strong>From your communities</strong> shows up to three stories from the last 72 hours, one per community you follow. The selection rotates hourly for each reader. Higher-ranked stories have a better chance, and the newest story has a chance even outside the top three. The section disappears when there’s nothing recent. Select [−] to collapse it or the mint icon to reopen it. This browser remembers your choice.</p>
-    <p>Moderators can pin one story to the top of its own community. The story stays pinned when the author edits its title or text.</p>
-    <p>Moderators can also keep a story off Top on Home or in its community. This hides it from Top, the Top RSS feed and Just posted. It stays in New and search, and the usual rules for comments and votes still apply. A moderator can allow it back at its normal rank.</p>
-    <p>Discussions close 14 days after publication unless pinned. Removing the pin restores the original deadline. Voting always closes 14 days after each story or comment is posted.</p>
-    <p>Thread ranks replies to the same parent by votes, reactions and age. Newer replies get a head start. Comments with a negative combined score come last.</p>
-    <p>Newest shows replies across branches in reverse chronological order. Since last visit uses the same order and remembers your place in this browser only.</p>
-    <p>The envelope turns orange for unread replies to your comments and opens <strong>Unread</strong> first. Once you’re caught up, it opens <strong>My comments</strong>. Choose <strong>All replies</strong> to include responses to your stories and posts you subscribe to.</p>
-    <p>Choose <strong>Subscribe</strong> above a post’s comments to follow up to 64 stories at a time. New top-level comments from others appear in <strong>Subscribed</strong> and <strong>All replies</strong> without turning the envelope orange. Unsubscribe on the post or under <a href="/replies?show=subscribed&amp;manage=1">Manage subscriptions</a> to remove those responses from both tabs. If a story is merged, subscribe to the destination to follow the discussion there.</p>
-    <p><strong>My comments</strong> includes comments you signed, even those without replies. Posting a comment or receiving a direct reply moves that conversation to the top. You see the three latest replies under each comment and a link to the full discussion. Emoji reactions update the totals without changing the order or lighting up the envelope.</p>
-    <p>Opening Replies in a visible tab marks only the replies shown on that page as read. In a discussion, only replies you scroll into view are marked as read.</p>
+    <p>{{t "about.streetcred_held_for_a_proposal_counts"}}</p>
+    <h3>{{t "about.reporting_stories_and_comments"}}</h3>
+    <p>{{t "about.choose_report_under_a_story_or"}}</p>
+    <p>{{t "about.after"}} {{.Reports}} {{t "about.distinct_reports_the_community_s_moderators"}}</p>
+    <h3>{{t "about.founders_and_admins"}}</h3>
+    <p>{{t "about.home_and_each_community_have_their"}}</p>
+    <p>{{t "about.the_creator_and_backers_become_the"}} <strong>{{t "about.info_manage_founders"}}</strong> {{t "about.or"}} <strong>{{t "about.info_admins"}}</strong> {{t "about.in_that_community_for_home_use"}} <strong>{{t "about.account_moderation_home_founders"}}</strong>.</p>
+    <p>{{t "about.only_current_founders_of_that_community"}}</p>
+    <p>{{t "about.each_community_can_have_up_to"}}</p>
+    <p>{{t "about.with_at_least_three_founders_one"}}</p>
+    <p>{{t "about.one_founder_vote_can_run_at"}}</p>
+    <p>{{t "about.the"}} <a href="/modlog">{{t "about.home_moderation_log"}}</a> {{t "about.and_each_community_s_log_show"}}</p>
+    <h2 id="writing-stories">{{t "about.writing_a_story"}}</h2>
+    <p>{{t "about.link_check"}}</p>
+    <p>{{t "about.choose"}} <strong>{{t "duplicate.separate"}}</strong> {{t "about.separate"}}</p>
+    <p>{{t "about.on"}} <a href="/submit">{{t "about.submit"}}</a> {{t "about.or_edit_story_choose"}} <strong>{{t "about.expand_editor"}}</strong> {{t "about.for_a_live_preview_that_scrolls"}}</p>
+    <p>{{t "about.writing_mode_keeps_one_new_draft"}} <strong>{{t "about.draft_options"}}</strong> {{t "about.you_can_download_markdown_disable_autosave"}}</p>
+    <p>{{t "about.anyone_with_access_to_this_browser"}}</p>
+    <h2 id="formatting">{{t "about.formatting_stories_and_comments"}}</h2>
+    <p>{{t "about.use"}} <em>{{t "about.italics"}}</em> {{t "about.or"}} <em>{{t "about.italics2"}}</em>, <strong>{{t "about.bold"}}</strong> {{t "about.or"}} <strong><em>{{t "about.both"}}</em></strong>{{t "about.write"}} <code>{{t "example.link"}}</code> {{t "about.for_a_link_start_a_line"}} <code>&gt;</code> {{t "about.to_quote"}}</p>
+    <p>{{t "about.for_a_bulleted_list_start_each"}} <code>*</code>, <code>-</code> {{t "about.or"}} <code>+</code> {{t "about.and_a_space_indent_a_bullet"}}</p>
+    <p>{{t "about.in_stories_write"}} <code>{{t "example.heading"}}</code> {{t "about.or"}} <code>{{t "example.subheading"}}</code> {{t "about.on_a_new_line_for_numbered"}} <code>1.</code>, <code>2.</code> {{t "about.and_a_space_use"}} <code>---</code> {{t "about.on_a_line_by_itself_for"}}</p>
+    <p>{{t "about.use_backticks_for"}} <code>{{t "example.inline"}}</code>{{t "about.indent_by_four_spaces_for_code"}} <code>```</code> {{t "about.on_a_line_before_and_after"}} <code>```go</code> {{t "about.for_highlighting_a_backslash_escapes_a"}} <code>{{t "example.escape"}}</code> {{t "about.displays_as"}} <code>{{t "example.star"}}</code>.</p>
+    <h2>{{t "about.reading"}}</h2>
+    <p>{{t "about.each_community_including_home_has_its"}}</p>
+    <p>{{t "about.home_bottom"}} <strong>{{t "feed.communities"}}</strong> {{t "about.home_picks"}}</p>
+    <p>{{t "about.moderators_can_pin_one_story_to"}}</p>
+    <p>{{t "about.moderators_can_also_keep_a_story"}}</p>
+    <p>{{t "about.discussions_close_14_days_after_publication"}}</p>
+    <p>{{t "about.thread_ranks_replies_to_the_same"}}</p>
+    <p>{{t "about.newest_shows_replies_across_branches_in"}}</p>
+    <p>{{t "about.the_envelope_turns_orange_for_unread"}} <strong>{{t "about.unread"}}</strong> {{t "about.first_once_you_re_caught_up"}} <strong>{{t "about.my_comments"}}</strong>{{t "about.choose2"}} <strong>{{t "about.all_replies"}}</strong> {{t "about.to_include_responses_to_your_stories"}}</p>
+    <p>{{t "about.choose"}} <strong>{{t "about.subscribe"}}</strong> {{t "about.above_a_post_s_comments_to"}} <strong>{{t "about.subscribed"}}</strong> {{t "about.and"}} <strong>{{t "about.all_replies"}}</strong> {{t "about.without_turning_the_envelope_orange_unsubscribe"}} <a href="/replies?show=subscribed&amp;manage=1">{{t "about.manage_subscriptions"}}</a> {{t "about.to_remove_those_responses_from_both"}}</p>
+    <p><strong>{{t "about.my_comments"}}</strong> {{t "about.includes_comments_you_signed_even_those"}}</p>
+    <p>{{t "about.opening_replies_in_a_visible_tab"}}</p>
   </section>
 {{end}}
 
 {{define "recovery"}}
   {{if eq .View "link"}}
-    <p>Open <a href="https://t.me/{{.BotName}}?start={{.Secret}}" target="_blank" rel="noopener noreferrer">@{{.BotName}} in Telegram</a> and press <strong>Start</strong>. Keep this page open.</p>
-    <p>No code? Send this entire command in your private chat with @{{.BotName}}.</p>
+    <p>{{t "recovery.open"}} <a href="https://t.me/{{.BotName}}?start={{.Secret}}" target="_blank" rel="noopener noreferrer">@{{.BotName}} {{t "recovery.in_telegram"}}</a> {{t "recovery.and_press"}} <strong>{{t "recovery.start"}}</strong>{{t "recovery.keep_this_page_open"}}</p>
+    <p>{{t "recovery.no_code_send_this_entire_command"}}{{.BotName}}.</p>
     <div class="key-copy">
-      <textarea id="secret" aria-label="Private Telegram command" rows="2" readonly spellcheck="false" autocomplete="off">/start {{.Secret}}</textarea>
-      <button type="button" class="secondary" hidden data-copy>Copy command</button>
+      <textarea id="secret" aria-label="{{t "recovery.private_telegram_command"}}" rows="2" readonly spellcheck="false" autocomplete="off">/start {{.Secret}}</textarea>
+      <button type="button" class="secondary" hidden data-copy>{{t "recovery.copy_command"}}</button>
     </div>
-    <p><small>The link and command work once, for ten minutes. Don’t share them. Never send your access key to the bot.</small></p>
-    <p>Return here with the eight-digit code. Enter your access key only on this page.</p>
+    <p><small>{{t "recovery.the_link_and_command_work_once"}}</small></p>
+    <p>{{t "recovery.return_here_with_the_eight_digit"}}</p>
     <form class="stack" method="post" action="/telegram/confirm">
       {{template "csrf" .}}{{template "otp" .}}
-      <label>Current access key<input name="key" type="password" autocomplete="current-password" required></label>
-      <button>Confirm Telegram link</button>
+      <label>{{t "recovery.current_access_key"}}<input name="key" type="password" autocomplete="current-password" required></label>
+      <button>{{t "recovery.confirm_telegram_link"}}</button>
     </form>
   {{else}}
-    <p>This works only if you linked Telegram before losing your key. Send <strong>/recover</strong> to <a href="https://t.me/{{.BotName}}?start=recover" target="_blank" rel="noopener noreferrer">@{{.BotName}}</a> from that same private chat.</p>
-    <p>Choose <strong>Copy code</strong> in Telegram and paste it here. If you already requested a code, wait one minute before asking again. Only the latest code works.</p>
+    <p>{{t "recovery.this_works_only_if_you_linked"}} <strong>/recover</strong> {{t "recovery.to"}} <a href="https://t.me/{{.BotName}}?start=recover" target="_blank" rel="noopener noreferrer">@{{.BotName}}</a> {{t "recovery.from_that_same_private_chat"}}</p>
+    <p>{{t "recovery.choose"}} <strong>{{t "recovery.copy_code"}}</strong> {{t "recovery.in_telegram_and_paste_it_here"}}</p>
     <form class="stack" method="post" action="/recover">
       {{template "csrf" .}}
-      <label>Macchina Zero username<input name="name" autocomplete="username" maxlength="16" required></label>
-      <label>Recovery code<input name="code" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" minlength="22" maxlength="22" required></label>
-      <small>The 22-character code expires in five minutes. Confirming the new key signs out all other sessions.</small>
-      <button>Replace lost key</button>
+      <label>{{t "recovery.macchina_zero_username"}}<input name="name" autocomplete="username" maxlength="16" required></label>
+      <label>{{t "recovery.recovery_code"}}<input name="code" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" minlength="22" maxlength="22" required></label>
+      <small>{{t "recovery.the_22_character_code_expires_in"}}</small>
+      <button>{{t "recovery.replace_lost_key"}}</button>
     </form>
   {{end}}
 {{end}}
-{{define "otp"}}<label>Telegram code<input name="code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="one-time-code" required></label><small>Eight digits. The code expires in five minutes.</small>{{end}}
+{{define "otp"}}<label>{{t "otp.telegram_code"}}<input name="code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="one-time-code" required></label><small>{{t "otp.eight_digits_the_code_expires_in"}}</small>{{end}}
 
-{{define "inline-help"}}<strong>**bold**</strong> · <em>*italic*</em> or <em>_italic_</em> · <strong><em>***both***</em></strong> · <code>`code`</code> · <code>\*</code> literal star{{end}}
+{{define "inline-help"}}<strong>{{t "inline_help.bold"}}</strong> · <em>{{t "inline_help.italic"}}</em> {{t "inline_help.or"}} <em>{{t "inline_help.italic2"}}</em> · <strong><em>{{t "inline_help.both"}}</em></strong> · <code>{{t "example.code"}}</code> · <code>\*</code> {{t "inline_help.literal_star"}}{{end}}
 
 {{define "comment-preview"}}<div id="comment-preview" class="body">{{body .}}</div>{{end}}
 
@@ -466,25 +482,25 @@
 <form method="post" action="/edit" class="stack" id="edit-comment" {{if .Draft}}data-draft{{end}}>
   {{template "csrf" .}}<input type="hidden" name="id" value="{{.Target.ID}}">
   <input type="hidden" name="version" value="{{.Target.Version}}">
-  <label>Comment<textarea name="text" rows="9" maxlength="4000" required aria-describedby="format-help" placeholder="{{template "writing-hint"}}">{{or .Draft .Target.Text}}</textarea></label>
+  <label>{{t "edit_comment.comment"}}<textarea name="text" rows="9" maxlength="4000" required aria-describedby="format-help" placeholder="{{template "writing-hint"}}">{{or .Draft .Target.Text}}</textarea></label>
   <section aria-labelledby="preview-title">
-    <h2 id="preview-title">{{if .Draft}}Draft preview{{else}}Saved{{end}}</h2>
+    <h2 id="preview-title">{{if .Draft}}{{t "edit_comment.draft_preview"}}{{else}}{{t "edit_comment.saved"}}{{end}}</h2>
     {{template "comment-preview" (or .Draft .Target.Text)}}
   </section>
   <div class="stack">
     <div id="format-help">
       <small>{{template "inline-help"}}</small>
-      <small>Bullets start with <code>*</code>, <code>-</code> or <code>+</code> and a space. Indent by one to three spaces for a sublist.</small>
-      <small><code>[label](https://example.com)</code> for a link</small>
-      <small>Start a line with <code>&gt;</code> to quote or four spaces for code. For a code block, put <code>```</code> on a line before and after the code.</small>
-      <small>For highlighting, start with <code>```python</code> or use <code>c</code>, <code>cpp</code>, <code>go</code>, <code>js</code>, <code>ts</code>, <code>java</code>, <code>rust</code>, <code>sh</code>, <code>sql</code> or <code>json</code>.</small>
+      <small>{{t "edit_comment.bullets_start_with"}} <code>*</code>, <code>-</code> {{t "edit_comment.or"}} <code>+</code> {{t "edit_comment.and_a_space_indent_by_one"}}</small>
+      <small><code>{{t "example.link"}}</code> {{t "edit_comment.for_a_link"}}</small>
+      <small>{{t "edit_comment.start_a_line_with"}} <code>&gt;</code> {{t "edit_comment.to_quote_or_four_spaces_for"}} <code>```</code> {{t "edit_comment.on_a_line_before_and_after"}}</small>
+      <small>{{t "edit_comment.for_highlighting_start_with"}} <code>```python</code> {{t "edit_comment.or_use"}} <code>c</code>, <code>cpp</code>, <code>go</code>, <code>js</code>, <code>ts</code>, <code>java</code>, <code>rust</code>, <code>sh</code>, <code>sql</code> {{t "edit_comment.or"}} <code>json</code>.</small>
     </div>
     <div class="inline">
-      <button>Save</button>
-      <a href="{{.Target.Permalink}}">Back to thread</a>
+      <button>{{t "edit_comment.save"}}</button>
+      <a href="{{.Target.Permalink}}">{{t "edit_comment.back_to_thread"}}</a>
       <span role="status">{{.Message}}</span>
     </div>
-    <small>Only Save publishes your changes. You can edit for 24 hours after posting.</small>
+    <small>{{t "edit_comment.only_save_publishes_your_changes_you"}}</small>
   </div>
 </form>
 {{end}}
@@ -495,11 +511,11 @@
   <input type="hidden" name="version" value="{{.Target.Version}}">
   {{if .Target.Story}}
     <strong>{{.Target.Title}}</strong>
-    <p>You can only delete a story before its first comment. This can’t be undone.</p>
+    <p>{{t "delete.you_can_only_delete_a_story"}}</p>
   {{else}}
     <div class="body">{{body .Target.Text}}</div>
-    <p>Your name and comment will disappear. If there are replies, the posting time and score will stay visible under <strong>deleted comment</strong>. This can’t be undone.</p>
+    <p>{{t "delete.your_name_and_comment_will_disappear"}} <strong>{{t "delete.deleted_comment"}}</strong>{{t "delete.this_can_t_be_undone"}}</p>
   {{end}}
-  <div class="inline"><button name="confirm" value="yes">{{.Title}}</button><a href="{{.Target.Permalink}}">Cancel</a></div>
+  <div class="inline"><button name="confirm" value="yes">{{.Title}}</button><a href="{{.Target.Permalink}}">{{t "delete.cancel"}}</a></div>
 </form>
 {{end}}

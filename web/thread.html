@@ -1,27 +1,27 @@
 {{define "duplicate-notice"}}
 <aside class="notice duplicate">
-  <p><strong>This link was already posted here.</strong> No vote or charge.
-    {{if .SuggestUpvote}}Consider upvoting the original (2 {{template "coin"}}).{{end}}
+  <p><strong>{{t "duplicate.already"}}</strong> {{t "duplicate.free"}}
+    {{if .SuggestUpvote}}{{t "duplicate.upvote"}} (2 {{template "coin"}}).{{end}}
   </p>
   {{if .Duplicate.Text}}
-    {{if or .Closed (not .User)}}<label>Your unpublished text<textarea rows="5" readonly>{{.Duplicate.Text}}</textarea></label>
-    {{else}}<p>Review your <a href="#comments">comment draft</a> below. Nothing has been published.</p>{{end}}
+    {{if or .Closed (not .User)}}<label>{{t "duplicate.unpublished"}}<textarea rows="5" readonly>{{.Duplicate.Text}}</textarea></label>
+    {{else}}<p>{{t "duplicate.review"}} <a href="#comments">{{t "duplicate.draft"}}</a> {{t "duplicate.nothing"}}</p>{{end}}
   {{end}}
   {{if .Duplicate.Confirmation}}
   <details>
-    <summary>Publish separately</summary>
-    <p>Starting another discussion splits the conversation. Only do this if the original title or accompanying text has serious problems.</p>
+    <summary>{{t "duplicate.separate"}}</summary>
+    <p>{{t "duplicate.why"}}</p>
     <form method="post" action="{{.ScopedURL "/submit"}}" class="stack" autocomplete="off">
       {{template "csrf" .}}
       <input type="hidden" name="reviewed" value="{{.Duplicate.Reviewed}}">
       <input type="hidden" name="separate" value="{{.Duplicate.Confirmation}}">
-      <label>Title<input name="title" value="{{.Duplicate.Title}}" maxlength="140" required></label>
+      <label>{{t "story_form.title"}}<input name="title" value="{{.Duplicate.Title}}" maxlength="140" required></label>
       <label>URL<input name="url" type="url" value="{{.Duplicate.URL}}" readonly></label>
-      <label>Story text<textarea name="text" rows="4" placeholder="{{template "writing-hint"}}">{{.Duplicate.Text}}</textarea></label>
-      {{if .Duplicate.Text}}<small>Edits here and in the comment box are independent.</small>{{end}}
-      <label class="confirm-separate"><input type="checkbox" name="confirm" value="separate" required> I’ve read the original and want to start a separate discussion.</label>
+      <label>{{t "duplicate.text"}}<textarea name="text" rows="4" placeholder="{{template "writing-hint"}}">{{.Duplicate.Text}}</textarea></label>
+      {{if .Duplicate.Text}}<small>{{t "duplicate.edits"}}</small>{{end}}
+      <label class="confirm-separate"><input type="checkbox" name="confirm" value="separate" required> {{t "duplicate.confirm"}}</label>
       <div class="inline post-options">
-        <button class="priced" data-separate-price="{{.Duplicate.Price}}" {{if lt .User.Balance .Duplicate.Price}}disabled {{end}}name="byline" value="{{if .Duplicate.Anonymous}}anonymous{{else}}named{{end}}"><span>Publish separately {{if .Duplicate.Anonymous}}anonymously{{else}}as {{.User.Name}}{{end}}</span> {{template "button-price" .Duplicate.Price}}</button>
+        <button class="priced" data-separate-price="{{.Duplicate.Price}}" {{if lt .User.Balance .Duplicate.Price}}disabled {{end}}name="byline" value="{{if .Duplicate.Anonymous}}anonymous{{else}}named{{end}}"><span>{{if .Duplicate.Anonymous}}{{t "duplicate.anonymous"}}{{else}}{{t "duplicate.named" .User.Name}}{{end}}</span> {{template "button-price" .Duplicate.Price}}</button>
       </div>
     </form>
   </details>
@@ -32,48 +32,48 @@
 {{define "thread"}}
 {{if .Duplicate}}{{template "duplicate-notice" .}}{{end}}
 {{with .Message}}<p class="notice" role="status">{{.}}</p>{{end}}
-{{with .Target}}<p class="notice" id="c{{.ID}}">The linked comment was deleted.</p>{{end}}
+{{with .Target}}<p class="notice" id="c{{.ID}}">{{t "thread.the_linked_comment_was_deleted"}}</p>{{end}}
 <section class="lead">
-  {{if eq .Story.Status "discussion"}}<h1 class="removed-story">Discussion of a deleted story</h1>
+  {{if eq .Story.Status "discussion"}}<h1 class="removed-story">{{t "thread.discussion_of_a_deleted_story"}}</h1>
   {{else}}{{template "story" (row . .Story)}}{{end}}
   {{if .Story.Text}}<div class="body">{{storyBody .Story.Text}}</div>{{end}}
 </section>
 <div id="comments" class="bar thread-tabs" data-thread="{{.Story.ID}}" data-latest="{{.Latest}}" data-since="{{.Since}}">
-  <h2>{{.Story.Count}} {{if eq .Story.Count 1}}comment{{else}}comments{{end}}</h2>
+  <h2>{{.Story.Count}} {{if eq .Story.Count 1}}{{t "thread.comment"}}{{else}}{{t "thread.comments"}}{{end}}</h2>
   <div class="view-tabs">
-    <a href="{{.Path}}#comments" {{if not .Mode}}aria-current="page"{{end}}>Thread</a>
-    <a href="{{.Path}}?show=new#comments" {{if and .Mode (not .Since)}}aria-current="page"{{end}}>Newest</a>
-    <a data-since-link {{if .Since}}aria-current="page"{{else}}hidden{{end}} href="{{.Path}}?show=new&amp;since={{.Since}}#comments">Since last visit</a>
-    <button type="button" class="link" data-jump hidden>Next new ↓</button>
-    <button type="button" class="link" data-open-all hidden>Open all threads</button>
+    <a href="{{.Path}}#comments" {{if not .Mode}}aria-current="page"{{end}}>{{t "thread.thread"}}</a>
+    <a href="{{.Path}}?show=new#comments" {{if and .Mode (not .Since)}}aria-current="page"{{end}}>{{t "thread.newest"}}</a>
+    <a data-since-link {{if .Since}}aria-current="page"{{else}}hidden{{end}} href="{{.Path}}?show=new&amp;since={{.Since}}#comments">{{t "thread.since_last_visit"}}</a>
+    <button type="button" class="link" data-jump hidden>{{t "thread.next_new"}}</button>
+    <button type="button" class="link" data-open-all hidden>{{t "thread.open_all_threads"}}</button>
   </div>
   <div class="thread-follow">
     {{if and .User (ne .User.Name .Story.Author) (or .Subscribed (not .Closed))}}
       <form method="post" action="/story/subscribe">
         {{template "csrf" .}}<input type="hidden" name="id" value="{{.Story.ID}}">
         <input type="hidden" name="next" value="{{.Return}}">
-        {{if .Subscribed}}<button class="link" name="action" value="unsubscribe" title="Stop receiving replies to this post">Unsubscribe</button>
-        {{else}}<button class="link" name="action" value="subscribe" title="Receive new top-level comments in All replies and Subscribed">Subscribe</button>{{end}}
+        {{if .Subscribed}}<button class="link" name="action" value="unsubscribe" title="{{t "thread.stop_receiving_replies_to_this_post"}}">{{t "thread.unsubscribe"}}</button>
+        {{else}}<button class="link" name="action" value="subscribe" title="{{t "thread.receive_new_top_level_comments_in"}}">{{t "thread.subscribe"}}</button>{{end}}
       </form>
     {{end}}
-    <a class="rss" href="{{.Story.Link}}/rss" title="Follow replies to this story">{{template "rss-icon"}} RSS</a>
+    <a class="rss" href="{{.Story.Link}}/rss" title="{{t "thread.follow_replies_to_this_story"}}">{{template "rss-icon"}} RSS</a>
   </div>
 </div>
 <div class="thread-compose">
-  {{if .Closed}}<p>This discussion is closed.</p>
+  {{if .Closed}}<p>{{t "thread.this_discussion_is_closed"}}</p>
   {{else if .User}}{{template "compose" (row . .Story)}}
-  {{else}}<div class="stack composer"><textarea aria-label="Comment" rows="3" disabled placeholder="Log in to comment"></textarea>
-    <div class="inline"><a href="/login?next={{.Return}}">Log in to comment</a></div></div>{{end}}
+  {{else}}<div class="stack composer"><textarea aria-label="{{t "thread.comment2"}}" rows="3" disabled placeholder="{{t "thread.log_in_to_comment"}}"></textarea>
+    <div class="inline"><a href="/login?next={{.Return}}">{{t "thread.log_in_to_comment"}}</a></div></div>{{end}}
 </div>
 <section class="comments"{{if not .Mode}} data-discussion{{end}}>
 {{if not .Items}}
-  <p class="empty">{{if .Since}}No new replies since your last visit. <a href="{{.Path}}?show=new#comments">See the latest</a>{{else}}No comments yet.{{end}}</p>
+  <p class="empty">{{if .Since}}{{t "thread.no_new_replies_since_your_last"}} <a href="{{.Path}}?show=new#comments">{{t "thread.see_the_latest"}}</a>{{else}}{{t "thread.no_comments_yet"}}{{end}}</p>
 {{end}}{{end}}
 
-{{define "placeholder-label"}}{{if eq .Status "removed"}}moderated comment{{else if eq .Status "deleted"}}deleted comment{{else}}unavailable comment{{end}}{{end}}
+{{define "placeholder-label"}}{{if eq .Status "removed"}}{{t "placeholder_label.moderated_comment"}}{{else if eq .Status "deleted"}}{{t "placeholder_label.deleted_comment"}}{{else}}{{t "placeholder_label.unavailable_comment"}}{{end}}{{end}}
 {{define "placeholder-author"}}<span class="author deleted"><img class="avatar" src="/static/deleted.svg" alt="">{{template "placeholder-label" .}}</span>{{end}}
 {{define "placeholder-body"}}
-<div class="body deleted"><em>{{if eq .Status "removed"}}this comment was hidden by a moderator{{else if eq .Status "deleted"}}this comment was deleted{{else}}this comment is unavailable{{end}}</em></div>
+<div class="body deleted"><em>{{if eq .Status "removed"}}{{t "placeholder_body.this_comment_was_hidden_by_a"}}{{else if eq .Status "deleted"}}{{t "placeholder_body.this_comment_was_deleted"}}{{else}}{{t "placeholder_body.this_comment_is_unavailable"}}{{end}}</em></div>
 {{end}}
 
 {{define "compose"}}
@@ -85,27 +85,27 @@
 {{define "composer-fields"}}
   {{$draft := and .Item.Story .Duplicate .Duplicate.Text}}
   {{if $draft}}
-    <strong>Comment draft{{if .Duplicate.Anonymous}} · Anonymous{{end}}</strong>
-    {{if .Duplicate.TooLong}}<small>Your entire text is here. Shorten it to 4,000 characters before posting a comment.</small>{{end}}
+    <strong>{{t "duplicate.label"}}{{if .Duplicate.Anonymous}}{{t "duplicate.anon"}}{{end}}</strong>
+    {{if .Duplicate.TooLong}}<small>{{t "duplicate.length"}}</small>{{end}}
   {{end}}
-  <textarea name="text" aria-label="Comment" rows="{{if $draft}}6{{else}}3{{end}}" maxlength="4000" required {{if $draft}}data-draft{{if .Duplicate.TooLong}} data-shorten{{end}}{{else if lt .User.Balance 1}}disabled{{end}} placeholder="{{template "writing-hint"}}">{{if $draft}}{{$draft}}{{end}}</textarea>
-  <small data-locked {{if ge .User.Balance 1}}hidden{{end}}>You need 1 streetcred to comment. {{if .DailyLimitReached}}You can earn more after midnight UTC.{{else}}Keep reading to earn it.{{end}}</small>
+  <textarea name="text" aria-label="{{t "composer_fields.comment"}}" rows="{{if $draft}}6{{else}}3{{end}}" maxlength="4000" required {{if $draft}}data-draft{{if .Duplicate.TooLong}} data-shorten{{end}}{{else if lt .User.Balance 1}}disabled{{end}} placeholder="{{template "writing-hint"}}">{{if $draft}}{{$draft}}{{end}}</textarea>
+  <small data-locked {{if ge .User.Balance 1}}hidden{{end}}>{{t "composer_fields.you_need_1_streetcred_to_comment"}} {{if .DailyLimitReached}}{{t "composer_fields.you_can_earn_more_after_midnight"}}{{else}}{{t "composer_fields.keep_reading_to_earn_it"}}{{end}}</small>
   <details data-hint {{if lt .User.Balance 1}}hidden{{end}}>
-    <summary>Formatting help</summary>
+    <summary>{{t "composer_fields.formatting_help"}}</summary>
     <small>{{template "comment-help"}}</small>
   </details>
   <div class="inline post-options">
     {{if and $draft .Duplicate.Anonymous}}
       {{template "post-anonymously" .}}
-      <details><summary>Use my username instead</summary>
-        <button class="priced" name="byline" value="named"{{if lt .User.Balance 1}} disabled{{end}}><span>Comment as {{.User.Name}}</span> {{template "button-price" 1}}</button>
+      <details><summary>{{t "duplicate.use_name"}}</summary>
+        <button class="priced" name="byline" value="named"{{if lt .User.Balance 1}} disabled{{end}}><span>{{t "duplicate.as_user" .User.Name}}</span> {{template "button-price" 1}}</button>
       </details>
     {{else}}
-      <button class="priced" name="byline" value="named"{{if lt .User.Balance 1}} disabled{{end}}><span>Comment</span> {{template "button-price" 1}}</button>
+      <button class="priced" name="byline" value="named"{{if lt .User.Balance 1}} disabled{{end}}><span>{{t "post_anonymously.comment"}}</span> {{template "button-price" 1}}</button>
       {{template "post-anonymously" .}}
     {{end}}
-    {{if not .Item.Story}}<button type="button" class="cancel-reply" hidden>Cancel</button>{{end}}
+    {{if not .Item.Story}}<button type="button" class="cancel-reply" hidden>{{t "composer_fields.cancel"}}</button>{{end}}
   </div>
 {{end}}
 
-{{define "comment-help"}}{{template "inline-help"}} · <code>* item</code>, <code>- item</code> or <code>+ item</code> for bullets · <code>[label](https://example.com)</code> · <code>&gt;</code> quote · <code>```</code> code block · <code>```python</code> highlighting{{end}}
+{{define "comment-help"}}{{template "inline-help"}} · <code>{{t "example.star"}}</code>, <code>{{t "example.dash"}}</code> {{t "comment_help.or"}} <code>{{t "example.plus"}}</code> {{t "comment_help.for_bullets"}} <code>{{t "example.link"}}</code> · <code>&gt;</code> {{t "comment_help.quote"}} <code>```</code> {{t "comment_help.code_block"}} <code>```python</code> {{t "comment_help.highlighting"}}{{end}}

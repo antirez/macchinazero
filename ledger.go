@@ -35,19 +35,6 @@ type transaction struct {
 	DayOnly               bool
 }
 
-var transactionNames = map[string]string{
-	"miniere": "Miniere entry", "miniere-prize": "Miniere winnings",
-	"founder": "Founder grant", "welcome": "Welcome gift", "mined": "Mined by reading",
-	"story": "Submitted", "extension": "Extended", "comment": "Posted",
-	"anonymous": "Posted anonymously", "pass": "Anonymous pass",
-	"up": "Upvoted", "down": "Downvoted", "reward": "Upvote received on",
-	"refund": "Refund for", "undo": "Undid vote on", "report": "Reported",
-	"sent": "Sent (fee included) to", "received": "Received from",
-	"propose": "Held for proposal", "back": "Held for backing",
-	"expired": "Proposal expired", "cancelled": "Proposal cancelled", "withdrawn": "Backing withdrawn",
-	"opened": "Community opened · hold spent",
-}
-
 // Read only the signed-in member's ledger. Resolve item references against
 // current metadata so merged comments move and removed content loses its link.
 func (p *page) loadTransactions(limit int) error {
@@ -90,19 +77,19 @@ func (p *page) decodeTransactions(rows []string) error {
 	for _, raw := range rows {
 		// Sequence, timestamp, signed change, available balance, reason, reference.
 		f := strings.Split(raw, ":")
-		if len(f) != 6 || transactionNames[f[4]] == "" {
+		if len(f) != 6 || englishText["transaction."+f[4]] == "" {
 			return fmt.Errorf("invalid ledger entry")
 		}
-		t := transaction{Time: number(f[1]), Amount: number(f[2]), Balance: number(f[3]), Reason: transactionNames[f[4]]}
+		t := transaction{Time: number(f[1]), Amount: number(f[2]), Balance: number(f[3]), Reason: p.lang.text("transaction." + f[4])}
 		t.DayOnly = f[4] == "anonymous"
 		ref := f[5]
 		switch {
 		case f[4] == "pass" && p.Now <= t.Time/86400*86400+30*86400:
 			// Only past buyers need the old redemption page.
-			t.Label, t.Link = "Use an existing pass", "/anonymous"
+			t.Label, t.Link = p.lang.text("ledger.use_pass"), "/anonymous"
 		case ref == "":
 		case ref == "[deleted]":
-			t.Label = ref
+			t.Label = p.lang.text("ledger.deleted")
 		case f[4] == "sent" || f[4] == "received":
 			t.Label, t.Link = ref, "/u/"+ref
 		default:
@@ -130,9 +117,9 @@ func (p *page) decodeTransactions(rows []string) error {
 	}
 	for i, it := range items {
 		t := &p.Transactions[indexes[i]]
-		t.Label = "comment #" + num(it.ID)
+		t.Label = p.lang.text("ledger.comment", it.ID)
 		if it.Story() {
-			t.Label = "story #" + num(it.ID)
+			t.Label = p.lang.text("ledger.story", it.ID)
 		}
 		if it.Status == "live" {
 			t.Link = it.Link()

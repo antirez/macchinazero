@@ -37,6 +37,7 @@ type request struct {
 	renew  bool
 	Work   *challenge
 	public cacheRead
+	lang   locale
 	ip     net.IP
 	source string
 }
@@ -202,10 +203,21 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// A worker at the root can handle navigation throughout the site.
-	if r.Method != "POST" && r.URL.Path == "/sw.js" {
-		h.Set("Content-Type", "text/javascript; charset=utf-8")
+	if r.Method != "POST" && (r.URL.Path == "/sw.js" || r.URL.Path == "/static/site.webmanifest") {
+		lang, err := a.siteLanguage()
+		if err != nil {
+			http.Error(w, "Service unavailable", 503)
+			return
+		}
+		h.Set("Content-Language", lang.code())
 		h.Set("Cache-Control", "no-cache")
-		w.Write(a.worker)
+		if r.URL.Path == "/static/site.webmanifest" {
+			h.Set("Content-Type", "application/manifest+json")
+			w.Write(a.resources(lang).manifest)
+			return
+		}
+		h.Set("Content-Type", "text/javascript; charset=utf-8")
+		w.Write(a.resources(lang).worker)
 		return
 	}
 	if r.Method != "POST" && r.URL.Path == "/robots.txt" {
@@ -230,14 +242,19 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		case "app.js", "controls.js", "story.js", "preview.js", "writer.js", "writer.css", "proof.js", "avatar.js", "portraits.js", "pixel.js", "sky.js", "landscape.js",
 			"miniere.ttf", "miniere.js", "miniere-art.js", "miniere-rope.js", "miniere-live.js", "miniere.css", "miniere.svg",
 			"avatar.css", "site.css", "sky.svg", "logo.svg", "computer.svg", "reactions.svg", "coin.svg", "deleted.svg",
-			"site.webmanifest", "favicon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png",
+			"favicon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png",
 			"maskable.png", "monochrome.png", "rss.png", "social.png":
-			b, _ := files.ReadFile("web/" + name)
 			h.Set("Cache-Control", "public, max-age=3600")
-			if name == "site.webmanifest" {
-				h.Set("Content-Type", "application/manifest+json")
+			h.Set("Content-Type", mime.TypeByExtension(name[strings.LastIndexByte(name, '.'):]))
+			lang := english
+			if r.URL.Query().Get("lang") == "it" {
+				lang = italian
+			}
+			b, localized := a.resources(lang).scripts[name]
+			if localized {
+				h.Set("Content-Language", lang.code())
 			} else {
-				h.Set("Content-Type", mime.TypeByExtension(name[strings.LastIndexByte(name, '.'):]))
+				b, _ = files.ReadFile("web/" + name)
 			}
 			w.Write(b)
 		default:
@@ -261,11 +278,12 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		q.public.path = ""
 		q.Work = nil
+		p.message = q.lang.problem(p.message)
 		if q.storyRequest() {
 			http.Error(w, p.message, p.code)
 			return
 		}
-		q.render(p.code, &page{request: q, Title: http.StatusText(p.code), View: "error", Message: p.message})
+		q.render(p.code, &page{request: q, Title: q.lang.problem(http.StatusText(p.code)), View: "error", Message: p.message})
 	}
 }
 
@@ -399,7 +417,7 @@ func (q *request) render(code int, p *page) error {
 			return out.err
 		}
 		log.Printf("template error: %v", err)
-		http.Error(q.w, "Rendering error", 500)
+		http.Error(q.w, q.lang.problem("Rendering error"), 500)
 		return nil
 	}
 	if out.started {

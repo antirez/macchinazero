@@ -65,9 +65,9 @@ func (p *page) roleError(err error) error {
 	if !canVote {
 		return err
 	}
-	p.Mode, p.Message = "role-error", refusal.message
+	p.Mode, p.Message = "role-error", p.lang.problem(refusal.message)
 	if refusal.code == 404 {
-		p.Message = "That member isn’t available for this role."
+		p.Message = p.lang.text("notice.that_member_isn_t_available_for_this")
 	}
 	if err := p.navigation(); err != nil {
 		return err
@@ -113,22 +113,22 @@ func (p *page) founderPage(args url.Values) error {
 	if e.Avatars, err = redis.StringMap(avatars, nil); err != nil {
 		return err
 	}
-	p.View, p.Title, p.Election = "founders", "Founders of "+scope, e
+	p.View, p.Title, p.Election = "founders", p.lang.text("title.founders_of", scope), e
 	e.CanVote = slices.Contains(e.Members, p.viewer())
 	if !e.CanVote {
-		p.Title = "Your founder nomination for " + scope
+		p.Title = p.lang.text("title.your_founder_nomination_for", scope)
 		return nil
 	}
 	if args.Has("resign") {
 		if len(e.Members) < 2 {
 			return bad("Appoint another founder before stepping down.")
 		}
-		p.Mode, p.Title = "resign", "Step down as a founder of "+scope+"?"
+		p.Mode, p.Title = "resign", p.lang.text("title.step_down_as_a_founder_of", scope)
 		return nil
 	}
 	if e.Candidate != "" {
 		if e.Removal {
-			p.Title = "Founder removal vote in " + scope
+			p.Title = p.lang.text("title.founder_removal_vote_in", scope)
 			if e.Candidate == p.viewer() {
 				return nil
 			}
@@ -138,11 +138,11 @@ func (p *page) founderPage(args url.Values) error {
 	}
 	if !args.Has("name") {
 		if name := args.Get("elected"); slices.Contains(e.Members, name) {
-			p.Message = name + " is now a founder of " + scope + "."
+			p.Message = p.lang.text("notice.s_is_now_a_founder_of_s", name, scope)
 		} else if args.Has("removed") {
-			p.Message = "The founder was removed."
+			p.Message = p.lang.text("notice.the_founder_was_removed")
 		} else if args.Has("closed") {
-			p.Message = "Vote closed. The founder list is unchanged."
+			p.Message = p.lang.text("notice.vote_closed_the_founder_list_is_unchanged")
 		}
 		return nil
 	}
@@ -155,7 +155,7 @@ func (p *page) founderPage(args url.Values) error {
 		if len(e.Members) < 3 || !slices.Contains(e.Members, name) {
 			return bad("Removal requires at least three current founders.")
 		}
-		p.Title = "Propose removing a founder of " + scope
+		p.Title = p.lang.text("title.propose_removing_a_founder_of", scope)
 	} else if e.Full() {
 		return bad("The founder list is full.")
 	}

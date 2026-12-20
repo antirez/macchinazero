@@ -19,7 +19,7 @@ func (p *page) roleNotice(sub, path, label string) {
 	if sub != "" {
 		link += "?sub=" + sub
 	}
-	p.RoleNotices = append(p.RoleNotices, roleNotice{label + communityLabel(sub), link})
+	p.RoleNotices = append(p.RoleNotices, roleNotice{p.lang.text(label, communityLabel(sub)), link})
 }
 
 type pendingRole struct {
@@ -160,13 +160,13 @@ func (p *page) roleReminders(checks []pendingRole) error {
 		}
 		switch row[1] {
 		case "invite":
-			p.roleNotice(row[0], "founders", "You’ve been nominated as a founder of ")
+			p.roleNotice(row[0], "founders", "notice.you_ve_been_nominated_as_a_founder")
 		case "vote":
-			p.roleNotice(row[0], "founders", "Founder vote in ")
+			p.roleNotice(row[0], "founders", "notice.founder_vote_in")
 		case "subject":
-			p.roleNotice(row[0], "founders", "Vote on your founder role in ")
+			p.roleNotice(row[0], "founders", "notice.vote_on_your_founder_role_in")
 		case "admin":
-			p.roleNotice(row[0], "admins", "Admin vote in ")
+			p.roleNotice(row[0], "admins", "notice.admin_vote_in")
 		}
 	}
 	return nil

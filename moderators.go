@@ -100,7 +100,7 @@ func (p *page) moderatorPage(args url.Values) error {
 	if err := p.roleScope(args); err != nil {
 		return err
 	}
-	p.View, p.Title = "admins", "Admins of "+communityLabel(p.Sub)
+	p.View, p.Title = "admins", p.lang.text("title.admins_of", communityLabel(p.Sub))
 	b, err := p.adminBoard(p.Sub)
 	if err != nil {
 		return err

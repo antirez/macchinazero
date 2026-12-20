@@ -78,9 +78,9 @@ func (q *request) deletionStatus() error {
 		}
 		done = synced >= number(state)
 	}
-	p := &page{request: q, Title: "Deletion in progress", View: "deleted", Path: "/account/deleted"}
+	p := &page{request: q, Title: q.lang.text("title.deletion_in_progress"), View: "deleted", Path: "/account/deleted"}
 	if done {
-		p.Title = "Account deleted"
+		p.Title = q.lang.text("title.account_deleted")
 		p.Message = "complete"
 	}
 	return q.render(200, p)

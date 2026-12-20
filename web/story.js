@@ -16,7 +16,7 @@
   const hint = form.querySelector('#story-hint');
   const counts = form.querySelectorAll('[data-count],[data-review-count]');
   const review = form.querySelector('#review-story');
-  const format = new Intl.NumberFormat('en').format;
+  const format = new Intl.NumberFormat(document.documentElement.lang, {useGrouping:'always'}).format;
 
   // Some browsers emit an input event for every line of a single paste.
   // Read the new value once and skip duplicate notifications.
@@ -70,35 +70,38 @@
         const increase = tier.price - tiers[0].price;
         for (const extra of form.querySelectorAll('[data-extra],[data-review-extra]')) {
           extra.hidden = !increase;
-          extra.textContent = 'Includes ' + increase + ' for length';
+          extra.textContent = /*t:extra*/'Includes %d for length'.replace('%d',increase);
         }
       }
     }
     if (anonymous) anonymous.disabled = over || balance < 12 || !titled;
     let message;
     if (over) {
-      message = 'Remove ' + format(length - max) + (length - max === 1 ? ' character' : ' characters');
-      if (link && !paid && length <= tiers[tiers.length - 1].limit) message += ' or clear the URL';
+      message = length - max === 1 ? /*t:trim_one*/'Remove 1 character' :
+        /*t:trim_many*/'Remove %d characters'.replace('%d',format(length - max));
+      if (link && !paid && length <= tiers[tiers.length - 1].limit) message += /*t:or_clear_the_url*/' or clear the URL';
       message += '.';
     } else if (lookup && link && !short && !titled) {
-      message = 'Add a title to publish a new story.';
+      message = /*t:add_title*/'Add a title to publish a new story.';
     } else if (lookup && link && short) {
-      message = 'Find an existing discussion for free.';
+      message = /*t:free_lookup*/'Find an existing discussion for free.';
     } else if (short) {
-      message = 'You need ' + (charge - balance) + ' more streetcred for this length.';
+      message = charge - balance === 1 ? /*t:short_one*/'You need 1 more streetcred for this length.' :
+        /*t:short_many*/'You need %d more streetcred for this length.'.replace('%d',charge - balance);
     } else if (link) {
-      message = 'Stories with a URL can include up to 5,000 characters.';
+      message = /*t:stories_with_a_url_can_include_up*/'Stories with a URL can include up to 5,000 characters.';
     } else if (!named) {
-      message = 'Your pass covers the full story.';
+      message = /*t:your_pass_covers_the_full_story*/'Your pass covers the full story.';
     } else {
       const index = tiers.findIndex(t => t.price > Math.max(paid, tier.price));
       if (index >= 0) {
         const next = tiers[index].price - tiers[index - 1].price;
-        message = 'Price increases by ' + next + ' at ' + format(tiers[index - 1].limit + 1) + ' characters.';
+        message = /*t:next_price*/'Price increases by %d at %s characters.'
+          .replace('%d',next).replace('%s',format(tiers[index - 1].limit + 1));
       } else if (paid) {
-        message = charge ? 'You only pay the difference for the longer story.' : 'You’ve already paid for this length.';
+        message = charge ? /*t:you_only_pay_the_difference_for_the*/'You only pay the difference for the longer story.' : /*t:you_ve_already_paid_for_this_length*/'You’ve already paid for this length.';
       } else {
-        message = 'The price stays the same up to 100,000 characters.';
+        message = /*t:the_price_stays_the_same_up_to*/'The price stays the same up to 100,000 characters.';
       }
     }
     // Leave the text intact, even when a paste exceeds the limit.

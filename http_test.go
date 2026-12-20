@@ -381,7 +381,7 @@ func TestOwnVoteArrows(t *testing.T) {
 	for _, id := range []int64{1, 2} {
 		it := &item{ID: id, Root: 1, Status: "live", Author: "writer"}
 		var out strings.Builder
-		must(t, a.pages.ExecuteTemplate(&out, "score", row{p, it}))
+		must(t, a.resources(english).pages.ExecuteTemplate(&out, "score", row{p, it}))
 		html := out.String()
 		if strings.Count(html, "disabled") != 2 || strings.Contains(html, "<form") ||
 			!strings.Contains(html, `aria-label="Upvote"`) || !strings.Contains(html, `aria-label="Downvote"`) {
@@ -400,7 +400,7 @@ func TestVotedArrows(t *testing.T) {
 		for _, undo := range []bool{true, false} {
 			it := &item{Status: "live", Author: "writer", Vote: tc.vote, Undo: undo, VoteCost: 2}
 			var out strings.Builder
-			must(t, a.pages.ExecuteTemplate(&out, "score", row{p, it}))
+			must(t, a.resources(english).pages.ExecuteTemplate(&out, "score", row{p, it}))
 			html := out.String()
 			if strings.Count(html, `<svg`) != 2 || strings.Count(html, "disabled") != 1 ||
 				!strings.Contains(html, `aria-label="`+tc.disabled+`"`) ||

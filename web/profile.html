@@ -8,36 +8,36 @@
 {{end}}
 
 {{define "profile-settings"}}
-<h2 id="public-profile">Public profile{{if eq .Query "profile"}} <small role="status">Saved</small>{{end}}</h2>
+<h2 id="public-profile">{{t "profile_settings.public_profile"}}{{if eq .Query "profile"}} <small role="status">{{t "profile_settings.saved"}}</small>{{end}}</h2>
 {{if .User.ProfileLocked}}
-<p>Profile editing has been disabled by a moderator.</p>
+<p>{{t "profile_settings.profile_editing_has_been_disabled_by"}}</p>
 {{else}}
 <form class="stack" id="profile-form" method="post" action="/account/profile">
   {{template "csrf" .}}<input type="hidden" name="version" value="{{.User.ProfileVersion}}">
   <input type="hidden" name="action" value="save">
-  <label>Bio <small data-bio-count>Up to 160 characters</small>
-    <textarea name="bio" rows="2" maxlength="320" placeholder="A little about you" dir="auto">{{.User.Bio}}</textarea>
+  <label>{{t "profile_settings.bio"}} <small data-bio-count>{{t "profile_settings.up_to_160_characters"}}</small>
+    <textarea name="bio" rows="2" maxlength="320" placeholder="{{t "profile_settings.a_little_about_you"}}" dir="auto">{{.User.Bio}}</textarea>
   </label>
-  <label>Website<input name="website" type="url" value="{{.User.Website}}" maxlength="2048" placeholder="https://example.org" autocomplete="off"></label>
-  <small>Both fields are public and optional. Clear either field and save to remove it.</small>
+  <label>{{t "profile_settings.website"}}<input name="website" type="url" value="{{.User.Website}}" maxlength="2048" placeholder="https://example.org" autocomplete="off"></label>
+  <small>{{t "profile_settings.both_fields_are_public_and_optional"}}</small>
   <div class="bio" data-profile-preview hidden>
     <strong>{{.User.Name}}</strong>
     <p dir="auto"></p><span dir="ltr"></span>
   </div>
-  <div class="inline"><button>Save profile</button><a href="/u/{{.User.Name}}">View profile</a></div>
+  <div class="inline"><button>{{t "profile_settings.save_profile"}}</button><a href="/u/{{.User.Name}}">{{t "profile_settings.view_profile"}}</a></div>
 </form>
 {{end}}
 {{end}}
 
 {{define "moderate-profile"}}
 {{if and .User .User.Mod (ne .User.Name .Profile.Name) (or .Profile.Bio .Profile.Website .Profile.ProfileLocked)}}
-<details><summary>Moderate profile</summary>
+<details><summary>{{t "moderate_profile.moderate_profile"}}</summary>
   <form method="post" action="/account/profile">
     {{template "csrf" .}}
     <input type="hidden" name="name" value="{{.Profile.Name}}">
     <input type="hidden" name="version" value="{{.Profile.ProfileVersion}}">
-    {{if .Profile.ProfileLocked}}<button name="action" value="unlock">Allow profile editing</button>
-    {{else}}<button name="action" value="lock">Remove bio and link and disable editing</button>{{end}}
+    {{if .Profile.ProfileLocked}}<button name="action" value="unlock">{{t "moderate_profile.allow_profile_editing"}}</button>
+    {{else}}<button name="action" value="lock">{{t "moderate_profile.remove_bio_and_link_and_disable"}}</button>{{end}}
   </form>
 </details>
 {{end}}
@@ -45,46 +45,46 @@
 
 {{define "delete-account"}}
 <div class="danger-zone">
-  <p>You’re signed in as <strong>{{.User.Name}}</strong>. Deleting your account is permanent. Nobody can register this username again.</p>
-  {{if .User.Mod}}<p class="notice">To leave the founder role and keep your account, <a href="/founders">step down instead</a>. If you’re the only founder, appoint a successor first so someone can still administer the site.</p>{{end}}
+  <p>{{t "delete_account.you_re_signed_in_as"}} <strong>{{.User.Name}}</strong>{{t "delete_account.deleting_your_account_is_permanent_nobody"}}</p>
+  {{if .User.Mod}}<p class="notice">{{t "delete_account.to_leave_the_founder_role_and"}} <a href="/founders">{{t "delete_account.step_down_instead"}}</a>{{t "delete_account.if_you_re_the_only_founder"}}</p>{{end}}
   <ul>
-    <li>Your profile{{if .Counts.Posts}} and {{.Counts.Posts}} published {{if eq .Counts.Posts 1}}contribution{{else}}contributions{{end}}{{end}} will be removed. Other people’s replies stay in the thread.</li>
-    <li>You’ll lose {{.User.Balance}} {{template "coin"}}, {{.Counts.Saved}} bookmarks, {{.Counts.Following}} community subscriptions and {{.Counts.SubscribedStories}} post subscriptions.{{if .User.Held}} Your open proposals will be cancelled and other backers refunded. Your backing will be withdrawn.{{end}}</li>
-    <li>You’ll be signed out on every device. Your access key and any linked recovery chat will stop working.</li>
+    <li>{{t "delete_account.your_profile"}}{{if .Counts.Posts}} {{t "delete_account.and"}} {{.Counts.Posts}} {{if eq .Counts.Posts 1}}{{t "delete_account.contribution"}}{{else}}{{t "delete_account.contributions"}}{{end}} {{t "delete_account.will_be_removed_other_people_s"}}{{else}} {{t "delete_account.profile_only"}}{{end}}</li>
+    <li>{{t "delete_account.you_ll_lose"}} {{.User.Balance}} {{template "coin"}}, {{.Counts.Saved}} {{t "delete_account.bookmarks"}} {{.Counts.Following}} {{t "delete_account.community_subscriptions_and"}} {{.Counts.SubscribedStories}} {{t "delete_account.post_subscriptions"}}{{if .User.Held}} {{t "delete_account.your_open_proposals_will_be_cancelled"}}{{end}}</li>
+    <li>{{t "delete_account.you_ll_be_signed_out_on"}}</li>
   </ul>
-  <p>Anonymous stories and comments remain because they have no account link. Other people’s quotes, downloads, RSS copies and link previews on other services may remain. See <a href="/privacy#deletion">what happens to backups</a>.</p>
-  <details><summary>Download your data first</summary>{{template "export-data" .}}</details>
+  <p>{{t "delete_account.anonymous_stories_and_comments_remain_because"}} <a href="/privacy#deletion">{{t "delete_account.what_happens_to_backups"}}</a>.</p>
+  <details><summary>{{t "delete_account.download_your_data_first"}}</summary>{{template "export-data" .}}</details>
   <form method="post" class="stack" action="/account/delete">
     {{template "csrf" .}}
     <input type="hidden" name="confirmation" value="{{.Secret}}">
-    <label>Re-enter your access key<input name="key" type="password" maxlength="64" required autocomplete="off"></label>
+    <label>{{t "delete_account.re_enter_your_access_key"}}<input name="key" type="password" maxlength="64" required autocomplete="off"></label>
     <div class="inline">
-      <button formnovalidate name="decision" value="cancel" class="secondary">Cancel</button>
-      <button name="decision" value="delete" class="danger">Permanently delete my account</button>
+      <button formnovalidate name="decision" value="cancel" class="secondary">{{t "delete_account.cancel"}}</button>
+      <button name="decision" value="delete" class="danger">{{t "delete_account.permanently_delete_my_account"}}</button>
     </div>
   </form>
-  <small>Confirmation expires in ten minutes. Lost your key? <a href="/privacy#contact">Contact the operator</a>.</small>
+  <small>{{t "delete_account.confirmation_expires_in_ten_minutes_lost"}} <a href="/privacy#contact">{{t "delete_account.contact_the_operator"}}</a>.</small>
 </div>
 {{end}}
 
 {{define "export-data"}}
 <form class="stack" action="/account/export" method="post">
   {{template "csrf" .}}
-  <p>Get a private JSON file with your profile, settings, published posts and comments, subscriptions, bookmarks, unread reply IDs and recent streetcred history. Timestamps are Unix seconds.</p>
-  <label>Access key<input type="password" name="key" required maxlength="64" autocomplete="off"></label>
-  <button>Download my data</button>
+  <p>{{t "export_data.get_a_private_json_file_with"}}</p>
+  <label>{{t "export_data.access_key"}}<input type="password" name="key" required maxlength="64" autocomplete="off"></label>
+  <button>{{t "export_data.download_my_data"}}</button>
 </form>
 {{end}}
 
 {{define "deleted"}}
 <div data-clear-device>
   {{if .Message}}
-    <p>Your account has been deleted. You’re signed out on every device.</p>
+    <p>{{t "deleted.your_account_has_been_deleted_you"}}</p>
   {{else}}
-    <p>You’re signed out. Your account is disabled and your profile is gone. We’re finishing cleanup{{if .Mirrored}} and recording the deletion on both backup receivers{{end}}.</p>
-    <p>You can close this page. <a href="/account/deleted">Check progress</a> in this browser for the next 30 days.</p>
+    <p>{{t "deleted.you_re_signed_out_your_account"}}{{if .Mirrored}} {{t "deleted.and_recording_the_deletion_on_both"}}{{end}}.</p>
+    <p>{{t "deleted.you_can_close_this_page"}} <a href="/account/deleted">{{t "deleted.check_progress"}}</a> {{t "deleted.in_this_browser_for_the_next"}}</p>
   {{end}}
-  <p>Clear site data in other browsers to remove their local reading history and preferences.</p>
-  <a href="/">Back to Home</a>
+  <p>{{t "deleted.clear_site_data_in_other_browsers"}}</p>
+  <a href="/">{{t "deleted.back_to_home"}}</a>
 </div>
 {{end}}

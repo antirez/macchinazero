@@ -16,7 +16,7 @@ initThemePicker($('footer .theme-picker'));
 // draft intact, but require it to fit before its first submission.
 const longDraft = $('textarea[data-shorten]');
 if (longDraft) {
-  longDraft.setCustomValidity('Shorten this comment to 4,000 characters before posting.');
+  longDraft.setCustomValidity(/*t:shorten_comment*/'Shorten this comment to 4,000 characters before posting.');
   longDraft.addEventListener('input', function checkLength() {
     if (Array.from(longDraft.value).length <= 4000) {
       longDraft.setCustomValidity('');
@@ -42,8 +42,8 @@ if (searchQuery) {
     token.hidden = !tag || editing;
     hint.hidden = !empty || editing;
     const site = tag.toLowerCase() === 'site:';
-    if (empty) hint.textContent = site ? 'domain.com' : 'username';
-    input.setCustomValidity(empty ? (site ? 'Enter a domain such as example.com.' : 'Enter a username.') : '');
+    if (empty) hint.textContent = site ? /*t:domain_hint*/'domain.com' : /*t:username_hint*/'username';
+    input.setCustomValidity(empty ? (site ? /*t:enter_a_domain_such_as_example_com*/'Enter a domain such as example.com.' : /*t:enter_username*/'Enter a username.') : '');
   }
 
   // Keep focus and the mobile keyboard on the input while picking a filter.
@@ -125,8 +125,8 @@ if (copy) {
     $('#secret').select();
     try {
       await navigator.clipboard.writeText($('#secret').value);
-      copy.textContent = 'Copied';
-    } catch { copy.textContent = 'Select and copy manually'; }
+      copy.textContent = /*t:copied*/'Copied';
+    } catch { copy.textContent = /*t:select_and_copy_manually*/'Select and copy manually'; }
   };
 }
 
@@ -149,7 +149,7 @@ if (inbox) {
       if (!res.ok) throw new Error();
       const count = Number(await res.text());
       if (!Number.isSafeInteger(count) || count < 0) throw new Error();
-      const label = count === 0 ? 'Replies' : count === 1 ? '1 unread reply' : count+' unread replies';
+      const label = count === 0 ? /*t:replies*/'Replies' : count === 1 ? /*t:1_unread_reply*/'1 unread reply' : count+/*t:unread_replies*/' unread replies';
       inbox.classList.toggle('unread',count > 0);
       inbox.title = label;
       inbox.setAttribute('aria-label',label);
@@ -278,7 +278,7 @@ function work(form,done,fail) {
   worker.onmessage = ({data}) => {
     // Keep live announcements sparse, even for the longest signup puzzle.
     if (progress && data.round && data.round % (job.rounds/8) === 0) {
-      progress.textContent = 'Solving puzzle… ' + Math.round(100*data.round/job.rounds) + '%';
+      progress.textContent = /*t:solving_puzzle*/'Solving puzzle… ' + Math.round(100*data.round/job.rounds) + '%';
     }
     if (data.proof) {
       worker.terminate();
@@ -294,10 +294,10 @@ const join = $('#join');
 if (join) join.onsubmit = e => {
   e.preventDefault();
   $('button',join).disabled = true;
-  $('output',join).textContent = 'Solving puzzle…';
+  $('output',join).textContent = /*t:solving_puzzle_progress*/'Solving puzzle…';
   work(join,() => join.submit(),() => {
     $('button',join).disabled = false;
-    $('output',join).textContent = 'Puzzle failed. Reload the page and try again.';
+    $('output',join).textContent = /*t:puzzle_failed_reload_the_page_and_try*/'Puzzle failed. Reload the page and try again.';
   });
 };
 // Send no page identifiers or reading history. Long idle gaps do not count.
@@ -350,7 +350,7 @@ if (visit) {
       const ticket = visit.elements.ticket;
       ticket.value = challenge.Ticket;
       Object.assign(ticket.dataset,{seed:challenge.Seed,bits:challenge.Bits,rounds:challenge.Rounds});
-      status.textContent = 'Mining…';
+      status.textContent = /*t:mining*/'Mining…';
       work(visit,async () => {
         let earned;
         try {
@@ -378,7 +378,7 @@ if (profileForm) {
     const text = bio.value.trim().replace(/\s+/gu,' ');
     const length = Array.from(text).length;
     $('[data-bio-count]',profileForm).textContent = length + ' / 160';
-    bio.setCustomValidity(length > 160 ? 'Use at most 160 characters.' : '');
+    bio.setCustomValidity(length > 160 ? /*t:use_at_most_160_characters*/'Use at most 160 characters.' : '');
     let label = '';
     try {
       const url = new URL(website.value.trim());
@@ -435,7 +435,7 @@ if(arcade&&'IntersectionObserver' in window){
       const res=await fetch('/miniere/queues',{credentials:'omit'});
       const open=res.ok&&(await res.json()).some(Boolean);
       arcade.classList.toggle('waiting',open);
-      arcade.title=open?'Miniere · Players waiting':'Play Miniere';
+      arcade.title=open?/*t:miniere_waiting*/'Miniere · Players waiting':/*t:play_miniere*/'Play Miniere';
       arcade.setAttribute('aria-label',arcade.title);
     }catch{}
   }

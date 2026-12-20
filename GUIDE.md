@@ -47,6 +47,32 @@ social image and card background. Add `--check` to compare the generated
 files byte for byte without writing them. The generator uses the Python
 standard library. Go embeds the checked-in files directly.
 
+## Site language
+
+Use `-lang it` on first startup or when creating the first founder for
+Italian. The default is English (`-lang en`). The first server startup
+stores the selection in Redis. A later startup flag never overrides a
+saved language. Home founders can change it under Account → Site settings
+for all readers. Changes are recorded in the Home moderation log.
+A request uses one language for the entire response, including streamed
+comments. Changing it invalidates cached listings, discussions and RSS
+across workers. An installed app picks up the translated offline page
+when the browser activates the updated service worker.
+
+The server embeds `locales/en.json` and `locales/it.json`. Use a key that
+identifies the context, for example `{{t "feed.replies"}}` in HTML or
+`q.lang.text("title.submit_to", where)` in Go. Prefer whole phrases, keep
+format arguments in the same order and give singular and plural forms
+separate keys where needed. English is the fallback. Only translate site
+text. Keep user content, identifiers, commands and URLs intact.
+
+For browser messages, mark an English string literal with a comment such
+as `/*t:copy_link*/'Copy link'`. The server checks the matching
+`script.copy_link` entry and quotes the chosen text as JSON when building
+the scripts at startup. Bump affected asset versions for changes to those
+messages. Go and Lua validation errors use the English text of an `error.*`
+entry as their lookup value. Run `make test` to check both catalogs.
+
 ## Installation and link previews
 
 Use the browser’s install or Add to Home Screen command. The manifest

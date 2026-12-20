@@ -1,5 +1,5 @@
 import {subjects,portrait} from './portraits.js?v=1';
-import {colors,decode,nearest,pixelize} from './pixel.js?v=1';
+import {colors,decode,nearest,pixelize} from './pixel.js?v=2';
 
 const form=document.querySelector('#avatar-editor');
 const find=selector=>form.querySelector(selector);
@@ -9,8 +9,8 @@ const grid=find('#pixel-grid'), crop=find('#photo-crop');
 const palette={c:form.dataset.c.split(' '),z:form.dataset.z.split(' ')};
 const labs={c:colors(palette.c),z:colors(palette.z)};
 const names={
-  c:'Black White Red Cyan Purple Green Blue Yellow Orange Brown Pink Charcoal Gray Mint Lavender Silver',
-  z:'Black Blue Red Magenta Green Cyan Yellow White Bright-blue Bright-red Bright-magenta Bright-green Bright-cyan Bright-yellow Bright-white'
+  c:/*t:black_white_red_cyan_purple_green_blue*/'Black White Red Cyan Purple Green Blue Yellow Orange Brown Pink Charcoal Gray Mint Lavender Silver',
+  z:/*t:black_blue_red_magenta_green_cyan_yellow*/'Black Blue Red Magenta Green Cyan Yellow White Bright-blue Bright-red Bright-magenta Bright-green Bright-cyan Bright-yellow Bright-white'
 };
 
 const original=form.elements.previous.value || form.dataset.originalArt;
@@ -125,16 +125,18 @@ function showPalette() {
   all('.creatures canvas').forEach((canvas,i)=>paint(canvas,portrait(subjects[i],mode)));
 }
 
+const subjectLabels = {Face:/*t:face*/'Face',Alien:/*t:alien*/'Alien',Cat:/*t:cat*/'Cat',Dog:/*t:dog*/'Dog',Butterfly:/*t:butterfly*/'Butterfly'};
 for (const subject of subjects) {
+  const label=subjectLabels[subject];
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=16;
-  const b=button('Generate '+subject.toLowerCase(),()=>{
+  const b=button(/*t:generate*/'Generate '+label.toLowerCase(),()=>{
     const before=encode();
     do { pixels=portrait(subject,mode); } while (encode()===before);
     paint(canvas,pixels);
     commit(before);
   });
-  b.append(canvas,subject);
+  b.append(canvas,label);
   find('.creatures').append(b);
 }
 
@@ -348,7 +350,7 @@ file.onchange=async ()=>{
   const selected=file.files[0], ticket=++load;
   file.value='';
   if (!selected) return;
-  find('output').textContent='Reading photo…';
+  find('output').textContent=/*t:reading_photo*/'Reading photo…';
   try {
     const bitmap=await decode(selected);
     if (ticket!==load) {bitmap.close();return;}
@@ -391,7 +393,7 @@ function toggle(open) {
   if (!open) finishGesture();
   form.hidden=!open;
   trigger.setAttribute('aria-expanded',open);
-  trigger.textContent=open?'Hide editor':'Edit avatar';
+  trigger.textContent=open?/*t:hide_editor*/'Hide editor':/*t:edit_avatar*/'Edit avatar';
   if (!open) trigger.focus();
   if (open) form.scrollIntoView({block:'nearest'});
 }
@@ -421,9 +423,9 @@ form.onsubmit=async e=>{
       return;
     }
     const doc=new DOMParser().parseFromString(await response.text(),'text/html');
-    find('output').textContent=doc.querySelector('.notice')?.textContent || 'Could not save your avatar. Try again.';
+    find('output').textContent=doc.querySelector('.notice')?.textContent || /*t:could_not_save_your_avatar_try_again*/'Could not save your avatar. Try again.';
   } catch {
-    find('output').textContent='Connection interrupted. Check your profile before retrying.';
+    find('output').textContent=/*t:connection_interrupted_check_your_profile_before_retrying*/'Connection interrupted. Check your profile before retrying.';
   }
   form.inert=false;
   trigger.disabled=false;
@@ -437,5 +439,5 @@ window.addEventListener('hashchange',openFromProfile);
 openFromProfile();
 if (new URLSearchParams(location.search).get('avatar')==='saved') {
   history.replaceState(null,'','/account');
-  toast('Avatar saved');
+  toast(/*t:avatar_saved*/'Avatar saved');
 }
