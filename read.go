@@ -66,6 +66,20 @@ type page struct {
 	Offer                    *keyOffer
 }
 
+// Only offer app refresh on reading pages. Reloading a POST can repeat an
+// action, and a fresh GET can lose a draft or an account recovery key.
+func (p *page) CanRefresh() bool {
+	if p.request == nil || p.r == nil || p.r.Method != http.MethodGet || p.Draft != "" || p.Duplicate != nil || p.Offer != nil {
+		return false
+	}
+	switch p.View {
+	case "feed", "thread", "communities", "pending", "unclaimed", "account", "streetcred",
+		"review", "modlog", "admins", "founders", "server", "about", "privacy":
+		return true
+	}
+	return false
+}
+
 func (q *request) read(path string) error {
 	args := q.r.URL.Query()
 	p := &page{request: q, Path: path, Return: localPath(q.r.URL.RequestURI()), View: "feed"}

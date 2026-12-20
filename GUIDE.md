@@ -98,6 +98,14 @@ starts a standalone window at Home and offers New, Replies, Following and
 Submit shortcuts on supporting platforms. The browser controls the launch
 screen.
 
+In the installed app on touch devices, pull down from the top of a reading
+page. Release when the ring around the computer above the header closes.
+An earlier release cancels the gesture. Refresh in the footer works without
+a gesture. Pulling ignores edited fields, open dialogs, selections and pinch
+zoom. Writing and key recovery screens have no refresh shortcut. Ordinary
+browser tabs keep their own reload controls. Miniere reserves gestures on
+the game surface for play, including its own two-finger camera zoom.
+
 After an online visit, supported browsers install `/sw.js`. It includes
 the offline page and its artwork. When a page navigation fails to reach
 the server, Retry reloads the original URL, including filters and comment

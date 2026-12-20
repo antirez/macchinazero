@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"image/png"
+	"net/http/httptest"
 	"os/exec"
 	"strings"
 	"testing"
@@ -59,6 +60,30 @@ func TestInstallAssets(t *testing.T) {
 	}
 	getPage(t, a, "/favicon.ico", 200, nil)
 	getPage(t, a, "/static/favicon.svg", 200, nil)
+}
+
+func TestAppRefresh(t *testing.T) {
+	a, err := newApp(testStore(t), "https://example.test")
+	must(t, err)
+	if !strings.Contains(getPage(t, a, "/", 200, nil).Body.String(), `id="refresh" class="link" type="button" hidden`) {
+		t.Fatal("expected a refresh control hidden until standalone mode is detected")
+	}
+	getPage(t, a, "/static/refresh.js", 200, nil)
+	for _, test := range []struct {
+		method, view, draft string
+		want                bool
+	}{
+		{"GET", "thread", "", true},
+		{"GET", "thread", "unsent", false},
+		{"POST", "thread", "", false},
+		{"GET", "submit", "", false},
+		{"GET", "recover", "", false},
+	} {
+		p := page{request: &request{r: httptest.NewRequest(test.method, "/", nil)}, View: test.view, Draft: test.draft}
+		if p.CanRefresh() != test.want {
+			t.Errorf("unexpected refresh eligibility for %+v", test)
+		}
+	}
 }
 
 func TestOfflineWorker(t *testing.T) {

@@ -1,5 +1,10 @@
 'use strict';
 
+if (globalThis.matchMedia?.('(display-mode: standalone)')?.matches || globalThis.navigator?.standalone) {
+  document.documentElement.classList.add('installed');
+  if ($('#refresh')) import('/static/refresh.js?v=2').catch(() => {});
+}
+
 // Keep the first visit independent of service worker support and installation.
 if (globalThis.navigator && 'serviceWorker' in navigator && !$('[data-clear-device]')) {
   window.addEventListener('load', async () => {

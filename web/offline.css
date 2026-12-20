@@ -1,3 +1,4 @@
+@media (display-mode:standalone) {html {touch-action:manipulation}}
 :root {
   --outer:#e7e6f0; --paper:#fffefa; --ink:#24243e; --muted:#63647a;
   --active:#5245a8; --border:#c6c5d6;

@@ -227,6 +227,31 @@ footer>div {flex-wrap:wrap;column-gap:20px}
 footer a,footer .link {color:inherit;padding:7px 0}
 footer a:hover,footer .link:hover {color:var(--active)}
 .footer-controls {grid-area:1 / 2 / span 2;justify-content:flex-end}
+html.installed {touch-action:manipulation}
+html.pull-enabled {overscroll-behavior-y:none}
+#pull-refresh {
+  position:fixed;inset:env(safe-area-inset-top,0px) 0 auto;height:0;overflow:hidden;
+  pointer-events:none;display:grid;place-items:center;grid-template-rows:100%;--pull:0
+}
+#pull-refresh::before,#pull-refresh::after {
+  content:"";grid-area:1/1;width:48px;height:48px;transform:scale(min(1,var(--pull) * 1.4))
+}
+#pull-refresh::before {
+  background:url(/static/computer.svg) center/26px 23px no-repeat;opacity:calc(.35 + .65 * var(--pull))
+}
+#pull-refresh::after {
+  border-radius:50%;background:conic-gradient(var(--active) calc(var(--pull) * 1turn),transparent 0);
+  -webkit-mask:radial-gradient(transparent 62%,black 65%);mask:radial-gradient(transparent 62%,black 65%)
+}
+#pull-refresh.refreshing::after {background:conic-gradient(transparent,var(--active))}
+@media (prefers-reduced-motion:no-preference) {
+  #pull-refresh:not(.dragging) {transition:height .24s cubic-bezier(.2,.8,.2,1)}
+  #pull-refresh:not(.dragging)+.shell,#pull-refresh:not(.dragging)::before {
+    transition:transform .24s cubic-bezier(.2,.8,.2,1)
+  }
+  #pull-refresh.refreshing::after {animation:refresh-spin .8s linear infinite}
+  @keyframes refresh-spin {to {transform:rotate(1turn)}}
+}
 .rss-links {grid-column:1;column-gap:14px}
 .rss {display:inline-flex;align-items:center;gap:5px;font:600 13px var(--mono)}
 .view-tabs {display:contents}
