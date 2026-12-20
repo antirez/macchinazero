@@ -1,4 +1,4 @@
-import {renderer, paintWeapon, names, Camera, shotPower, health} from './miniere-art.js?v=17';
+import {renderer, paintWeapon, names, Camera, shotPower, health} from './miniere-art.js?v=18';
 import {Live} from './miniere-live.js?v=1';
 import {hook,Swing} from './miniere-rope.js?v=2';
 
@@ -21,6 +21,9 @@ const canAct=()=>!charge&&!pending&&myTurn()&&!aim?.ride&&!aim?.exit&&(!busy||bu
 const rope=8;
 const held=new Set();
 const touch=matchMedia('(pointer:coarse)').matches;
+const landscape=matchMedia('(pointer:coarse) and (orientation:landscape) and (max-height:610px)');
+const stick=$('stick'),armory=$('armory'),trigger=$('fire');
+let grip,fireTouch;
 const hints=[
   touch?'Rocket · Tap to aim. Hold Fire, then release.':'Rocket · Aim ↑ ↓ · Hold Space to fire.',
   'Banana · Splits into five bouncing bombs.',
@@ -547,7 +550,7 @@ function roster(){
   }));
 }
 for(const button of document.querySelectorAll('.crew'))
-  button.onclick=()=>{roster();$('teams').showModal();};
+  button.onclick=()=>{cancelInput();roster();$('teams').showModal();};
 
 function display() {
   const playing=state.Status==='play', waiting=state.Status==='waiting';
@@ -646,6 +649,43 @@ function refresh(force=false){
   }else if(can&&state.Misses[state.Seat]){
     $('hint').textContent='Fire this turn to avoid forfeiting. · '+$('hint').textContent;
   }
+  if(landscape.matches)refreshDeck(can);
+}
+
+function refreshDeck(can){
+  const {ride,exit,weapon,fuse}=aim;
+  const phase=trigger.disabled?'watch':ride?'rope':exit?'retreat':charge?'charge':'aim';
+  const deck=$('controls');
+  if(deck.dataset.phase!==phase){
+    deck.dataset.phase=phase;
+    if(!can)closeKit();
+    if(phase==='watch'||charge)resetStick();
+    stick.setAttribute('aria-label',ride?'Drag to swing and reel':exit?'Drag sideways to walk':'Drag sideways to walk, up or down to aim');
+  }
+  if(!can)return;
+  if(armory.dataset.weapon!==String(weapon)){
+    armory.dataset.weapon=weapon;
+    const icon=armory.querySelector('canvas').getContext('2d');
+    icon.clearRect(0,0,20,16);
+    icon.drawImage(pad[weapon].querySelector('canvas'),0,0);
+    armory.setAttribute('aria-label',pad[weapon].getAttribute('aria-label')+' · Change weapon');
+  }
+  const count=pad[weapon].querySelector('b')?.textContent||'';
+  if(armory.querySelector('b').textContent!==count)armory.querySelector('b').textContent=count;
+  if(weapon===4&&$('fuse').textContent!==fuse+'s')$('fuse').textContent=fuse+'s';
+}
+
+// Keep the thumb targets stationary. Let the active miner and sight show
+// through if either passes under the controls, including at full-map zoom.
+function clearSight(){
+  const deck=$('controls');
+  if(deck.dataset.phase==='watch')return;
+  const m=aim.ride||aim.exit||aim;
+  const y=m.y??state.Board.Walk[m.x-state.Board.Left];
+  const u=.5+((m.x-camera.left)*camera.zoom-240)/art.width;
+  const v=((y-camera.top)*camera.zoom+15)/270;
+  const side=tap?.sweep?'both':v<.4?'':u<.24?'left':u>.76?'right':v>.79?'center':'';
+  if(deck.dataset.under!==side)deck.dataset.under=side;
 }
 function updateAim(){
   const drill=overhead(aim.weapon);
@@ -702,6 +742,9 @@ function release(source){
 function cancelInput(){
   pressed=0;
   held.clear();
+  fireTouch=null;
+  resetStick();
+  closeKit();
   if(charge){
     charge=null;meter(0);refresh(true);
   }
@@ -719,7 +762,7 @@ function travel(now){
     const axis=(a,b)=>Number(held.has(a))-Number(held.has(b));
     const tick=Math.floor((now-ride.start)*.06);
     while(ride.tick<tick){
-      if(ride.step(axis('Right','Left'),axis('Down','Up'))){
+      if(ride.step(grip?.x||axis('Right','Left'),grip?.y||axis('Down','Up'))){
         ride.sent=true;
         const {dx,dy}=ride.hook;
         send('rope',{x:aim.x,dx,dy,keys:ride.keys});
@@ -777,7 +820,8 @@ function move(dir) {
   if(aim.weapon===rope)updateAim();else refresh(true);
 }
 function choose(i){
-  if(!canAct()||pad[i].disabled)return;
+  if(!canAct()||fireTouch||pad[i].disabled)return;
+  closeKit();
   if(i===4&&aim.weapon===4)aim.fuse=aim.fuse%3+1;
   aim.weapon=i;
   if(i===rope)aim.angle=aim.dir===1?65:115;
@@ -801,15 +845,89 @@ pad.forEach((button,i)=>{
   button.onpointerleave=()=>{if(canAct())refresh(true);};
   button.onclick=()=>choose(i);
 });
-const trigger=$('fire');
+function closeKit(){
+  if(armory.getAttribute('aria-expanded')==='true')armory.setAttribute('aria-expanded','false');
+}
+armory.onclick=()=>{
+  if(!canAct()||fireTouch)return;
+  resetStick();
+  armory.setAttribute('aria-expanded','true');
+};
+$('closeWeapons').onclick=closeKit;
+$('fuse').onclick=()=>choose(4);
+
+// Keep the stick separate from keyboard state. The first deliberate motion
+// locks its axis until the thumb returns to centre. A rope uses both axes.
+function resetStick(){
+  if(!grip)return;
+  grip=null;
+  stick.firstElementChild.style.transform='';
+}
+function dragStick(e){
+  if(grip?.id!==e.pointerId)return;
+  const dx=e.clientX-grip.cx,dy=e.clientY-grip.cy;
+  const distance=Math.hypot(dx,dy),radius=grip.r;
+  const scale=radius/Math.max(radius,distance);
+  stick.firstElementChild.style.transform='translate('+dx*scale+'px,'+dy*scale+'px)';
+  const axis=v=>Math.abs(v)>radius*.3?Math.sign(v):0;
+  if(aim.ride){
+    grip.x=axis(dx);grip.y=axis(dy);
+    return;
+  }
+  if(distance<radius*.25){
+    grip.lock=null;
+    grip.x=grip.y=0;
+    return;
+  }
+  if(!grip.lock)grip.lock=Math.abs(dx)>Math.abs(dy)?'x':'y';
+  const x=grip.lock==='x'?axis(dx):0,y=grip.lock==='y'?axis(dy):0;
+  if(x&&x!==grip.x)nextStep=performance.now();
+  if(y&&y!==grip.y)nextAim=performance.now();
+  grip.x=x;grip.y=y;
+  grip.fine=distance<radius*.68;
+}
+stick.onpointerdown=e=>{
+  if(grip||e.button!==0)return;
+  const r=stick.getBoundingClientRect();
+  stick.setPointerCapture(e.pointerId);
+  grip={id:e.pointerId,cx:r.left+r.width/2,cy:r.top+r.height/2,r:r.width*.31};
+  dragStick(e);
+};
+stick.onpointermove=dragStick;
+stick.onpointercancel=stick.onlostpointercapture=stick.onpointerup=e=>{
+  if(grip?.id===e.pointerId)resetStick();
+};
+
+// A touch on a fixed-power weapon, Hook or Done commits on release.
+// Sliding well clear of the button cancels even a fully charged shot.
+function offFire(e){
+  const r=fireTouch.rect;
+  return e.clientX<r.left-34||e.clientX>r.right+34||e.clientY<r.top-34||e.clientY>r.bottom+34;
+}
 trigger.onpointerdown=e=>{
-  if(e.button!==0||trigger.disabled)return;
+  if(e.button!==0||trigger.disabled||charge||fireTouch||armory.getAttribute('aria-expanded')==='true')return;
   trigger.setPointerCapture(e.pointerId);
+  if(landscape.matches){
+    fireTouch={id:e.pointerId,rect:trigger.getBoundingClientRect(),phase:$('controls').dataset.phase};
+    resetStick();
+    if(aim.ride||aim.exit||!adjustable(aim.weapon))return;
+  }
   startFire(e.pointerId);
 };
-trigger.onpointerup=e=>release(e.pointerId);
+trigger.onpointermove=e=>{
+  if(fireTouch?.id===e.pointerId&&offFire(e))cancelInput();
+};
+trigger.onpointerup=e=>{
+  if(fireTouch?.id===e.pointerId){
+    if(offFire(e))return cancelInput();
+    if(fireTouch.phase!==$('controls').dataset.phase&&!charge)return cancelInput();
+    fireTouch=null;
+    if(!charge&&!trigger.disabled)return startFire(e.pointerId);
+  }
+  release(e.pointerId);
+};
 trigger.onpointercancel=trigger.onlostpointercapture=e=>{
-  if(charge?.source===e.pointerId)cancelInput();
+  if(charge?.source===e.pointerId||fireTouch?.id===e.pointerId)cancelInput();
 };
 trigger.oncontextmenu=e=>e.preventDefault();
 trigger.onclick=e=>{if(!e.detail){startFire('click');release('click');}};
@@ -835,14 +953,14 @@ function turnBarrel(delta){
 }
 function repeatControls(now){
   if(aim.ride||(!canAct()&&!aim.exit?.own))return;
-  const dir=pressed||Number(held.has('Right'))-Number(held.has('Left'));
+  const dir=grip?.x||pressed||Number(held.has('Right'))-Number(held.has('Left'));
   if(dir&&now>=nextStep){
     nextStep=Math.max(now-60,nextStep);
-    do {move(dir);nextStep+=40;} while(now>=nextStep);
+    do {move(dir);nextStep+=grip?.fine?100:40;} while(now>=nextStep);
   }
-  const delta=Number(held.has('Up'))-Number(held.has('Down'));
+  const delta=grip?.y?-grip.y:Number(held.has('Up'))-Number(held.has('Down'));
   if(delta&&canAct()&&now>=nextAim){
-    const period=overhead(aim.weapon)?6:18;
+    const period=(overhead(aim.weapon)?6:18)*(grip?.fine?4:1);
     const n=1+Math.floor(Math.min(now-nextAim,60)/period);
     nextAim=Math.max(now-60,nextAim)+n*period;
     turnBarrel(n*delta);
@@ -953,12 +1071,16 @@ function zoom(z,x,y){
 $('fit').onclick=()=>camera.zoom>1?zoom(1):resumeCamera();
 function pointer(e){
   const r=world.getBoundingClientRect();
-  return [(e.clientX-r.left)*480/r.width,(e.clientY-r.top)*270/r.height-15];
+  return [240+((e.clientX-r.left)/r.width-.5)*art.width,(e.clientY-r.top)*270/r.height-15];
 }
 function point(u,v){
   if(!canAct())return;
   const [x,y]=camera.point(u,v);
-  if(overhead(aim.weapon))aim.target=clamp(Math.round(x),0,479);
+  if(overhead(aim.weapon)){
+    const target=clamp(Math.round(x),0,479);
+    if(target===aim.target)return;
+    aim.target=target;
+  }
   else{
     const dx=x-aim.x,dy=state.Board.Walk[aim.x-state.Board.Left]-4-y;
     const a=Math.round(Math.atan2(dy,dx)*180/Math.PI);
@@ -990,9 +1112,17 @@ world.onpointerdown=e=>{
 world.onpointermove=e=>{
   const old=pointers.get(e.pointerId);
   if(!old)return;
-  if(tap&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<4)return;
-  tap=null;
+  if(tap&&!tap.sweep&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<(landscape.matches?9:4))return;
   const pos=pointer(e);
+  // At Fit there's nowhere to pan. A single drag can aim all the way
+  // through either cluster, without the thumb ever pressing a button.
+  if(tap&&tap.aim===aim&&landscape.matches&&camera.zoom===1){
+    tap.sweep=true;
+    pointers.set(e.pointerId,pos);
+    point(...pos);
+    return;
+  }
+  tap=null;
   if(pointers.size===2){
     const [x,y,d]=span();
     pointers.set(e.pointerId,pos);
@@ -1011,11 +1141,21 @@ world.onpointerup=world.onpointercancel=world.onlostpointercapture=e=>{
   if(e.type==='pointerup'&&tap&&tap.aim===aim)point(...pointer(e));
   tap=null;
 };
-window.addEventListener('blur',()=>{cancelInput();pointers.clear();tap=null;});
+function interruptGestures(){
+  cancelInput();pointers.clear();tap=null;
+}
+function layout(){
+  interruptGestures();
+  document.body.classList.toggle('pilot',landscape.matches);
+  refresh(true);
+}
+layout();
+landscape.addEventListener('change',layout);
+window.addEventListener('blur',interruptGestures);
 window.addEventListener('offline',interrupt);
 window.addEventListener('online',()=>{if(!busy)schedule(0);});
 document.addEventListener('visibilitychange',()=>{
-  cancelInput();
+  interruptGestures();
   live.sync(state);
   if(!document.hidden&&!busy&&state?.Status!=='waiting')schedule(0);
 });
@@ -1023,16 +1163,16 @@ let previous=0;
 function draw(now){
   requestAnimationFrame(draw);
   const ms=now-previous;
-  if(ms<(animation||charge||pressed||held.size||aim?.ride||aim?.exit||camera.moving?13:30))return;
+  if(ms<(animation||charge||grip||pressed||held.size||aim?.ride||aim?.exit||camera.moving?13:30))return;
   previous=now;
   const t=reduced.matches?0:now/1000;
   if(state?.Status!=='play'){art.menu(t);return;}
-  if(expired()&&(charge||aim.ride||held.size||pressed)){
+  if(expired()&&(charge||fireTouch||grip||aim.ride||held.size||pressed)){
     aim.ride=null;
     cancelInput();
   }
   if(animation)animate(animation,now);
-  else if(held.size||pressed)repeatControls(now);
+  else if(grip||held.size||pressed)repeatControls(now);
   if(!animation&&!disconnected&&!expired())travel(now);
   const close=camera.zoom>1;
   const power=charge?shotPower(now-charge.start):0;
@@ -1046,12 +1186,13 @@ function draw(now){
   frameCamera(ms,remote||aim);
   if(close!==(camera.zoom>1))cameraControls();
   refresh();
+  if(landscape.matches)clearSight();
   if(power&&power!==$('power').value){
     if(Math.floor(power/10)>Math.floor($('power').value/10))
       tone(180+power*4,260+power*4,.09,0,.026,'triangle');
     meter(power);
   }
-  aim.striding=!!pressed||held.has('Left')||held.has('Right');
+  aim.striding=!!(grip?.x||pressed)||held.has('Left')||held.has('Right');
   art.play(t,state,remote||aim,animation,camera,myTurn()||!!remote,remote?.power??power);
 }
 // Keep controls hidden from first paint until handlers and the initial

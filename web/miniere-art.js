@@ -991,12 +991,26 @@ function headstone(x,y,age,team){
 
 export function renderer(canvas) {
   const view=canvas.getContext('2d',{alpha:false});
-  view.imageSmoothingEnabled=false;
-  view.scale(canvas.width/W,canvas.height/(H+30));
-  view.translate(0,15);
-  let labelScale=1;
+  // Keep the 480-unit mine and camera coordinates intact. Wider screens
+  // see more terrain to either side of the camera at the same pixel scale.
+  let labelScale=1,width=W,supports;
+  function resize(w,h){
+    const wide=document.body.matches('.playing.pilot')&&w/h>W/(H+30)+.001;
+    width=wide?(H+30)*w/h:W;
+    const density=wide?Math.min(3,1920/width):4;
+    if(canvas.width!==round(width*density))canvas.width=round(width*density);
+    if(canvas.height!==round((H+30)*density))canvas.height=round((H+30)*density);
+    view.imageSmoothingEnabled=false;
+    view.setTransform(canvas.width/width,0,0,canvas.height/(H+30),0,0);
+    view.translate((width-W)/2,15);
+    supports=null;
+  }
+  resize(W,H+30);
   new ResizeObserver(([entry])=>{
-    labelScale=Math.min(2.2,Math.max(1,1050/Math.max(1,entry.contentRect.width)));
+    const {width:w,height:h}=entry.contentRect;
+    if(!w||!h)return;
+    resize(w,h);
+    labelScale=Math.min(2.2,Math.max(1,1050*width/(w*W)));
   }).observe(canvas);
   const horizon=sky(),logo=wordmark();
   const ridge=Array.from({length:W},(_,x)=>{
@@ -1041,6 +1055,30 @@ export function renderer(canvas) {
       box(x,y,1,1,'#56305b');box(x-2,y+flap,2,1,'#56305b');box(x+1,y+flap,2,1,'#56305b');
     }
   }
+  // Beyond either end of the traversable rock, continue the distant
+  // skyline behind the mine supports. Never mirror playable terrain.
+  function outskirts(extra){
+    const image=layer(W+extra*2,H+30);
+    c.translate(extra,15);
+    for(const edge of [0,W]){
+      c.save();
+      c.translate(edge,0);
+      if(!edge)c.scale(-1,1);
+      box(0,-16,extra,H+32,ink);
+      const slice=Math.min(extra,112);
+      c.drawImage(horizon,edge?W-slice:0,0,slice,H,0,0,extra,H);
+      box(0,0,extra,H,'#15143094');
+      for(let x=0;x<extra;x+=46){
+        box(x,0,6,H,'#17122b');box(x+1,0,1,H,'#3e2d4d');
+        for(let y=0;y<H;y+=48){
+          line(x,y,x+46,y+48,'#17122b',3);
+          box(x-1,y,8,5,'#473053');box(x+2,y+2,2,1,'#b67b81');
+        }
+      }
+      c.restore();
+    }
+    return image;
+  }
   function menu(t) {
     backdrop(t);
     c.drawImage(titleLand,0,0);
@@ -1071,9 +1109,14 @@ export function renderer(canvas) {
         if(age>=0&&age<11&&e.Effect==='blast')kick=Math.max(kick,e.R*.14*(1-age/11));
       }
       if(kick){
-        box(0,-15,W,H+30,ink);
+        box((W-width)/2,-15,width,H+30,ink);
         view.translate(round(kick*cos(frame*3)),round(kick*sin(frame*2)));
       }
+    }
+    if(width>W){
+      const extra=Math.ceil((width-W)/2)+2;
+      supports??=outskirts(extra);
+      view.drawImage(supports,-extra,-15);
     }
     backdrop(t,true);
     ground(settled?after:b,settled?null:impacts,frame,state.Original);
@@ -1186,5 +1229,5 @@ export function renderer(canvas) {
     }
     view.restore();
   }
-  return {menu,play};
+  return {menu,play,get width(){return width;}};
 }
