@@ -28,7 +28,8 @@ header a:hover,header button:hover,.turn button:hover{color:var(--gold)}
 .playing #world{touch-action:none;cursor:crosshair}
 .playing #world.zoomed{cursor:grab}
 .playing #world.zoomed:active{cursor:grabbing}
-#menu,#result{position:absolute;top:48%;width:29%;left:35.5%;text-align:center;z-index:1}
+/* Keep the artwork visible around short labels and let longer ones use the available space. */
+#menu,#result{position:absolute;top:48%;inset-inline:0;margin-inline:auto;width:max-content;min-width:29%;max-width:94%;text-align:center;z-index:1}
 #lobby,#queue,#result{display:grid;gap:1.28cqw}
 .loading header button,.loading #lobby{visibility:hidden}
 #loading{display:none}
@@ -45,9 +46,10 @@ header a:hover,header button:hover,.turn button:hover{color:var(--gold)}
 .price{display:inline-flex;align-items:center;gap:.16em;padding-left:.5em;border-left:.12em solid #bd722b}
 #queue strong{font:2cqw/1 var(--pixel);text-shadow:2px 3px #1a1125}
 #queue,#result{background:#171328f5;padding:2cqw;border:3px solid #b397bd;box-shadow:0 0 0 4px #181026,0 8px #0e0b21}
-#result{top:26%;width:36%;left:32%;font-size:1.4cqw}
+#result{top:26%;min-width:36%;font-size:1.4cqw}
+#reason,#occupancy{text-wrap:balance}
 #result strong{font:3.3cqw/1.2 var(--pixel);color:var(--gold)}
-#message{position:absolute;bottom:2%;left:50%;transform:translateX(-50%);padding:9px 14px;background:#1a122eee;box-shadow:0 0 0 2px #c3899a;text-align:center;line-height:1.25;z-index:2;min-width:26%;max-width:95%}
+#message{position:absolute;bottom:2%;inset-inline:0;margin-inline:auto;width:max-content;padding:9px 14px;background:#1a122eee;box-shadow:0 0 0 2px #c3899a;text-align:center;line-height:1.25;z-index:2;min-width:26%;max-width:95%}
 #strip,.turn,#hud{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #strip,.turn{background:#241f3e;border-top:3px solid #141024;padding:0 2%;height:46px;color:#cbc1df;font-size:clamp(12px,1.35cqw,15px)}
 #strip span{display:inline-flex;gap:10px;align-items:center}
@@ -92,8 +94,8 @@ meter::-moz-meter-bar{background:var(--gold)}
 .walk span{color:#c8bfdc;text-align:center;font-size:clamp(10px,1.3cqw,14px)}
 .walk button{height:34px;font-size:14px;touch-action:none;user-select:none}
 .walk button:disabled{opacity:.45}
-.sliders{display:grid;gap:6px}
-.sliders label{display:grid;grid-template-columns:5ch 1fr 5ch;align-items:center;font-size:clamp(11px,1.35cqw,15px);gap:6px}
+.sliders{display:grid;grid-template-columns:max-content minmax(0,1fr) 5ch;gap:6px;font-size:clamp(11px,1.35cqw,15px)}
+.sliders label{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center}
 .sliders b{text-align:right;color:var(--gold)}
 input[type=range]{accent-color:#ffd15a;width:100%;margin:0;height:24px;min-width:0;cursor:pointer}
 #power{appearance:none;display:block;width:100%;min-width:0;height:14px;align-self:center;background:#100e20;border:2px solid #595074}
@@ -115,39 +117,43 @@ dialog ul{padding-left:20px}
   .turn{height:34px}
   .panel{padding-block:5px 10px}
 }
+@container(max-width:680px){
+  #help span,.brand img:last-child{display:none}
+  .brand img:first-child{width:26px}
+}
 @media(max-width:760px){
   body{align-items:start}
   main,body.playing main{width:96vw}
   header{height:50px;gap:10px;font-size:12px}
-  #help span,.brand img:last-child{display:none}
-  .brand img:first-child{width:26px}
   #strip{font-size:11px;height:38px}
   .turn{gap:8px;font-size:12px;height:42px}
   #hud{height:50px}
-  #menu{top:47%;width:34%;left:33%}
+  .wind{width:auto}
+  #menu{top:47%;min-width:34%}
   #lobby,#queue,#result{gap:1.6cqw}
   .button{font-size:2.1cqw;min-height:6cqw}
   .panel{grid-template-columns:37% 17% 28% 12%;padding:8px 2% 12px}
-  .sliders label{gap:3px}
+  .sliders{column-gap:3px}
 }
 @media(max-width:760px) and (orientation:portrait){
   body{align-items:center}
   main,body.playing main{width:100vw}
   header{padding:0 14px}
-  #menu{position:static;width:auto;padding:21px 10% 24px;background:#241e3c}
+  #menu{position:static;width:auto;max-width:none;padding:21px 0 24px;background:#241e3c}
+  #menu:not([data-games]) :is(#lobby,#queue){width:max-content;min-width:80%;max-width:92%;margin-inline:auto}
   #lobby,#queue,#result{gap:16px}
-  .button,#queue strong{font-size:clamp(14px,4.4vw,20px);min-height:49px}
+  .button,#queue strong{font-size:clamp(14px,4.4vw,20px)}
+  .button{min-height:49px}
   #strip{flex-direction:column;gap:4px;height:auto;padding:12px 0}
   #message{width:90%}
-  #result{width:76%;left:12%;top:12%;padding:12px 15px 19px;font-size:14px}
+  #result{min-width:76%;inset-block:0;margin-block:auto;height:fit-content;gap:min(3cqw,16px);padding:12px 15px 19px;font-size:14px}
   #result strong{font-size:22px}
   .panel{grid-template-columns:56% 40%;row-gap:15px;padding:12px 4% 18px}
   #weapons{grid-column:span 2}
   .walk{grid-column:2;grid-row:2}
   .walk span{font-size:12px}
   .walk button{height:42px}
-  .sliders{grid-column:1;grid-row:2/4}
-  .sliders label{grid-template-columns:1fr 1fr;font-size:13px}
+  .sliders{grid-column:1;grid-row:2/4;grid-template-columns:1fr 1fr;font-size:13px}
   input[type=range]{grid-column:span 2;grid-row:2;height:32px}
   #power{grid-column:span 2;grid-row:2}
   #fire{grid-column:2;font-size:16px}
@@ -165,11 +171,13 @@ dialog ul{padding-left:20px}
 }
 @media(orientation:portrait) and (max-width:360px), (orientation:portrait) and (max-height:610px){
   .turn{padding:0 6px;gap:0 4px;font-size:11px}
-  #hint{min-height:1.4em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #hud{height:36px;padding:2px 3%}
   .crew,.wind{gap:2px}
   meter{height:8px}
   .panel{row-gap:6px;padding-block:4px 8px}
+}
+@media(orientation:portrait) and (max-height:610px){
+  #hint{min-height:1.4em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
 @media(orientation:portrait) and (max-height:555px){
   body.playing header{display:none}
@@ -225,19 +233,19 @@ dialog ul{padding-left:20px}
   #hud{grid-area:score}
   .scene{grid-area:mine}
   #world{width:100%}
-  #result{width:60%;left:20%;top:12%;font-size:12px;padding:8px 10px 14px;gap:7px}
+  #result{min-width:60%;inset-block:0;margin-block:auto;height:fit-content;font-size:12px;padding:8px 10px 14px;gap:7px}
   #result strong{font-size:21px}
   #again{min-height:36px;font-size:14px}
   #controls,.panel{display:contents}
   .turn{grid-area:turn;gap:6px;height:36px;white-space:nowrap}
-  #hint{overflow:hidden;text-overflow:ellipsis}
+  #status{max-width:45%;flex-shrink:0}
+  #hint{min-width:0;white-space:normal;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
   #weapons{grid-area:kit;grid-template-columns:1fr 1fr;margin:0 10px}
   #weapons #grapple{grid-column:span 2;grid-row:auto}
   #weapons button,#weapons #grapple,.walk button{height:clamp(32px,13svh,51px)}
   #weapons canvas{width:clamp(30px,10svh,40px)}
   .walk{grid-area:walk;margin:0 8px;gap:5px 3px}
-  .sliders{grid-area:aim;margin:0 10px}
-  .sliders label{grid-template-columns:1fr 1fr;gap:3px;font-size:12px}
+  .sliders{grid-area:aim;margin:0 10px;grid-template-columns:1fr 1fr;gap:3px;font-size:12px}
   #angle,#power{grid-column:span 2;grid-row:2}
   #angle{height:32px}
   #fire{grid-area:fire;width:auto;margin:0 11px;min-height:44px;font-size:15px}
@@ -295,7 +303,7 @@ dialog ul{padding-left:20px}
   #queue{padding:14px}
 }
 @media(orientation:landscape) and (max-height:610px){
-  #menu{width:44%;left:28%;top:44%}
+  #menu{min-width:44%;top:44%}
   #queue strong{font-size:clamp(13px,2.2cqw,18px)}
   #lobby,#queue{gap:1.7cqw}
   #lobby .button,#cancel{min-height:max(32px,6cqw);font-size:max(13px,2.2cqw)}
@@ -315,10 +323,10 @@ dialog ul{padding-left:20px}
 #gameList .button{font-size:.94em;min-height:2.4em;gap:.4em;white-space:nowrap}
 #gameList .price{padding-left:.34em}
 @media(min-width:761px),(orientation:landscape){
-  #menu[data-games]{width:68%;left:16%}
-  #menu[data-games] #options{width:29cqw}
+  #menu[data-games]{width:68%}
+  #menu[data-games] #options{min-width:29cqw}
   #menu[data-games] #lobby{grid-template-columns:1fr auto;align-items:center;column-gap:2.6cqw}
-  #menu[data-games="3"]{width:40%;left:30%;top:44.5%}
+  #menu[data-games="3"]{width:40%;top:44.5%}
   #menu[data-games="3"] #lobby{grid-template-columns:1fr}
   #menu[data-games="3"] #lobby #options{width:100%}
 }
@@ -329,7 +337,7 @@ dialog ul{padding-left:20px}
   #gameList li{padding:.65em 0 .78em}
 }
 @media(orientation:landscape) and (max-height:610px){
-  #menu[data-games]{width:94%;left:3%;top:43%}
+  #menu[data-games]{width:94%;top:43%}
   #menu[data-games] #lobby{grid-template-columns:1.25fr 1fr}
   #menu[data-games] #options{width:100%}
   #waitingGames{font-size:clamp(12px,2.24cqw,18px)}
