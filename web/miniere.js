@@ -1,4 +1,4 @@
-import {renderer, paintWeapon, names, Camera, shotPower, health} from './miniere-art.js?v=19';
+import {renderer, paintWeapon, names, Camera, shotPower, health, stickOffset} from './miniere-art.js?v=20';
 import {Live} from './miniere-live.js?v=1';
 import {hook,Swing} from './miniere-rope.js?v=2';
 
@@ -856,8 +856,7 @@ armory.onclick=()=>{
 $('closeWeapons').onclick=closeKit;
 $('fuse').onclick=()=>choose(4);
 
-// Keep the stick separate from keyboard state. The first deliberate motion
-// locks its axis until the thumb returns to centre. A rope uses both axes.
+// Keep the stick separate from keyboard state.
 function resetStick(){
   if(!grip)return;
   grip=null;
@@ -865,22 +864,14 @@ function resetStick(){
 }
 function dragStick(e){
   if(grip?.id!==e.pointerId)return;
-  const dx=e.clientX-grip.cx,dy=e.clientY-grip.cy;
+  let dx=e.clientX-grip.cx,dy=e.clientY-grip.cy;
+  if(aim.exit)dy=0;
+  else if(!aim.ride)[dx,dy]=stickOffset(dx,dy,grip);
   const distance=Math.hypot(dx,dy),radius=grip.r;
   const scale=radius/Math.max(radius,distance);
   stick.firstElementChild.style.transform='translate('+dx*scale+'px,'+dy*scale+'px)';
   const axis=v=>Math.abs(v)>radius*.3?Math.sign(v):0;
-  if(aim.ride){
-    grip.x=axis(dx);grip.y=axis(dy);
-    return;
-  }
-  if(distance<radius*.25){
-    grip.lock=null;
-    grip.x=grip.y=0;
-    return;
-  }
-  if(!grip.lock)grip.lock=Math.abs(dx)>Math.abs(dy)?'x':'y';
-  const x=grip.lock==='x'?axis(dx):0,y=grip.lock==='y'?axis(dy):0;
+  const x=axis(dx),y=axis(dy);
   if(x&&x!==grip.x)nextStep=performance.now();
   if(y&&y!==grip.y)nextAim=performance.now();
   grip.x=x;grip.y=y;

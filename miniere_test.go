@@ -483,7 +483,17 @@ func TestMiniereControls(t *testing.T) {
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 const src=fs.readFileSync('web/miniere-art.js').toString('base64');
-const {Camera,shotPower,health,graveY}=await import('data:text/javascript;base64,'+src);
+const {Camera,shotPower,health,graveY,stickOffset}=await import('data:text/javascript;base64,'+src);
+// A thumb landing off centre can turn straight into a walk, then aim
+// again, without lifting or passing through the middle.
+const grip={};
+for(const [dx,dy,x,y] of [[1,-13,0,-13],[31,-13,31,0],[22,-23,22,0],
+                         [-33,-13,-33,0],[-8,-33,0,-33],[-23,-22,0,-22],
+                         [3,34,0,34],[32,9,32,0],[0,0,0,0]]){
+  const offset=stickOffset(dx,dy,grip);
+  assert.deepEqual(offset,[x,y]);
+  [grip.x,grip.y]=offset.map(Math.sign);
+}
 const cam=new Camera();
 for(const [x,y] of [[0,0],[113,70],[480,240]]){
   cam.scale(1);

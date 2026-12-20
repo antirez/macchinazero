@@ -919,6 +919,13 @@ export class Camera {
   }
 }
 
+// Snap the thumb and its input to the same axis. Around a diagonal,
+// favour the previous direction so small tremors don't swap walk and aim.
+export function stickOffset(dx,dy,grip){
+  const bias=grip.x ? .85 : grip.y ? 1/.85 : 1;
+  return abs(dx)>=abs(dy)*bias ? [dx,0] : [0,dy];
+}
+
 export function shotPower(ms){
   return Math.min(100,10+floor(Math.max(0,ms)*90/1400));
 }
