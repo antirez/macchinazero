@@ -17,7 +17,7 @@
       <input type="hidden" name="separate" value="{{.Duplicate.Confirmation}}">
       <label>Title<input name="title" value="{{.Duplicate.Title}}" maxlength="140" required></label>
       <label>URL<input name="url" type="url" value="{{.Duplicate.URL}}" readonly></label>
-      <label>Story text<textarea name="text" rows="4">{{.Duplicate.Text}}</textarea></label>
+      <label>Story text<textarea name="text" rows="4" placeholder="{{template "writing-hint"}}">{{.Duplicate.Text}}</textarea></label>
       {{if .Duplicate.Text}}<small>Edits here and in the comment box are independent.</small>{{end}}
       <label class="confirm-separate"><input type="checkbox" name="confirm" value="separate" required> I’ve read the original and want to start a separate discussion.</label>
       <div class="inline post-options">
@@ -88,7 +88,7 @@
     <strong>Comment draft{{if .Duplicate.Anonymous}} · Anonymous{{end}}</strong>
     {{if .Duplicate.TooLong}}<small>Your entire text is here. Shorten it to 4,000 characters before posting a comment.</small>{{end}}
   {{end}}
-  <textarea name="text" aria-label="Comment" rows="{{if $draft}}6{{else}}3{{end}}" maxlength="4000" required {{if $draft}}data-draft{{if .Duplicate.TooLong}} data-shorten{{end}}{{else if lt .User.Balance 1}}disabled{{end}} placeholder="Add to the discussion…">{{if $draft}}{{$draft}}{{end}}</textarea>
+  <textarea name="text" aria-label="Comment" rows="{{if $draft}}6{{else}}3{{end}}" maxlength="4000" required {{if $draft}}data-draft{{if .Duplicate.TooLong}} data-shorten{{end}}{{else if lt .User.Balance 1}}disabled{{end}} placeholder="{{template "writing-hint"}}">{{if $draft}}{{$draft}}{{end}}</textarea>
   <small data-locked {{if ge .User.Balance 1}}hidden{{end}}>You need 1 streetcred to comment. {{if .DailyLimitReached}}You can earn more after midnight UTC.{{else}}Keep reading to earn it.{{end}}</small>
   <details data-hint {{if lt .User.Balance 1}}hidden{{end}}>
     <summary>Formatting help</summary>

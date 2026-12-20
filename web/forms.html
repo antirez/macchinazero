@@ -226,6 +226,8 @@
 
 {{define "edit-charge"}}<span data-extension {{if not .Charge}}hidden{{end}}> +<span data-charge>{{.Charge}}</span> {{template "coin"}} for length</span>{{end}}
 
+{{define "writing-hint"}}Please use AI only for minor grammar corrections.{{end}}
+
 {{define "story-text"}}
   <div class="story-fields">
     <div class="story-entry">
@@ -239,7 +241,7 @@
         {{end}}
         <small data-count></small>
       </div>
-      <textarea id="story-text" name="text" rows="10" dir="auto" aria-describedby="story-hint" {{if and .Paid (not .URL)}}required{{end}}>{{.Text}}</textarea>
+      <textarea id="story-text" name="text" rows="10" dir="auto" aria-describedby="story-hint"{{if not .Paid}} placeholder="{{template "writing-hint"}}"{{else if not .URL}} required{{end}}>{{.Text}}</textarea>
     </div>
     {{if .Writer}}
     <section class="story-preview expanded" aria-label="Story preview">
@@ -281,7 +283,7 @@
   <form method="post" action="/anonymous/comment" class="stack" id="anonymous-comment" autocomplete="off">
     {{template "csrf" .}}<input type="hidden" name="root" value="{{.Story.ID}}"><input type="hidden" name="parent" value="{{.Target.ID}}">
     {{template "pass-field"}}
-    <label>Comment<textarea name="text" rows="6" maxlength="4000" required aria-describedby="format-help">{{.Draft}}</textarea></label>
+    <label>Comment<textarea name="text" rows="6" maxlength="4000" required aria-describedby="format-help" placeholder="{{template "writing-hint"}}">{{.Draft}}</textarea></label>
     <small id="format-help">{{template "comment-help"}}</small>
     <section hidden><strong>Live preview</strong>{{template "comment-preview" ""}}</section>
     <div class="inline"><button>Use pass and post anonymously</button><a href="{{.Target.Permalink}}">Cancel</a></div>
@@ -459,7 +461,7 @@
 <form method="post" action="/edit" class="stack" id="edit-comment" {{if .Draft}}data-draft{{end}}>
   {{template "csrf" .}}<input type="hidden" name="id" value="{{.Target.ID}}">
   <input type="hidden" name="version" value="{{.Target.Version}}">
-  <label>Comment<textarea name="text" rows="9" maxlength="4000" required aria-describedby="format-help">{{or .Draft .Target.Text}}</textarea></label>
+  <label>Comment<textarea name="text" rows="9" maxlength="4000" required aria-describedby="format-help" placeholder="{{template "writing-hint"}}">{{or .Draft .Target.Text}}</textarea></label>
   <section aria-labelledby="preview-title">
     <h2 id="preview-title">{{if .Draft}}Draft preview{{else}}Saved{{end}}</h2>
     {{template "comment-preview" (or .Draft .Target.Text)}}

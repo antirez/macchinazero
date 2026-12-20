@@ -205,7 +205,7 @@ func TestDuplicateLinkSubmission(t *testing.T) {
 		body := page.Body.String()
 		if !strings.Contains(body, "This link was already posted here.") ||
 			strings.Contains(body, "Consider upvoting") != suggest ||
-			!strings.Contains(body, `Add to the discussion…">My draft</textarea>`) ||
+			!strings.Contains(body, `data-draft placeholder="Please use AI only for minor grammar corrections.">My draft</textarea>`) ||
 			!strings.Contains(body, "Publish separately") ||
 			strings.Contains(body, "Use my username instead") != (byline == "anonymous") {
 			t.Fatal("missing duplicate notice, draft, or byline")
@@ -462,6 +462,9 @@ func TestWritingModeReceipt(t *testing.T) {
 	}
 	for _, path := range []string{"/submit", "/anonymous", "/new"} {
 		doc := getPage(t, q.app, path, 200, cookie).Body.String()
+		if path != "/new" && !strings.Contains(doc, `placeholder="Please use AI only for minor grammar corrections."></textarea>`) {
+			t.Fatalf("missing writing hint on %s", path)
+		}
 		if strings.Contains(doc, `data-draft-key="`+slot+`"`) != (path == "/submit") {
 			t.Fatalf("incorrect draft access on %s", path)
 		}

@@ -413,6 +413,9 @@ func TestComposerAndModeratorControls(t *testing.T) {
 	if strings.Count(page, "<details data-hint") != 2 || strings.Count(page, "<summary>Formatting help</summary>") != 2 {
 		t.Fatal("the top-level composer and reply form each need collapsible formatting help")
 	}
+	if strings.Count(page, `placeholder="Please use AI only for minor grammar corrections."></textarea>`) != 2 {
+		t.Fatal("expected the writing hint in both empty comment boxes")
+	}
 	// Prices belong on the submission buttons, not the editor toggle.
 	if !strings.Contains(page, `data-balance>`+num(q.User.Balance)+`</span> <img class="coin"`) ||
 		strings.Count(page, `Comment</span> <span class="price">1</span> <img class="coin"`) != 2 ||
