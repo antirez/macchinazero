@@ -267,7 +267,7 @@ func (q *request) read(path string) error {
 				return q.redirect(path)
 			}
 		case "/activity":
-			p.Title, key = q.lang.text("title.your_posts"), "by:"+q.viewer()
+			p.Title, key = q.lang.text("account.contributions"), "by:"+q.viewer()
 		case "/admins":
 			if err := p.moderatorPage(args); err != nil {
 				return p.roleError(err)
