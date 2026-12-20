@@ -164,17 +164,21 @@ type mineLobby struct {
 	counts []int
 }
 
-func (a *app) mineOccupancy(w http.ResponseWriter, now int64) {
+func (a *app) mineCounts(now int64) []int {
 	l := &a.mineLobby
 	l.Lock()
+	defer l.Unlock()
 	if l.at != now {
 		c := a.primary.Get()
-		l.counts, _ = redis.Ints(mines.Do(c, a.prefix, "queues"))
+		l.counts, _ = redis.Ints(mines.Do(c, a.prefix, "queues", "", "", now, minePrice))
 		c.Close()
 		l.at = now
 	}
-	counts := l.counts
-	l.Unlock()
+	return l.counts
+}
+
+func (a *app) mineOccupancy(w http.ResponseWriter, now int64) {
+	counts := a.mineCounts(now)
 	if len(counts) != 3 {
 		w.WriteHeader(http.StatusServiceUnavailable)
 		return

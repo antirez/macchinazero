@@ -9,7 +9,7 @@ const {csrf,price,prize}=document.body.dataset;
 let {ticket}=document.body.dataset;
 const camera=new Camera();
 let state, animation, nextCheck, synced=0, busy=false, pending, aim, charge, pressed=0;
-let disconnected=false, size=2;
+let disconnected=false;
 const live=new Live(csrf,()=>{if(!busy)schedule(0);});
 const crews=['Gold','Blue'];
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
@@ -247,7 +247,8 @@ async function send(op,params={}) {
     state=data;synced=performance.now();
     live.sync(data);
     if(data.Status==='waiting') {
-      chooseSize(data.Size);
+      selected=null;
+      $('mode').textContent=modeLabel(data.Size);
       const was=prev?.ID===data.ID?prev.Players:[];
       if(data.Players.length>Math.max(1,was.length))rivalCue(true);
       else if(data.Players.length<was.length)rivalCue(false);
@@ -292,7 +293,14 @@ async function send(op,params={}) {
       }
       if(prev?.Status==='play'&&op!=='dismiss')message('Your seat expired or was forfeited.');
       cancelInput();animation=null;
-      chooseSize(size);listQueues();
+      const counts=data.Queues||[0,0,0];
+      if(op==='join'&&params.existing){
+        counts[formats.findIndex(f=>f.n===params.size)]=0;
+        message('That game is no longer waiting. No charge.');
+      }
+      showGames(counts);
+      clearTimeout(queueTimer);
+      queueTimer=setTimeout(listQueues,3000);
     }
     display();
   } catch(e) {
@@ -449,35 +457,78 @@ function score(b,values){
   }
 }
 
-let counts=[0,0,0],queueTimer;
-const formats=[...document.querySelectorAll('[data-size]')];
-function chooseSize(n){
-  size=n;
-  const available=counts.some(Boolean);
-  for(const [i,button] of formats.entries()){
-    const players=+button.dataset.size;
-    button.setAttribute('aria-pressed',players===size);
-    button.classList.toggle('open',counts[i]>0);
-    button.querySelector('small').textContent=available?(counts[i]?counts[i]+' / '+players:'New'):'';
-    button.title=counts[i]?counts[i]+' of '+players+' players waiting':'Start a '+players+'-player match';
-  }
-  const waiting=counts[[2,4,8].indexOf(n)];
-  $('mode').textContent=waiting?waiting+' of '+size+' players waiting':n===2?'Four miners per team':n+' players · Random teams';
-  if($('join'))$('matchAction').textContent=waiting?'Join game':available?'Start game':'Play online';
-  else $('login').href='/login?next='+encodeURIComponent('/miniere?size='+n);
+const loginURL=n=>'/login?next='+encodeURIComponent('/miniere?size='+n);
+const modeLabel=n=>n===2?'Four miners per team':n+' players · Random teams';
+function enterGame(n,existing){
+  if(+$('balance').textContent<+price)message('You need '+price+' streetcred. Practice is free.');
+  else send('join',{size:n,existing:existing?1:0});
 }
-for(const button of formats)button.onclick=()=>chooseSize(+button.dataset.size);
+
+// Each format has at most one joinable game. Keep the same buttons on
+// refresh so the list doesn't interrupt keyboard focus or a touch.
+const formats=[...document.querySelectorAll('[data-size]')].map(button=>{
+  const n=+button.dataset.size;
+  const row=$('openGame').content.firstElementChild.cloneNode(true);
+  row.hidden=true;
+  row.querySelector('strong').textContent=button.textContent;
+  const join=row.querySelector('.button');
+  join.setAttribute('aria-label',($('join')?'Join ':'Log in to join ')+button.textContent+' for '+price+' streetcred');
+  if($('join'))join.onclick=()=>enterGame(n,true);
+  else join.href=loginURL(n);
+  $('gameList').append(row);
+  const format={button,row,n};
+  button.onclick=()=>chooseSize(format);
+  return format;
+});
 const initialSize=Number(new URLSearchParams(location.search).get('size'));
-if([2,4,8].includes(initialSize))chooseSize(initialSize);
+let selected=formats.find(f=>f.n===initialSize);
+function chooseSize(format){
+  selected=format;
+  for(const f of formats){
+    // Keep a selected format in place if someone opens it during a refresh.
+    f.button.hidden=!f.row.hidden&&f!==selected;
+    f.button.setAttribute('aria-pressed',f===selected);
+  }
+  $('mode').textContent=modeLabel(selected.n);
+  if($('join')){
+    $('matchAction').textContent=!selected.row.hidden?'Join game':$('menu').dataset.games?'Start game':'Play online';
+  }else $('login').href=loginURL(selected.n);
+}
+function showGames(counts){
+  for(const [i,{row,n}] of formats.entries()){
+    const count=counts[i];
+    row.hidden=!count;
+    const label=row.querySelector('.seats span'),text=count+' / '+n;
+    if(count&&label.textContent!==text)label.textContent=text;
+  }
+  const remaining=formats.filter(f=>f.row.hidden);
+  const open=formats.length-remaining.length;
+  if(open)$('menu').dataset.games=open;
+  else delete $('menu').dataset.games;
+  $('sizes').hidden=!remaining.length;
+  ($('join')||$('login')).hidden=!remaining.length;
+  if(remaining.length)chooseSize(selected||remaining[0]);
+  else $('mode').textContent='Choose a game to join';
+}
+if($('join'))$('join').onclick=()=>{if(selected)enterGame(selected.n,!selected.row.hidden);};
+let queueTimer;
 async function listQueues(){
   clearTimeout(queueTimer);
   if(document.hidden||state?.Status!=='lobby')return;
-  queueTimer=setTimeout(listQueues,3000);
+  const lobby=state,req=new AbortController();
+  const timeout=setTimeout(()=>req.abort(),4000);
   try{
-    const res=await fetch('/miniere/queues',{credentials:'omit'});
-    counts=res.ok?await res.json():[0,0,0];
-  }catch{counts=[0,0,0];}
-  if(state?.Status==='lobby')chooseSize(size);
+    const res=await fetch('/miniere/queues',{credentials:'omit',cache:'no-store',signal:req.signal});
+    if(res.ok){
+      const counts=await res.json();
+      if(state===lobby)showGames(counts);
+    }
+  }catch{
+    // Keep the last list until the next refresh. Joining rechecks the seat.
+  }finally{
+    clearTimeout(timeout);
+    if(state===lobby)queueTimer=setTimeout(listQueues,3000);
+  }
 }
 
 function roster(){
@@ -509,7 +560,8 @@ function display() {
   $('paired').hidden=!state.Paired;
   $('result').hidden=true;
   if(waiting){
-    const count=state.Players.length;
+    delete $('menu').dataset.games;
+    const count=state.Players.length,size=state.Size;
     $('occupancy').textContent=count+' / '+size+' players · No charge yet';
     $('places').replaceChildren(...Array.from({length:size},(_,i)=>{
       const slot=document.createElement('i');
@@ -762,10 +814,6 @@ trigger.onpointercancel=trigger.onlostpointercapture=e=>{
 trigger.oncontextmenu=e=>e.preventDefault();
 trigger.onclick=e=>{if(!e.detail){startFire('click');release('click');}};
 $('practice').onclick=()=>send('practice');
-if($('join'))$('join').onclick=()=>{
-  if(+$('balance').textContent<+price)message('You need '+price+' streetcred. Practice is free.');
-  else send('join',{size});
-};
 $('cancel').onclick=()=>send('cancel');
 $('again').onclick=()=>send('dismiss');
 $('exit').onclick=()=>{

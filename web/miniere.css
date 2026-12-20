@@ -301,9 +301,38 @@ dialog ul{padding-left:20px}
   #lobby .button,#cancel{min-height:max(32px,6cqw);font-size:max(13px,2.2cqw)}
 }
 
-#sizes button{flex-direction:column;gap:.22em;padding:.35em 0}
-#sizes small{font:500 .9em/1 var(--mono,monospace);letter-spacing:0}
-#sizes small:empty{display:none}
-#sizes .open small{color:#7dffcc;font-weight:700}
-#sizes .open{box-shadow:inset 0 -3px #68ffc0}
-#sizes .open[aria-pressed=true]{background:#21444a}
+/* Keep the title and both miners visible above the lobby. */
+#options{display:grid;gap:inherit;align-content:center;min-width:0}
+#menu:not([data-games]) #waitingGames{display:none}
+#waitingGames{background:#171329f7;border:2px solid #8677ab;box-shadow:0 0 0 3px #100d23,0 .38em #0d0a1e;padding:0 .8em;color:var(--paper);font:clamp(13px,1.65cqw,22px)/1 var(--pixel)}
+#waitingTitle{display:flex;align-items:center;gap:.6em;margin:0;padding:.72em 0;font:inherit;color:#85ffd3;text-transform:uppercase}
+#waitingTitle:before{content:"";width:.55em;height:.55em;background:#68ffc0;box-shadow:0 0 .6em #4bffc880}
+#gameList{margin:0;padding:0;list-style:none}
+#gameList li{display:grid;grid-template-columns:1fr 1.25fr 1.6fr;align-items:center;gap:.35em;border-top:2px solid #40375e;padding:.45em 0 .61em;text-align:left}
+#gameList strong{font:inherit;text-transform:uppercase;white-space:nowrap}
+#gameList .seats{display:flex;gap:.4em;align-items:center;font:700 1em/1 ui-monospace,Menlo,monospace;white-space:nowrap}
+.seats img{width:1.55em;height:auto}
+#gameList .button{font-size:.94em;min-height:2.4em;gap:.4em;white-space:nowrap}
+#gameList .price{padding-left:.34em}
+@media(min-width:761px),(orientation:landscape){
+  #menu[data-games]{width:68%;left:16%}
+  #menu[data-games] #options{width:29cqw}
+  #menu[data-games] #lobby{grid-template-columns:1fr auto;align-items:center;column-gap:2.6cqw}
+  #menu[data-games="3"]{width:40%;left:30%;top:44.5%}
+  #menu[data-games="3"] #lobby{grid-template-columns:1fr}
+  #menu[data-games="3"] #lobby #options{width:100%}
+}
+@media(orientation:portrait) and (max-width:760px){
+  #menu[data-games]{padding-inline:6%}
+  #waitingGames{font-size:clamp(14px,4vw,20px)}
+  #gameList .button{min-height:40px}
+  #gameList li{padding:.65em 0 .78em}
+}
+@media(orientation:landscape) and (max-height:610px){
+  #menu[data-games]{width:94%;left:3%;top:43%}
+  #menu[data-games] #lobby{grid-template-columns:1.25fr 1fr}
+  #menu[data-games] #options{width:100%}
+  #waitingGames{font-size:clamp(12px,2.24cqw,18px)}
+  #gameList li{padding:.27em 0 .42em}
+  #gameList .button{font-size:inherit;min-height:2.4em}
+}

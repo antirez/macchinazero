@@ -23,7 +23,8 @@ and discards its private Redis database.
 For the Miniere game, run `make miniere` and open
 [the arcade](http://127.0.0.1:8080/miniere). Practice is free. For an online match,
 sign in with the printed demo keys in 2, 4 or 8 separate browser profiles.
-Pick the same size in each window and press **Play online** or **Join game**.
+Choose a size and press **Play online** in one window. In the others, click
+**Join** in the corresponding **Players waiting** row.
 The server splits larger groups into two random teams. Tap a team's health
 bar to see the roster. Teammates alternate turns with their four miners.
 

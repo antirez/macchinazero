@@ -6,11 +6,11 @@
 <meta name="theme-color" content="#100e20">
 <title>Miniere · Macchina Zero</title>
 <link rel="icon" href="/static/miniere.svg">
-<link rel="stylesheet" href="/static/miniere.css?v=11">
+<link rel="stylesheet" href="/static/miniere.css?v=12">
 <link rel="modulepreload" href="/static/miniere-art.js?v=17">
 <link rel="modulepreload" href="/static/miniere-rope.js?v=2">
 <link rel="modulepreload" href="/static/miniere-live.js?v=1">
-<script type="module" src="/static/miniere.js?v=23"></script>
+<script type="module" src="/static/miniere.js?v=24"></script>
 </head>
 <body data-csrf="{{.CSRF}}" data-ticket="{{.Ticket}}" data-price="{{.Price}}" data-prize="{{.Prize}}">
 <main class="loading">
@@ -36,16 +36,30 @@
       <span id="loading" role="status">Loading Miniere…</span>
       <div id="lobby">
         <h1 class="sr">Miniere</h1>
-        <div id="sizes" role="group" aria-label="Online match size">
-          <button data-size="2" aria-pressed="true" title="2 players"><span>1 vs 1</span><small></small></button>
-          <button data-size="4" aria-pressed="false" title="4 players"><span>2 vs 2</span><small></small></button>
-          <button data-size="8" aria-pressed="false" title="8 players"><span>4 vs 4</span><small></small></button>
+        <section id="waitingGames" aria-labelledby="waitingTitle">
+          <h2 id="waitingTitle">Players waiting</h2>
+          <ul id="gameList" aria-live="polite"></ul>
+          <template id="openGame">
+            <li>
+              <strong></strong>
+              <span class="seats"><img src="/static/miniere.svg" alt="" width="24" height="22"><span></span></span>
+              {{if .User}}<button class="button gold">Join <span class="price">{{.Price}}<img src="/static/coin.svg" alt="streetcred"></span></button>
+              {{else}}<a class="button gold">Log in</a>{{end}}
+            </li>
+          </template>
+        </section>
+        <div id="options">
+          <div id="sizes" role="group" aria-label="Online match size">
+            <button data-size="2" aria-pressed="true" title="2 players"><span>1 vs 1</span></button>
+            <button data-size="4" aria-pressed="false" title="4 players"><span>2 vs 2</span></button>
+            <button data-size="8" aria-pressed="false" title="8 players"><span>4 vs 4</span></button>
+          </div>
+          {{if .User}}<button id="join" class="button gold">{{else}}<a href="/login?next=/miniere" id="login" class="button gold">{{end}}
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1h3v1h1v1h1v1h1v1h1v1h1V5h1V4h1V3h1V2h1V1h3v3h-1v1h-1v1h-1v1h-1v1h-1v1h2V8h1v2h-1v1h1v1h1v1h1v2h-2v-1h-1v-1h-1v-1h-1v1h-1v1H9v-2h1v-1H9v-1H8v1H7v1h1v2H6v-1H5v-1H4v1H3v1H2v1H0v-2h1v-1h1v-1h1v-1H2V9H1V8h2v1h2V8H4V7H3V6H2V5H1z"/></svg>
+          <span id="matchAction">{{if .User}}Play online{{else}}Log in to play{{end}}</span><span class="price">{{.Price}}<img src="/static/coin.svg" alt="streetcred"></span>
+          {{if .User}}</button>{{else}}</a>{{end}}
+          <button id="practice" class="button violet"><svg viewBox="0 0 18 16" aria-hidden="true"><path fill-rule="evenodd" d="M8 0h3v2h-1v2h5v1h1v2h2v5h-2v2h-1v1H3v-1H2v-2H0V7h2V5h1V4h5V2zm-4 6v7h10V6zm2 2h2v3H6zm4 0h2v3h-2z"/></svg> Practice vs CPU</button>
         </div>
-        {{if .User}}<button id="join" class="button gold">{{else}}<a href="/login?next=/miniere" id="login" class="button gold">{{end}}
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1h3v1h1v1h1v1h1v1h1v1h1V5h1V4h1V3h1V2h1V1h3v3h-1v1h-1v1h-1v1h-1v1h-1v1h2V8h1v2h-1v1h1v1h1v1h1v2h-2v-1h-1v-1h-1v-1h-1v1h-1v1H9v-2h1v-1H9v-1H8v1H7v1h1v2H6v-1H5v-1H4v1H3v1H2v1H0v-2h1v-1h1v-1h1v-1H2V9H1V8h2v1h2V8H4V7H3V6H2V5H1z"/></svg>
-        <span id="matchAction">{{if .User}}Play online{{else}}Log in to play{{end}}</span><span class="price">{{.Price}}<img src="/static/coin.svg" alt="streetcred"></span>
-        {{if .User}}</button>{{else}}</a>{{end}}
-        <button id="practice" class="button violet"><svg viewBox="0 0 18 16" aria-hidden="true"><path fill-rule="evenodd" d="M8 0h3v2h-1v2h5v1h1v2h2v5h-2v2h-1v1H3v-1H2v-2H0V7h2V5h1V4h5V2zm-4 6v7h10V6zm2 2h2v3H6zm4 0h2v3h-2z"/></svg> Practice vs CPU</button>
       </div>
       <div id="queue" hidden>
         <strong role="status"><span id="searching">Finding players…</span><span id="paired" hidden>Match ready!</span></strong>
@@ -57,7 +71,7 @@
     <div id="result" hidden><span id="reason"></span><strong id="winner"></strong><button class="button gold" id="again">Back to menu</button></div>
     <output id="message" hidden></output>
   </div>
-  <div id="strip"><span><i></i><span id="mode">Four miners per team</span></span><span>Pay at start <em>·</em> {{.Prize}} streetcred per winner</span></div>
+  <div id="strip"><span><i></i><span id="mode">Four miners per team</span></span><span>Pay {{.Price}} at start <em>·</em> {{.Prize}} streetcred per winner</span></div>
   <section id="controls" hidden aria-label="Turn controls">
     <div class="turn"><strong id="status" role="status"></strong><b id="clock"></b><span id="hint"></span><button id="fit" hidden title="Show the whole mine (0)">Fit</button><button id="exit">Leave</button></div>
     <div class="panel">
@@ -121,7 +135,7 @@
     <li><b>Railgun</b> · a straight shot through miners and thin walls.</li>
     <li><b>Meteors</b> · pick a spot for three staggered strikes.</li>
   </ul>
-  <p><b>Online.</b> Choose 1 vs 1, 2 vs 2 or 4 vs 4. In team games, the server shuffles players into two equal crews at the start. Tap a team’s health bar to see who plays next. Teammates take turns controlling the surviving miners and share ammo.</p>
+  <p><b>Online.</b> Join a game under Players waiting or start a new one. The helmet count shows how many seats are taken. Choose 1 vs 1, 2 vs 2 or 4 vs 4. In team games, the server shuffles players into two equal crews at the start. Tap a team’s health bar to see who plays next. Teammates take turns controlling the surviving miners and share ammo.</p>
   <p>You have 30 seconds to fire, even if you disconnect. Reopen Miniere to rejoin. Miss two of your own turns in a row or choose Leave to forfeit your place and prize. Your teammates can keep playing.</p>
   <p>Cancel for free while waiting. Each player spends {{.Price}} streetcred at the start. Each winner receives {{.Prize}}. A draw pays 4 each. After 15 minutes without a game update the match expires without a payout or refund. Practice is free and has no turn clock.</p>
   <form method="dialog"><button class="button gold">Got it</button></form>

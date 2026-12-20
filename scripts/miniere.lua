@@ -15,27 +15,32 @@ local function roster(names)
     return players
 end
 
--- Public occupancy only. Full rooms awaiting confirmations cannot be joined.
-if op=='queues' then
-    local name=call('GET',queue)
-    local counts={name and call('GET',seat(name)) and 1 or 0}
-    for _,n in ipairs({'4','8'}) do
-        local id=call('GET',queue..':'..n)
-        local members=id and call('HGET',room(id),'names')
-        local count=0
-        if members then
-            for _,member in ipairs(roster(members)) do
-                if call('GET',seat(member))==id then count=count+1 end
-            end
-        end
-        counts[#counts+1]=count
+local waiting = call('GET',queue)
+-- Full rooms awaiting confirmations have already left the queue.
+local function occupancy(n)
+    if n=='2' then
+        return waiting and call('GET',seat(waiting)) and canPay(waiting) and 1 or 0
     end
-    return counts
+    local game=call('GET',queue..':'..n)
+    local members=game and call('HGET',room(game),'names')
+    local count=0
+    if members then
+        for _,member in ipairs(roster(members)) do
+            if call('GET',seat(member))==game and canPay(member) then count=count+1 end
+        end
+    end
+    return count
 end
+if op=='queues' then return {occupancy('2'),occupancy('4'),occupancy('8')} end
 
 local current = call('GET',seat(who))
-local waiting = call('GET',queue)
 if not current then
+    -- Check the requested queue in the same operation as taking a seat.
+    -- Never start an empty room from a stale Join button.
+    if op=='join-open' then
+        if occupancy(size)==0 then return {'lobby'} end
+        op='join'
+    end
     if op~='join' and op~='practice' then return {'lobby'} end
     if op=='join' and not canPay(who) then return {'!You need '..price..' streetcred to play.'} end
     if not call('SET',base..'used:'..id,1,'EX',1860,'NX') then return {'!This entry has expired. Reload to play again.'} end
@@ -78,7 +83,7 @@ if not current then
         end
     end
 elseif waiting==who then
-    if current==id and op=='cancel' then
+    if (current==id and op=='cancel') or not canPay(who) then
         call('DEL',queue,seat(who))
         return {'lobby'}
     end
@@ -115,10 +120,18 @@ if rev=='-1' then
     local cancelled=current==id and op=='cancel'
     if names and not call('HGET',key,'full') then
         local line=queue..':'..n
-        if cancelled then call('DEL',seat(who)) end
+        -- No stake is held while waiting. A player may have spent it
+        -- in another tab. Preserve the other players' places.
         local present={}
         for _,name in ipairs(players) do
-            if call('GET',seat(name))==current then present[#present+1]=name end
+            if call('GET',seat(name))==current then
+                if (name==who and cancelled) or not canPay(name) then
+                    call('DEL',seat(name))
+                    if name==who then cancelled=true end
+                else
+                    present[#present+1]=name
+                end
+            end
         end
         players=present
         names=table.concat(players,',')

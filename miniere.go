@@ -45,7 +45,8 @@ type mineView struct {
 	Players                     []string // Alternating gold and blue, in turn order.
 	You, Seat, Actor, Rev, Size int
 	Practice                    bool
-	Paired                      bool `json:",omitempty"`
+	Paired                      bool  `json:",omitempty"`
+	Queues                      []int `json:",omitempty"`
 	Now, Balance                int64
 	Landings                    [][2]miniere.Point `json:",omitempty"`
 	Original                    *miniere.Terrain   `json:",omitempty"`
@@ -393,6 +394,9 @@ func (q *request) playMine(f url.Values) error {
 			default:
 				return bad("Choose 2, 4 or 8 players.")
 			}
+			if f.Get("existing") == "1" {
+				op = "join-open"
+			}
 		}
 		ticket := f.Get("ticket")
 		if _, ok := q.check(ticket, "miniere", q.CSRF, q.Now, 1800); !ok {
@@ -452,8 +456,17 @@ func (q *request) playMine(f url.Values) error {
 	if op == "poll" && id == "" && view.Status == "play" && view.Board.Turn > 0 {
 		view.Original = miniere.OriginalTerrain(view.Board.Seed)
 	}
+	// A join or cancellation can change the list inside the cache's
+	// one-second lifetime, including the lobby returned by Cancel itself.
+	if op == "join" || op == "join-open" || (id != "" && view.Status == "lobby") {
+		q.mineLobby.Lock()
+		q.mineLobby.at = 0
+		q.mineLobby.Unlock()
+	}
 	if view.Status == "lobby" {
 		view.Ticket = q.issue("miniere", q.CSRF, q.Now)
+		// Draw the correct choices on first paint, before any click.
+		view.Queues = q.mineCounts(q.Now)
 	}
 	q.w.Header().Set("Content-Type", "application/json")
 	return json.NewEncoder(q.w).Encode(view)

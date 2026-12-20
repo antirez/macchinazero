@@ -29,16 +29,83 @@ func mineAccounts(t *testing.T, n int) []*request {
 
 func joinSize(t *testing.T, q *request, n int) mineView {
 	t.Helper()
-	q.r.URL.Path = "/miniere"
-	w := httptest.NewRecorder()
-	q.w = w
-	must(t, q.playMine(url.Values{"op": {"join"}, "size": {strconv.Itoa(n)}, "ticket": {q.issue("miniere", q.CSRF, q.Now)}}))
-	var v mineView
-	must(t, json.Unmarshal(w.Body.Bytes(), &v))
+	v := requestMineSeat(t, q, n, false)
 	if v.Status != "waiting" || v.Size != n {
 		t.Fatalf("queue %d: %s (%d)", n, v.Status, v.Size)
 	}
 	return v
+}
+
+func requestMineSeat(t *testing.T, q *request, n int, existing bool) mineView {
+	t.Helper()
+	q.r.URL.Path = "/miniere"
+	w := httptest.NewRecorder()
+	q.w = w
+	f := url.Values{"op": {"join"}, "size": {strconv.Itoa(n)}, "ticket": {q.issue("miniere", q.CSRF, q.Now)}}
+	if existing {
+		f.Set("existing", "1")
+	}
+	must(t, q.playMine(f))
+	var v mineView
+	must(t, json.Unmarshal(w.Body.Bytes(), &v))
+	return v
+}
+
+func TestMiniereJoinListedGame(t *testing.T) {
+	a, b := minePlayers(t)
+	for i, n := range []int{2, 4, 8} {
+		// Prime the shared counts and perform all three operations in one second.
+		a.mineCounts(a.Now)
+		id := joinSize(t, a, n).ID
+		if got := a.mineCounts(a.Now); got[i] != 1 {
+			t.Fatalf("new game missing from lobby: %v", got)
+		}
+		if got := mineAction(t, a, "cancel", id).Queues; got[i] != 0 {
+			t.Fatalf("cancel returned the player's own empty game: %v", got)
+		}
+		stale := requestMineSeat(t, b, n, true)
+		if stale.Status != "lobby" || stale.Ticket == "" || mineAction(t, b, "poll", "").Status != "lobby" {
+			t.Fatalf("stale %d-player listing created a waiting game", n)
+		}
+		id = joinSize(t, a, n).ID
+		v := requestMineSeat(t, b, n, true)
+		if v.Status != "waiting" || v.ID != id || len(v.Players) != 2 || v.Size != n {
+			t.Fatalf("failed to join listed %d-player game", n)
+		}
+		mineAction(t, b, "cancel", id)
+		mineAction(t, a, "cancel", id)
+		balance(t, a.store, a.User.Name, 4096)
+		balance(t, b.store, b.User.Name, 4096)
+	}
+}
+
+func TestMiniereLastSeat(t *testing.T) {
+	for _, n := range []int{2, 4, 8} {
+		ps := mineAccounts(t, n+1)
+		id := joinSize(t, ps[0], n).ID
+		for _, p := range ps[1 : n-1] {
+			requestMineSeat(t, p, n, true)
+		}
+		// Two lobby visitors both saw the last seat. Redis must only
+		// admit one, even if the second request arrives before confirmation.
+		last := requestMineSeat(t, ps[n-1], n, true)
+		if !last.Paired || last.ID != id || len(last.Players) != n {
+			t.Fatalf("last seat did not fill the %d-player game", n)
+		}
+		if v := requestMineSeat(t, ps[n], n, true); v.Status != "lobby" {
+			t.Fatal("late Join opened a new game")
+		}
+		for _, p := range ps[:n] {
+			mineAction(t, p, "ready", id)
+		}
+		for _, p := range ps[:n] {
+			if v := mineAction(t, p, "ready", id); v.Status != "play" || v.ID != id {
+				t.Fatal("repeated confirmation did not resume the same match")
+			}
+			balance(t, p.store, p.User.Name, 4096-minePrice)
+		}
+		balance(t, ps[n].store, ps[n].User.Name, 4096)
+	}
 }
 
 func TestMiniereQueues(t *testing.T) {
@@ -105,6 +172,36 @@ func TestMiniereInsufficientTeamBalance(t *testing.T) {
 		if mineAction(t, p, "poll", id).Status != "lobby" {
 			t.Fatal("unpayable room not cancelled")
 		}
+	}
+}
+
+func TestMiniereWaitingBalance(t *testing.T) {
+	for _, n := range []int{2, 4, 8} {
+		a, b := minePlayers(t)
+		id := joinSize(t, a, n).ID
+		// The first player spends elsewhere before anyone else joins.
+		_, err := a.do("HSET", a.prefix+"u:"+a.User.Name, "balance", 4)
+		must(t, err)
+		if got := requestMineSeat(t, b, n, true); got.Status != "lobby" {
+			t.Errorf("admitted a player to an unpayable %d-player game", n)
+		}
+		if v := mineAction(t, a, "poll", id); v.Status != "lobby" {
+			t.Errorf("kept an unpayable %d-player game open", n)
+		}
+		balance(t, b.store, b.User.Name, 4096)
+	}
+
+	ps := mineAccounts(t, 3)
+	id := joinSize(t, ps[0], 4).ID
+	joinSize(t, ps[1], 4)
+	_, err := ps[0].do("HSET", ps[0].prefix+"u:player0", "balance", 4)
+	must(t, err)
+	if got := ps[2].mineCounts(ps[2].Now); got[1] != 1 {
+		t.Fatalf("wrong number of playable seats: %v", got)
+	}
+	v := requestMineSeat(t, ps[2], 4, true)
+	if v.ID != id || !slices.Equal(v.Players, []string{"player1", "player2"}) {
+		t.Fatal("an unaffordable seat displaced other players")
 	}
 }
 
