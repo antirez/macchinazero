@@ -29,8 +29,8 @@ while [ ! -S "$REDIS_URL" ]; do
 done
 addr="127.0.0.1:${PORT:-8080}"
 if [ "${1:-}" = miniere ]; then
-    printf 'Open http://%s/miniere for free practice. For a duel, use two browser profiles.\n' "$addr"
-    for player in orso talpa; do
+    printf 'Open http://%s/miniere for free practice. For an online match use 2, 4 or 8 browser profiles.\n' "$addr"
+    for player in orso talpa gatto lupo volpe gufo lepre riccio; do
         printf '%s  ' "$player"
         "$dir/mz" -demo -founder "$player"
     done

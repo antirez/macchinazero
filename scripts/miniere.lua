@@ -1,6 +1,6 @@
--- One short-lived waiting place, then one match per player. Joining is free.
--- The waiting browser must check back after pairing before either player pays.
-local p,op,who,id,now,price,initial,version,result,share = unpack(ARGV)
+-- One seat per account across practice and every queue. A seat is only
+-- charged in the same Redis operation that commits a complete roster.
+local p,op,who,id,now,price,initial,version,result,share,size,order,out = unpack(ARGV)
 local call = redis.call
 local base = p..'miniere:1:'
 local queue = base..'waiting'
@@ -9,42 +9,75 @@ local function room(key) return base..'game:'..key end
 local function canPay(name)
     return tonumber(call('HGET',p..'u:'..name,'balance') or 0) >= tonumber(price)
 end
-local function bind(key,a,b,seconds)
-    call('EXPIRE',room(key),seconds)
-    call('SET',seat(a),key,'EX',seconds)
-    if b ~= '' then call('SET',seat(b),key,'EX',seconds) end
+local function roster(names)
+    local players={}
+    for name in string.gmatch(names,'[^,]+') do players[#players+1]=name end
+    return players
+end
+
+-- Public occupancy only. Full rooms awaiting confirmations cannot be joined.
+if op=='queues' then
+    local name=call('GET',queue)
+    local counts={name and call('GET',seat(name)) and 1 or 0}
+    for _,n in ipairs({'4','8'}) do
+        local id=call('GET',queue..':'..n)
+        local members=id and call('HGET',room(id),'names')
+        local count=0
+        if members then
+            for _,member in ipairs(roster(members)) do
+                if call('GET',seat(member))==id then count=count+1 end
+            end
+        end
+        counts[#counts+1]=count
+    end
+    return counts
 end
 
 local current = call('GET',seat(who))
 local waiting = call('GET',queue)
 if not current then
-    if op=='join' or op=='practice' then
-        if op=='join' and not canPay(who) then return {'!You need '..price..' streetcred to play.'} end
-        -- A retry of a delayed submit cannot buy a second game.
-        if not call('SET',base..'used:'..id,1,'EX',1860,'NX') then return {'!This entry has expired. Reload to play again.'} end
-        if op=='practice' then
-            current=id
-            call('HSET',room(id),'a',who,'b','','rev',0,'state',initial)
-            bind(id,who,'',900)
-        else
-            local other = waiting and call('GET',seat(waiting))
-            if other and canPay(waiting) then
-                current=other
-                call('DEL',queue)
-                call('HSET',room(other),'a',waiting,'b',who,'rev',-1)
-                bind(other,waiting,who,8)
-            else
-                if other then call('DEL',seat(waiting)) end
-                call('SET',queue,who,'EX',8)
-                call('SET',seat(who),id,'EX',8)
-                return {'waiting',id}
-            end
+    if op~='join' and op~='practice' then return {'lobby'} end
+    if op=='join' and not canPay(who) then return {'!You need '..price..' streetcred to play.'} end
+    if not call('SET',base..'used:'..id,1,'EX',1860,'NX') then return {'!This entry has expired. Reload to play again.'} end
+    if op=='practice' then
+        current=id
+        call('HSET',room(id),'a',who,'b','','rev',0,'state',initial)
+        call('EXPIRE',room(id),900)
+        call('SET',seat(who),id,'EX',900)
+    elseif size=='4' or size=='8' then
+        -- A single filling room per size. Full rooms confirm independently
+        -- while the next group starts filling. Names cannot contain commas.
+        local line=queue..':'..size
+        current=call('GET',line) or id
+        local key=room(current)
+        -- A returning player may still be listed after their own heartbeat
+        -- expired while another player kept the room alive.
+        local members={}
+        for _,name in ipairs(roster(call('HGET',key,'names') or '')) do
+            if name~=who then members[#members+1]=name end
         end
+        members[#members+1]=who
+        call('HSET',key,'names',table.concat(members,','),'size',size,'rev',-1)
+        call('SET',seat(who),current,'EX',8)
+        call('SET',line,current,'EX',8)
     else
-        return {'lobby'}
+        -- Keep the original two-seat protocol for duels already in flight.
+        local other = waiting and call('GET',seat(waiting))
+        if other and canPay(waiting) then
+            current=other
+            call('DEL',queue)
+            call('HSET',room(other),'a',waiting,'b',who,'rev',-1)
+            call('EXPIRE',room(other),8)
+            call('EXPIRE',seat(waiting),8)
+            call('SET',seat(who),current,'EX',8)
+        else
+            if other then call('DEL',seat(waiting)) end
+            call('SET',queue,who,'EX',8)
+            call('SET',seat(who),id,'EX',8)
+            return {'waiting',id,'','2',who}
+        end
     end
-end
-if call('GET',queue)==who then
+elseif waiting==who then
     if current==id and op=='cancel' then
         call('DEL',queue,seat(who))
         return {'lobby'}
@@ -53,60 +86,113 @@ if call('GET',queue)==who then
         call('EXPIRE',queue,8)
         call('EXPIRE',seat(who),8)
     end
-    return {'waiting',current}
+    return {'waiting',current,'','2',who}
 end
 
 local key=room(current)
-local a,b,rev,state=unpack(call('HMGET',key,'a','b','rev','state'))
-if not a or (a~=who and b~=who) then return {'lobby'} end
+local a,b,rev,state,names,n=unpack(call('HMGET',key,'a','b','rev','state','names','size'))
+if not rev then return {'lobby'} end
+local players=names and roster(names) or (b=='' and {a} or {a,b})
+local index
+for i,name in ipairs(players) do if name==who then index=i end end
+if not index then return {'lobby'} end
+
+local function bind(seconds)
+    call('EXPIRE',key,seconds)
+    for i,name in ipairs(players) do
+        -- A former teammate may already be in another match.
+        if call('GET',seat(name))==current then
+            if bit.band(tonumber(out),bit.lshift(1,i-1))~=0 then
+                call('DEL',seat(name))
+            else
+                call('EXPIRE',seat(name),seconds)
+            end
+        end
+    end
+end
+
 if rev=='-1' then
-    if current==id and op=='cancel' then
-        call('DEL',key,seat(a),seat(b))
-        return {'lobby'}
+    local cancelled=current==id and op=='cancel'
+    if names and not call('HGET',key,'full') then
+        local line=queue..':'..n
+        if cancelled then call('DEL',seat(who)) end
+        local present={}
+        for _,name in ipairs(players) do
+            if call('GET',seat(name))==current then present[#present+1]=name end
+        end
+        players=present
+        names=table.concat(players,',')
+        call('HSET',key,'names',names)
+        if #players==0 then
+            call('DEL',key)
+            if call('GET',line)==current then call('DEL',line) end
+        elseif #players==tonumber(n) then
+            call('DEL',line)
+            call('HSET',key,'full',1)
+        end
+        if cancelled then return {'lobby'} end
+        if #players<tonumber(n) then
+            if op=='join' or (current==id and (op=='poll' or op=='ready')) then
+                call('EXPIRE',seat(who),8)
+                call('EXPIRE',key,8)
+                call('EXPIRE',line,8)
+            end
+            return {'waiting',current,'',n,names}
+        end
+        call('EXPIRE',key,8)
     end
-    -- Let both browsers announce the rival before the first player confirms.
-    if current~=id or op~='ready' or a~=who then return {'waiting',current,'paired'} end
-    if not canPay(a) or not canPay(b) then
-        call('DEL',key,seat(a),seat(b))
-        return {'!Match cancelled. Both players need '..price..' streetcred.'}
+
+    local ready=current==id and op=='ready'
+    if names and ready then call('HSET',key,'ready:'..who,1) end
+    -- Every member of a team game must check back after the last arrival.
+    -- Do not let one responsive browser renew another browser's seat.
+    for _,name in ipairs(players) do
+        if cancelled or call('GET',seat(name))~=current or not canPay(name) then
+            for _,member in ipairs(players) do
+                if call('GET',seat(member))==current then call('DEL',seat(member)) end
+            end
+            call('DEL',key)
+            if not cancelled and not canPay(name) then return {'!Match cancelled. Everyone needs '..price..' streetcred.'} end
+            return {'lobby'}
+        end
+        if names and not call('HGET',key,'ready:'..name) then ready=false end
     end
-    -- Generate a map only once a pair is ready, not on each heartbeat.
-    if initial=='' then return {'start',current} end
-    -- This is the only transition out of a provisional match. Redis serializes
-    -- it with cancellations, other tabs and all other streetcred spending.
-    change(p,tonumber(now),a,-tonumber(price),'miniere')
-    change(p,tonumber(now),b,-tonumber(price),'miniere')
+    if not ready or (not names and who~=a) then
+        return {'waiting',current,'paired',n or '2',names or (a..','..b)}
+    end
+    if initial=='' then return {'start',current,n or '2'} end
+    if names then
+        -- Server-generated permutation, alternating gold and blue seats.
+        local shuffled={}
+        for i in string.gmatch(order,'%d') do shuffled[#shuffled+1]=players[tonumber(i)] end
+        if #shuffled~=#players then return {'!Invalid team size.'} end
+        players=shuffled
+        call('HSET',key,'names',table.concat(players,','))
+    end
+    for _,name in ipairs(players) do change(p,tonumber(now),name,-tonumber(price),'miniere') end
     rev,state='0',initial
     call('HSET',key,'rev',rev,'state',state)
-    bind(current,a,b,900)
+    bind(900)
 elseif op=='save' and current==id and rev==version and not call('HGET',key,'done') then
-    -- Compare and swap the complete turn. A concurrent timeout or a repeated
-    -- fire request just reads back the winning state.
+    -- Only the winning revision can advance a turn or settle the pool.
     rev=tostring(tonumber(rev)+1)
     state=initial
     call('HSET',key,'rev',rev,'state',state)
     if result~='' then
-        -- Settle once, inside the winning turn's compare-and-swap. This is
-        -- a transfer from paid entries, never a reward minted by practice.
         call('HSET',key,'done',1)
-        if b~='' then
-            local function pay(name,amount)
-                -- Never recreate an account retired during play.
-                if call('HEXISTS',p..'u:'..name,'balance')==1 then
-                    change(p,tonumber(now),name,amount,'miniere-prize')
+        if #players>1 then
+            for i,name in ipairs(players) do
+                if (result=='-1' or (i-1)%2==tonumber(result)) and
+                    bit.band(tonumber(out),bit.lshift(1,i-1))==0 and
+                    call('HEXISTS',p..'u:'..name,'balance')==1 then
+                    change(p,tonumber(now),name,(result=='-1' and 1 or 2)*tonumber(share),'miniere-prize')
                 end
-            end
-            if result=='-1' then
-                pay(a,tonumber(share))
-                pay(b,tonumber(share))
-            else
-                pay(result=='0' and a or b,2*tonumber(share))
             end
         end
     end
-    bind(current,a,b,result~='' and 90 or 900)
+    bind(result~='' and 90 or 900)
 elseif op=='dismiss' and current==id and call('HGET',key,'done') then
     call('DEL',seat(who))
     return {'lobby'}
 end
-return {'play',current,a,b,rev,state}
+return {'play',current,table.concat(players,','),rev,state}

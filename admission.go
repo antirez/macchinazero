@@ -21,12 +21,12 @@ type admission struct {
 }
 
 type bucket struct {
-	requests, posts, signups, logins, votes int
-	pulses, previews, games                 int
+	requests, posts, signups, logins, votes  int
+	pulses, previews, games, motion, streams int
 }
 
 type readerBudget struct {
-	pulses, previews, games int
+	pulses, previews, games, motion, streams int
 }
 
 func (l *admission) reset(minute int64) {
@@ -54,7 +54,7 @@ func (a *app) sourceID(ip net.IP, now int64) string {
 
 func background(r *http.Request) bool {
 	switch r.URL.Path {
-	case "/reading", "/visit", "/replies/read", "/edit/preview", "/miniere/poll":
+	case "/reading", "/visit", "/replies/read", "/edit/preview", "/miniere/poll", "/miniere/move", "/miniere/watch":
 		return r.Method == "POST"
 	}
 	return false
@@ -85,7 +85,19 @@ func (a *app) allow(source string, r *http.Request, now int64) bool {
 
 // Emit an alert once at each threshold, even if the client keeps trying.
 func (b *bucket) count(r *http.Request) (bool, string) {
+	if r.Method == "GET" && r.URL.Path == "/miniere/queues" {
+		b.pulses++
+		return threshold(b.pulses, 600, "background")
+	}
 	if background(r) {
+		if r.URL.Path == "/miniere/move" {
+			b.motion++
+			return threshold(b.motion, 2400, "movement")
+		}
+		if r.URL.Path == "/miniere/watch" {
+			b.streams++
+			return threshold(b.streams, 180, "game-streams")
+		}
 		if r.URL.Path == "/miniere/poll" {
 			b.games++
 			return threshold(b.games, 600, "games")
@@ -143,6 +155,14 @@ func (a *app) allowReader(name, path string, now int64) bool {
 		}
 		b = &readerBudget{}
 		l.readers[name] = b
+	}
+	if path == "/miniere/move" {
+		b.motion++
+		return b.motion <= 900
+	}
+	if path == "/miniere/watch" {
+		b.streams++
+		return b.streams <= 20
 	}
 	if path == "/miniere/poll" {
 		b.games++

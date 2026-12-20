@@ -21,15 +21,18 @@ the temporary access key printed in your terminal. Ctrl+C stops the demo
 and discards its private Redis database.
 
 For the Miniere game, run `make miniere` and open
-[the arcade](http://127.0.0.1:8080/miniere). Practice is free. To try a duel,
-sign in as `orso` and `talpa` in separate browser profiles with the printed
-keys. Choose **Play online** in each window. Only demo balances are used.
+[the arcade](http://127.0.0.1:8080/miniere). Practice is free. For an online match,
+sign in with the printed demo keys in 2, 4 or 8 separate browser profiles.
+Pick the same size in each window and press **Play online** or **Join game**.
+The server splits larger groups into two random teams. Tap a team's health
+bar to see the roster. Teammates alternate turns with their four miners.
+
 The queue stays open while the browser keeps checking in. Two rising notes
-announce a rival, two falling notes mean cancellation, and a double beat
-followed by a chord starts the duel. Cancel before the start to avoid a charge.
-Each player has 30 seconds to fire. A missed turn passes to the other player.
-Missing two consecutive turns of your own forfeits the duel. Reopen Miniere
-to resume. The server checks deadlines on requests from either player.
+announce an arrival, falling notes signal a departure, and a double beat
+followed by a chord starts play. Cancel before the start to avoid a charge.
+Each player has 30 seconds to fire. A missed turn passes to the other team.
+Missing two consecutive turns of your own forfeits your seat. Reopen Miniere
+to resume. The server checks deadlines on requests from any player.
 After 15 minutes without a game update the match expires without a payout.
 
 Walk with **← →** and aim with **↑ ↓** or click. **Enter** jumps forward,

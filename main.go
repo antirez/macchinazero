@@ -27,23 +27,25 @@ type app struct {
 	Confirmed  bool
 	mirror     bool
 	*store
-	origin   string
-	host     string
-	secure   bool
-	proxy    bool
-	pages    *template.Template
-	worker   []byte
-	slots    chan struct{}
-	threads  requestGate
-	cards    requestGate
-	drafts   requestGate
-	limit    admission
-	cache    pageCache
-	started  time.Time
-	model    *moderator
-	bot      *telegram
-	Required int
-	Reports  int
+	origin      string
+	host        string
+	secure      bool
+	proxy       bool
+	pages       *template.Template
+	worker      []byte
+	slots       chan struct{}
+	mineStreams chan struct{}
+	mineLobby   mineLobby
+	threads     requestGate
+	cards       requestGate
+	drafts      requestGate
+	limit       admission
+	cache       pageCache
+	started     time.Time
+	model       *moderator
+	bot         *telegram
+	Required    int
+	Reports     int
 }
 
 const (
@@ -71,10 +73,11 @@ func newApp(db *store, origin string) (*app, error) {
 	}
 	return &app{store: db, started: time.Now(), origin: origin, host: u.Host, secure: u.Scheme == "https",
 		pages: pages, worker: worker, Required: defaultBackers, Reports: defaultReports,
-		slots:   make(chan struct{}, requestLimit),
-		threads: newRequestGate(12, 24),
-		cards:   newRequestGate(4, 8),
-		drafts:  newRequestGate(4, 8)}, nil
+		slots:       make(chan struct{}, requestLimit),
+		mineStreams: make(chan struct{}, 48),
+		threads:     newRequestGate(12, 24),
+		cards:       newRequestGate(4, 8),
+		drafts:      newRequestGate(4, 8)}, nil
 }
 
 // systemd owns the socket and controls which local processes can reach it.

@@ -1,4 +1,5 @@
 import {renderer, paintWeapon, names, Camera, shotPower, health} from './miniere-art.js?v=17';
+import {Live} from './miniere-live.js?v=1';
 import {hook,Swing} from './miniere-rope.js?v=2';
 
 const $=id=>document.getElementById(id);
@@ -8,12 +9,14 @@ const {csrf,price,prize}=document.body.dataset;
 let {ticket}=document.body.dataset;
 const camera=new Camera();
 let state, animation, nextCheck, synced=0, busy=false, pending, aim, charge, pressed=0;
-let disconnected=false;
+let disconnected=false, size=2;
+const live=new Live(csrf,()=>{if(!busy)schedule(0);});
+const crews=['Gold','Blue'];
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
 const practice=()=>state?.Practice;
 const clock=()=>state.Now+(performance.now()-synced)/1000;
 const expired=()=>state?.Status==='play'&&!practice()&&clock()>=state.Deadline;
-const myTurn=()=>state?.Status==='play'&&!disconnected&&!expired()&&!state.Board.Reason&&!animation&&(state.Board.Active>>2)===state.You&&clock()>=state.Ready;
+const myTurn=()=>state?.Status==='play'&&!disconnected&&!expired()&&!state.Board.Reason&&!animation&&state.Actor===state.Seat&&clock()>=state.Ready;
 const canAct=()=>!charge&&!pending&&myTurn()&&!aim?.ride&&!aim?.exit&&(!busy||busy==='poll');
 const rope=8;
 const held=new Set();
@@ -189,7 +192,7 @@ function message(text,ms=4200) {
   if(text&&ms)messageTimer=setTimeout(()=>message(''),ms);
 }
 
-// Only one request in flight per tab. A lost write is always reconciled
+// Only one board request in flight per tab. A lost write is always reconciled
 // by polling. The tab never automatically submits another entry or shot.
 function schedule(delay) {
   clearTimeout(nextCheck);
@@ -239,33 +242,47 @@ async function send(op,params={}) {
     if(data.Ticket)ticket=data.Ticket;
     if($('balance'))$('balance').textContent=data.Balance;
     const prev=state;
+    const frame=live.frames.at(-1);
+    const watched=frame&&performance.now()-frame.tick<2600&&frame.seat===data.LastSeat?frame:null;
     state=data;synced=performance.now();
+    live.sync(data);
     if(data.Status==='waiting') {
-      if(data.Paired&&(!prev?.Paired||prev.ID!==data.ID))rivalCue(true);
+      chooseSize(data.Size);
+      const was=prev?.ID===data.ID?prev.Players:[];
+      if(data.Players.length>Math.max(1,was.length))rivalCue(true);
+      else if(data.Players.length<was.length)rivalCue(false);
       schedule(1100);
     }else if(data.Status==='play') {
       const wasPlaying=prev?.ID===data.ID && prev.Status==='play';
-      if(!wasPlaying||prev.Rev!==data.Rev){
+      const left=wasPlaying&&(data.Out&~prev.Out);
+      if(left&&!data.Board.Reason){
+        const seat=Math.log2(left&-left);
+        message(seat===data.Seat?'You forfeited your seat.':data.Players[seat]+' left the match.');
+      }
+      // A teammate leaving in the background doesn't restart an action.
+      const onlyDeparture=left&&!data.Board.Reason&&data.Board.Turn===prev.Board.Turn&&
+         data.Board.Jumped===prev.Board.Jumped&&!!data.Retreat===!!prev.Retreat;
+      if(!onlyDeparture&&(!wasPlaying||prev.Rev!==data.Rev)){
         cancelInput();
         if(!wasPlaying){camera.scale(1);message('');if(practice())tone(330,660,.19);}
         if(wasPlaying&&prev.Retreat&&data.Board.Turn===prev.Board.Turn&&data.Last?.Shooter===prev.Last.Shooter){
           // A retreat is a continuation, never replay the shot a second time.
-          if(!animation)prepare(data.Last.Exit);
+          if(!animation)prepare(watched?.mode===2?null:data.Last.Exit);
         }else if(wasPlaying && data.Last && (practice()||data.Board.Reason||!data.Last.End||data.Now<data.Ready) && (data.Rev===prev.Rev+1 ||
           (data.Last.Shooter===prev.Board.Active && data.Board.Turn===prev.Board.Turn+1))){
           // A complete ride, shot and retreat can arrive in one poll.
-          replay(prev.Board,data.Last);
+          replay(prev.Board,data.Last,watched);
         }else{
           animation=null;
           const starting=prev?.Status==='waiting'&&prev.ID===data.ID&&!practice();
           prepare(null,starting);
-          if(wasPlaying&&!data.Last&&!data.Board.Reason&&data.Board.Turn===prev.Board.Turn+1){
-            message(data.Board.Active>>2===data.You?'Your rival missed a turn.':'You missed a turn. Fire on your next turn to avoid forfeiting.');
+          if(wasPlaying&&!left&&!data.Last&&!data.Board.Reason&&data.Board.Turn===prev.Board.Turn+1){
+            message(prev.Actor===data.Seat?'You missed a turn. Fire on your next turn to avoid forfeiting.':data.Players[prev.Actor]+' missed a turn.');
           }
         }
       }else if(!animation&&((resumed&&data.Retreat)||(aim.exit?.own&&(!data.Retreat||data.Now>=data.Ready))))prepare();
       if(!data.Board.Reason) {
-        if(!practice())schedule(myTurn()?2450:990);
+        if(!practice())schedule(data.Out&(1<<data.Seat)?0:Math.min(myTurn()||live.connected?2250:990,Math.max(150,(data.Deadline-data.Now)*1000)));
         else if(data.Board.Active>=4)schedule(Math.max(450,(data.Ready-data.Now)*1000+120));
       }
     }else{
@@ -273,8 +290,9 @@ async function send(op,params={}) {
         rivalCue(false);
         if(op!=='cancel')message('Match cancelled. No charge.');
       }
-      if(prev?.Status==='play'&&op!=='dismiss')message('This match has expired.');
+      if(prev?.Status==='play'&&op!=='dismiss')message('Your seat expired or was forfeited.');
       cancelInput();animation=null;
+      chooseSize(size);listQueues();
     }
     display();
   } catch(e) {
@@ -290,28 +308,28 @@ async function send(op,params={}) {
   }
 }
 
-// The shooter already walked to X locally. The rival sees that approach,
-// then a short pause while the barrel swings into position.
-function replay(before,shot){
-  const own=(before.Active>>2)===state.You;
+// Only replay the approach when it wasn't already visible on this client.
+function replay(before,shot,watched){
+  const own=state.LastSeat===state.Seat;
+  const seen=own||watched&&watched.mode!==2;
   const route=shot.Route||[];
   const movement=shot.Jump||shot.Rope&&!shot.End;
   if(!movement&&camera.zoom>1)resumeCamera();
-  if(own&&movement&&shot.Rope){
+  if((own||watched?.mode===1)&&movement&&shot.Rope){
     animation=null;
     prepare();
     tone(150,60,.13);
     return;
   }
-  const hold=own||movement?0:practice()?60:18;
+  const hold=seen||movement?0:practice()?60:18;
   // The next poll can deliver the shot while the jump is still in flight.
   if(animation?.movement&&before.Jumped&&shot.Landing){
     Object.assign(animation,{shot,hold,route,movement});
     return;
   }
   let skip=before.Jumped?shot.Landing:0;
-  if(own&&shot.Jump)skip=shot.Takeoff;
-  else if(own&&(!shot.Landing||before.Jumped))skip=route.length;
+  if(seen&&shot.Jump)skip=shot.Takeoff;
+  else if(seen&&(!shot.Landing||before.Jumped||watched?.mode===1))skip=route.length;
   animation={before,shot,hold,route,skip,movement,start:performance.now(),hp:before.Miners.map(m=>m.HP),fallen:[]};
   pressed=0;
   animate(animation,animation.start);
@@ -397,27 +415,76 @@ function prepare(exitPath,starting=false){
   const shooter=state.Last?.Shooter;
   if(!b.Reason&&state.Retreat&&clock()<state.Ready){
     const m=b.Miners[shooter];
-    aim.exit={i:shooter,x:m.X,y:m.Y,own:(shooter>>2)===state.You,
+    aim.exit={i:shooter,x:m.X,y:m.Y,own:state.LastSeat===state.Seat,
       end:Math.min(3,state.Ready-clock()-.4)*1000+performance.now()};
-  }else if(exitPath?.length&&(shooter>>2)!==state.You){
+  }else if(exitPath?.length&&state.LastSeat!==state.Seat){
     aim.exit={i:shooter,x:exitPath[0][0],y:exitPath[0][1],path:exitPath,start:performance.now()};
   }
   resumeCamera();
   if(b.Reason)fanfare(b.Winner===state.You);
   else if(starting)duelStart();
-  else if(!aim.exit&&(i>>2)===state.You)tone(587,784,.25,.03);
+  else if(!aim.exit&&state.Actor===state.Seat)tone(587,784,.25,.03);
   updateAim();
 }
 
 function score(b,values){
   for(let i=0;i<2;i++){
-    const name=state.Players[i];
+    const name=state.Size>2?crews[i]+(i===state.You?' (you)':''):state.Players[i];
     const hp=b.Miners.slice(i*4,i*4+4).reduce((sum,m,j)=>sum+(values?values[i*4+j]:m.HP),0);
     $(i?'blue':'gold').textContent=name+' '+hp;
     $('hp'+i).value=hp;
     $('hp'+i).setAttribute('aria-label',name+' health');
   }
 }
+
+let counts=[0,0,0],queueTimer;
+const formats=[...document.querySelectorAll('[data-size]')];
+function chooseSize(n){
+  size=n;
+  const available=counts.some(Boolean);
+  for(const [i,button] of formats.entries()){
+    const players=+button.dataset.size;
+    button.setAttribute('aria-pressed',players===size);
+    button.classList.toggle('open',counts[i]>0);
+    button.querySelector('small').textContent=available?(counts[i]?counts[i]+' / '+players:'New'):'';
+    button.title=counts[i]?counts[i]+' of '+players+' players waiting':'Start a '+players+'-player match';
+  }
+  const waiting=counts[[2,4,8].indexOf(n)];
+  $('mode').textContent=waiting?waiting+' of '+size+' players waiting':n===2?'Four miners per team':n+' players · Random teams';
+  if($('join'))$('matchAction').textContent=waiting?'Join game':available?'Start game':'Play online';
+  else $('login').href='/login?next='+encodeURIComponent('/miniere?size='+n);
+}
+for(const button of formats)button.onclick=()=>chooseSize(+button.dataset.size);
+const initialSize=Number(new URLSearchParams(location.search).get('size'));
+if([2,4,8].includes(initialSize))chooseSize(initialSize);
+async function listQueues(){
+  clearTimeout(queueTimer);
+  if(document.hidden||state?.Status!=='lobby')return;
+  queueTimer=setTimeout(listQueues,3000);
+  try{
+    const res=await fetch('/miniere/queues',{credentials:'omit'});
+    counts=res.ok?await res.json():[0,0,0];
+  }catch{counts=[0,0,0];}
+  if(state?.Status==='lobby')chooseSize(size);
+}
+
+function roster(){
+  $('roster').replaceChildren(...crews.map((name,i)=>{
+    const section=document.createElement('section'),title=document.createElement('h3');
+    title.textContent=name;
+    section.append(title);
+    for(let j=i;j<state.Size;j+=2){
+      const row=document.createElement('div');
+      row.textContent=state.Players[j]+(j===state.Seat?' (you)':'');
+      if(state.Out&(1<<j))row.className='gone';
+      else if(j===state.Actor&&!state.Board.Reason)row.className='acting';
+      section.append(row);
+    }
+    return section;
+  }));
+}
+for(const button of document.querySelectorAll('.crew'))
+  button.onclick=()=>{roster();$('teams').showModal();};
 
 function display() {
   const playing=state.Status==='play', waiting=state.Status==='waiting';
@@ -429,7 +496,19 @@ function display() {
   $('searching').hidden=!!state.Paired;
   $('paired').hidden=!state.Paired;
   $('result').hidden=true;
+  if(waiting){
+    const count=state.Players.length;
+    $('occupancy').textContent=count+' / '+size+' players · No charge yet';
+    $('places').replaceChildren(...Array.from({length:size},(_,i)=>{
+      const slot=document.createElement('i');
+      if(i<count)slot.className='filled';
+      return slot;
+    }));
+  }
+  if(!playing||state.Board.Reason)$('teams').close();
   if(!playing)return;
+  for(const button of document.querySelectorAll('.crew'))button.disabled=state.Size<=2;
+  if($('teams').open)roster();
   const b=animation?.before||state.Board;
   score(b,animation?.hp);
   $('round').textContent='Round '+(1+(b.Turn>>1));
@@ -438,7 +517,12 @@ function display() {
     $('result').hidden=false;
     $('winner').textContent=b.Winner<0?'Draw':b.Winner===state.You?'Victory!':'Defeat';
     const won=practice()?0:b.Winner<0?prize/2:b.Winner===state.You?+prize:0;
-    $('reason').textContent=b.Reason+(won?' · +'+won+' streetcred':' · '+b.Turn+' turns');
+    let reason=b.Reason;
+    if(reason==='Time out'||reason==='Forfeit'){
+      const loser=state.Size>2?crews[1-b.Winner]:b.Winner===state.You?'Opponent':'You';
+      reason=loser+(reason==='Time out'?' timed out':' forfeited');
+    }
+    $('reason').textContent=reason+(won?' · +'+won+' streetcred':' · '+b.Turn+' turns');
     $('exit').textContent='Menu';
   } else $('exit').textContent=practice()?'End practice':'Leave';
   refresh(true);
@@ -455,7 +539,7 @@ function refresh(force=false){
   lastStamp=stamp;
   const team=b.Active>>2;
   $('clock').textContent=animation||b.Reason?'':practice()?'Practice':left+'s';
-  $('status').textContent=animation?animation.phase:b.Reason?'Game over':charge?'Charging':can?'Your turn · '+names[b.Active]:team===state.You?'Get ready':practice()?'CPU thinking…':'Rival’s turn';
+  $('status').textContent=animation?animation.phase:b.Reason?'Game over':charge?'Charging':can?'Your turn · '+names[b.Active]:state.Actor===state.Seat?'Get ready':state.Size>2?crews[team]+' · '+state.Players[state.Actor]:practice()?'CPU thinking…':'Rival’s turn';
   $('hint').textContent=animation?'':b.Reason?'':can?hints[aim.weapon]:b.Turn>=14?'Watch the rising lava!':'';
   $('fire').disabled=!can&&!charge;
   $('fire').textContent=charge?'Release':adjustable(aim.weapon)?'Hold fire':'Fire!';
@@ -483,7 +567,7 @@ function refresh(force=false){
     $('fire').disabled=!ride.attached;
     $('fire').textContent='Release';
   }else if(exit){
-    $('status').textContent=exit.own?'Retreat':'Rival retreat';
+    $('status').textContent=exit.own?'Retreat':state.Players[state.LastSeat]+' · Retreat';
     $('clock').textContent=exit.own?left+'s':'';
     $('hint').textContent=exit.own?'← → to move · '+(touch?'Tap Done to finish':'Space ends the turn'):'';
     $('fire').disabled=!exit.own||exit.sent;
@@ -495,7 +579,7 @@ function refresh(force=false){
     $('status').textContent=disconnected?'Reconnecting…':'Time’s up';
     $('hint').textContent=disconnected&&!practice()?'The turn clock keeps running.':'';
     $('fire').disabled=$('left').disabled=$('right').disabled=true;
-  }else if(can&&state.Misses[state.You]){
+  }else if(can&&state.Misses[state.Seat]){
     $('hint').textContent='Fire this turn to avoid forfeiting. · '+$('hint').textContent;
   }
 }
@@ -668,14 +752,14 @@ trigger.onclick=e=>{if(!e.detail){startFire('click');release('click');}};
 $('practice').onclick=()=>send('practice');
 if($('join'))$('join').onclick=()=>{
   if(+$('balance').textContent<+price)message('You need '+price+' streetcred. Practice is free.');
-  else send('join');
+  else send('join',{size});
 };
 $('cancel').onclick=()=>send('cancel');
 $('again').onclick=()=>send('dismiss');
 $('exit').onclick=()=>{
   cancelInput();
   if(state.Board.Reason)return send('dismiss');
-  $('warning').textContent=practice()?'This practice game will end.':'Leaving forfeits the duel. Your entry fee won’t be returned.';
+  $('warning').textContent=practice()?'This practice game will end.':state.Size>2?'Leave your team? You will lose your seat and any prize.':'Leaving forfeits the duel. Your entry fee won’t be returned.';
   $('confirm').returnValue='';
   $('confirm').showModal();
 };
@@ -760,7 +844,7 @@ document.addEventListener('keyup',e=>{
 
 // Panning or zooming takes over for the rest of the turn, including jumps.
 let manual=false;
-function frameCamera(ms){
+function frameCamera(ms,aim){
   if(manual||tap)return;
   const a=animation,b=a?.before||state.Board;
   if(reduced.matches){
@@ -872,6 +956,7 @@ window.addEventListener('offline',interrupt);
 window.addEventListener('online',()=>{if(!busy)schedule(0);});
 document.addEventListener('visibilitychange',()=>{
   cancelInput();
+  live.sync(state);
   if(!document.hidden&&!busy&&state?.Status!=='waiting')schedule(0);
 });
 let previous=0;
@@ -890,17 +975,24 @@ function draw(now){
   else if(held.size||pressed)repeatControls(now);
   if(!animation&&!disconnected&&!expired())travel(now);
   const close=camera.zoom>1;
-  frameCamera(ms);
+  const power=charge?shotPower(now-charge.start):0;
+  const sending=!animation&&!disconnected&&(aim.exit?aim.exit.own:myTurn());
+  if(sending)live.transmit(now,aim,power);
+  const remote=!sending&&!animation&&live.sample(now,aim);
+  if(remote?.weapon===rope&&!remote.ride&&!remote.exit){
+    const b=state.Board;
+    remote.hook=hook(b,remote.x,b.Walk[remote.x-b.Left],remote.angle);
+  }
+  frameCamera(ms,remote||aim);
   if(close!==(camera.zoom>1))cameraControls();
   refresh();
-  const power=charge?shotPower(now-charge.start):0;
   if(power&&power!==$('power').value){
     if(Math.floor(power/10)>Math.floor($('power').value/10))
       tone(180+power*4,260+power*4,.09,0,.026,'triangle');
     meter(power);
   }
   aim.striding=!!pressed||held.has('Left')||held.has('Right');
-  art.play(t,state,aim,animation,camera,myTurn(),power);
+  art.play(t,state,remote||aim,animation,camera,myTurn()||!!remote,remote?.power??power);
 }
 // Keep controls hidden from first paint until handlers and the initial
 // seat lookup are ready, including on a slow first module download.

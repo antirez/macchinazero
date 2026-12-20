@@ -6,10 +6,11 @@
 <meta name="theme-color" content="#100e20">
 <title>Miniere · Macchina Zero</title>
 <link rel="icon" href="/static/miniere.svg">
-<link rel="stylesheet" href="/static/miniere.css?v=10">
+<link rel="stylesheet" href="/static/miniere.css?v=11">
 <link rel="modulepreload" href="/static/miniere-art.js?v=17">
 <link rel="modulepreload" href="/static/miniere-rope.js?v=2">
-<script type="module" src="/static/miniere.js?v=22"></script>
+<link rel="modulepreload" href="/static/miniere-live.js?v=1">
+<script type="module" src="/static/miniere.js?v=23"></script>
 </head>
 <body data-csrf="{{.CSRF}}" data-ticket="{{.Ticket}}" data-price="{{.Price}}" data-prize="{{.Prize}}">
 <main class="loading">
@@ -25,9 +26,9 @@
 </header>
 <section class="cabinet" aria-label="Miniere">
   <div id="hud" hidden>
-    <div class="crew"><span id="gold"></span><meter id="hp0" max="400"></meter></div>
+    <button class="crew" disabled><span id="gold"></span><meter id="hp0" max="400"></meter></button>
     <div class="wind"><span id="round"></span><strong id="wind"></strong></div>
-    <div class="crew blue"><span id="blue"></span><meter id="hp1" max="400"></meter></div>
+    <button class="crew blue" disabled><span id="blue"></span><meter id="hp1" max="400"></meter></button>
   </div>
   <div class="scene">
     <canvas id="world" width="1920" height="1080" aria-label="Miniere. Click to aim, scroll to zoom, drag to pan. Hold Space to build power and release to shoot."></canvas>
@@ -35,21 +36,28 @@
       <span id="loading" role="status">Loading Miniere…</span>
       <div id="lobby">
         <h1 class="sr">Miniere</h1>
+        <div id="sizes" role="group" aria-label="Online match size">
+          <button data-size="2" aria-pressed="true" title="2 players"><span>1 vs 1</span><small></small></button>
+          <button data-size="4" aria-pressed="false" title="4 players"><span>2 vs 2</span><small></small></button>
+          <button data-size="8" aria-pressed="false" title="8 players"><span>4 vs 4</span><small></small></button>
+        </div>
         {{if .User}}<button id="join" class="button gold">{{else}}<a href="/login?next=/miniere" id="login" class="button gold">{{end}}
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1h3v1h1v1h1v1h1v1h1v1h1V5h1V4h1V3h1V2h1V1h3v3h-1v1h-1v1h-1v1h-1v1h-1v1h2V8h1v2h-1v1h1v1h1v1h1v2h-2v-1h-1v-1h-1v-1h-1v1h-1v1H9v-2h1v-1H9v-1H8v1H7v1h1v2H6v-1H5v-1H4v1H3v1H2v1H0v-2h1v-1h1v-1h1v-1H2V9H1V8h2v1h2V8H4V7H3V6H2V5H1z"/></svg>
-        <span>{{if .User}}Play online{{else}}Log in to play{{end}}</span><span class="price">{{.Price}}<img src="/static/coin.svg" alt="streetcred"></span>
+        <span id="matchAction">{{if .User}}Play online{{else}}Log in to play{{end}}</span><span class="price">{{.Price}}<img src="/static/coin.svg" alt="streetcred"></span>
         {{if .User}}</button>{{else}}</a>{{end}}
         <button id="practice" class="button violet"><svg viewBox="0 0 18 16" aria-hidden="true"><path fill-rule="evenodd" d="M8 0h3v2h-1v2h5v1h1v2h2v5h-2v2h-1v1H3v-1H2v-2H0V7h2V5h1V4h5V2zm-4 6v7h10V6zm2 2h2v3H6zm4 0h2v3h-2z"/></svg> Practice vs CPU</button>
       </div>
       <div id="queue" hidden>
-        <strong role="status"><span id="searching">Finding a rival<span class="dots">...</span></span><span id="paired" hidden>Rival found!</span></strong>
+        <strong role="status"><span id="searching">Finding players…</span><span id="paired" hidden>Match ready!</span></strong>
+        <span id="occupancy"></span>
+        <div id="places" aria-hidden="true"></div>
         <button id="cancel" class="button violet">Cancel</button>
       </div>
     </div>
     <div id="result" hidden><span id="reason"></span><strong id="winner"></strong><button class="button gold" id="again">Back to menu</button></div>
     <output id="message" hidden></output>
   </div>
-  <div id="strip"><span><i></i> 1 vs 1 <em>·</em> Four miners each</span><span>Pay when matched <em>·</em> Winner takes {{.Prize}} streetcred</span></div>
+  <div id="strip"><span><i></i><span id="mode">Four miners per team</span></span><span>Pay at start <em>·</em> {{.Prize}} streetcred per winner</span></div>
   <section id="controls" hidden aria-label="Turn controls">
     <div class="turn"><strong id="status" role="status"></strong><b id="clock"></b><span id="hint"></span><button id="fit" hidden title="Show the whole mine (0)">Fit</button><button id="exit">Leave</button></div>
     <div class="panel">
@@ -86,6 +94,12 @@
 </section>
 <noscript>Miniere needs JavaScript to play.</noscript>
 </main>
+<dialog id="teams">
+  <h2>Teams</h2>
+  <div id="roster"></div>
+  <p>Teammates take turns controlling the four miners. Ammo is shared.</p>
+  <form method="dialog"><button class="button gold">Back to game</button></form>
+</dialog>
 <dialog id="rules">
   <h2>How to play</h2>
   <p>Knock out the four rival miners. Each crew has miners on both sides. Match your helmet color to the scoreboard and look for the arrow over the active miner. Keep clear of the lava, which starts rising after round eight.</p>
@@ -107,8 +121,9 @@
     <li><b>Railgun</b> · a straight shot through miners and thin walls.</li>
     <li><b>Meteors</b> · pick a spot for three staggered strikes.</li>
   </ul>
-  <p>In a duel you have 30 seconds to fire, even if you disconnect. Moving doesn’t reset the clock. Miss a turn and your rival gets to play. Miss two of your turns in a row and you forfeit. Reopen Miniere to reconnect.</p>
-  <p>Each player spends {{.Price}} streetcred when matched. The winner receives {{.Prize}} streetcred. A draw splits the prize equally. If both players leave the game idle for 15 minutes, it expires without a payout or refund. Practice is free and has no turn clock.</p>
+  <p><b>Online.</b> Choose 1 vs 1, 2 vs 2 or 4 vs 4. In team games, the server shuffles players into two equal crews at the start. Tap a team’s health bar to see who plays next. Teammates take turns controlling the surviving miners and share ammo.</p>
+  <p>You have 30 seconds to fire, even if you disconnect. Reopen Miniere to rejoin. Miss two of your own turns in a row or choose Leave to forfeit your place and prize. Your teammates can keep playing.</p>
+  <p>Cancel for free while waiting. Each player spends {{.Price}} streetcred at the start. Each winner receives {{.Prize}}. A draw pays 4 each. After 15 minutes without a game update the match expires without a payout or refund. Practice is free and has no turn clock.</p>
   <form method="dialog"><button class="button gold">Got it</button></form>
 </dialog>
 <dialog id="confirm">

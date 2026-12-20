@@ -239,7 +239,7 @@ func TestMiniereRejoinAfterMiss(t *testing.T) {
 	// turn instead of charging both players for time spent out of game.
 	b.Now += 70
 	v := mineAction(t, b, "poll", id)
-	if v.Misses != [2]int{1, 0} || v.Board.Side() != 1 || v.Deadline != b.Now+30 {
+	if v.Misses != [8]int{1, 0} || v.Board.Side() != 1 || v.Deadline != b.Now+30 {
 		t.Fatal("wrong turn after both browsers were suspended")
 	}
 	shoot := func(q *request, rev string) {
@@ -264,7 +264,7 @@ func TestMiniereRejoinAfterMiss(t *testing.T) {
 	shoot(a, "2")
 	shoot(a, "2")
 	v = mineAction(t, a, "poll", id)
-	if v.Board.Turn != 3 || v.Misses != [2]int{} || v.Rev != 3 {
+	if v.Board.Turn != 3 || v.Misses != [8]int{} || v.Rev != 3 {
 		t.Fatal("reconnecting and firing should clear the miss once")
 	}
 	balance(t, a.store, "orso", 4091)

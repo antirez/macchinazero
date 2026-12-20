@@ -4,8 +4,11 @@ import (
 	"crypto/rand"
 	"encoding/binary"
 	"encoding/json"
+	random "math/rand/v2"
 	"net/url"
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/gomodule/redigo/redis"
 	"macchinazero.com/internal/miniere"
@@ -24,7 +27,10 @@ type mineRound struct {
 	Board           miniere.Board
 	Last            *miniere.Shot
 	Ready, Deadline int64
-	Misses          [2]int
+	Misses          [8]int
+	Next            [2]int // Round-robin player within each crew, independent of surviving miners.
+	LastSeat        int
+	Out             uint8        // Forfeited seats never receive prizes or another turn.
 	Retreat         *mineRetreat `json:",omitempty"`
 }
 
@@ -35,14 +41,14 @@ type mineRetreat struct {
 }
 
 type mineView struct {
-	Status, ID, Ticket string
-	Players            [2]string
-	You, Rev           int
-	Practice           bool
-	Paired             bool `json:",omitempty"`
-	Now, Balance       int64
-	Landings           [][2]miniere.Point `json:",omitempty"`
-	Original           *miniere.Terrain   `json:",omitempty"`
+	Status, ID, Ticket          string
+	Players                     []string // Alternating gold and blue, in turn order.
+	You, Seat, Actor, Rev, Size int
+	Practice                    bool
+	Paired                      bool `json:",omitempty"`
+	Now, Balance                int64
+	Landings                    [][2]miniere.Point `json:",omitempty"`
+	Original                    *miniere.Terrain   `json:",omitempty"`
 	*mineRound
 }
 
@@ -70,9 +76,21 @@ func (q *request) minePage() error {
 }
 
 func (q *request) mineState(op, id string, round *mineRound, rev int) (*mineView, error) {
+	return q.mineMatch(op, id, round, rev, 2)
+}
+
+func (q *request) mineMatch(op, id string, round *mineRound, rev, size int) (*mineView, error) {
 	var raw []byte
+	var out uint8
+	var order string
 	result := ""
 	if round != nil {
+		out = round.Out
+		if op == "ready" && size > 2 {
+			for _, i := range random.Perm(size) {
+				order += strconv.Itoa(i + 1)
+			}
+		}
 		var err error
 		raw, err = json.Marshal(round)
 		if err != nil {
@@ -85,7 +103,7 @@ func (q *request) mineState(op, id string, round *mineRound, rev int) (*mineView
 	player := q.minePlayer()
 	c := q.primary.Get()
 	defer c.Close()
-	row, err := redis.Strings(mines.Do(c, q.prefix, op, player, id, q.Now, minePrice, raw, rev, result, mineShare))
+	row, err := redis.Strings(mines.Do(c, q.prefix, op, player, id, q.Now, minePrice, raw, rev, result, mineShare, size, order, int(out)))
 	if err != nil {
 		return nil, err
 	}
@@ -106,25 +124,40 @@ func (q *request) mineState(op, id string, round *mineRound, rev int) (*mineView
 		return v, nil
 	}
 	v.ID = row[1]
+	if v.Status == "start" {
+		v.Size, err = strconv.Atoi(row[2])
+		return v, err
+	}
 	if v.Status == "waiting" {
-		v.Paired = len(row) > 2 && row[2] == "paired"
+		v.Paired = row[2] == "paired"
+		v.Size, err = strconv.Atoi(row[3])
+		v.Players = strings.Split(row[4], ",")
+		return v, err
 	}
 	if v.Status == "play" {
-		v.Players = [2]string{row[2], row[3]}
-		if row[3] == player {
-			v.You = 1
-		}
-		if row[3] == "" {
+		v.Players = strings.Split(row[2], ",")
+		v.Size = len(v.Players)
+		v.Seat = slices.Index(v.Players, player)
+		v.You = v.Seat % 2
+		if v.Size == 1 {
 			v.Practice = true
-			v.Players = [2]string{"You", "CPU"}
+			v.Players = []string{"You", "CPU"}
 		}
-		v.Rev, err = strconv.Atoi(row[4])
+		v.Rev, err = strconv.Atoi(row[3])
 		if err != nil {
 			return nil, err
 		}
 		v.mineRound = &mineRound{}
-		if err = json.Unmarshal([]byte(row[5]), v.mineRound); err != nil {
+		if err = json.Unmarshal([]byte(row[4]), v.mineRound); err != nil {
 			return nil, err
+		}
+		side := v.Board.Side()
+		v.Actor = side + 2*v.Next[side]
+		if v.Size <= 2 && v.Last != nil {
+			v.LastSeat = v.Last.Shooter / miniere.Crew
+		}
+		if op == "save" && v.Rev > rev && !v.Practice {
+			q.minePublish(c, id, []int{v.Rev})
 		}
 	}
 	return v, nil
@@ -154,7 +187,7 @@ func mineMove(f url.Values) (miniere.Move, error) {
 func (v *mineView) retreat(f url.Values) (bool, error) {
 	s := v.Last
 	x, err := strconv.Atoi(f.Get("x"))
-	if s == nil || s.Shooter/miniere.Crew != v.You || v.Now < v.Retreat.At || err != nil ||
+	if s == nil || v.LastSeat != v.Seat || v.Now < v.Retreat.At || err != nil ||
 		x < v.Retreat.Left || x >= v.Retreat.Left+len(v.Retreat.Walk) {
 		return false, bad("Invalid retreat.")
 	}
@@ -167,9 +200,50 @@ func (v *mineView) retreat(f url.Values) (bool, error) {
 	return true, nil
 }
 
-// Resolve timeouts and bot turns on the next request. There are no timers,
-// waiting goroutines or persistent connections per game.
+func (v *mineView) rotate(side int) {
+	for range v.Size / 2 {
+		v.Next[side] = (v.Next[side] + 1) % (v.Size / 2)
+		if v.Out&(1<<(side+2*v.Next[side])) == 0 {
+			return
+		}
+	}
+}
+
+func (v *mineView) forfeit(seat int, reason string) {
+	side := seat % 2
+	if v.Size > 2 {
+		v.Out |= 1 << seat
+		for i := side; i < v.Size; i += 2 {
+			if v.Out&(1<<i) != 0 {
+				continue
+			}
+			if seat == v.Actor {
+				v.Last = nil
+				v.Retreat = nil
+				v.Board.Skip()
+				v.Ready, v.Deadline = v.Now, v.Now+30
+			} else if side+2*v.Next[side] == seat {
+				v.rotate(side)
+			}
+			return
+		}
+	}
+	v.Last, v.Retreat = nil, nil
+	v.Board.Reason, v.Board.Winner = reason, 1-side
+}
+
+// Only completed turns rotate the controller. A jump, rope ride or
+// retreat stays with the same player, even on a shared crew.
 func (v *mineView) advance(op string, f url.Values) (bool, error) {
+	turn, side := v.Board.Turn, v.Board.Side()
+	changed, err := v.act(op, f)
+	if changed && v.Board.Turn != turn && v.Size > 2 {
+		v.rotate(side)
+	}
+	return changed, err
+}
+
+func (v *mineView) act(op string, f url.Values) (bool, error) {
 	b := &v.Board
 	if b.Reason != "" {
 		return false, nil
@@ -184,11 +258,11 @@ func (v *mineView) advance(op string, f url.Values) (bool, error) {
 	// Either browser can be first to observe a deadline. An already
 	// decided timeout takes precedence over a late resignation.
 	leave := op == "leave" && f.Get("id") == v.ID
-	if !practice && v.Now >= v.Deadline && (!leave || v.Misses[side] > 0) {
+	if !practice && v.Now >= v.Deadline && (!leave || v.Misses[v.Actor] > 0) {
 		v.Last = nil
-		v.Misses[side]++
-		if v.Misses[side] >= 2 {
-			b.Reason, b.Winner = "Time out", 1-side
+		v.Misses[v.Actor]++
+		if v.Misses[v.Actor] >= 2 {
+			v.forfeit(v.Actor, "Time out")
 		} else {
 			b.Skip()
 			v.Ready, v.Deadline = v.Now, v.Now+30
@@ -196,9 +270,7 @@ func (v *mineView) advance(op string, f url.Values) (bool, error) {
 		return true, nil
 	}
 	if leave {
-		v.Last = nil
-		v.Retreat = nil
-		b.Reason, b.Winner = "Forfeit", 1-v.You
+		v.forfeit(v.Seat, "Forfeit")
 		return true, nil
 	}
 	if v.Now < v.Ready {
@@ -211,7 +283,7 @@ func (v *mineView) advance(op string, f url.Values) (bool, error) {
 		if (op != "fire" && op != "jump" && op != "rope") || f.Get("id") != v.ID || f.Get("rev") != strconv.Itoa(v.Rev) {
 			return false, nil
 		}
-		if v.You != side {
+		if v.Seat != v.Actor {
 			return false, bad("Wait for your turn.")
 		}
 		if op == "rope" {
@@ -226,8 +298,9 @@ func (v *mineView) advance(op string, f url.Values) (bool, error) {
 				return false, bad("No safe rope route. Try another angle.")
 			}
 			v.Last = &shot
+			v.LastSeat = v.Actor
 			if side != b.Side() || b.Reason != "" {
-				v.Misses[side] = 0
+				v.Misses[v.Actor] = 0
 				v.Ready = v.Now + 1 + int64(shot.Landing)/60
 				if !practice {
 					v.Deadline = v.Ready + 30
@@ -255,6 +328,7 @@ func (v *mineView) advance(op string, f url.Values) (bool, error) {
 	shot := b.Play(m)
 	shot.Shooter = shooter
 	v.Last = &shot
+	v.LastSeat = v.Actor
 	if m.Jump != 0 {
 		// Still the same turn. Never extend a player's deadline by jumping.
 		if practice && side == 1 {
@@ -262,7 +336,7 @@ func (v *mineView) advance(op string, f url.Values) (bool, error) {
 		}
 		return true, nil
 	}
-	v.Misses[side] = 0
+	v.Misses[v.Actor] = 0
 	frames := shot.End
 	if !practice || side == 1 {
 		frames += len(shot.Route) + 18 // Walk and line up the shot.
@@ -300,6 +374,7 @@ func (v *mineView) advance(op string, f url.Values) (bool, error) {
 
 func (q *request) playMine(f url.Values) error {
 	op, id := f.Get("op"), f.Get("id")
+	size := 2
 	if (q.r.URL.Path == "/miniere/poll") != (op == "poll" || op == "ready") {
 		return missing()
 	}
@@ -307,6 +382,17 @@ func (q *request) playMine(f url.Values) error {
 	case "join", "practice":
 		if op == "join" && q.User == nil {
 			return &problem{401, "Log in to play online."}
+		}
+		if op == "join" {
+			switch f.Get("size") {
+			case "", "2":
+			case "4":
+				size = 4
+			case "8":
+				size = 8
+			default:
+				return bad("Choose 2, 4 or 8 players.")
+			}
 		}
 		ticket := f.Get("ticket")
 		if _, ok := q.check(ticket, "miniere", q.CSRF, q.Now, 1800); !ok {
@@ -323,7 +409,7 @@ func (q *request) playMine(f url.Values) error {
 	var view *mineView
 	var err error
 	if op != "practice" {
-		view, err = q.mineState(op, id, nil, 0)
+		view, err = q.mineMatch(op, id, nil, 0, size)
 		if err != nil {
 			return err
 		}
@@ -335,9 +421,10 @@ func (q *request) playMine(f url.Values) error {
 		}
 		start := &mineRound{Board: miniere.New(binary.BigEndian.Uint32(seed[:]), op == "practice"), Ready: q.Now}
 		if op == "ready" {
+			size = view.Size
 			start.Deadline = q.Now + 30
 		}
-		view, err = q.mineState(op, id, start, 0)
+		view, err = q.mineMatch(op, id, start, 0, size)
 		if err != nil {
 			return err
 		}
@@ -359,7 +446,7 @@ func (q *request) playMine(f url.Values) error {
 		view.Status = "unchanged"
 		view.mineRound = nil
 	}
-	if view.Status == "play" && view.Board.Side() == view.You {
+	if view.Status == "play" && view.Actor == view.Seat {
 		view.Landings = view.Board.Landings()
 	}
 	if op == "poll" && id == "" && view.Status == "play" && view.Board.Turn > 0 {

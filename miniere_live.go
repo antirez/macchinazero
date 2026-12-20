@@ -1,0 +1,185 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/gomodule/redigo/redis"
+	"macchinazero.com/internal/miniere"
+)
+
+// A live frame is disposable. Only the normal turn script changes the board,
+// charges players or awards a prize. Missing frames never block a game.
+func (q *request) mineChannel(id string) string { return q.prefix + "miniere:1:live:" + id }
+
+func (q *request) minePublish(c redis.Conn, id string, frame []int) error {
+	data, err := json.Marshal(frame)
+	if err != nil {
+		return err
+	}
+	_, err = c.Do("PUBLISH", q.mineChannel(id), data)
+	return err
+}
+
+func (q *request) mineLive(f url.Values, watch bool) error {
+	id := f.Get("id")
+	if q.User == nil || id == "" || len(id) > 64 {
+		return missing()
+	}
+	v, err := q.mineState("live", id, nil, 0)
+	if err != nil {
+		return err
+	}
+	if v.ID != id || v.Status != "play" || v.Practice || v.Board.Reason != "" {
+		q.w.WriteHeader(http.StatusNoContent)
+		return nil
+	}
+	if watch {
+		return q.mineWatch(v)
+	}
+	if f.Get("rev") != strconv.Itoa(v.Rev) {
+		q.w.WriteHeader(http.StatusNoContent)
+		return nil
+	}
+	frame, ok := v.frame(f.Get("pose"))
+	if !ok {
+		return bad("Invalid game movement.")
+	}
+	c := q.primary.Get()
+	defer c.Close()
+	if err = q.minePublish(c, id, frame); err != nil {
+		q.w.WriteHeader(http.StatusServiceUnavailable)
+		return nil
+	}
+	q.w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// Validate even cosmetic movement. Never relay arbitrary user bytes, HTML,
+// user IDs or a caller-selected channel. Walking height comes from the board.
+func (v *mineView) frame(raw string) ([]int, bool) {
+	if len(raw) > 100 {
+		return nil, false
+	}
+	parts := strings.Split(raw, ",")
+	if len(parts) != 10 {
+		return nil, false
+	}
+	frame := []int{v.Rev, v.Seat}
+	for _, part := range parts {
+		n, err := strconv.Atoi(part)
+		if err != nil || n < -90 || n > miniere.Width {
+			return nil, false
+		}
+		frame = append(frame, n)
+	}
+	x, angle, weapon, target, power, mode := frame[2], frame[3], frame[4], frame[5], frame[6], frame[7]
+	if angle > 270 || weapon < 0 || weapon > miniere.Weapons || target < 0 || target >= miniere.Width || power < 0 || power > 100 {
+		return nil, false
+	}
+	if mode == 2 {
+		r := v.Retreat
+		return frame, r != nil && v.LastSeat == v.Seat && v.Now >= r.At && v.Now < v.Ready && x >= r.Left && x < r.Left+len(r.Walk)
+	}
+	b := &v.Board
+	if v.Seat != v.Actor || v.Now < v.Ready || v.Now >= v.Deadline || x < b.Left || x > b.Right {
+		return nil, false
+	}
+	if weapon == miniere.Weapons {
+		if b.Jumped {
+			return nil, false
+		}
+	} else if b.Ammo[v.You][weapon] == 0 {
+		return nil, false
+	}
+	if mode == 1 {
+		// The committed rope action will replay the complete control history.
+		if weapon != miniere.Weapons {
+			return nil, false
+		}
+		for i := 8; i < 12; i += 2 {
+			if frame[i] < 0 || frame[i] >= miniere.Width || frame[i+1] < 0 || frame[i+1] > miniere.Height {
+				return nil, false
+			}
+		}
+	} else if mode != 0 {
+		return nil, false
+	}
+	return frame, true
+}
+
+// A short streaming POST keeps the CSRF token out of URLs. Use a dedicated
+// connection, never hold one of the site's Redis pool slots while waiting.
+// Refresh before the HTTP write deadline to recheck the session and seat.
+func (q *request) mineWatch(v *mineView) error {
+	c, err := q.primary.Dial()
+	if err != nil {
+		return err
+	}
+	defer c.Close()
+	sub := redis.PubSubConn{Conn: c}
+	if err = sub.Subscribe(q.mineChannel(v.ID)); err != nil {
+		return err
+	}
+	if _, ok := sub.Receive().(redis.Subscription); !ok {
+		q.w.WriteHeader(http.StatusServiceUnavailable)
+		return nil
+	}
+	stop := context.AfterFunc(q.r.Context(), func() { c.Close() })
+	defer stop()
+	h := q.w.Header()
+	h.Set("Content-Type", "application/x-ndjson")
+	h.Set("X-Accel-Buffering", "no")
+	ctl := http.NewResponseController(q.w)
+	if err = json.NewEncoder(q.w).Encode([]int{v.Rev}); err != nil || ctl.Flush() != nil {
+		return nil
+	}
+	end := time.Now().Add(10 * time.Second)
+	for {
+		remaining := time.Until(end)
+		if remaining <= 0 {
+			return nil
+		}
+		msg, ok := sub.ReceiveWithTimeout(remaining).(redis.Message)
+		if !ok {
+			return nil
+		}
+		if _, err = q.w.Write(append(msg.Data, '\n')); err != nil || ctl.Flush() != nil {
+			return nil
+		}
+	}
+}
+
+// The arcade badge and match picker share one short-lived, anonymous
+// snapshot. Neither needs a session lookup or an extra Redis query per tab.
+type mineLobby struct {
+	sync.Mutex
+	at     int64
+	counts []int
+}
+
+func (a *app) mineOccupancy(w http.ResponseWriter, now int64) {
+	l := &a.mineLobby
+	l.Lock()
+	if l.at != now {
+		c := a.primary.Get()
+		l.counts, _ = redis.Ints(mines.Do(c, a.prefix, "queues"))
+		c.Close()
+		l.at = now
+	}
+	counts := l.counts
+	l.Unlock()
+	if len(counts) != 3 {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set("Cache-Control", "public, max-age=2")
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(counts)
+}

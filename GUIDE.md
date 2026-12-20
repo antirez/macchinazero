@@ -386,6 +386,25 @@ Body storage precedes publication. An ambiguous timeout can leave an orphan.
 Never retry an uncertain payment blindly. Use separate standalone Redis
 instances, since the multi-key scripts are not Redis Cluster scripts.
 
+### Miniere multiplayer
+
+The three queues each hold one open group. A waiting player's seat expires
+after eight seconds without a heartbeat. Starting the game, debiting all
+entries and saving the shuffled roster happen atomically. Game snapshots
+last 15 minutes after the last committed move, results 90 seconds. A revision
+check protects turn changes and prize payments against retries. The public
+queue endpoint returns only the three occupancy counts.
+
+For live movement, allow the application Redis user `+publish +subscribe`
+on `&mz:miniere:1:live:*` (substitute the configured key prefix for `mz:`,
+including `test:` in a restricted test database). The reverse proxy must
+honor `X-Accel-Buffering: no` for `POST /miniere/watch`. Each stream uses
+one dedicated Redis connection for up to ten seconds before rechecking the
+session and seat. Up to 48 streams run outside the ordinary request pool.
+Only validated positions for the current turn or retreat are relayed.
+The normal turn endpoint remains authoritative and clients fall back to
+polling if streaming is unavailable.
+
 ### Private streetcred history
 
 The account page shows the three most recent changes. Open

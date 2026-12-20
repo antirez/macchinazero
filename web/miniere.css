@@ -267,3 +267,41 @@ dialog ul{padding-left:20px}
     #message{bottom:18%}
   }
 }
+
+/* The format selector and queue share the same space in the arcade. */
+#sizes,#places{display:flex;gap:.45em;padding:.35em;background:#120f23;box-shadow:0 .2em #070617;font:clamp(12px,1.55cqw,20px)/1 var(--pixel)}
+#sizes button{flex:1;min-height:2.1em;background:#30284a;border:2px solid #625680;color:#d9d1ef}
+#sizes button[aria-pressed=true]{color:var(--gold);border-color:#ffcf56;background:#514055}
+#sizes button:hover{border-color:var(--paper)}
+#occupancy{font-size:clamp(12px,1.5cqw,18px);color:var(--paper);line-height:1.2}
+#places i{height:.75em;flex:1;background:#3c335b}
+#places .filled{background:var(--blue);box-shadow:inset 0 -.22em #3385a7}
+.crew{justify-content:stretch;grid-template-columns:minmax(0,1fr);text-align:left}
+.crew.blue{text-align:right}
+.crew:enabled span{text-decoration:underline;text-underline-offset:2px}
+#roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+#roster section:first-child{color:var(--gold)}
+#roster section:last-child{color:var(--blue)}
+#roster h3{margin:12px 0 6px}
+#roster div{overflow-wrap:anywhere;padding-block:4px}
+#roster .gone{text-decoration:line-through;opacity:.65}
+#roster .acting{background:var(--ink);font-weight:bold}
+#status{min-width:0;overflow:hidden;text-overflow:ellipsis}
+@media(orientation:portrait) and (max-width:760px){
+  #sizes{font-size:clamp(15px,4.2vw,20px)}
+  #sizes button{min-height:42px}
+  #queue{padding:14px}
+}
+@media(orientation:landscape) and (max-height:610px){
+  #menu{width:44%;left:28%;top:44%}
+  #queue strong{font-size:clamp(13px,2.2cqw,18px)}
+  #lobby,#queue{gap:1.7cqw}
+  #lobby .button,#cancel{min-height:max(32px,6cqw);font-size:max(13px,2.2cqw)}
+}
+
+#sizes button{flex-direction:column;gap:.22em;padding:.35em 0}
+#sizes small{font:500 .9em/1 var(--mono,monospace);letter-spacing:0}
+#sizes small:empty{display:none}
+#sizes .open small{color:#7dffcc;font-weight:700}
+#sizes .open{box-shadow:inset 0 -3px #68ffc0}
+#sizes .open[aria-pressed=true]{background:#21444a}
