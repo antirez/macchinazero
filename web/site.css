@@ -99,8 +99,10 @@ main {
   --content-inset:calc(var(--vote-inset) + var(--vote-column))
 }
 .story {--action-gap:10px;display:grid;grid-template-columns:var(--vote-column) minmax(0,1fr) 70px auto;align-items:center;padding:9px 18px 11px var(--vote-inset);border-bottom:1px solid var(--line);min-height:69px}
-main>.story:hover,main>.story.pinned {background:var(--tint)}
-main>.story.pinned {box-shadow:inset 3px 0 var(--active)}
+@media (hover:hover) {
+  main>.story:hover {background:var(--tint)}
+}
+main>.story.pinned {background:var(--tint);box-shadow:inset 3px 0 var(--active)}
 .pin-badge {display:inline-flex;align-items:center;gap:3px;padding:2px 6px 2px 4px;vertical-align:middle;margin:0 3px 1px 0;background:var(--sun);color:var(--night);font:700 12px/1.2 var(--mono);letter-spacing:0}
 .pin-badge .icon {width:13px;height:13px}
 .story :is(h1,h2) {font-size:16px;font-weight:600;letter-spacing:-.012em}
@@ -186,12 +188,11 @@ main>.story .save-share {margin-left:calc(var(--action-gap) + 6px)}
 #from-communities:not([open]) .from-bar h2 {gap:5px}
 @media (hover:hover) {
  .from-bar:hover .from-switch {color:var(--ink)}
- #from-communities:not([open]) .from-bar:hover {background:var(--tint)}
+ #from-communities:not([open]) .from-bar:hover,#from-communities li:hover {background:var(--tint)}
 }
 #from-communities ul {list-style:none;padding:0;margin:0;display:grid;grid-template-columns:max-content minmax(0,1fr) max-content minmax(50px,max-content);column-gap:18px}
 #from-communities li {display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;padding:7px 25px;min-height:50px}
 #from-communities li+li {border-top:1px solid var(--line)}
-#from-communities li:hover {background:var(--tint)}
 .community-label {justify-self:start;background:var(--tag-bg);color:var(--tag-ink);padding:4px 7px;font:600 13px/1.2 var(--mono);overflow-wrap:anywhere;max-width:23ch}
 #from-communities .headline {font-size:15px;line-height:1.35;font-weight:600;letter-spacing:-.01em;overflow-wrap:anywhere;text-wrap:pretty}
 #from-communities time {font:13px var(--mono);color:var(--muted);white-space:nowrap;text-align:right}
