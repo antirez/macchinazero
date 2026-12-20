@@ -48,6 +48,28 @@ func (p *page) replies(n int64, args url.Values) error {
 		}
 		return p.storyReplies(before, n)
 	}
+	if show == "mentions" {
+		p.Mode = "mentions"
+		if n > 1 {
+			return nil
+		}
+		ids, err := redis.Int64s(p.do("ZREVRANGEBYSCORE", p.prefix+"mentions:"+p.viewer(), before, "-inf", "LIMIT", 0, feedSize+1))
+		if err != nil {
+			return err
+		}
+		if len(ids) == 0 {
+			return nil
+		}
+		p.Items, err = p.items(ids[:min(feedSize, len(ids))], p.viewer())
+		if err != nil {
+			return err
+		}
+		if len(ids) > feedSize {
+			p.Next = "/replies?show=mentions&before=" + num(p.Items[feedSize-1].Seq)
+		}
+		p.Items = liveItems(p.Items)
+		return p.sources(false)
+	}
 	if n == 1 && (show == "" || show == "unread") {
 		// Read receipts shrink the unread index. An exclusive sequence
 		// cursor keeps the next page stable as the current page is read.
@@ -171,11 +193,15 @@ func (p *page) myComments(before string) error {
 func (p *page) groupReplies(byID map[int64]*item) {
 	groups := p.Items[:0]
 	for _, it := range p.Items {
-		if it.Parent == it.Root {
+		if it.Story() || it.Parent == it.Root {
 			groups = append(groups, it)
 			continue
 		}
 		parent := byID[it.Parent]
+		if parent == nil {
+			groups = append(groups, it)
+			continue
+		}
 		if len(parent.Children) == 0 {
 			parent.Source = it.Source
 			groups = append(groups, parent)
@@ -229,6 +255,9 @@ func (p *page) checkReplyDeadlines(sources map[int64]*item) error {
 func (p *page) UnreadIDs() []int64 {
 	var ids []int64
 	for _, it := range p.Items {
+		if it.Unread {
+			ids = append(ids, it.ID)
+		}
 		for _, reply := range it.Children {
 			if reply.Unread {
 				ids = append(ids, reply.ID)

@@ -42,6 +42,11 @@ func TestPreviewMatchesPublishedComment(t *testing.T) {
 		fence + "json\n{\"ready\": true, \"id\": 43}",
 		fence + "constructor\nreturn 42;\n" + fence,
 		fence + "<b> & \" '\"" + fence,
+		"@alice hello **@bob** ( @carol. )",
+		"@alice_2 _@under_score_ @ALICE a@bob.com @alice@example",
+		"`@alice` [@bob](https://a.org) https://a.org/@carol \\@dave @foo_bar",
+		fence + "@alice\n" + fence + "\n> @quote",
+		strings.Repeat("@abc ", 17),
 	} {
 		for i := range text {
 			drafts = append(drafts, text[:i])
@@ -67,6 +72,7 @@ func TestPreviewMatchesPublishedComment(t *testing.T) {
 		para + "> First\n\nReply\n\n> Second", para + "> First\n> Second",
 		para + fenced, para + fenced + "\n" + fence + "\n\n### Back",
 		para + "## Section\n1. https://a.org/\n2. <script>\n---\n" + links, "",
+		para + strings.Repeat("@user ", 65),
 	}
 	const test = `
 const fs = require('node:fs');
@@ -94,8 +100,9 @@ class Node {
     if (!this.tag || this.tag === 'div') return body;
     if (this.tag === 'hr') return '<hr>';
     let attrs = '';
-    if (this.href) attrs = ' rel="' + this.rel + '" href="' + escape(this.href) + '"';
-    if (this.className) attrs = ' class="' + this.className + '"';
+    if (this.rel) attrs += ' rel="' + this.rel + '"';
+    if (this.href) attrs += ' href="' + escape(this.href) + '"';
+    if (this.className) attrs += ' class="' + this.className + '"';
     return '<' + this.tag + attrs + '>' + body + '</' + this.tag + '>';
   }
 }

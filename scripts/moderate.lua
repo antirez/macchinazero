@@ -105,6 +105,9 @@ if op == 'edit' or deleting then
         -- Reports still count, but an old model label no longer applies.
         call('HDEL',item,'review')
         call('DEL',onVersion)
+        if #ARGV >= 13 then
+            updateMentions(p,id,root,field('parent'),author,field('seq'),ARGV[13])
+        end
         invalidateItem(p,sub,root,root == id)
         return 'edited'
     end
@@ -130,6 +133,7 @@ if op == 'unhide' then
     call('HSET',item,'status','live','checked_by',user,'checked_at',now,'decision',op)
     indexComment(p,id,root,parent,sub,author,seq,field('hidden_unread'))
     call('HDEL',item,'hidden_unread')
+    restoreMentions(p,id,seq)
     if signed and call('ZADD',p..'by:'..author,seq,id) == 1 then
         call('ZADD',p..'by-comments:'..author,seq,id)
         call('HINCRBY',p..'u:'..author,'accepted',1)
@@ -231,8 +235,10 @@ if op == 'merge' then
     call('HSET',item,'status','merging','into',ARGV[7])
     call('HSET',p..'i:'..ARGV[7],'incoming',id)
     call('ZADD',p..'merges',now,id)
+    dropMentions(p,id,false)
 else
     call('HSET',item,'status',deleting and 'deleted' or 'removed')
+    dropMentions(p,id,root ~= id and not deleting)
     if root == id or deleting then
         call('HDEL',item,'replacement','story_text','terms')
         call('ZADD',p..'purge',now,id)

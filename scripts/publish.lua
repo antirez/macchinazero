@@ -32,6 +32,7 @@ local function publish(root, parent, sub, author)
         index('thread:'..root,seq)
         indexComment(p,id,root,parent,sub,author,seq,true)
     end
+    publishMentions(p,id,root,parent,author,seq,ARGV[17])
     if not string.match(author, '^ghost%-') then
         index('by:'..author, seq)
         index((id == root and 'by-stories:' or 'by-comments:')..author, seq)

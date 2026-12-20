@@ -768,8 +768,14 @@ rewards in `paid` and any progress toward the next point in
 `reward_progress`. Existing stories continue from their old reward count.
 Votes beyond the former cap receive no retroactive credit.
 
-The orange envelope opens unread replies to your comments first. Once
+The orange envelope opens unread replies and mentions first. Once
 caught up, it opens **My comments**, including unanswered signed comments.
+**Mentions** keeps the history of published `@username` tags. A mention in
+story text or a comment links to the profile and notifies an existing member
+once. Tagging yourself, repeating a name, or mentioning the parent author in
+a direct reply does not add a second alert. Unread and Mentions show the
+mentioned story or comment; hidden mentions disappear and return only with
+their original unread state.
 Each page has up to ten conversations ordered by your comment or its latest
 incoming direct reply, whichever is newer. Each shows up to three replies
 and links to the full discussion. Reactions are visible without moving a
@@ -792,12 +798,13 @@ at a time, independently of community subscriptions. Subscriptions are private
 and apply to the selected post only. A merge ends updates on the source
 post. Subscribe to the destination to follow its discussion.
 
-Redis orders unread replies by publication sequence. The next page starts
-before the last sequence shown, so reading a page cannot skip older replies.
-The first startup builds the activity and per-comment reply indexes in
-resumable batches of 128 item IDs. It preserves read receipts. Anonymous
-comments never enter an author’s activity index. Stop older writers before
-upgrading and keep all processes on the same inbox format.
+Redis orders unread replies and mentions by publication sequence. The next
+page starts before the last sequence shown, so reading a page cannot skip
+older replies. The first startup builds the activity, per-comment reply and
+username suggestion indexes in resumable batches. Read receipts clear only
+the alerts, never the mention history. Anonymous comments never enter an
+author’s activity index. Stop older writers before upgrading and keep all
+processes on the same inbox format.
 
 Report opens a reason picker on stories and comments. Only an explicit
 confirmation for the displayed version counts. Cancel sends nothing.
@@ -1039,7 +1046,12 @@ visible as plain text.
 * Use `**bold**`, `*italic*` or `_italic_`, and `***both***` on one line.
   Unmatched delimiters, multiplication and underscores inside words stay literal.
   A backslash escapes a star, underscore, plus, minus, greater-than sign,
-  backtick or another backslash.
+  at sign, backtick or another backslash.
+* Type `@` followed by two letters to choose a username from the
+  autocomplete menu. A valid `@username` in story text or a comment links to
+  `/u/username` and notifies an existing member. Titles, code, links, emails
+  and escaped `\@` stay literal. Up to 16 comment and 64 story mentions can
+  notify; repeats and self-mentions are ignored.
 * Start each bullet with `*`, `-` or `+` followed by a space. Indent a
   bullet by one to three spaces for a single nested level. Use one line
   per item. A blank line or a line without a bullet ends the list.

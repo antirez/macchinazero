@@ -70,7 +70,7 @@
 {{define "export-data"}}
 <form class="stack" action="/account/export" method="post">
   {{template "csrf" .}}
-  <p>Get a private JSON file with your profile, settings, published posts and comments, subscriptions, bookmarks, unread reply IDs and recent streetcred history. Timestamps are Unix seconds.</p>
+  <p>Get a private JSON file with your profile, settings, published posts and comments, subscriptions, bookmarks, unread notification IDs and recent streetcred history. Timestamps are Unix seconds.</p>
   <label>Access key<input type="password" name="key" required maxlength="64" autocomplete="off"></label>
   <button>Download my data</button>
 </form>

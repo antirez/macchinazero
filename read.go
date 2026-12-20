@@ -504,7 +504,7 @@ func (p *page) sources(parent bool) error {
 			byID[id] = nil
 		}
 	}
-	inbox := p.Path == "/replies" && p.Mode != "comments"
+	inbox := p.Path == "/replies" && p.Mode != "comments" && p.Mode != "mentions"
 	viewer := ""
 	if inbox {
 		viewer = p.viewer() // Parent comments now have their normal controls.

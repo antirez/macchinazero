@@ -149,7 +149,7 @@ if (inbox) {
       if (!res.ok) throw new Error();
       const count = Number(await res.text());
       if (!Number.isSafeInteger(count) || count < 0) throw new Error();
-      const label = count === 0 ? 'Replies' : count === 1 ? '1 unread reply' : count+' unread replies';
+      const label = count === 0 ? 'Replies and mentions' : count === 1 ? '1 unread reply or mention' : count+' unread replies or mentions';
       inbox.classList.toggle('unread',count > 0);
       inbox.title = label;
       inbox.setAttribute('aria-label',label);
@@ -157,7 +157,7 @@ if (inbox) {
         visible.delete(el);
         observer?.unobserve(el);
         el.removeAttribute('data-unread');
-        el.closest('.comment')?.querySelector('.unread-label')?.remove();
+        el.closest('.comment, .story')?.querySelector('.unread-label')?.remove();
       }
       if (manual) manual.hidden = true;
       if (visible.size) schedule();

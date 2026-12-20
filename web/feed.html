@@ -25,6 +25,7 @@
     <h1>Replies</h1>
     <div class="view-tabs">
       <a href="/replies?show=unread" {{if eq .Mode "unread"}}aria-current="page"{{end}}>Unread</a>
+      <a href="/replies?show=mentions" {{if eq .Mode "mentions"}}aria-current="page"{{end}}>Mentions</a>
       <a href="/replies?show=comments" {{if eq .Mode "comments"}}aria-current="page"{{end}}>My comments</a>
       <a href="/replies?show=subscribed" {{if eq .Mode "subscribed"}}aria-current="page"{{end}}>Subscribed</a>
       <a href="/replies?show=all" {{if eq .Mode "all"}}aria-current="page"{{end}}>All replies</a>
@@ -98,6 +99,7 @@
     {{else if eq .Path "/following"}}No stories here yet. <a href="/communities">Browse communities</a>
     {{else if eq .Path "/saved"}}No bookmarks yet. Use the bookmark beside a story or comment to save it here.
     {{else if and (eq .Path "/replies") (eq .Mode "unread")}}You’re caught up. <a href="/replies?show=comments">See my comments</a>
+    {{else if and (eq .Path "/replies") (eq .Mode "mentions")}}No mentions yet. Type <code>@username</code> in a story or comment to tag someone.
     {{else if and (eq .Path "/replies") (eq .Mode "comments")}}You haven’t commented yet. <a href="/replies?show=all">See replies to your stories</a>
     {{else if .ManageSubscriptions}}You’re not subscribed to any posts. Choose <strong>Subscribe</strong> above a post’s comments.
     {{else if and (eq .Path "/replies") .Next}}No visible replies on this page. Choose More to check older replies.
@@ -172,7 +174,7 @@
 {{define "story"}}
 {{$pinned := eq .PinID .Item.ID}}
 {{$discussion := .DiscussionLink .Item}}
-<article class="story{{if $pinned}} pinned{{end}}" id="i{{.Item.ID}}">
+<article class="story{{if $pinned}} pinned{{end}}" id="i{{.Item.ID}}"{{if and .Item.Unread (eq .Path "/replies")}} data-unread="{{.Item.ID}}"{{end}}>
   {{template "score" .}}
   <div class="story-main"{{if and (eq .Path "/") (not .Prev)}} data-nosnippet{{end}}>
     {{$useSource := and .Item.URL (not (and .User (eq .User.Headline "comments")))}}
@@ -193,6 +195,7 @@
       {{template "author" .Item}}<span class="dot">·</span>
       <a href="{{$discussion}}" title="{{date .Item.Time}}">{{age .Now .Item.Time}}</a>
       {{if and .Item.Sub (not .Opened)}}<span class="dot">·</span><a class="tag" href="/s/{{.Item.Sub}}">{{scope .Item.Sub}}</a>{{end}}
+      {{if and .Item.Unread (eq .Path "/replies")}}<span class="unread-label">NEW</span>{{end}}
       {{.AuthorActions}}
       {{template "story-report" .}}
       {{if .User.CanModerate .Item.Sub}}
