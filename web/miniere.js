@@ -183,7 +183,11 @@ $('sound').onclick=()=>{
 };
 $('expand').hidden=!document.fullscreenEnabled;
 $('expand').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
-$('help').onclick=()=>{cancelInput();$('rules').showModal();};
+$('help').onclick=()=>{
+  cancelInput();
+  $('rules').showModal();
+  $('instructions').scrollTop=0;
+};
 
 let messageTimer;
 function message(text,ms=4200) {

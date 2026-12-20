@@ -6,11 +6,11 @@
 <meta name="theme-color" content="#100e20">
 <title>Miniere · Macchina Zero</title>
 <link rel="icon" href="/static/miniere.svg">
-<link rel="stylesheet" href="/static/miniere.css?v=13">
+<link rel="stylesheet" href="/static/miniere.css?v=14">
 <link rel="modulepreload" href="/static/miniere-art.js?v=17">
 <link rel="modulepreload" href="/static/miniere-rope.js?v=2">
 <link rel="modulepreload" href="/static/miniere-live.js?v=1">
-<script type="module" src="/static/miniere.js?v=25{{if eq lang "it"}}&amp;lang=it{{end}}"></script>
+<script type="module" src="/static/miniere.js?v=26{{if eq lang "it"}}&amp;lang=it{{end}}"></script>
 </head>
 <body data-csrf="{{.CSRF}}" data-ticket="{{.Ticket}}" data-price="{{.Price}}" data-prize="{{.Prize}}">
 <main class="loading">
@@ -114,30 +114,32 @@
   <p>{{t "miniere.sharing"}}</p>
   <form method="dialog"><button class="button gold">{{t "miniere.resume"}}</button></form>
 </dialog>
-<dialog id="rules">
-  <h2>{{t "miniere.help"}}</h2>
-  <p>{{t "miniere.rules_goal"}}</p>
-  <p><b>{{t "miniere.camera"}}</b> {{t "miniere.rules_view"}}</p>
-  <p><b>{{t "miniere.dynamite"}}</b> {{t "miniere.rules_fuse"}}</p>
-  <p><b>{{t "miniere.phone"}}</b> {{t "miniere.rules_mobile"}}</p>
-  <p><b>{{t "miniere.move"}}</b> {{t "miniere.rules_movement"}}</p>
-  <p><b>{{t "miniere.hook"}}</b> {{t "miniere.rules_swinging"}}</p>
-  <p><b>{{t "miniere.retreat"}}</b> {{t "miniere.rules_cover"}}</p>
-  <p><b>{{t "miniere.aim"}}</b> {{t "miniere.rules_aiming"}}</p>
-  <p><b>{{t "miniere.charge"}}</b> {{t "miniere.rules_shooting"}}</p>
-  <ul>
-    <li><b>{{t "miniere.rocket"}}</b> {{t "miniere.rules_rockets"}}</li>
-    <li><b>Banana</b> {{t "miniere.rules_bananas"}}</li>
-    <li><b>{{t "miniere.scatter"}}</b> {{t "miniere.rules_pellets"}}</li>
-    <li><b>{{t "miniere.drill"}}</b> {{t "miniere.rules_drilling"}}</li>
-    <li><b>{{t "miniere.grenade"}}</b> {{t "miniere.rules_grenades"}}</li>
-    <li><b>{{t "miniere.vortex"}}</b> {{t "miniere.rules_vortices"}}</li>
-    <li><b>{{t "miniere.railgun"}}</b> {{t "miniere.rules_railguns"}}</li>
-    <li><b>{{t "miniere.meteors"}}</b> {{t "miniere.rules_strikes"}}</li>
-  </ul>
-  <p><b>Online.</b> {{t "miniere.rules_online"}}</p>
-  <p>{{t "miniere.rules_timeout"}}</p>
-  <p>{{t "miniere.rules_costs" .Price .Prize}}</p>
+<dialog id="rules" aria-labelledby="rules-title">
+  <div id="instructions" tabindex="0" autofocus>
+    <h2 id="rules-title">{{t "miniere.help"}}</h2>
+    <p>{{t "miniere.rules_goal"}}</p>
+    <p><b>{{t "miniere.camera"}}</b> {{t "miniere.rules_view"}}</p>
+    <p><b>{{t "miniere.dynamite"}}</b> {{t "miniere.rules_fuse"}}</p>
+    <p><b>{{t "miniere.phone"}}</b> {{t "miniere.rules_mobile"}}</p>
+    <p><b>{{t "miniere.move"}}</b> {{t "miniere.rules_movement"}}</p>
+    <p><b>{{t "miniere.hook"}}</b> {{t "miniere.rules_swinging"}}</p>
+    <p><b>{{t "miniere.retreat"}}</b> {{t "miniere.rules_cover"}}</p>
+    <p><b>{{t "miniere.aim"}}</b> {{t "miniere.rules_aiming"}}</p>
+    <p><b>{{t "miniere.charge"}}</b> {{t "miniere.rules_shooting"}}</p>
+    <ul>
+      <li><b>{{t "miniere.rocket"}}</b> {{t "miniere.rules_rockets"}}</li>
+      <li><b>Banana</b> {{t "miniere.rules_bananas"}}</li>
+      <li><b>{{t "miniere.scatter"}}</b> {{t "miniere.rules_pellets"}}</li>
+      <li><b>{{t "miniere.drill"}}</b> {{t "miniere.rules_drilling"}}</li>
+      <li><b>{{t "miniere.grenade"}}</b> {{t "miniere.rules_grenades"}}</li>
+      <li><b>{{t "miniere.vortex"}}</b> {{t "miniere.rules_vortices"}}</li>
+      <li><b>{{t "miniere.railgun"}}</b> {{t "miniere.rules_railguns"}}</li>
+      <li><b>{{t "miniere.meteors"}}</b> {{t "miniere.rules_strikes"}}</li>
+    </ul>
+    <p><b>Online.</b> {{t "miniere.rules_online"}}</p>
+    <p>{{t "miniere.rules_timeout"}}</p>
+    <p>{{t "miniere.rules_costs" .Price .Prize}}</p>
+  </div>
   <form method="dialog"><button class="button gold">{{t "miniere.ok"}}</button></form>
 </dialog>
 <dialog id="confirm">
