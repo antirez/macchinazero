@@ -532,7 +532,8 @@ dialog.panel [value=cancel] {background:var(--tint);box-shadow:none;color:var(--
 :root[data-theme=dark] .c-string {color:#82d7b2}
 .comment-controls {--action-height:28px;grid-column:2;container-type:inline-size;position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:0 clamp(4px,25% - 61px,14px);color:var(--muted);font-size:13px}
 .actions,.actions form,details.composer {display:contents}
-.comment-controls .save-share {gap:4px}
+/* Align the 10px bookmark with the text while keeping its 24px tap target. */
+.comment-controls .save-share {margin-inline-start:-7px;gap:4px}
 .share[aria-expanded=true]::after {content:none}
 /* Keep the summary with the controls. Only the editor gets a new row. */
 details.composer:not([open])::details-content {display:none}
