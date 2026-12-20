@@ -70,7 +70,7 @@
       <div class="sub-details">
         <div class="sub-info-row">
           <strong>{{t "community_info.founders"}}</strong>
-          <span>{{t "community_info.opened"}} {{date .Opened}}</span>
+          <span>{{t "community_info.opened"}} {{$.DateTime .Opened}}</span>
         </div>
         <ul class="sub-founders">
           {{range $i, $name := .Founders}}
@@ -162,12 +162,12 @@
     {{template "directory" .}}
   {{else}}<p>{{t "browse_communities.no_community_has_posted_a_story"}}</p>{{end}}
   <h2 id="proposals">{{t "browse_communities.proposals"}}</h2>
-  {{template "founding-rules" .Required}}
+  {{template "founding-rules" .}}
   {{range .Proposals}}
     <div class="proposal">
       <div>
         <strong><a href="/s/{{.Name}}">{{scope .Name}}</a></strong> {{t "browse_communities.by"}} <a href="/u/{{.Creator}}">{{.Creator}}</a>
-        <small>{{len .Founders}}/{{plus .Required 1}} {{t "browse_communities.votes"}} <span title="{{date .Expires}}">{{remaining .}}</span></small>
+        <small>{{len .Founders}}/{{plus .Required 1}} {{t "browse_communities.votes"}} <span title="{{$.DateTime .Expires}}">{{remaining .}}</span></small>
       </div>
       {{if .User}}
         <form method="post" action="{{if .Backed}}/withdraw{{else}}/back{{end}}">
@@ -182,15 +182,15 @@
 {{end}}
 
 {{define "founding-rules"}}
-  <p>{{t "founding_rules.opening_a_community_takes"}} <strong>{{plus . 1}} {{t "founding_rules.votes_within_7_days"}}</strong>{{t "founding_rules.the_proposer_casts_the_first_vote"}} {{.}} {{if eq . 1}}{{t "founding_rules.backer"}}{{else}}{{t "founding_rules.backers"}}{{end}}{{t "founding_rules.each_person_sets_aside_8_streetcred"}}</p>
-  <p>{{t "founding_rules.you_can_have_three_proposals_open"}}</p>
+  <p>{{t "founding_rules.opening_a_community_takes"}} <strong>{{plus .Required 1}} {{t "founding_rules.votes_within_7_days"}}</strong>{{t "founding_rules.the_proposer_casts_the_first_vote"}} {{.Required}} {{if eq .Required 1}}{{t "founding_rules.backer"}}{{else}}{{t "founding_rules.backers"}}{{end}}{{t "founding_rules.each_person_sets_aside_8_streetcred"}}</p>
+  <p>{{t "founding_rules.you_can_have_three_proposals_open" .TimeZone}}</p>
   <p>{{t "founding_rules.backers_can_withdraw_for_a_refund"}}</p>
   <p>{{t "founding_rules.if_you_propose_or_back_a"}}</p>
 {{end}}
 
 {{define "unclaimed"}}
   <p>{{t "unclaimed.this_community_doesn_t_exist_yet"}}</p>
-  {{template "founding-rules" .Required}}
+  {{template "founding-rules" .}}
   {{if .User}}{{template "propose" .}}
   {{else}}<p><a href="/login?next={{.Path}}">{{t "unclaimed.log_in_to_propose"}} {{scope .Proposal.Name}}</a></p>{{end}}
   <a href="/communities">{{t "unclaimed.all_communities"}}</a>
@@ -209,7 +209,7 @@
               <path fill="#fffbed" d="M4 2H12V5H11V6H10V7H9V9H10V10H11V11H12V14H4V11H5V10H6V9H7V7H6V6H5V5H4Z"/>
               <path fill="#f3a332" d="M5 4H11V5H10V6H9V7H8V11H7V6H6V5H5ZM5 13H6V12H7V11H9V12H10V13H11V14H5Z"/>
             </svg> {{remaining .}}</strong>
-        <p>{{t "pending.closes"}} {{date .Expires}}</p>
+        <p>{{t "pending.closes"}} {{$.DateTime .Expires}}</p>
       </div>
     </div>
     <div class="proposal-votes" role="group" aria-label="{{t "pending.proposer_backers_and_empty_slots"}}">

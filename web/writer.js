@@ -4,6 +4,13 @@ const byID = id => document.getElementById(id);
 
 function drafts(form, open, close) {
   const {title, url, text} = form.elements;
+  const {timezone, zoneOffset} = document.body.dataset;
+  function draftDate(stamp, timeOnly) {
+    const options = timeOnly ? {hour:'2-digit', minute:'2-digit'} : {dateStyle:'short', timeStyle:'short'};
+    const format = (date, timeZone) => new Date(date).toLocaleString(document.documentElement.lang, {...options, timeZone});
+    try { return format(stamp, timezone); }
+    catch { return format(stamp + Number(zoneOffset)*1000, 'UTC'); }
+  }
   const version = form.elements.version?.value;
   const editing = version !== undefined;
   const key = 'mz:draft:' + form.dataset.draftKey;
@@ -28,7 +35,7 @@ function drafts(form, open, close) {
   }
 
   function saved(date) {
-    message(/*t:saved_on_this_device*/'Saved on this device · ' + new Date(date).toLocaleTimeString(document.documentElement.lang, {hour:'2-digit', minute:'2-digit'}),true);
+    message(/*t:saved_on_this_device*/'Saved on this device · ' + draftDate(date, true),true);
   }
 
   function pause(reason) {
@@ -93,7 +100,7 @@ function drafts(form, open, close) {
       if (draft) {
         const stale = editing && draft.version !== version;
         offer.querySelector('small').textContent = stale ? /*t:the_published_story_has_changed_since_this*/'The published story has changed since this draft.' :
-          (draft.title || /*t:untitled*/'Untitled') + ' · ' + new Date(draft.time).toLocaleString(document.documentElement.lang);
+          (draft.title || /*t:untitled*/'Untitled') + ' · ' + draftDate(draft.time);
         byID('resume-draft').textContent = stale ? /*t:download_draft*/'Download draft' : /*t:resume*/'Resume';
       }
     } catch { offer.hidden = true; }

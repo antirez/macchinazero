@@ -63,7 +63,7 @@ func TestProfileCardVisibility(t *testing.T) {
 	}
 	for _, c := range []*http.Cookie{owner, admin} {
 		body := profile(c)
-		for _, marker := range []string{"PRIVATE", "Visible only to admins and founders", "2/3 active warnings", "Permanent ban", "Banned until " + q.lang.dateTime(now+3600), "/cards?sub=&amp;name=david#history", "/cards?sub=home&amp;name=david#history", "/cards?sub=music&amp;name=david#history", "View history (2)"} {
+		for _, marker := range []string{"PRIVATE", "Visible only to admins and founders", "2/3 active warnings", "Permanent ban", "Banned until " + q.DateTime(now+3600), "/cards?sub=&amp;name=david#history", "/cards?sub=home&amp;name=david#history", "/cards?sub=music&amp;name=david#history", "View history (2)"} {
 			if !strings.Contains(body, marker) {
 				t.Fatalf("missing %q in %s", marker, body)
 			}
@@ -79,7 +79,7 @@ func TestProfileCardVisibility(t *testing.T) {
 	}
 	getPage(t, q.app, "/cards?sub=home&name=david", 404, local)
 	postCard(t, q, offerCard(t, q, "music", "david", "yellow", "", 0))
-	if b := profile(local); !strings.Contains(b, "0/3 active warnings") || !strings.Contains(b, "Banned until "+q.lang.dateTime(now+7*86400)) {
+	if b := profile(local); !strings.Contains(b, "0/3 active warnings") || !strings.Contains(b, "Banned until "+q.DateTime(now+7*86400)) {
 		t.Fatal("third yellow", b)
 	}
 	postCard(t, q, reviewCard(t, q, url.Values{"op": {"revoke"}, "name": {"david"}, "id": {"5"}, "sub": {"music"}, "note": {"Reversed"}}))

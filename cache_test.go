@@ -169,16 +169,22 @@ func TestGuestCacheLanguage(t *testing.T) {
 	s := testStore(t)
 	a, err := newApp(s, "https://example.test")
 	must(t, err)
-	// Model readers with the same revision and different language reads
+	// Model readers with the same revision and different settings reads
 	// during a switch. Keep all other inputs, including expiry, fixed.
-	for _, code := range []string{"en", "it", "en"} {
+	for _, settings := range [][2]string{{"en", "UTC"}, {"it", "UTC"}, {"it", "Europe/Rome"}, {"en", "Europe/Rome"}} {
+		code, zone := settings[0], settings[1]
 		_, err := s.do("SET", s.prefix+"language", code)
+		must(t, err)
+		_, err = s.do("SET", s.prefix+"timezone", zone)
 		must(t, err)
 		w := httptest.NewRecorder()
 		q := &request{app: a, r: httptest.NewRequest("GET", "/", nil), w: w, Now: 42, source: "reader"}
 		must(t, q.handle())
 		if w.Header().Get("Content-Language") != code || !strings.Contains(w.Body.String(), `<html lang="`+code+`"`) {
 			t.Fatalf("cached response in the wrong language for %s", code)
+		}
+		if !strings.Contains(w.Body.String(), `data-timezone="`+zone+`"`) {
+			t.Fatalf("cached response in the wrong time zone for %s", zone)
 		}
 	}
 }

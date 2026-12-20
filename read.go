@@ -200,7 +200,7 @@ func (q *request) read(path string) error {
 				return err
 			}
 			p.ShowWelcome = gifts < 1000
-			joins, err := redis.Int(q.do("GET", q.prefix+"joins:"+num(q.Now/3600)+":"+q.signupNetwork()))
+			joins, err := redis.Int(q.do("GET", q.prefix+"joins:"+q.signupNetwork()))
 			if err != nil && err != redis.ErrNil {
 				return err
 			}

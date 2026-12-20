@@ -46,7 +46,7 @@
         {{avatar .Profile.Name .Profile.Avatar}}
         <div>
           <h2><a href="/u/{{.Profile.Name}}">{{.Profile.Name}}</a></h2>
-          <small>{{t "role_confirm.joined"}} {{date .Profile.Created}}</small>
+          <small>{{t "role_confirm.joined"}} {{$.DateTime .Profile.Created}}</small>
           <small>{{.Profile.Accepted}} {{if eq .Profile.Accepted 1}}{{t "role_confirm.published_one"}}{{else}}{{t "role_confirm.published"}}{{end}}</small>
         </div>
       </div>

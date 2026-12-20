@@ -235,16 +235,17 @@ func (q *request) buildRSS(path, key string) (*rssDocument, error) {
 		if strings.HasPrefix(key, "rss:top") {
 			published = it.TopAt
 		}
-		feed.Items = append(feed.Items, q.lang.rssEntry(q.origin, it, published))
+		feed.Items = append(feed.Items, q.rssEntry(it, published))
 	}
 	return feed, nil
 }
 
-func (l locale) rssEntry(origin string, it *item, published int64) rssItem {
+func (q *request) rssEntry(it *item, published int64) rssItem {
+	l, origin := q.lang, q.origin
 	local := origin + it.Link()
 	entry := rssItem{
 		Title: it.Title, Link: local, Comments: local, GUID: rssID{true, local},
-		Date: time.Unix(published, 0).UTC().Format(time.RFC1123Z), Author: it.Byline(), Community: it.Sub,
+		Date: time.Unix(published, 0).In(q.siteLocation()).Format(time.RFC1123Z), Author: it.Byline(), Community: it.Sub,
 	}
 	if !it.Story() {
 		entry.Title = l.text("rss.by", entry.Author, l.storyTitle(it.Source))

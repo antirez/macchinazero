@@ -140,8 +140,14 @@ function markNewMessages() {
   if (!first) divider.remove();
   else if (divider.parentElement!==first) first.prepend(divider);
 }
-function timeStr(t, seconds=false) {
-  return new Date(t).toTimeString().slice(0,seconds ? 8 : 5);
+// Match the site's clock even for readers in a different time zone.
+const {timezone,zoneOffset} = document.body.dataset;
+let chatClock;
+try {
+  chatClock=new Intl.DateTimeFormat('en-GB',{timeZone:timezone,hourCycle:'h23',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+} catch {} // Older devices may not know a recently added zone.
+function timeStr(t) {
+  return chatClock ? chatClock.format(t) : new Date(Number(t)+Number(zoneOffset)*1000).toISOString().slice(11,19);
 }
 function atEnd() { return log.scrollHeight-log.scrollTop-log.clientHeight<24; }
 function follow() { log.scrollTop=log.scrollHeight; $('bottom').hidden=true; }
@@ -270,7 +276,7 @@ function access(until) {
     if (clock.textContent!==label) {
       clock.textContent=label;
       clock.dateTime=new Date(until).toISOString();
-      clock.dataset.hint=/*t:chat_expires*/'Chat pass ends at '+timeStr(until,true);
+      clock.dataset.hint=/*t:chat_expires*/'Chat pass ends at '+timeStr(until);
     }
   }
   if (participating===(left>0)) return;
@@ -466,8 +472,8 @@ function remove(row) {
 }
 function timestamp(word,ts) {
   const time=child(word,'time');
-  time.textContent=timeStr(ts);
-  time.dataset.hint=timeStr(ts,true);
+  time.dataset.hint=timeStr(ts);
+  time.textContent=time.dataset.hint.slice(0,5);
 }
 function insert(id,ts,details) {
   const el=document.createElement('div');
@@ -835,7 +841,7 @@ async function save() {
     for (const l of lines.reverse().sort((a,b)=>a.ts-b.ts)) {
       if (l.id ? !page.Oldest || earlier(l.id,page.Oldest) : l.ts<Number(page.Oldest.split('-')[0])) continue;
       for (const line of l.text.replace(/[\u0000-\u0009\u000b-\u001f\u007f\u0085\u2028\u2029]/g,' ').split('\n')) {
-        out.push('['+timeStr(l.ts,true)+'] '+l.prefix+line);
+        out.push('['+timeStr(l.ts)+'] '+l.prefix+line);
       }
     }
     const a=child(document.body,'a');

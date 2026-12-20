@@ -134,7 +134,7 @@ func (q *request) chatAccess(rev, op, target string) (*chatUpdate, error) {
 			return nil, err
 		}
 		q.w.Header().Set("Retry-After", num(max(1, (end-time.Now().UnixMilli()+999)/1000)))
-		return nil, &problem{http.StatusForbidden, q.lang.text("chat.suspension", time.UnixMilli(end).UTC().Format("15:04:05 UTC"))}
+		return nil, &problem{http.StatusForbidden, q.lang.text("chat.suspension", time.UnixMilli(end).In(q.siteLocation()).Format("15:04:05 MST"))}
 	}
 	var fields []any
 	rest, err = redis.Scan(rest, &page.PassUntil, &fields)
@@ -307,7 +307,7 @@ func (q *request) chatProfile(name string) error {
 	q.w.Header().Set("Content-Type", "application/json")
 	q.w.Header().Set("Cache-Control", "no-store")
 	return json.NewEncoder(q.w).Encode(struct{ Joined, Bio string }{
-		Joined: q.lang.day(user.Created),
+		Joined: q.Day(user.Created),
 		Bio:    user.Bio,
 	})
 }

@@ -83,11 +83,11 @@ func (b *commentWriter) heading(r row) error {
 	}
 	b.put(`<span class="comment-links"><a class="comment-time" href="`, escaped(r.DiscussionLink(it)), `" title="`)
 	if live {
-		b.put(escaped(r.lang.dateTime(it.Time)))
+		b.put(escaped(r.DateTime(it.Time)))
 	} else {
 		b.put(b.ui.originalTime)
 	}
-	b.put(`">`, escaped(r.lang.age(r.Now, it.Time)), `</a>`)
+	b.put(`">`, escaped(r.Age(it.Time)), `</a>`)
 	if r.View == "feed" {
 		b.put(`<a title="`, b.ui.viewInThread, `" href="`, escaped(it.Link()), `">`, b.ui.context, `</a>`)
 	} else if it.Parent != it.Root && it.ParentAuthor == "" {

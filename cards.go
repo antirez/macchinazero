@@ -62,7 +62,7 @@ func (q *request) CardEnd(t int64) string {
 	if t == permanent {
 		return q.lang.text("cards.permanent")
 	}
-	return q.lang.dateTime(t)
+	return q.DateTime(t)
 }
 
 func (l locale) cardLabel(kind string) string {

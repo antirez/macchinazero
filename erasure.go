@@ -13,8 +13,8 @@ import (
 )
 
 var (
-	retire      = script("retire", "ledger", "founding_team", "holds", "revoke")
-	erase       = script("erase", "card_store", "authority", "ballots", "revoke")
+	retire      = calendarScript("retire", 1, "ledger", "founding_team", "holds", "revoke")
+	erase       = calendarScript("erase", 0, "card_store", "authority", "ballots", "revoke")
 	eraseItem   = script("erase_item", "front", "inbox", "detach")
 	replayItem  = script("replay_item", "front", "inbox", "detach")
 	indexMember = script("member_index")

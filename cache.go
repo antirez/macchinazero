@@ -18,8 +18,8 @@ const (
 // A path has at most one resident copy. The revisions belong to the start
 // of the read, even if another worker edits the page while we render it.
 type revision struct {
-	global, local int64
-	language      string
+	global, local  int64
+	language, zone string
 }
 
 type cacheRead struct {
@@ -90,13 +90,13 @@ func (q *request) checkAccess(index string) error {
 	if err := c.Send("EXISTS", key); err != nil {
 		return err
 	}
-	// Read the revision first. Even if a language switch races these
-	// pipelined reads, cache hits require both the revision and language.
-	if err := c.Send("GET", q.prefix+"revision"); err != nil {
-		return err
-	}
-	if err := c.Send("GET", q.prefix+"language"); err != nil {
-		return err
+	// Read the revision first and include both settings in the cache key
+	// in case a founder changes them during the pipeline. Use only GETs
+	// supported by the existing Redis ACL.
+	for _, key := range []string{"revision", "language", "timezone", "day-shift"} {
+		if err := c.Send("GET", q.prefix+key); err != nil {
+			return err
+		}
 	}
 	if index != "" {
 		hash, field := q.prefix+"feed-revisions", index
@@ -112,11 +112,14 @@ func (q *request) checkAccess(index string) error {
 		return err
 	}
 	var blocked bool
-	rest, err := redis.Scan(values, &blocked, &q.public.rev.global, &q.public.rev.language)
+	rest, err := redis.Scan(values, &blocked, &q.public.rev.global, &q.public.rev.language, &q.public.rev.zone, &q.dayShift)
 	if err != nil {
 		return err
 	}
 	q.lang = locale(q.public.rev.language)
+	if q.zone, err = q.locationFor(q.public.rev.zone); err != nil {
+		return err
+	}
 	q.w.Header().Set("Content-Language", q.lang.code())
 	if index != "" {
 		if _, err = redis.Scan(rest, &q.public.rev.local); err != nil {

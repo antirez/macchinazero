@@ -30,7 +30,7 @@ const canvas = {
 };
 const context = {
   Date:class extends Date { constructor(t=now) { super(t); } static now() { return now; } },
-  document:{querySelector:()=>canvas, addEventListener() {}, hidden:false},
+  document:{body:{dataset:{timezone:"Europe/Rome",zoneOffset:"3600"}},querySelector:()=>canvas, addEventListener() {}, hidden:false},
   window:{addEventListener() {}, matchMedia:()=>({get matches() { return reduced; }})},
   MutationObserver:class {
     constructor(fn) { this.observe = fn; }
@@ -156,6 +156,21 @@ visit('2029-12-24T11:00Z', false);
 reduced = false;
 visit('2030-01-02T11:00Z', false);
 assert.equal(starts, 3);
+
+// Same instant, different site calendars. The visitor's device clock is irrelevant.
+reduced = true;
+for (const [timezone, midnight] of [['UTC','2026-12-08T00:00Z'], ['America/New_York','2026-12-08T05:00Z'],
+    ['Asia/Kathmandu','2026-12-07T18:15Z'], ['Australia/Sydney','2026-12-07T13:00Z']]) {
+  context.document.body.dataset.timezone = timezone;
+  visit(midnight, false);
+  check(new Date(Date.parse(midnight)-60000).toISOString(),false);
+  check(midnight,true);
+  check(new Date(Date.parse(midnight)+30*86400000).toISOString(),false);
+}
+context.document.body.dataset = {timezone:'Missing/Zone',zoneOffset:'20700'};
+visit('2026-12-07T18:15Z',false);
+check('2026-12-07T18:14Z',false);
+check('2026-12-07T18:15Z',true);
 
 `
 	if out, err := exec.Command("node", "-e", test).CombinedOutput(); err != nil {

@@ -100,11 +100,11 @@ func TestSiteLanguage(t *testing.T) {
 
 func TestItalianTimes(t *testing.T) {
 	for diff, want := range map[int64]string{0: "adesso", 60: "1 min fa", 180: "3 min fa", 3600: "1 ora fa", 10800: "3 ore fa", 86400: "1 giorno fa", 172800: "2 giorni fa"} {
-		if got := italian.age(diff, 0); got != want {
+		if got := (&request{lang: italian, Now: diff}).Age(0); got != want {
 			t.Errorf("%d: %s", diff, got)
 		}
 	}
-	if got := italian.dateTime(time.Date(2026, 12, 16, 15, 4, 0, 0, time.UTC).Unix()); got != "16 dic 2026, 15:04 UTC" {
+	if got := (&request{lang: italian}).DateTime(time.Date(2026, 12, 16, 15, 4, 0, 0, time.UTC).Unix()); got != "16 dic 2026, 15:04 UTC" {
 		t.Fatal(got)
 	}
 }
@@ -311,6 +311,7 @@ func TestItalianDuplicateDraft(t *testing.T) {
 func TestItalianModerationNotices(t *testing.T) {
 	s, now, key := moderatorFixture(t)
 	must(t, s.initLanguage(italian))
+	must(t, s.initTimeZone("Europe/Rome"))
 	a := authorRequest(t, s, "alice", now)
 	a.lang, a.CSRF = italian, token()
 	must(t, a.login("alice", key))
@@ -327,7 +328,9 @@ func TestItalianModerationNotices(t *testing.T) {
 	if !strings.Contains(getPage(t, d.app, "/", 200, member).Body.String(), "Hai un avviso di moderazione") {
 		t.Fatal("missing moderation notice")
 	}
-	expires := italian.dateTime(now + 17*60)
+	rome, err := s.locationFor("Europe/Rome")
+	must(t, err)
+	expires := (&request{lang: italian, zone: rome}).DateTime(now + 17*60)
 	profile := getPage(t, a.app, "/u/david?show=comments", 200, mod).Body.String()
 	if !strings.Contains(profile, "Sospensione fino al "+expires) || !strings.Contains(profile, "Vedi cronologia (1)") || strings.Contains(profile, "Private detail") {
 		t.Fatal("incorrect private moderation summary")

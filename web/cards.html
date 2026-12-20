@@ -5,7 +5,7 @@
   <div class="scope-status">
     <strong>{{scope .Sub}}{{if not .Sub}} <small>{{t "cards.profile_sitewide"}}</small>{{end}}</strong>
     <span class="card-label yellow{{if not .Warnings}} clear{{end}}">{{t "cards.profile_warnings" .Warnings}}</span>
-    <span class="card-label red{{if not .Ban}} clear{{end}}">{{if not .Ban}}{{if .Sub}}{{t "cards.no_local_ban"}}{{else}}{{t "cards.no_ban"}}{{end}}{{else if .Permanent}}{{t "cards.permanent_ban"}}{{else}}{{t "cards.banned_until" (date .Ban)}}{{end}}</span>
+    <span class="card-label red{{if not .Ban}} clear{{end}}">{{if not .Ban}}{{if .Sub}}{{t "cards.no_local_ban"}}{{else}}{{t "cards.no_ban"}}{{end}}{{else if .Permanent}}{{t "cards.permanent_ban"}}{{else}}{{t "cards.banned_until" ($.DateTime .Ban)}}{{end}}</span>
     <a href="/cards?sub={{.Sub}}&amp;name={{$.Profile.Name}}{{if .Count}}#history{{end}}">{{if .Count}}{{t "cards.view_history" .Count}}{{else}}{{t "cards.moderate_member"}}{{end}} →</a>
   </div>
   {{end}}
@@ -63,16 +63,16 @@
       {{if not (eq $.Mode "mine" "member")}}<strong><a href="/cards?sub={{.Sub}}&amp;name={{.Name}}">{{.Name}}</a></strong>{{end}}
       <strong class="card-label {{.Kind}}">{{cardLabel .Kind}}</strong>
       <span>{{scope .Sub}} · {{cardReason .Reason}}</span>
-      <small>#{{.ID}} · {{date .Time}}</small>
+      <small>#{{.ID}} · {{$.DateTime .Time}}</small>
     </div>
-    <p>{{if .Revoked}}{{t "cards.revoked" (date .Revoked)}}{{else if .Consumed}}{{t "cards.consumed" .Consumed}}{{else if le .Expires $.Now}}{{t "cards.expired" (date .Expires)}}{{else if .Permanent}}{{t "cards.permanent"}}{{else}}{{t "cards.until" (date .Expires)}}{{end}}
+    <p>{{if .Revoked}}{{t "cards.revoked" ($.DateTime .Revoked)}}{{else if .Consumed}}{{t "cards.consumed" .Consumed}}{{else if le .Expires $.Now}}{{t "cards.expired" ($.DateTime .Expires)}}{{else if .Permanent}}{{t "cards.permanent"}}{{else}}{{t "cards.until" ($.DateTime .Expires)}}{{end}}
       {{if .Item}} · <a href="/item/{{.Root}}{{if ne .Root .Item}}#c{{.Item}}{{end}}">{{if eq .Root .Item}}{{t "review_content.story"}}{{else}}{{t "review_content.comment"}}{{end}} #{{.Item}}</a>{{end}}
     </p>
     {{if ne $.Mode "banned"}}
       {{if .Note}}<p class="case-text">{{.Note}}</p>{{end}}
       {{if .Cancelled}}<p>{{t "cards.lifted"}}</p>{{end}}
       {{if .Appeal}}<p class="case-text"><strong>{{t "cards.appeal"}} · {{if eq .Outcome "upheld"}}{{t "cards.upheld"}}{{else if eq .Outcome "reversed"}}{{t "cards.reversed"}}{{else}}{{t "cards.pending"}}{{end}}</strong><br>{{.Appeal}}</p>{{end}}
-      {{if .Reply}}<p class="case-text"><strong>{{t "cards.decision"}} · {{date .Reviewed}}</strong><br>{{.Reply}}</p>{{end}}
+      {{if .Reply}}<p class="case-text"><strong>{{t "cards.decision"}} · {{$.DateTime .Reviewed}}</strong><br>{{.Reply}}</p>{{end}}
       {{if eq $.Mode "mine"}}
         {{if .CanAppeal $.Now}}
         <details><summary>{{t "cards.file_appeal"}}</summary>

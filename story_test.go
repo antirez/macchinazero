@@ -66,7 +66,7 @@ func TestStoryPriceAndEdits(t *testing.T) {
 	read(0, text)
 	rows, err := s.items([]int64{1}, "")
 	must(t, err)
-	if utf8.RuneCountInString(rows[0].Text) > 1001 || !strings.Contains(q.lang.rssEntry(q.origin, rows[0], now).Description, "Read the full story") {
+	if utf8.RuneCountInString(rows[0].Text) > 1001 || !strings.Contains(q.rssEntry(rows[0], now).Description, "Read the full story") {
 		t.Fatal("list or feed read an entire long story")
 	}
 	long := text + strings.Repeat("z", 94000)

@@ -161,7 +161,7 @@ func buildResources(l locale) (*siteResources, error) {
 		"cardReason": l.cardReason, "cardLength": l.cardLength,
 		"cardLabel": l.cardLabel, "cardSummary": l.cardSummary,
 		"t": l.text, "lang": l.code,
-		"age": l.age, "day": l.day, "date": l.dateTime, "remaining": l.remaining,
+		"remaining": l.remaining,
 		"decimalText": func(s string) string {
 			if l == italian {
 				return strings.ReplaceAll(s, ".", ",")
@@ -224,29 +224,55 @@ func appendItalianDay(dst []byte, at time.Time) []byte {
 	return strconv.AppendInt(dst, int64(y), 10)
 }
 
-func (l locale) day(t int64) string {
-	at := time.Unix(t, 0).UTC()
+func (l locale) day(d time.Time) string {
 	if l != italian {
-		return at.Format("2 Jan 2006")
+		return d.Format("2 Jan 2006")
 	}
 	var buf [32]byte
-	return string(appendItalianDay(buf[:0], at))
+	return string(appendItalianDay(buf[:0], d))
 }
 
-func (l locale) dateTime(t int64) string {
-	if l != italian {
-		return dateTime(t)
-	}
-	var buf [48]byte
-	at := time.Unix(t, 0).UTC()
-	return string(at.AppendFormat(appendItalianDay(buf[:0], at), ", 15:04 UTC"))
+func (q *request) Day(t int64) string {
+	return q.lang.day(time.Unix(t, 0).In(q.siteLocation()))
 }
 
-func (l locale) age(now, t int64) string {
-	if l != italian {
-		return age(now, t)
+// Anonymous receipts encode a calendar date, not a moment in time. Keep
+// that date even if the founder later moves the site across a date line.
+func (q *request) ReceiptDay(t int64) string {
+	return q.lang.day(time.Unix(t, 0).UTC())
+}
+
+func (q *request) DateTime(t int64) string {
+	at := time.Unix(t, 0).In(q.siteLocation())
+	name, _ := at.Zone()
+	if strings.HasPrefix(name, "+") || strings.HasPrefix(name, "-") {
+		name = "UTC" + at.Format("-07:00")
 	}
-	seconds := now - t
+	if q.lang == italian {
+		var buf [48]byte
+		stamp := at.AppendFormat(appendItalianDay(buf[:0], at), ", 15:04 ")
+		return string(append(stamp, name...))
+	}
+	return at.Format("2 Jan 2006, 15:04 ") + name
+}
+
+func (q *request) Age(t int64) string {
+	seconds := q.Now - t
+	if seconds >= 604800 {
+		return q.Day(t)
+	}
+	if q.lang != italian {
+		switch {
+		case seconds < 60:
+			return "just now"
+		case seconds < 3600:
+			return num(seconds/60) + "m ago"
+		case seconds < 86400:
+			return num(seconds/3600) + "h ago"
+		default:
+			return num(seconds/86400) + "d ago"
+		}
+	}
 	switch {
 	case seconds < 60:
 		return "adesso"
@@ -258,10 +284,9 @@ func (l locale) age(now, t int64) string {
 		return num(seconds/3600) + " ore fa"
 	case seconds < 172800:
 		return "1 giorno fa"
-	case seconds < 604800:
+	default:
 		return num(seconds/86400) + " giorni fa"
 	}
-	return l.day(t)
 }
 
 func (l locale) storyTitle(it *item) string {
