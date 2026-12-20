@@ -800,29 +800,37 @@ function projectile(f,w,frame,fuse,camera,scale){
 
 // Coordinates passed to the camera use the unzoomed 480 x 240 viewport.
 // The inverse transform is shared by pointer aiming and cursor-anchored zoom.
+// Extra travel in screen units. A corner of the mine can be pulled
+// roughly a third of the way across the screen at any magnification.
+const panX=152, panY=72, borderY=panY+18;
 export class Camera {
   zoom=1; left=0; top=0;
   moving=false;
   lead={};
+  get fitted(){return this.zoom===1&&this.left===0&&this.top===0;}
+  get outside(){
+    return this.left<0||this.top<0||this.left>W-W/this.zoom||this.top>H-H/this.zoom;
+  }
   point(x,y){return [this.left+x/this.zoom,this.top+y/this.zoom];}
-  place(x,y){
-    this.left=Math.max(0,Math.min(W-W/this.zoom,x));
-    this.top=Math.max(0,Math.min(H-H/this.zoom,y));
+  place(x,y,extra=false){
+    const minX=extra?-panX/this.zoom:0,minY=extra?-panY/this.zoom:0;
+    this.left=Math.max(minX,Math.min(W-W/this.zoom-minX,x));
+    this.top=Math.max(minY,Math.min(H-H/this.zoom-minY,y));
   }
   center(x,y){this.place(x-W/2/this.zoom,y-H/2/this.zoom);}
   stop(){
     this.moving=false;
     this.lead={};
   }
-  pan(dx,dy){
+  pan(dx,dy,extra=false){
     this.stop();
-    this.place(this.left-dx/this.zoom,this.top-dy/this.zoom);
+    this.place(this.left-dx/this.zoom,this.top-dy/this.zoom,extra);
   }
-  scale(z,x=W/2,y=H/2){
+  scale(z,x=W/2,y=H/2,extra=false,anchor=this.point(x,y)){
     this.stop();
-    const [u,v]=this.point(x,y);
+    const [u,v]=anchor;
     this.zoom=Math.max(1,Math.min(4,z));
-    this.place(u-x/this.zoom,v-y/this.zoom);
+    this.place(u-x/this.zoom,v-y/this.zoom,extra);
   }
   // Smooth the viewport edges together, so even a move between opposite
   // corners stays inside the mine. Two exponential stages ease both ends
@@ -842,8 +850,11 @@ export class Camera {
     const u=step('left',this.left,left),v=step('top',this.top,top);
     this.moving=abs(width-w)+abs(u-left)+abs(v-top)>.12;
     if(this.moving){
+      const outside=this.outside;
       this.zoom=W/width;
-      this.place(u,v);
+      // The starting view may have been dragged beyond the rock.
+      // Ease back from there without snapping to the edge first.
+      this.place(u,v,outside);
     }else{
       this.zoom=z;this.left=left;this.top=top;
       this.stop();
@@ -1040,14 +1051,14 @@ export function renderer(canvas) {
   }
   function backdrop(t,battle=false) {
     c=view;
-    box(0,-17,W,17,'#19183d');
+    box(0,-15,W,15,'#19183d');
     for(let j=0;j<28;j++)box((j*97)%W,-(j*13%15)-1,1,1,j%5?'#5c5786':'#ead9ef');
     c.drawImage(horizon,0,0);
     if(battle){
       box(0,-15,W,H+15,'#1514306b');
       const mist=c.createLinearGradient(0,70,0,200);
       mist.addColorStop(0,'#1a1c4500');mist.addColorStop(1,'#121329cc');
-      box(0,70,W,H,mist);
+      box(0,70,W,H-70,mist);
     }else cables(t);
     for(let i=0;i<5;i++){
       const x=(t*7+123+i*6)%510,y=96+sin(t*.72+i)*3.3+i;
@@ -1058,19 +1069,31 @@ export function renderer(canvas) {
   // Beyond either end of the traversable rock, continue the distant
   // skyline behind the mine supports. Never mirror playable terrain.
   function outskirts(extra){
-    const image=layer(W+extra*2,H+30);
-    c.translate(extra,15);
+    const image=layer(W+extra*2,H+borderY*2),r=rng(314);
+    c.translate(extra,borderY);
+    box(-extra,-borderY,image.width,image.height,ink);
+    box(-extra,-borderY,image.width,borderY,'#171637');
+    for(let i=0;i<120;i++)box(r(image.width)-extra,-r(borderY)-1,1,1,i%7?'#564a78':'#c3b9dd');
+    // Let the lava cool into darker bands below its usual visible edge.
+    const bands=['#c63037','#b3293c','#93233e','#721f40','#501b3c','#341735','#21142f'];
+    bands.forEach((color,i)=>{
+      const y=H+15+i*11;
+      box(0,y,W,11,color);
+      for(let j=0;j<52;j++)box(r(W-12),y-r(4),3+r(10),4,color);
+    });
     for(const edge of [0,W]){
       c.save();
       c.translate(edge,0);
       if(!edge)c.scale(-1,1);
-      box(0,-16,extra,H+32,ink);
       const slice=Math.min(extra,112);
       c.drawImage(horizon,edge?W-slice:0,0,slice,H,0,0,extra,H);
       box(0,0,extra,H,'#15143094');
+      const heat=c.createLinearGradient(0,H-30,0,H+borderY);
+      heat.addColorStop(0,'#68203900');heat.addColorStop(.4,'#602037');heat.addColorStop(1,ink);
+      box(0,H-30,extra,borderY+30,heat);
       for(let x=0;x<extra;x+=46){
-        box(x,0,6,H,'#17122b');box(x+1,0,1,H,'#3e2d4d');
-        for(let y=0;y<H;y+=48){
+        box(x,0,6,H+borderY,'#17122b');box(x+1,0,1,H+borderY,'#3e2d4d');
+        for(let y=0;y<H+borderY;y+=48){
           line(x,y,x+46,y+48,'#17122b',3);
           box(x-1,y,8,5,'#473053');box(x+2,y+2,2,1,'#b67b81');
         }
@@ -1113,10 +1136,10 @@ export function renderer(canvas) {
         view.translate(round(kick*cos(frame*3)),round(kick*sin(frame*2)));
       }
     }
-    if(width>W){
-      const extra=Math.ceil((width-W)/2)+2;
+    if(width>W||camera.outside){
+      const extra=Math.ceil((width-W)/2)+panX+2;
       supports??=outskirts(extra);
-      view.drawImage(supports,-extra,-15);
+      view.drawImage(supports,-extra,-borderY);
     }
     backdrop(t,true);
     ground(settled?after:b,settled?null:impacts,frame,state.Original);

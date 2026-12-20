@@ -1,4 +1,4 @@
-import {renderer, paintWeapon, names, Camera, shotPower, health} from './miniere-art.js?v=18';
+import {renderer, paintWeapon, names, Camera, shotPower, health} from './miniere-art.js?v=19';
 import {Live} from './miniere-live.js?v=1';
 import {hook,Swing} from './miniere-rope.js?v=2';
 
@@ -325,7 +325,7 @@ function replay(before,shot,watched){
   const seen=own||watched&&watched.mode!==2;
   const route=shot.Route||[];
   const movement=shot.Jump||shot.Rope&&!shot.End;
-  if(!movement&&camera.zoom>1)resumeCamera();
+  if(!movement&&!camera.fitted)resumeCamera();
   if((own||watched?.mode===1)&&movement&&shot.Rope){
     animation=null;
     prepare();
@@ -1023,10 +1023,10 @@ document.addEventListener('keyup',e=>{
 // Panning or zooming takes over for the rest of the turn, including jumps.
 let manual=false;
 function frameCamera(ms,aim){
-  if(manual||tap)return;
+  if(manual||tap||pinch)return;
   const a=animation,b=a?.before||state.Board;
   if(reduced.matches){
-    if(camera.zoom!==1)camera.scale(1);
+    if(!camera.fitted)camera.scale(1);
   }else if(aim.exit){
     camera.glide(aim.exit.x,aim.exit.y-12,1.65,ms);
   }else if(aim.ride?.attached||a?.anchor){
@@ -1050,25 +1050,27 @@ function frameCamera(ms,aim){
   }
 }
 function cameraControls(){
-  const close=camera.zoom>1;
-  world.classList.toggle('zoomed',close);
+  const fitted=camera.fitted;
+  world.classList.toggle('zoomed',!fitted);
   const fit=$('fit');
-  fit.hidden=!close&&(!manual||reduced.matches);
-  fit.textContent=close?'Fit':'Auto';
-  fit.title=close?'Show the whole mine (0)':'Follow the action (Home)';
+  fit.hidden=fitted&&(!manual||reduced.matches);
+  fit.textContent=fitted?'Auto':'Fit';
+  fit.title=fitted?'Follow the action (Home)':'Show the whole mine (0)';
 }
 function resumeCamera(){
   manual=false;
   cameraControls();
 }
-function zoom(z,x,y){
-  const close=camera.zoom>1;
-  const wasManual=manual;
-  manual=true;
-  camera.scale(z,x,y);
-  if(!wasManual||close!==(camera.zoom>1))cameraControls();
+function zoom(z,x,y,anchor){
+  const fitted=camera.fitted;
+  // An explicit Fit has no pointer anchor and always recentres the map.
+  camera.scale(z,x,y,landscape.matches&&x!==undefined,anchor);
+  if(!manual||fitted!==camera.fitted){
+    manual=true;
+    cameraControls();
+  }
 }
-$('fit').onclick=()=>camera.zoom>1?zoom(1):resumeCamera();
+$('fit').onclick=()=>camera.fitted?resumeCamera():zoom(1);
 function pointer(e){
   const r=world.getBoundingClientRect();
   return [240+((e.clientX-r.left)/r.width-.5)*art.width,(e.clientY-r.top)*270/r.height-15];
@@ -1095,10 +1097,11 @@ world.addEventListener('wheel',e=>{
   zoom(camera.zoom*Math.exp(-amount*.0025),...pointer(e));
 },{passive:false});
 
-// A click aims, a drag explores. Pinching keeps the terrain anchored
-// under the midpoint even when both fingers are moving.
+// Measure a pinch from its initial span and map coordinate. The two
+// fingers move in separate events, so incremental clamping at 1x or 4x
+// would turn even a parallel two-finger pan into an unintended zoom.
 const pointers=new Map();
-let tap;
+let tap,pinch;
 function span(){
   const [[x,y],[u,v]]=pointers.values();
   return [(x+u)/2,(y+v)/2,Math.max(1,Math.hypot(u-x,v-y))];
@@ -1107,46 +1110,54 @@ world.onpointerdown=e=>{
   if(state?.Status!=='play'||e.button!==0||pointers.size>=2)return;
   world.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId,pointer(e));
-  tap=pointers.size===1&&canAct()?{x:e.clientX,y:e.clientY,aim}:null;
+  tap=pointers.size===1&&canAct()&&!(landscape.matches&&e.shiftKey)?{x:e.clientX,y:e.clientY,aim}:null;
+  if(pointers.size===2){
+    const [x,y,d]=span();
+    pinch={anchor:camera.point(x,y),distance:d,zoom:camera.zoom};
+  }
 };
 world.onpointermove=e=>{
   const old=pointers.get(e.pointerId);
   if(!old)return;
   if(tap&&!tap.sweep&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<(landscape.matches?9:4))return;
   const pos=pointer(e);
-  // At Fit there's nowhere to pan. A single drag can aim all the way
-  // through either cluster, without the thumb ever pressing a button.
+  pointers.set(e.pointerId,pos);
+  // Keep one-finger aiming at 1x. Two fingers can pan at every zoom.
   if(tap&&tap.aim===aim&&landscape.matches&&camera.zoom===1){
     tap.sweep=true;
-    pointers.set(e.pointerId,pos);
     point(...pos);
     return;
   }
   tap=null;
   if(pointers.size===2){
     const [x,y,d]=span();
-    pointers.set(e.pointerId,pos);
-    const [u,v,next]=span();
-    zoom(camera.zoom*next/d,x,y);
-    camera.pan(u-x,v-y);
+    // Keep a parallel drag at exactly 1x despite finger and rounding noise.
+    const ratio=d/pinch.distance;
+    const panOnly=landscape.matches&&Math.abs(ratio-1)<.03;
+    zoom(panOnly?pinch.zoom:pinch.zoom*ratio,x,y,pinch.anchor);
   }else{
-    pointers.set(e.pointerId,pos);
-    if(camera.zoom===1)return;
-    camera.pan(pos[0]-old[0],pos[1]-old[1]);
+    if(camera.zoom===1&&!landscape.matches)return;
+    const fitted=camera.fitted;
+    camera.pan(pos[0]-old[0],pos[1]-old[1],landscape.matches);
+    manual=true;
+    if(fitted!==camera.fitted)cameraControls();
   }
-  manual=true;
 };
 world.onpointerup=world.onpointercancel=world.onlostpointercapture=e=>{
   if(!pointers.delete(e.pointerId))return;
   if(e.type==='pointerup'&&tap&&tap.aim===aim)point(...pointer(e));
-  tap=null;
+  tap=pinch=null;
 };
 function interruptGestures(){
-  cancelInput();pointers.clear();tap=null;
+  cancelInput();pointers.clear();tap=pinch=null;
 }
 function layout(){
   interruptGestures();
   document.body.classList.toggle('pilot',landscape.matches);
+  if(!landscape.matches&&camera.outside){
+    camera.place(camera.left,camera.top);
+    cameraControls();
+  }
   refresh(true);
 }
 layout();
@@ -1174,7 +1185,7 @@ function draw(now){
   if(animation)animate(animation,now);
   else if(grip||held.size||pressed)repeatControls(now);
   if(!animation&&!disconnected&&!expired())travel(now);
-  const close=camera.zoom>1;
+  const fitted=camera.fitted;
   const power=charge?shotPower(now-charge.start):0;
   const sending=!animation&&!disconnected&&(aim.exit?aim.exit.own:myTurn());
   if(sending)live.transmit(now,aim,power);
@@ -1184,7 +1195,7 @@ function draw(now){
     remote.hook=hook(b,remote.x,b.Walk[remote.x-b.Left],remote.angle);
   }
   frameCamera(ms,remote||aim);
-  if(close!==(camera.zoom>1))cameraControls();
+  if(fitted!==camera.fitted)cameraControls();
   refresh();
   if(landscape.matches)clearSight();
   if(power&&power!==$('power').value){

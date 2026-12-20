@@ -501,6 +501,33 @@ cam.center(250,110);
 assert.deepEqual(cam.point(240,120),[250,110]);
 cam.scale(0);
 assert.deepEqual([cam.zoom,cam.left,cam.top],[1,0,0]);
+// A landscape drag can pull any corner into the middle of the screen
+// without changing zoom, even at Fit. Returning to Fit clears the offset.
+for(const z of [1,1.3,2,4])for(const x of [0,480])for(const y of [0,240]){
+  const c=new Camera();
+  c.scale(z);
+  c.pan(x?-2000:2000,y?-2000:2000,true);
+  const sx=(x-c.left)*z,sy=(y-c.top)*z;
+  assert(sx>=144&&sx<=336&&sy>=64&&sy<=176);
+  assert(c.outside&&!c.fitted);
+  const [u,v]=c.point(sx,sy);
+  assert(Math.abs(u-x)+Math.abs(v-y)<1e-8);
+  const before=c.left;
+  c.glide(240,120,1,16);
+  assert(Math.abs(before-c.left)<20);
+  c.scale(1);
+  assert(c.fitted&&!c.outside);
+}
+// Simulate one finger moving before the other at a zoom limit. The final
+// midpoint should still have its original terrain coordinate underneath it.
+for(const z of [1,4]){
+  const c=new Camera();
+  c.scale(z);
+  const anchor=c.point(240,120);
+  c.scale(z===1 ? 0.7 : 5,255,120,true,anchor);
+  c.scale(z,270,120,true,anchor);
+  assert.deepEqual(c.point(270,120),anchor);
+}
 // A half-second handoff has the same timing on a phone and a desktop.
 const fast=new Camera();
 for(let i=0;i<6;i++)cam.glide(470,225,2,1000/30);
