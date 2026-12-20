@@ -272,7 +272,9 @@ func (b *Board) paths() {
 				break
 			}
 			next := b.Rock[to].floor(y)
-			if next >= b.Lava || y-next > 3 || b.occupied(to, next) {
+			// Walking is reversible until the player commits to a move.
+			// A drop too steep to climb back needs a jump or rope.
+			if next >= b.Lava || abs(y-next) > 3 || b.occupied(to, next) {
 				break
 			}
 			// A step up can put the miner's head through a low overhang

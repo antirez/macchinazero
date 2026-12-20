@@ -21,6 +21,11 @@ func TestCaves(t *testing.T) {
 			if b.Turn >= 48 || b.Miners[b.Active].HP <= 0 {
 				t.Fatalf("invalid active turn %d", b.Turn)
 			}
+			for j := 1; j < len(b.Walk); j++ {
+				if abs(b.Walk[j]-b.Walk[j-1]) > 3 {
+					t.Fatalf("walk crosses a cliff at seed %d, turn %d, x=%d: %d to %d", seed, b.Turn, b.Left+j, b.Walk[j-1], b.Walk[j])
+				}
+			}
 			i := b.Active
 			if seed%2 == 1 {
 				jump := Move{X: b.Left + r.IntN(b.Right-b.Left+1), Jump: 2*r.IntN(2) - 1}
@@ -191,6 +196,35 @@ func TestBot(t *testing.T) {
 	t.Logf("%d CPU shots, %d changed position by at least 5 pixels, %d jumps", shots, moved, jumped)
 	if moved*2 < shots || jumped == 0 {
 		t.Fatal("CPU rarely relocates")
+	}
+}
+
+func TestWalkStopsAtLedges(t *testing.T) {
+	for _, dir := range []int{-1, 1} {
+		b := Board{Lava: 216}
+		b.Miners[0] = Miner{200, 80, 100}
+		b.Ammo[0][Rocket] = -1
+		for x := range Width {
+			b.Rock[x] = column{150, Height}
+		}
+		b.Rock[200] = column{80, Height}
+		b.Rock[200+dir] = column{83, Height}
+		b.paths()
+		if !b.Legal(Move{X: 200 + dir, Power: 50}) {
+			t.Fatal("a three-pixel step should be walkable")
+		}
+		beyond := 200 + 2*dir
+		if b.Legal(Move{X: beyond, Power: 50}) || b.Legal(Move{X: beyond, Jump: dir}) || b.Retreat(0, beyond) != nil {
+			t.Fatal("walking or retreating should stop at the edge")
+		}
+		jump := Move{X: 200 + dir, Jump: dir}
+		if !b.Legal(jump) {
+			t.Fatal("should still be able to jump off the ledge")
+		}
+		b.Play(jump)
+		if b.Miners[0].Y != 150 {
+			t.Fatal("jump did not land on the lower floor")
+		}
 	}
 }
 
