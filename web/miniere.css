@@ -125,7 +125,7 @@ dialog ul{padding-left:20px}
   .panel{grid-template-columns:37% 17% 28% 12%;padding:8px 2% 12px}
   .sliders label{gap:3px}
 }
-@media(max-width:600px) and (orientation:portrait){
+@media(max-width:760px) and (orientation:portrait){
   body{align-items:center}
   main,body.playing main{width:100vw}
   header{padding:0 14px}
@@ -158,15 +158,31 @@ dialog ul{padding-left:20px}
   #weapons button,.walk button{height:36px}
   #weapons canvas{width:34px}
 }
+@media(orientation:portrait) and (max-width:360px), (orientation:portrait) and (max-height:610px){
+  .turn{padding:0 6px;gap:0 4px;font-size:11px}
+  #hint{min-height:1.4em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #hud{height:36px;padding:2px 3%}
+  .crew,.wind{gap:2px}
+  meter{height:8px}
+  .panel{row-gap:6px;padding-block:4px 8px}
+}
+@media(orientation:portrait) and (max-height:555px){
+  body.playing header{display:none}
+}
+@media(pointer:coarse){
+  #weapons button:before{display:none}
+  .panel,.turn{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  #angle{height:32px;touch-action:none}
+}
 @media(orientation:landscape) and (max-height:610px){
   body{display:block}
-  main,body.playing main{width:min(97vw,calc(200svh - 120px));margin:auto;min-width:0}
+  main,body.playing main{width:min(97vw,calc(177svh - 84px));margin:auto;min-width:0;padding:0}
   header{height:38px}
   #strip{display:none}
   body.playing header{position:absolute;z-index:2;height:32px;left:calc(50% - 15px);top:0}
   .playing header>:not(#sound){display:none}
   .playing #sound{min-height:30px}
-  .playing .wind{gap:36px;width:33%;font-size:11px}
+  .playing .wind{gap:36px;width:42%;font-size:11px;white-space:nowrap}
   .playing .wind>*{flex:1}
   .playing #round{text-align:right}
   .playing #wind{text-align:left}
@@ -184,6 +200,42 @@ dialog ul{padding-left:20px}
   #weapons canvas{width:28px}
   #weapons button{height:28px}
   #fire{min-height:36px}
+}
+/* Put the controls beside the mine so both thumbs can reach them and
+   the playfield can use the full height between the score and turn. */
+@media(orientation:landscape) and (max-height:610px) and (min-width:540px){
+  body.playing{display:grid}
+  body.playing main{
+    --side:clamp(124px,17vw,174px);
+    width:min(calc(100vw - 2 * max(env(safe-area-inset-left),env(safe-area-inset-right))),calc((100svh - 76px) * 16 / 9 + 2 * var(--side)));
+    position:relative;min-width:min(100vw,520px)
+  }
+  .playing .cabinet{
+    display:grid;align-items:center;
+    grid-template-columns:var(--side) minmax(0,1fr) var(--side);
+    grid-template-rows:32px 1fr auto 1fr 36px;
+    grid-template-areas:"kit score walk" "kit mine walk" "kit mine aim" "kit mine fire" "kit turn fire"
+  }
+  .playing header{top:3px}
+  #hud{grid-area:score}
+  .scene{grid-area:mine}
+  #world{width:100%}
+  #result{width:60%;left:20%;top:12%;font-size:12px;padding:8px 10px 14px;gap:7px}
+  #result strong{font-size:21px}
+  #again{min-height:36px;font-size:14px}
+  #controls,.panel{display:contents}
+  .turn{grid-area:turn;gap:6px;height:36px;white-space:nowrap}
+  #hint{overflow:hidden;text-overflow:ellipsis}
+  #weapons{grid-area:kit;grid-template-columns:1fr 1fr;margin:0 10px}
+  #weapons #grapple{grid-column:span 2;grid-row:auto}
+  #weapons button,#weapons #grapple,.walk button{height:clamp(32px,13svh,51px)}
+  #weapons canvas{width:clamp(30px,10svh,40px)}
+  .walk{grid-area:walk;margin:0 8px;gap:5px 3px}
+  .sliders{grid-area:aim;margin:0 10px}
+  .sliders label{grid-template-columns:1fr 1fr;gap:3px;font-size:12px}
+  #angle,#power{grid-column:span 2;grid-row:2}
+  #angle{height:32px}
+  #fire{grid-area:fire;width:auto;margin:0 11px;min-height:44px;font-size:15px}
 }
 /* In fullscreen the sky above the cable and the lava below the mine
    leave room for the HUD without taking pixels from the playing field. */

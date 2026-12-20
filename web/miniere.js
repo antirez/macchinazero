@@ -17,8 +17,9 @@ const myTurn=()=>state?.Status==='play'&&!disconnected&&!expired()&&!state.Board
 const canAct=()=>!charge&&!pending&&myTurn()&&!aim?.ride&&!aim?.exit&&(!busy||busy==='poll');
 const rope=8;
 const held=new Set();
+const touch=matchMedia('(pointer:coarse)').matches;
 const hints=[
-  'Rocket · Aim ↑ ↓ · Hold Space to fire.',
+  touch?'Rocket · Tap to aim. Hold Fire, then release.':'Rocket · Aim ↑ ↓ · Hold Space to fire.',
   'Banana · Splits into five bouncing bombs.',
   'Scatter · Five pellets. Strongest up close.',
   'Drill · Pick a column to bore through rock.',
@@ -26,7 +27,7 @@ const hints=[
   'Vortex · Pulls miners in before it bursts.',
   'Rail · Pierces miners and thin walls.',
   'Meteors · Pick a zone for three strikes.',
-  'Rope · Aim at rock or the overhead cable. Space to hook.'
+  touch?'Rope · Aim up, tap Hook, then Release.':'Rope · Aim at rock or the overhead cable. Space to hook.'
 ];
 const overhead=w=>w===3||w===7;
 const adjustable=w=>!overhead(w)&&w!==2&&w!==6&&w!==rope;
@@ -458,7 +459,7 @@ function refresh(force=false){
   $('hint').textContent=animation?'':b.Reason?'':can?hints[aim.weapon]:b.Turn>=14?'Watch the rising lava!':'';
   $('fire').disabled=!can&&!charge;
   $('fire').textContent=charge?'Release':adjustable(aim.weapon)?'Hold fire':'Fire!';
-  if(charge)$('hint').textContent='Release to fire · Esc cancels';
+  if(charge)$('hint').textContent=touch?'Release to fire':'Release to fire · Esc cancels';
   if(can&&aim.weapon===4)$('hint').textContent=aim.fuse+'s fuse · Select grenade again to change';
   const walk=exit?.own?state.Retreat:b;
   const x=exit?.x??aim.x;
@@ -478,13 +479,13 @@ function refresh(force=false){
   $('walk').hidden=!!ride;
   if(ride){
     $('status').textContent=ride.attached?'On rope · '+seconds+'s':'Landing';
-    $('hint').textContent=ride.attached?'← → swing · ↑ ↓ reel · Space releases':'';
+    $('hint').textContent=ride.attached?'← → swing · ↑ ↓ reel · '+(touch?'Tap Release':'Space releases'):'';
     $('fire').disabled=!ride.attached;
     $('fire').textContent='Release';
   }else if(exit){
     $('status').textContent=exit.own?'Retreat':'Rival retreat';
     $('clock').textContent=exit.own?left+'s':'';
-    $('hint').textContent=exit.own?'← → to move · Space ends the turn':'';
+    $('hint').textContent=exit.own?'← → to move · '+(touch?'Tap Done to finish':'Space ends the turn'):'';
     $('fire').disabled=!exit.own||exit.sent;
     $('fire').textContent='Done';
   }else if(aim.weapon===rope){
@@ -648,7 +649,7 @@ $('angle').oninput=e=>{
 pad.forEach((button,i)=>{
   paintWeapon(button.querySelector('canvas'),i);
   button.title=(i+1)+' · '+hints[i];
-  button.onpointerenter=()=>{if(canAct()&&!button.disabled)$('hint').textContent=hints[i];};
+  button.onpointerenter=e=>{if(e.pointerType==='mouse'&&canAct()&&!button.disabled)$('hint').textContent=hints[i];};
   button.onpointerleave=()=>{if(canAct())refresh(true);};
   button.onclick=()=>choose(i);
 });
