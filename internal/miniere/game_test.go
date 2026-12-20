@@ -194,6 +194,19 @@ func TestBot(t *testing.T) {
 	}
 }
 
+func TestLowStep(t *testing.T) {
+	b := Board{Lava: 216}
+	b.Miners[0] = Miner{205, 177, 100}
+	b.Rock[205] = column{177, Height}
+	// Seven pixels of headroom on the left, exactly eight on the right.
+	b.Rock[204] = column{168, 169, 176, Height}
+	b.Rock[206] = column{167, 168, 176, Height}
+	b.paths()
+	if b.Left != 205 || b.Right != 206 || b.Legal(Move{X: 204, Jump: -1}) {
+		t.Fatalf("unexpected takeoff range %d..%d", b.Left, b.Right)
+	}
+}
+
 func TestJump(t *testing.T) {
 	b := Board{Lava: 216, Winner: -1}
 	b.Ammo[0][Rocket] = -1

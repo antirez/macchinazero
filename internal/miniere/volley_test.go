@@ -131,6 +131,21 @@ func TestMinerFallsOnHelmet(t *testing.T) {
 	}
 }
 
+func TestMinerFallsBetweenHelmets(t *testing.T) {
+	b := firingRange()
+	b.Miners[0] = Miner{122, 101, 100}
+	b.Miners[1] = Miner{129, 140, 100}
+	b.Miners[Crew] = Miner{120, 140, 100}
+	v := volley{board: &b, moving: true}
+	for i := 0; i < 80 && v.moving; i++ {
+		v.integrate()
+	}
+	m := b.Miners[0]
+	if v.moving || m.Y != 140 || m.X > 113 {
+		t.Fatalf("miner failed to slide off the nearer edge: %+v", m)
+	}
+}
+
 func TestDynamite(t *testing.T) {
 	// A low rocket hits the near charge. Its delayed blast reaches the
 	// other one, after all rounds have stopped. Reverse the array to

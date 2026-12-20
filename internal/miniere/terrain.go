@@ -275,6 +275,11 @@ func (b *Board) paths() {
 			if next >= b.Lava || y-next > 3 || b.occupied(to, next) {
 				break
 			}
+			// A step up can put the miner's head through a low overhang
+			// even when the approach at the old height was clear.
+			if next < y && b.Rock[to].floor(next) != next {
+				break
+			}
 			x, y = to, next
 			ys[30+x-m.X] = y
 		}

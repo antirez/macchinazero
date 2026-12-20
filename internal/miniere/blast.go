@@ -92,7 +92,7 @@ func (v *volley) integrate() {
 			// A falling miner glances off a helmet rather than stacking
 			// directly on top of another miner after a vortex.
 			if step > 0 {
-				if other := b.minerAt(i, m.X, m.Y+1); other != nil && b.slideOff(i, other.X) {
+				if b.minerAt(i, m.X, m.Y+1) != nil && b.slideOff(i) {
 					d.dy, d.vy = 0, .9
 					break
 				}
@@ -129,26 +129,24 @@ func (v *volley) integrate() {
 	}
 }
 
-// Only slide toward a clear edge. In a narrow shaft both exits may be
-// blocked, in which case let the miner reach the floor normally.
-func (b *Board) slideOff(i, center int) bool {
+// Find the nearest clear edge across all adjacent helmets. Steering away
+// from just one helmet can bounce a miner back and forth between two.
+// In a narrow shaft with no exit, let the miner fall to the floor.
+func (b *Board) slideOff(i int) bool {
 	m := &b.Miners[i]
-	dir := 1
-	if m.X < center {
-		dir = -1
-	}
-sides:
-	for _, step := range []int{dir, -dir} {
-		for x := m.X + step; ; x += step {
+	dir, best := 0, Width
+	for _, step := range []int{1, -1} {
+		for distance := 1; distance < best; distance++ {
+			x := m.X + step*distance
 			if x < 5 || x >= Width-5 || b.Rock[x].floor(m.Y) < m.Y || b.minerAt(i, x, m.Y) != nil {
-				continue sides
+				break
 			}
-			if abs(x-center) >= 7 {
+			if b.minerAt(i, x, m.Y+1) == nil {
+				dir, best = step, distance
 				break
 			}
 		}
-		m.X += step
-		return true
 	}
-	return false
+	m.X += dir
+	return dir != 0
 }
