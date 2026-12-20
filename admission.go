@@ -22,11 +22,11 @@ type admission struct {
 
 type bucket struct {
 	requests, posts, signups, logins, votes int
-	pulses, previews                        int
+	pulses, previews, games                 int
 }
 
 type readerBudget struct {
-	pulses, previews int
+	pulses, previews, games int
 }
 
 func (l *admission) reset(minute int64) {
@@ -54,7 +54,7 @@ func (a *app) sourceID(ip net.IP, now int64) string {
 
 func background(r *http.Request) bool {
 	switch r.URL.Path {
-	case "/reading", "/visit", "/replies/read", "/edit/preview":
+	case "/reading", "/visit", "/replies/read", "/edit/preview", "/miniere/poll":
 		return r.Method == "POST"
 	}
 	return false
@@ -86,6 +86,10 @@ func (a *app) allow(source string, r *http.Request, now int64) bool {
 // Emit an alert once at each threshold, even if the client keeps trying.
 func (b *bucket) count(r *http.Request) (bool, string) {
 	if background(r) {
+		if r.URL.Path == "/miniere/poll" {
+			b.games++
+			return threshold(b.games, 600, "games")
+		}
 		if r.URL.Path == "/edit/preview" {
 			b.previews++
 			return threshold(b.previews, 600, "previews")
@@ -139,6 +143,10 @@ func (a *app) allowReader(name, path string, now int64) bool {
 		}
 		b = &readerBudget{}
 		l.readers[name] = b
+	}
+	if path == "/miniere/poll" {
+		b.games++
+		return b.games <= 120
 	}
 	if path == "/edit/preview" {
 		b.previews++

@@ -36,6 +36,7 @@ type transaction struct {
 }
 
 var transactionNames = map[string]string{
+	"miniere": "Miniere entry", "miniere-prize": "Miniere winnings",
 	"founder": "Founder grant", "welcome": "Welcome gift", "mined": "Mined by reading",
 	"story": "Submitted", "extension": "Extended", "comment": "Posted",
 	"anonymous": "Posted anonymously", "pass": "Anonymous pass",

@@ -20,6 +20,38 @@ Open [127.0.0.1:8080](http://127.0.0.1:8080) and sign in as `operator` with
 the temporary access key printed in your terminal. Ctrl+C stops the demo
 and discards its private Redis database.
 
+For the Miniere game, run `make miniere` and open
+[the arcade](http://127.0.0.1:8080/miniere). Practice is free. To try a duel,
+sign in as `orso` and `talpa` in separate browser profiles with the printed
+keys. Choose **Play online** in each window. Only demo balances are used.
+The queue stays open while the browser keeps checking in. Two rising notes
+announce a rival, two falling notes mean cancellation, and a double beat
+followed by a chord starts the duel. Cancel before the start to avoid a charge.
+Each player has 30 seconds to fire. A missed turn passes to the other player.
+Missing two consecutive turns of your own forfeits the duel. Reopen Miniere
+to resume. The server checks deadlines on requests from either player.
+After 15 minutes without a game update the match expires without a payout.
+
+Walk with **← →** and aim with **↑ ↓** or click. **Enter** jumps forward,
+**Backspace** jumps backward, and **Q** and **E** jump left and right.
+You can jump or use the rope once per turn. Press **R** or **9**, aim
+up at a ledge or the overhead cable, and press **Space** to hook on.
+Swing with **← →** and reel with **↑ ↓**. Press **Space** again to let go.
+The rope releases automatically after six seconds. You can fire after landing.
+Pick a weapon with **1–8** or **F1–F8**.
+Select the grenade again with **5** or its icon to cycle the fuse through
+2, 3 and 1 seconds. Blast or drill into red dynamite bundles in the rock
+to trigger a chain reaction under a ledge.
+Hold **Space** or the fire button to build power and release to shoot.
+**Esc** cancels the charge. Fixed-power weapons fire immediately.
+If you come through the shot unhurt, walk to cover for up to three seconds.
+Press **Space** or **Done** to finish early.
+The 1920×1080 camera moves in on the active miner and pulls back to follow the shot.
+Scroll or pinch to zoom, drag to pan, or press **0** (Fit) for the whole mine.
+Firing resumes tracking from a zoomed view. Fit stays wide for the shot.
+Press **Home** (Auto) to resume tracking at any time.
+With reduced motion enabled, the camera defaults to the whole mine.
+
 Run `make test` to check the code or `make build` to build the server.
 Node.js is optional and enables the avatar and proof-of-work JavaScript tests.
 

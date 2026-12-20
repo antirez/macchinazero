@@ -31,7 +31,7 @@
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" sizes="any">
 <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
 <link rel="manifest" href="/static/site.webmanifest">
-<link rel="stylesheet" href="/static/site.css?v=99">
+<link rel="stylesheet" href="/static/site.css?v=100">
 {{range .Feeds}}<link rel="alternate" type="application/rss+xml" title="{{.Title}}" href="{{.URL}}">
 {{end}}
 {{if not .Offer}}
@@ -85,6 +85,7 @@
       {{template "community-menu" .}}
     </div>
     <div class="tools">
+      <a class="arcade" href="/miniere" aria-label="Play Miniere" title="Play Miniere"><img src="/static/miniere.svg" alt="" width="24" height="22"></a>
       <a class="search" href="/search" aria-label="Search recent titles" title="Search recent titles">{{icon "search"}}</a>
       <a class="submit" title="Submit to {{scope .CurrentSub}}" href="{{.ScopedURL "/submit"}}">{{icon "plus"}} <span>Submit</span></a>
       {{if .User}}
