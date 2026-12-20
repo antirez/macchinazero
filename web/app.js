@@ -422,3 +422,26 @@ try {
     localStorage.setItem('mz:checked',String(today));
   }
 } catch {} // Storage may be disabled.
+
+// Only check for open games while the header is on screen.
+const arcade=$('.arcade');
+if(arcade&&'IntersectionObserver' in window){
+  let timer,visible=false;
+  async function checkGames(){
+    clearTimeout(timer);
+    if(!visible||document.hidden)return;
+    timer=setTimeout(checkGames,15000);
+    try{
+      const res=await fetch('/miniere/queues',{credentials:'omit'});
+      const open=res.ok&&(await res.json()).some(Boolean);
+      arcade.classList.toggle('waiting',open);
+      arcade.title=open?'Miniere · Players waiting':'Play Miniere';
+      arcade.setAttribute('aria-label',arcade.title);
+    }catch{}
+  }
+  new IntersectionObserver(([entry])=>{
+    visible=entry.isIntersecting;
+    checkGames();
+  }).observe(arcade);
+  document.addEventListener('visibilitychange',checkGames);
+}
