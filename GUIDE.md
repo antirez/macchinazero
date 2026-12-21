@@ -531,20 +531,24 @@ The account hash holds one cumulative `spent` counter. Final charges increase
 it in the same Redis script as the payment. Votes count at settlement and
 proposal holds count when the community opens. Transfers include the fee.
 Anonymous posts, refunds, free actions and incoming payments add nothing.
-Existing totals stay unchanged because subtracting old pass charges could
+Old pass charges stay in existing totals because subtracting them could
 identify buyers. Deleting content doesn't undo its cost. Loading a profile
 never reads transaction history.
 
-On the first upgrade, stop all old writers before starting the new binary.
-The startup migration processes members, opened communities and item metadata
-in batches and resumes from a Redis cursor. It matches surviving charges to
-retained receipts by action and reference, including records from
-before the ledger existed. For sites with at most 4,096 accounts issued, it
-also checks surviving vote hashes on live items. This bounds the size of
-each hash read. Expired votes and some older charges can be impossible to
-recover. A trailing `+` marks a lower bound on profiles with incomplete
-history. The upgrade never changes balances or attributes anonymous posts
-to members.
+Stop old writers before upgrading. The second version of the spending
+migration runs once at startup and resumes from `spent:upgrade`. It skips
+complete counters and temporarily indexes retained receipts for accounts
+with missing history. It matches them against signed publications, paid
+story extensions, opened communities and surviving settled votes.
+Redis needs `HLEN` to check the size of each vote hash before reading it.
+The limit of 4,096 now applies to voters per item, regardless of site size.
+
+The migration keeps the higher of the existing and reconstructed totals,
+then deletes its temporary indexes. It never changes balances, rewrites
+receipts or attributes anonymous posts to members. Expired votes, erased
+records and charges without receipts can still leave gaps. Older reports
+were sometimes free, so a report alone cannot prove a payment. Profiles
+show the number alone. The private account export retains `SpentPartial`.
 
 ## Reading and syndication
 

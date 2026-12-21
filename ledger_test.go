@@ -3,6 +3,7 @@ package main
 import (
 	"maps"
 	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -246,6 +247,121 @@ func TestSpentUpgrade(t *testing.T) {
 	must(t, s.upgrade(spentUpgrade))
 	checkSpent(t, s, "voter", 3+8+2+2, true)
 	checkSpent(t, s, "writer", 4+3, true)
+}
+
+func TestReconcilePartialSpending(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Unix() + 1
+	for _, name := range []string{"writer", "reader", "older", "recent"} {
+		founder(t, s, name)
+	}
+	run := func(cmd string, args ...any) {
+		t.Helper()
+		_, err := s.do(cmd, args...)
+		must(t, err)
+	}
+	story := &item{content: content{Title: "Long story", Text: strings.Repeat("x", 6000)}}
+	_, err := s.insert(story, "writer", "", "", now)
+	must(t, err)
+	comment := &item{Root: story.ID, Parent: story.ID, content: content{Text: "Deleted"}}
+	_, err = s.insert(comment, "writer", "", "", now)
+	must(t, err)
+	_, err = s.run(moderate, "delete", now, "writer", comment.ID, "", 0)
+	must(t, err)
+	_, err = s.run(votes, "down", now, "reader", story.ID, 3)
+	must(t, err)
+	_, err = s.run(votes, "settle", now+60)
+	must(t, err)
+	run("DEL", s.prefix+"transactions:reader", s.prefix+"transactions:writer")
+
+	// Only the extension receipt survives. The later post and vote have
+	// both an item record and a receipt, so each must count only once.
+	writer := authorRequest(t, s, "writer", now+61)
+	must(t, writer.changeItem("/edit", url.Values{"id": {num(story.ID)}, "title": {story.Title},
+		"text": {strings.Repeat("x", 21000)}, "price": {"2"}, "version": {"0"}}))
+	next := &item{content: content{Title: "Another story"}}
+	_, err = s.insert(next, "writer", "", "", now+61)
+	must(t, err)
+	_, err = s.run(votes, "up", now+61, "reader", next.ID)
+	must(t, err)
+	_, err = s.run(votes, "settle", now+121)
+	must(t, err)
+	_, err = s.insert(&item{Author: "ghost-123", content: content{Title: "Private"}}, "writer", "", "", now+122)
+	must(t, err)
+	// Simulate an installation that already completed the original upgrade.
+	run("SET", s.prefix+"member-seq", 5000)
+	run("HSET", s.prefix+"spent:upgrade", "phase", "done")
+	run("HSET", s.prefix+"u:writer", "spent", 11, "spent_partial", 1)
+	run("HSET", s.prefix+"u:reader", "spent", 2, "spent_partial", 1)
+	run("HSET", s.prefix+"u:older", "spent", 190, "spent_partial", 1)
+	run("LPUSH", s.prefix+"transactions:older", "2:123:8:4096:miniere-prize:")
+	run("HSET", s.prefix+"u:recent", "spent", 27)
+	before := history(t, writer)
+	cursor, err := s.run(spentUpgrade)
+	must(t, err)
+	if cursor == "done" {
+		t.Fatal("skipped accounts with previously reconstructed totals")
+	}
+	checkSpent(t, s, "reader", 2, true)
+	must(t, s.upgrade(spentUpgrade))
+	must(t, s.upgrade(spentUpgrade))
+	checkSpent(t, s, "writer", 8+1+4, true)
+	checkSpent(t, s, "reader", 3+2, true)
+	checkSpent(t, s, "older", 190, true)
+	checkSpent(t, s, "recent", 27, false)
+	balance(t, s, "reader", 4096-3-2)
+	if !slices.Equal(before, history(t, writer)) {
+		t.Fatal("recovery changed private receipts")
+	}
+	n, err := redis.Int(s.do("EXISTS", s.prefix+"spent:upgrade:pending", s.prefix+"spent:upgrade:u:writer"))
+	must(t, err)
+	if n != 0 {
+		t.Fatal("recovery retained temporary data")
+	}
+	profile := getPage(t, writer.app, "/u/older", 200, nil).Body.String()
+	if !strings.Contains(profile, `<span><strong>190</strong> <img class="coin"`) {
+		t.Fatal("older accounts should display an unmarked spending total")
+	}
+}
+
+func TestSpentUpgradeRetriesFailedBatches(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Unix() + 1
+	run := func(cmd string, args ...any) {
+		t.Helper()
+		_, err := s.do(cmd, args...)
+		must(t, err)
+	}
+	for _, name := range []string{"writer", "reader"} {
+		founder(t, s, name)
+	}
+	for range 2 {
+		_, err := s.insert(&item{content: content{Title: "Story"}}, "writer", "", "", now)
+		must(t, err)
+	}
+	_, err := s.run(votes, "down", now, "reader", 1, 3)
+	must(t, err)
+	_, err = s.run(votes, "settle", now+60)
+	must(t, err)
+	for _, name := range []string{"writer", "reader"} {
+		run("HSET", s.prefix+"u:"+name, "spent", 0, "spent_partial", 1)
+		run("DEL", s.prefix+"transactions:"+name)
+	}
+	run("ZADD", s.prefix+"subs", now, "cats", now, "dogs")
+	run("RPUSH", s.prefix+"founders:cats", "reader")
+
+	// Force an error on the second record in each phase. Redis retains
+	// the first record's writes even though the batch cursor hasn't moved.
+	for _, key := range []string{"transactions:reader", "founders:dogs", "i:2:votes"} {
+		run("SET", s.prefix+key, "invalid type")
+		if err := s.upgrade(spentUpgrade); err == nil {
+			t.Fatalf("expected a batch error at %s", key)
+		}
+		run("DEL", s.prefix+key)
+	}
+	must(t, s.upgrade(spentUpgrade))
+	checkSpent(t, s, "writer", 4+4, true)
+	checkSpent(t, s, "reader", 8+3, true)
 }
 
 func TestLedgerUpgrade(t *testing.T) {

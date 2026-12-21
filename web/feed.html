@@ -45,7 +45,7 @@
         <span class="profile-stats">
           <span><strong>{{.Profile.Stories}}</strong> {{if eq .Profile.Stories 1}}{{t "feed.story"}}{{else}}{{t "feed.stories"}}{{end}}</span>
           <span><strong>{{.Profile.Comments}}</strong> {{if eq .Profile.Comments 1}}{{t "feed.comment"}}{{else}}{{t "feed.comments"}}{{end}}</span>
-          <span{{if .Profile.SpentPartial}} title="{{t "feed.some_earlier_transactions_are_missing_this"}}"{{end}}><strong>{{.Profile.Spent}}{{if .Profile.SpentPartial}}+{{end}}</strong> {{template "coin"}} {{if eq .Profile.Spent 1}}{{t "feed.spent_one"}}{{else}}{{t "feed.spent"}}{{end}}</span>
+          <span><strong>{{.Profile.Spent}}</strong> {{template "coin"}} {{if eq .Profile.Spent 1}}{{t "feed.spent_one"}}{{else}}{{t "feed.spent"}}{{end}}</span>
         </span>
         {{if and .User (eq .User.Name .Profile.Name)}}<a href="/account">{{t "feed.edit_profile"}}</a>
         {{else if and .User .User.Mod (ne .User.Name .Profile.Name) (or .Profile.Avatar .Profile.AvatarLocked)}}
