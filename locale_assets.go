@@ -12,11 +12,11 @@ import (
 // on its own (including in JS tests), and quote translations as JSON, never JS.
 var scriptMessage = regexp.MustCompile(`/\*t:([a-z0-9_]+)\*/'([^'\n]*)'`)
 
-var localizedModule = regexp.MustCompile(`'\./(writer|pixel)\.js\?v=[0-9]+`)
+var localizedModule = regexp.MustCompile(`'\./(writer|pixel|miniere-chat)\.js\?v=[0-9]+`)
 
 func (l locale) scripts() (map[string][]byte, error) {
 	scripts := make(map[string][]byte)
-	for _, name := range []string{"app.js", "controls.js", "story.js", "avatar.js", "pixel.js", "preview.js", "writer.js", "miniere.js"} {
+	for _, name := range []string{"app.js", "controls.js", "story.js", "avatar.js", "pixel.js", "preview.js", "writer.js", "miniere.js", "miniere-chat.js"} {
 		src, err := files.ReadFile("web/" + name)
 		if err != nil {
 			return nil, err

@@ -210,16 +210,26 @@ func TestLanguageSurfaces(t *testing.T) {
 	check("/search?q=author:writer", 200, "it", "Save", "1 commento")
 	check("/u/writer?show=stories", 200, "it", "Post di writer", "Mostra tutto", "Save")
 	check("/u/writer?show=comments", 200, "it", "Commenti di writer", "Page not found.")
-	check("/about", 200, "it", `href="/miniere/leaderboard"`, "La classifica di Miniere", "Trivella e Meteore si sbloccano")
-	check("/privacy", 200, "it", "21 dicembre 2026", "lo storico delle partite online")
-	check("/miniere", 200, "it", "Come si gioca", "Allenati con la CPU", "miniere.js?v=", "&amp;lang=it",
-		`aria-label="Classifica"`, "Morte improvvisa.", "Attacchi aerei.", "Trascina di lato per camminare")
+	check("/about", 200, "it", `href="/miniere/leaderboard"`, "La classifica di Miniere", "Trivella e Meteore si sbloccano", "160 caratteri ciascuno")
+	check("/privacy", 200, "it", "21 dicembre 2026", "lo storico delle partite online", "gli ultimi 100 messaggi")
+	game := check("/miniere", 200, "it", "Come si gioca", "Allenati con la CPU", "miniere.js?v=", "&amp;lang=it",
+		`aria-label="Classifica"`, "Morte improvvisa.", "Attacchi aerei.", "Trascina di lato per camminare",
+		`aria-label="Apri la chat della partita"`, `placeholder="Scrivi a tutti"`, "Il conto alla rovescia indica quanto manca")
 	check("/miniere/leaderboard", 200, "it", "Classifica di Miniere", "Come funziona l’Elo", "Qui compariranno i primi minatori")
 	_, err = db.do("ZADD", db.prefix+"miniere:1:elo", 1216, "writer")
 	must(t, err)
 	check("/miniere/leaderboard", 200, "it", `aria-label="Vittorie">V`, `aria-label="Pareggi">P`, `aria-label="Sconfitte">S`, `href="/u/writer"`, "<td>1216</td>")
-	check("/static/miniere.js?lang=it", 200, "it", "Tocca a te", "Il tempo del turno continua a scorrere.", "Disponibile dal quarto round", "Inverti la direzione di arrivo delle meteore")
+	module := check("/static/miniere.js?lang=it", 200, "it", "Tocca a te", "Il tempo del turno continua a scorrere.", "Disponibile dal quarto round", "Inverti la direzione di arrivo delle meteore")
 	check("/static/miniere.js", 200, "en", "Your turn", "The turn clock keeps running.", "Available in round 4", "Reverse meteor approach")
+	chat := regexp.MustCompile(`miniere-chat\.js\?v=[0-9]+&lang=it`).FindString(module)
+	if chat == "" || !strings.Contains(game, strings.ReplaceAll(chat, "&", "&amp;")) {
+		t.Fatal("Miniere must preload the same localized chat module it imports")
+	}
+	check("/static/"+chat, 200, "it", "Bozza salvata", "La chat si cancella tra", "Aspetta qualche secondo.", " (tu)")
+	check("/static/miniere-chat.js", 200, "en", "Draft kept", "Auto-delete in", "Wait a few seconds.", " (you)")
+	if got := italian.problem("Send a single line of up to 160 characters."); got != "Scrivi su una sola riga, fino a 160 caratteri." {
+		t.Fatal(got)
+	}
 	if got := italian.problem("Air strikes unlock in round 4."); got != "Gli attacchi aerei si sbloccano al quarto round." {
 		t.Fatal(got)
 	}

@@ -404,6 +404,8 @@ func TestMiniereRopeAndRetreat(t *testing.T) {
 	if v.Rev != 1 || !v.Board.Jumped || v.Last.Rope == nil || v.Board.Turn != 0 || v.Deadline != round.Deadline {
 		t.Fatal("rope consumed or extended the turn")
 	}
+	chatPage(t, a, id, 0, "still on the rope", "paused")
+	chatPage(t, b, id, 0, "nice swing", "ok")
 	f.Set("rev", "1")
 	refused(t, a.playMine(f))
 	fire := url.Values{"op": {"fire"}, "id": {id}, "rev": {"1"}, "x": {x}, "angle": {"45"}, "weapon": {"3"}, "power": {"100"}, "target": {"240"}}
@@ -420,6 +422,8 @@ func TestMiniereRopeAndRetreat(t *testing.T) {
 	}
 	exit := url.Values{"op": {"retreat"}, "id": {id}, "rev": {"2"}, "x": {num(int64(to))}}
 	a.Now, b.Now = v.Retreat.At, v.Retreat.At
+	chatPage(t, a, id, 0, "", "paused")
+	chatPage(t, b, id, 1, "", "ok")
 	b.r.URL.Path = "/miniere"
 	refused(t, b.playMine(exit))
 	exit.Set("x", "-1")
@@ -432,6 +436,9 @@ func TestMiniereRopeAndRetreat(t *testing.T) {
 		v.Board.Turn != 1 || v.Board.Side() != 1 || v.Deadline != v.Ready+30 {
 		t.Fatal("retreat must preserve the rival's full turn")
 	}
+	a.Now, b.Now = v.Ready, v.Ready
+	chatPage(t, a, id, 0, "", "ok")
+	chatPage(t, b, id, 1, "", "paused")
 }
 
 func TestMiniereLavaClock(t *testing.T) {

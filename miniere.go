@@ -45,6 +45,8 @@ type mineElo struct {
 }
 
 type mineView struct {
+	ChatSeq                     int   `json:",omitempty"`
+	ChatUntil                   int64 `json:",omitempty"`
 	Status, ID, Ticket          string
 	Players                     []string // Alternating gold and blue, in turn order.
 	You, Seat, Actor, Rev, Size int
@@ -123,6 +125,11 @@ func (q *request) mineState(op, id string, round *mineRound, rev int) (*mineView
 	return q.mineMatch(op, id, round, rev, 2)
 }
 
+func (r *mineRound) actor() int {
+	side := r.Board.Side()
+	return side + 2*r.Next[side]
+}
+
 func (q *request) mineMatch(op, id string, round *mineRound, rev, size int) (*mineView, error) {
 	var raw []byte
 	var out uint8
@@ -130,7 +137,14 @@ func (q *request) mineMatch(op, id string, round *mineRound, rev, size int) (*mi
 	var result, reason string
 	var turns int
 	var seed uint32
+	var actor, previous int
+	var ready int64
 	if round != nil {
+		actor, ready = round.actor(), round.Ready
+		previous = actor
+		if round.Last != nil {
+			previous = round.LastSeat
+		}
 		out = round.Out
 		if op == "ready" && size > 2 {
 			for _, i := range random.Perm(size) {
@@ -150,7 +164,7 @@ func (q *request) mineMatch(op, id string, round *mineRound, rev, size int) (*mi
 	player := q.minePlayer()
 	c := q.primary.Get()
 	defer c.Close()
-	row, err := redis.Strings(mines.Do(c, q.prefix, op, player, id, q.Now, minePrice, raw, rev, result, mineShare, size, order, int(out), reason, turns, seed))
+	row, err := redis.Strings(mines.Do(c, q.prefix, op, player, id, q.Now, minePrice, raw, rev, result, mineShare, size, order, int(out), reason, turns, seed, actor, previous, ready))
 	if err != nil {
 		return nil, err
 	}
@@ -209,8 +223,15 @@ func (q *request) mineMatch(op, id string, round *mineRound, rev, size int) (*mi
 				return nil, err
 			}
 		}
-		side := v.Board.Side()
-		v.Actor = side + 2*v.Next[side]
+		v.ChatSeq, err = strconv.Atoi(row[6])
+		if err != nil {
+			return nil, err
+		}
+		v.ChatUntil, err = strconv.ParseInt(row[7], 10, 64)
+		if err != nil {
+			return nil, err
+		}
+		v.Actor = v.actor()
 		if v.Size <= 2 && v.Last != nil {
 			v.LastSeat = v.Last.Shooter / miniere.Crew
 		}

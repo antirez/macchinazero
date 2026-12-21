@@ -21,11 +21,13 @@ type admission struct {
 }
 
 type bucket struct {
+	chats                                    int
 	requests, posts, signups, logins, votes  int
 	pulses, previews, games, motion, streams int
 }
 
 type readerBudget struct {
+	chats                                    int
 	pulses, previews, games, motion, streams int
 }
 
@@ -54,7 +56,7 @@ func (a *app) sourceID(ip net.IP, now int64) string {
 
 func background(r *http.Request) bool {
 	switch r.URL.Path {
-	case "/reading", "/visit", "/replies/read", "/edit/preview", "/miniere/poll", "/miniere/move", "/miniere/watch":
+	case "/reading", "/visit", "/replies/read", "/edit/preview", "/miniere/poll", "/miniere/move", "/miniere/watch", "/miniere/chat":
 		return r.Method == "POST"
 	}
 	return false
@@ -90,6 +92,10 @@ func (b *bucket) count(r *http.Request) (bool, string) {
 		return threshold(b.pulses, 600, "background")
 	}
 	if background(r) {
+		if r.URL.Path == "/miniere/chat" {
+			b.chats++
+			return threshold(b.chats, 1800, "game-chat")
+		}
 		if r.URL.Path == "/miniere/move" {
 			b.motion++
 			return threshold(b.motion, 2400, "movement")
@@ -159,6 +165,10 @@ func (a *app) allowReader(name, path string, now int64) bool {
 	if path == "/miniere/move" {
 		b.motion++
 		return b.motion <= 900
+	}
+	if path == "/miniere/chat" {
+		b.chats++
+		return b.chats <= 180
 	}
 	if path == "/miniere/watch" {
 		b.streams++

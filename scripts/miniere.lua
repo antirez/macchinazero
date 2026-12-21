@@ -95,7 +95,7 @@ elseif waiting==who then
 end
 
 local key=room(current)
-local a,b,rev,state,names,n,done=unpack(call('HMGET',key,'a','b','rev','state','names','size','done'))
+local a,b,rev,state,names,n,done,seq,expires=unpack(call('HMGET',key,'a','b','rev','state','names','size','done','chatSeq','expires'))
 if not rev then return {'lobby'} end
 local players=names and roster(names) or (b=='' and {a} or {a,b})
 local index
@@ -103,14 +103,21 @@ for i,name in ipairs(players) do if name==who then index=i end end
 if not index then return {'lobby'} end
 
 local function bind(seconds)
-    call('EXPIRE',key,seconds)
+    expires=tonumber(now)+seconds
+    if #players>1 then
+        -- Mirror turn ownership on either side of the handoff so the chat
+        -- gate never has to decode the terrain or the shot replay.
+        call('HSET',key,'actor',ARGV[17],'previous',ARGV[18],'readyAt',ARGV[19],'expires',expires)
+        if seq then call('EXPIREAT',base..'chat:'..current,expires) end
+    end
+    call('EXPIREAT',key,expires)
     for i,name in ipairs(players) do
         -- A former teammate may already be in another match.
         if call('GET',seat(name))==current then
             if bit.band(tonumber(out),bit.lshift(1,i-1))~=0 then
                 call('DEL',seat(name))
             else
-                call('EXPIRE',seat(name),seconds)
+                call('EXPIREAT',seat(name),expires)
             end
         end
     end
@@ -211,9 +218,12 @@ elseif op=='save' and current==id and rev==version and not done then
             end
         end
     end
-    bind(result~='' and 90 or 900)
+    bind(result~='' and (#players>1 and 120 or 90) or 900)
 elseif op=='dismiss' and current==id and done then
     call('DEL',seat(who))
     return {'lobby'}
 end
-return {'play',current,table.concat(players,','),rev,state,done and call('HGET',key,'elo:'..who) or ''}
+-- Rooms already running at upgrade gain the chat gate on their next save.
+local chatSeq=expires and (seq or '0') or '-1'
+local chatUntil=done and #players>1 and expires or 0
+return {'play',current,table.concat(players,','),rev,state,done and call('HGET',key,'elo:'..who) or '',chatSeq,tostring(chatUntil)}
