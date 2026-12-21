@@ -5,7 +5,7 @@ import {hook,Swing} from './miniere-rope.js?v=2';
 const $=id=>document.getElementById(id);
 const world=$('world'), art=renderer(world);
 const pad=[...$('weapons').querySelectorAll('button')];
-const {csrf,price,prize,airTurn}=document.body.dataset;
+const {csrf,price,prize,airTurn,suddenDeath}=document.body.dataset;
 let {ticket}=document.body.dataset;
 const camera=new Camera();
 let state, animation, nextCheck, synced=0, busy=false, pending, aim, charge, pressed=0;
@@ -577,7 +577,6 @@ function display() {
   if($('teams').open)roster();
   const b=animation?.before||state.Board;
   score(b,animation?.hp);
-  $('round').textContent='Round '+(1+(b.Turn>>1));
   $('wind').textContent=b.Wind===0?'Calm':('Wind '+(b.Wind<0?'<< ':'')+Math.abs(b.Wind)+(b.Wind>0?' >>':''));
   if(!animation&&b.Reason){
     $('result').hidden=false;
@@ -605,13 +604,21 @@ function refresh(force=false){
   const {ride,exit}=aim;
   const left=Math.max(0,Math.ceil(exit?.own?(exit.end-performance.now())/1000:state.Deadline-clock()));
   const seconds=ride?Math.ceil((360-ride.keys.length)/60):0;
-  const stamp=[left,can,animation?.phase,b.Turn,seconds,ride?.attached,exit?.own,disconnected].join('/');
+  const until=practice()?clock():Math.min(clock(),state.Deadline);
+  const spent=b.Reason||practice()&&state.Actor===1?0:Math.max(0,until-state.Ready);
+  const lava=Math.max(0,Math.ceil(suddenDeath-b.Played-spent));
+  const stamp=[left,can,animation?.phase,b.Turn,seconds,ride?.attached,exit?.own,disconnected,lava].join('/');
   if(!force&&lastStamp===stamp)return;
   lastStamp=stamp;
+  const round=1+((animation?.before||b).Turn>>1);
+  const timer=lava?Math.floor(lava/60)+':'+String(lava%60).padStart(2,'0'):'LAVA';
+  $('round').textContent='R'+round+' · '+timer;
+  $('round').title='Round '+round+(lava?' · '+timer+' to sudden death':' · Sudden death');
+  $('round').classList.toggle('danger',lava<=30);
   const team=b.Active>>2;
   $('clock').textContent=animation||b.Reason?'':practice()?'Practice':left+'s';
   $('status').textContent=animation?animation.phase:b.Reason?'Game over':charge?'Charging':can?'Your turn · '+names[b.Active]:state.Actor===state.Seat?'Get ready':state.Size>2?crews[team]+' · '+state.Players[state.Actor]:practice()?'CPU thinking…':'Rival’s turn';
-  $('hint').textContent=animation?'':b.Reason?'':can?hints[aim.weapon]:b.Turn>=14?'Watch the rising lava!':'';
+  $('hint').textContent=animation||b.Reason?'':can?hints[aim.weapon]:lava<=30?'Head for high ground!':'';
   $('fire').disabled=!can&&!charge;
   $('fire').textContent=charge?'Release':adjustable(aim.weapon)?'Hold fire':'Fire!';
   if(can&&overhead(aim.weapon)&&aim.target<0){

@@ -256,7 +256,7 @@ func TestMiniereRejoinAfterMiss(t *testing.T) {
 	// turn instead of charging both players for time spent out of game.
 	b.Now += 70
 	v := mineAction(t, b, "poll", id)
-	if v.Misses != [8]int{1, 0} || v.Board.Side() != 1 || v.Deadline != b.Now+30 {
+	if v.Misses != [8]int{1, 0} || v.Board.Side() != 1 || v.Deadline != b.Now+30 || v.Board.Played != 30 {
 		t.Fatal("wrong turn after both browsers were suspended")
 	}
 	shoot := func(q *request, rev string) {
@@ -366,7 +366,7 @@ func TestMiniereJump(t *testing.T) {
 	must(t, a.playMine(f)) // Retry with stale rev.
 	v = mineAction(t, a, "poll", id)
 	m := v.Board.Miners[v.Board.Active]
-	if v.Rev != 1 || !v.Board.Jumped || v.Deadline != round.Deadline || v.Ready != round.Ready ||
+	if v.Rev != 1 || !v.Board.Jumped || v.Deadline != round.Deadline || v.Ready != round.Ready || v.Board.Played != 0 ||
 		v.Board.Turn != 0 || v.Board.Ammo != round.Board.Ammo || m.X != landing[0] || m.Y != landing[1] || len(v.Landings) != 0 {
 		t.Fatal("jump did not preserve the turn")
 	}
@@ -377,7 +377,7 @@ func TestMiniereJump(t *testing.T) {
 	shot := url.Values{"op": {"fire"}, "id": {id}, "rev": {"1"}, "x": {f.Get("x")}, "angle": {"65"}, "weapon": {"0"}, "power": {"66"}, "target": {"0"}}
 	must(t, a.playMine(shot))
 	replay := mineAction(t, b, "poll", id)
-	if replay.Rev != 2 || replay.Board.Turn != 1 || replay.Board.Jumped || replay.Last.Landing != len(v.Last.Route) || replay.Last.Route[replay.Last.Landing-1] != landing {
+	if replay.Rev != 2 || replay.Board.Turn != 1 || replay.Board.Played != 8 || replay.Board.Jumped || replay.Last.Landing != len(v.Last.Route) || replay.Last.Route[replay.Last.Landing-1] != landing {
 		t.Fatal("missing jump in rival replay")
 	}
 	if (replay.Ready-a.Now)*60 < int64(replay.Last.End) || replay.Deadline != replay.Ready+30 {
@@ -431,6 +431,57 @@ func TestMiniereRopeAndRetreat(t *testing.T) {
 	if v.Rev != 3 || v.Retreat != nil || v.Board.Miners[0].X != to || len(v.Last.Exit) == 0 ||
 		v.Board.Turn != 1 || v.Board.Side() != 1 || v.Deadline != v.Ready+30 {
 		t.Fatal("retreat must preserve the rival's full turn")
+	}
+}
+
+func TestMiniereLavaClock(t *testing.T) {
+	a, b := minePlayers(t)
+	id := mineAction(t, a, "join", "").ID
+	mineAction(t, b, "join", "")
+	round := mineRound{Board: miniere.New(42, true), Ready: a.Now, Deadline: a.Now + 30}
+	round.Board.Played = miniere.SuddenDeath - 31
+	_, err := a.mineState("ready", id, &round, 0)
+	must(t, err)
+	a.Now = round.Deadline
+	v := mineAction(t, a, "poll", id)
+	if v.Board.Lava != 216 || v.Board.Played != 599 {
+		t.Fatal("wrong clock after a missed turn")
+	}
+	b.Now = v.Ready + 1
+	b.r.URL.Path = "/miniere"
+	f := url.Values{"op": {"fire"}, "id": {id}, "rev": {"1"}, "x": {num(int64(v.Board.Miners[v.Board.Active].X))}, "angle": {"90"}, "weapon": {"6"}, "power": {"100"}, "target": {"0"}}
+	must(t, b.playMine(f))
+	must(t, b.playMine(f))
+	v = mineAction(t, b, "poll", "")
+	if v.Board.Lava != 211 || v.Board.Played != 600 || v.Rev != 2 {
+		t.Fatal("duplicate or missing rise after a shot")
+	}
+	a.Now = v.Ready - 1
+	if got := mineAction(t, a, "poll", id); got.Board.Lava != 211 || got.Rev != 2 {
+		t.Fatal("rise during replay or retreat")
+	}
+	b.Now = v.Deadline
+	v = mineAction(t, b, "poll", id)
+	if v.Board.Reason != "Time out" || v.Board.Lava != 211 {
+		t.Fatal("forfeit must not trigger another rise")
+	}
+}
+
+func TestMiniereExistingRoom(t *testing.T) {
+	a, _ := minePlayers(t)
+	v := mineAction(t, a, "practice", "")
+	key := a.prefix + "miniere:1:game:" + v.ID
+	for _, turn := range []int{8, 18} {
+		v.Board.Turn = turn
+		raw, err := json.Marshal(v.mineRound)
+		must(t, err)
+		raw = bytes.Replace(raw, []byte(`"Played":0,`), nil, 1)
+		_, err = a.do("HSET", key, "state", raw)
+		must(t, err)
+		got := mineAction(t, a, "poll", v.ID)
+		if got.Board.Played != int64(min(turn, 16))*miniere.SuddenDeath/16 {
+			t.Fatalf("clock reset at turn %d", turn)
+		}
 	}
 }
 

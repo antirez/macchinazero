@@ -18,7 +18,8 @@ func TestCaves(t *testing.T) {
 			}
 		}
 		for b.Reason == "" {
-			if b.Turn >= 48 || b.Miners[b.Active].HP <= 0 {
+			b.Played = min(SuddenDeath, int64(b.Turn+1)*20)
+			if b.Turn >= 74 || b.Miners[b.Active].HP <= 0 {
 				t.Fatalf("invalid active turn %d", b.Turn)
 			}
 			for j := 1; j < len(b.Walk); j++ {
@@ -169,6 +170,7 @@ func TestBot(t *testing.T) {
 		b := New(uint32(seed), true)
 		lastDrop := -6
 		for b.Reason == "" {
+			b.Played = min(SuddenDeath, int64(b.Turn+1)*20)
 			if b.Side() == 0 {
 				b.Skip()
 				continue
@@ -197,7 +199,7 @@ func TestBot(t *testing.T) {
 				break
 			}
 		}
-		if b.Turn > 48 {
+		if b.Turn > 74 {
 			t.Fatal("game did not finish")
 		}
 	}
@@ -413,5 +415,39 @@ func TestRotation(t *testing.T) {
 			t.Fatalf("got miner %d want %d", b.Active, want)
 		}
 		b.Skip()
+	}
+}
+
+func TestSuddenDeath(t *testing.T) {
+	b := firingRange()
+	b.Played = SuddenDeath - 1
+	for range 24 {
+		b.Skip()
+	}
+	if b.Lava != 216 {
+		t.Fatal("turn count started early flooding")
+	}
+	b.Played = SuddenDeath
+	for i := 1; i <= 15; i++ {
+		b.Skip()
+		if b.Lava != 216-5*i || b.Reason != "" {
+			t.Fatalf("rise %d: lava %d outcome %q", i, b.Lava, b.Reason)
+		}
+	}
+	safe, knockout := b, b
+	b.Skip()
+	if b.Reason != "Lava" || b.Winner != -1 {
+		t.Fatal("simultaneous flooding must draw")
+	}
+	safe.Miners[0].Y = 135
+	safe.Miners[Crew].Y = 136
+	safe.Skip()
+	if safe.Reason != "Lava" || safe.Winner != 0 || safe.Miners[0].HP != 100 {
+		t.Fatal("high ground should save one crew")
+	}
+	knockout.Miners[Crew].HP = 0
+	knockout.Skip()
+	if knockout.Winner != 0 || knockout.Reason != "Knockout" || knockout.Lava != 141 {
+		t.Fatal("flood undid a knockout")
 	}
 }

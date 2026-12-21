@@ -64,6 +64,7 @@ meter::-moz-meter-bar{background:var(--gold)}
 .blue meter::-moz-meter-bar{background:var(--blue)}
 .wind{width:28%;text-align:center;display:grid;gap:6px}
 #round{font-size:.77em;color:#c5bcdc}
+#round.danger{color:#ffac64}
 #wind{font-weight:400}
 .turn{justify-content:flex-start;line-height:1.24}
 #clock,#status{color:var(--gold);white-space:nowrap}

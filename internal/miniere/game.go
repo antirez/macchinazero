@@ -9,10 +9,12 @@ import (
 )
 
 const (
-	Crew    = 4
-	Width   = 480
-	Height  = 240
-	AirTurn = 6 // Two turns per round. Both crews unlock strikes in round four.
+	Crew        = 4
+	Width       = 480
+	Height      = 240
+	AirTurn     = 6       // Two turns per round. Both crews unlock strikes in round four.
+	SuddenDeath = 10 * 60 // Seconds of turn time shared by both crews.
+	lavaStep    = 5       // 20 display pixels at 1920 x 1080.
 )
 
 const (
@@ -41,7 +43,8 @@ type Board struct {
 	Ammo                     [2][Weapons]int
 	Next                     [2]int // Next miner in each crew’s rotation.
 	Turn, Active, Wind, Lava int
-	Left, Right              int // Inclusive walking range of the active miner.
+	Played                   int64 // Completed turns only, capped at SuddenDeath.
+	Left, Right              int   // Inclusive walking range of the active miner.
 	Jumped                   bool
 	Winner                   int // -1 for a draw or an unfinished game.
 	Reason                   string
@@ -216,35 +219,43 @@ func (b *Board) carve(x, y, r int) {
 	}
 }
 
-func (b *Board) drown() {
-	for i, m := range b.Miners {
-		if m.Y >= b.Lava {
-			b.Miners[i].HP = 0
-		}
-	}
-}
-
-func (b *Board) next() {
-	b.Next[b.Side()] = (b.Active + 1) % Crew
-	side := 1 - b.Side()
-	b.Turn++
-	if b.Turn >= 16 && b.Turn%2 == 0 {
-		b.Lava -= 14
-		b.drown()
-	}
+func (b *Board) finished(reason string) bool {
 	var hp [2]int
 	for i, m := range b.Miners {
 		hp[i/Crew] += m.HP
 	}
 	if hp[0] == 0 || hp[1] == 0 {
-		b.Reason = "Knockout"
+		b.Reason = reason
+		b.Winner = -1
 		if hp[0] > 0 {
 			b.Winner = 0
 		}
 		if hp[1] > 0 {
 			b.Winner = 1
 		}
+		return true
+	}
+	return false
+}
+
+func (b *Board) next() {
+	b.Next[b.Side()] = (b.Active + 1) % Crew
+	side := 1 - b.Side()
+	b.Turn++
+	// Resolve the shot first. Flooding must never undo a decisive hit.
+	if b.finished("Knockout") {
 		return
+	}
+	if b.Played >= SuddenDeath {
+		b.Lava = max(0, b.Lava-lavaStep)
+		for i, m := range b.Miners {
+			if m.Y >= b.Lava {
+				b.Miners[i].HP = 0
+			}
+		}
+		if b.finished("Lava") {
+			return
+		}
 	}
 	for j := range Crew {
 		b.Active = side*Crew + (b.Next[side]+j)%Crew

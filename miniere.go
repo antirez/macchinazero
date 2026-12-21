@@ -80,10 +80,10 @@ func (q *request) mineHTML(template string, data any) error {
 func (q *request) minePage() error {
 	return q.mineHTML("miniere", struct {
 		*request
-		Price, Prize int
-		AirTurn      int
-		Ticket       string
-	}{q, minePrice, 2 * mineShare, miniere.AirTurn, q.issue("miniere", q.CSRF, q.Now)})
+		Price, Prize         int
+		AirTurn, SuddenDeath int
+		Ticket               string
+	}{q, minePrice, 2 * mineShare, miniere.AirTurn, miniere.SuddenDeath, q.issue("miniere", q.CSRF, q.Now)})
 }
 
 var mineLeaders = script("mine_leaderboard")
@@ -195,8 +195,14 @@ func (q *request) mineMatch(op, id string, round *mineRound, rev, size int) (*mi
 			return nil, err
 		}
 		v.mineRound = &mineRound{}
+		v.Board.Played = -1
 		if err = json.Unmarshal([]byte(row[4]), v.mineRound); err != nil {
 			return nil, err
+		}
+		// Rooms opened before the clock update used a 16-turn grace period.
+		// Preserve progress, especially if lava has already started rising.
+		if v.Board.Played < 0 {
+			v.Board.Played = int64(min(v.Board.Turn, 16)) * miniere.SuddenDeath / 16
 		}
 		if row[5] != "" {
 			if err = json.Unmarshal([]byte(row[5]), &v.Elo); err != nil {
@@ -295,8 +301,20 @@ func (v *mineView) forfeit(seat int, reason string) {
 // retreat stays with the same player, even on a shared crew.
 func (v *mineView) advance(op string, f url.Values) (bool, error) {
 	turn, side := v.Board.Turn, v.Board.Side()
+	// Resolve every turn-ending action with the same server clock. A late
+	// poll costs at most one turn. Replays and retreats precede Ready.
+	played := v.Board.Played
+	until := v.Now
+	if !v.Practice {
+		until = min(until, v.Deadline)
+	} else if side == 1 {
+		until = v.Ready // Browser suspension isn't CPU thinking time.
+	}
+	v.Board.Played = min(miniere.SuddenDeath, played+max(1, until-v.Ready))
 	changed, err := v.act(op, f)
-	if changed && v.Board.Turn != turn && v.Size > 2 {
+	if v.Board.Turn == turn {
+		v.Board.Played = played
+	} else if v.Size > 2 {
 		v.rotate(side)
 	}
 	return changed, err
@@ -376,6 +394,14 @@ func (v *mineView) act(op string, f url.Values) (bool, error) {
 		} else {
 			var err error
 			m, err = mineMove(f)
+			if err == nil && (m.Weapon == miniere.Meteors || m.Weapon == miniere.Drill) {
+				if b.Turn < miniere.AirTurn {
+					return false, bad("Air strikes unlock in round 4.")
+				}
+				if m.Weapon == miniere.Meteors && !f.Has("approach") {
+					return false, bad("Reload Miniere to choose the meteor direction.")
+				}
+			}
 			if err != nil || !b.Legal(m) {
 				return false, bad("Invalid shot.")
 			}
