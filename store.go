@@ -150,6 +150,8 @@ func script(name string, helpers ...string) *redis.Script {
 		switch helper {
 		case "front":
 			fmt.Fprintf(&src, "local frontSize, feedLimit, directoryLifetime = %d, %d, %d\n", feedSize, rssLimit, directoryLifetime)
+		case "community_links":
+			fmt.Fprintf(&src, "local proposalLifetime = %d\n", proposalLifetime)
 		case "holds":
 			fmt.Fprintf(&src, "local proposalLifetime, directoryLifetime = %d, %d\n", proposalLifetime, directoryLifetime)
 		case "earnings":
@@ -217,6 +219,7 @@ type item struct {
 	TopAt                       int64
 	OffTop                      bool
 	mentions                    string
+	communityTags               map[string]bool
 	replacement                 string
 	editedText                  *string
 	article                     bool
@@ -343,7 +346,7 @@ func (s *store) insert(it *item, user, duplicate, voucher string, now int64) (st
 			return "", bad("Story text is too long.")
 		}
 	}
-	mentions, err := mentionCandidates(it.Text, it.Story())
+	mentions, communityTags, err := mentionCandidates(it.Text, it.Story())
 	if err != nil {
 		return "", err
 	}
@@ -358,7 +361,7 @@ func (s *store) insert(it *item, user, duplicate, voucher string, now int64) (st
 		return "", err
 	}
 	result, err := s.runPublish(it.URL, duplicate, "submit", now, user, id, it.Root, it.Parent, it.Sub,
-		duplicate, voucher, it.Author, strings.Join(terms(it.Title), " "), price, article, storyDomain(it.URL), it.reviewed, mentions)
+		duplicate, voucher, it.Author, strings.Join(terms(it.Title), " "), price, article, storyDomain(it.URL), it.reviewed, mentions, communityTags)
 	var refusal *problem
 	// Discard the provisional body on a refusal or duplicate redirect.
 	if errors.As(err, &refusal) || strings.HasPrefix(result, "duplicate:") {
@@ -634,6 +637,11 @@ func (it *item) readFields(fields []any) {
 			it.HideRevision = number(string(value))
 		case "version":
 			it.Version = number(string(value))
+		case "community_tags":
+			it.communityTags = make(map[string]bool)
+			for _, name := range strings.Fields(string(value)) {
+				it.communityTags[name] = true
+			}
 		case "mentions":
 			it.mentions = string(value)
 		case "replacement":

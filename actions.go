@@ -18,8 +18,8 @@ var (
 	communities   = calendarScript("community", 1, "ledger", "founding_team", "holds")
 	accounts      = calendarScript("account", 1, "ledger", "earnings", "revoke")
 	sessions      = script("session", "revoke")
-	publish       = calendarScript("publish", 1, "front", "ledger", "inbox", "visible")
-	moderate      = calendarScript("moderate", 1, "front", "ledger", "inbox", "authority", "modlog")
+	publish       = calendarScript("publish", 1, "front", "ledger", "inbox", "community_links", "visible")
+	moderate      = calendarScript("moderate", 1, "front", "ledger", "inbox", "community_links", "authority", "modlog")
 	mergeBatch    = script("merge", "front", "inbox")
 	votes         = calendarScript("vote", 1, "front", "ledger", "earnings", "visible", "cast_vote")
 	username      = regexp.MustCompile("^[a-z0-9][a-z0-9_]{2,15}$")
@@ -41,7 +41,7 @@ type account struct {
 	Spent                            int64
 	SpentPartial                     bool
 	Founder, Mod, Linked             bool
-	Moderates, Founds                []string
+	Moderates, Founds, Creates       []string
 	Headline                         string
 	NewTab                           bool
 	Welcome, WelcomePending          bool
@@ -58,7 +58,7 @@ func (s *store) lookup(name string) (*account, error) {
 	if m["created"] == "" {
 		return nil, missing()
 	}
-	moderates, founds := communityRoles(m)
+	moderates, founds, creates := communityRoles(m)
 	return &account{Name: name, Serial: number(m["serial"]), Bio: m["bio"], Website: m["website"], ProfileLocked: m["profile_locked"] == "1", ProfileVersion: number(m["profile_version"]),
 		Avatar: m["avatar"], AvatarLocked: m["avatar_locked"] == "1", keyHash: m["key"], Created: number(m["created"]),
 		Balance: number(m["balance"]), Held: number(m["held"]), Accepted: number(m["accepted"]),
@@ -67,7 +67,7 @@ func (s *store) lookup(name string) (*account, error) {
 		Spent: number(m["spent"]), SpentPartial: m["spent_partial"] == "1",
 		Welcome: m["welcome"] == "42", WelcomePending: m["welcome_pending"] == "1",
 		Headline: m["headline"], NewTab: m["tab"] == "new",
-		Mod: m["founder"] == "1" && m["mod"] == "1", Moderates: moderates, Founds: founds,
+		Mod: m["founder"] == "1" && m["mod"] == "1", Moderates: moderates, Founds: founds, Creates: creates,
 		Founder: m["founder"] == "1", Linked: m["telegram"] != ""}, nil
 }
 

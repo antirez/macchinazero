@@ -16,7 +16,7 @@ type formatter struct {
 	out               *bytes.Buffer
 	links, highlights int
 	published         *item
-	collect           *[]string
+	collect           *mentionSet
 }
 
 func (f *formatter) literal(s string) {
@@ -171,7 +171,7 @@ func (f *formatter) render(text string, story bool) {
 			f.out.WriteString("<hr>")
 		case quote:
 			f.out.WriteString("<q>")
-			f.inlineText(strings.TrimSpace(line[1:]), strings.HasPrefix(line, ">@"))
+			f.inlineText(strings.TrimSpace(line[1:]), strings.HasPrefix(line, ">@") || strings.HasPrefix(line, ">#"))
 			f.out.WriteString("</q>")
 		default:
 			if plain {
@@ -194,7 +194,7 @@ var inlineToken = regexp.MustCompile(
 		"`[^`]+`|" +
 		`\[[^\[\]]+\]\(https?://(?:` + urlChar + `|\(` + urlChar + `*\))+\)|` +
 		"https?://[^\\s\\p{Z}<>\"'`]+|" +
-		`(?:u/|@)[A-Za-z0-9][A-Za-z0-9_]*|\*+|_+`)
+		`(?:[us]/|@)[A-Za-z0-9][A-Za-z0-9_]*|#[A-Za-z][A-Za-z0-9_]*|\*+|_+`)
 
 func word(r rune) bool {
 	return r == '_' || unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.IsMark(r)
@@ -264,12 +264,12 @@ func (f *formatter) inline(line string) {
 	f.inlineText(line, false)
 }
 
-// The quote marker does not count as whitespace before an @ alias.
+// The quote marker does not count as whitespace before an @ or # alias.
 func (f *formatter) inlineText(line string, joinedQuote bool) {
 	// Plain prose is common. Skip it before asking the regexp engine
 	// for tokens, preserving the prefix for word-boundary checks.
-	start := strings.IndexAny(line, "\\`[*_")
-	for _, prefix := range []string{"u/", "@"} {
+	start := strings.IndexAny(line, "\\`[*_@#")
+	for _, prefix := range []string{"u/", "s/"} {
 		if pos := strings.Index(line, prefix); pos >= 0 && (start < 0 || pos < start) {
 			start = pos
 		}
@@ -305,7 +305,7 @@ func (f *formatter) inlineText(line string, joinedQuote bool) {
 			f.out.WriteString("<code>")
 			f.literal(token[1 : len(token)-1])
 			f.out.WriteString("</code>")
-		case 'u', '@':
+		case 'u', '@', 's', '#':
 			if joinedQuote && start == 0 {
 				f.literal(token)
 			} else {

@@ -490,7 +490,7 @@
 {{end}}
 {{define "otp"}}<label>{{t "otp.telegram_code"}}<input name="code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="one-time-code" required></label><small>{{t "otp.eight_digits_the_code_expires_in"}}</small>{{end}}
 
-{{define "inline-help"}}<strong>{{t "inline_help.bold"}}</strong> · <em>{{t "inline_help.italic"}}</em> {{t "inline_help.or"}} <em>{{t "inline_help.italic2"}}</em> · <strong><em>{{t "inline_help.both"}}</em></strong> · <code>{{t "example.code"}}</code> · <code>\*</code> {{t "inline_help.literal_star"}} · {{t "inline_help.mention"}} <code>u/nickname</code> {{t "inline_help.or"}} <code>@nickname</code>{{end}}
+{{define "inline-help"}}<strong>{{t "inline_help.bold"}}</strong> · <em>{{t "inline_help.italic"}}</em> {{t "inline_help.or"}} <em>{{t "inline_help.italic2"}}</em> · <strong><em>{{t "inline_help.both"}}</em></strong> · <code>{{t "example.code"}}</code> · <code>\*</code> {{t "inline_help.literal_star"}} · {{t "inline_help.mention"}} <code>u/nickname</code> {{t "inline_help.or"}} <code>@nickname</code> · {{t "inline_help.community"}} <code>s/retro</code> {{t "inline_help.or"}} <code>#retro</code>{{end}}
 
 {{define "comment-preview"}}<div id="comment-preview" class="body">{{body .}}</div>{{end}}
 

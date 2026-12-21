@@ -106,6 +106,7 @@ if op == 'propose' then
     call('EXPIRE',daily,dailyTTL)
     call('HSET',quorum,sub,required)
     call('ZADD',pending,now,sub)
+    call('HSET',account,'creator:'..sub,1)
     newVersion(sub)
 elseif count-1 >= required then
     finish(sub,'opened')

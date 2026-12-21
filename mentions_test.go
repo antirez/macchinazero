@@ -19,7 +19,7 @@ func TestMentionSyntax(t *testing.T) {
 		{"    code @alice\n```go\nu/bob\n```\n- @abc", "abc"},
 		{"## u/name\n> @alice\n@123user and u/name.", "name alice 123user"},
 	} {
-		got, err := mentionCandidates(tc[0], true)
+		got, _, err := mentionCandidates(tc[0], true)
 		must(t, err)
 		if got != tc[1] {
 			t.Errorf("%q candidates %q, want %q", tc[0], got, tc[1])
@@ -29,9 +29,9 @@ func TestMentionSyntax(t *testing.T) {
 	for i := int64(1); i <= 15; i++ {
 		text += " u/name" + num(i)
 	}
-	_, err := mentionCandidates(text, true)
+	_, _, err := mentionCandidates(text, true)
 	must(t, err)
-	_, err = mentionCandidates(text+" u/extra", true)
+	_, _, err = mentionCandidates(text+" u/extra", true)
 	refused(t, err)
 }
 
@@ -41,12 +41,12 @@ func TestTitleMentionsArePlainText(t *testing.T) {
 	founder(t, s, "writer")
 	founder(t, s, "reader")
 	q := authorRequest(t, s, "reader", now)
-	story := &item{content: content{Title: "@reader u/reader", Text: "Untagged body"}}
+	story := &item{content: content{Title: "@reader u/reader #retro s/retro", Text: "Untagged body"}}
 	_, err := s.insert(story, "writer", "", "", now)
 	must(t, err)
 	for _, path := range []string{"/", story.Permalink()} {
 		html := getPage(t, q.app, path, 200, nil).Body.String()
-		if !strings.Contains(html, ">@reader u/reader</a>") || strings.Contains(html, `class="mention"`) {
+		if !strings.Contains(html, ">@reader u/reader #retro s/retro</a>") || strings.Contains(html, `class="mention"`) {
 			t.Errorf("non-literal story title on %s", path)
 		}
 	}
@@ -54,6 +54,40 @@ func TestTitleMentionsArePlainText(t *testing.T) {
 	must(t, err)
 	if count != 0 {
 		t.Fatal("a title triggered an inbox entry")
+	}
+}
+
+func TestTitleOnlyEditPreservesMentions(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Unix()
+	founder(t, s, "writer")
+	founder(t, s, "reader")
+	story := &item{content: content{Title: "Original", Text: "Hello @reader, @newmember and #retro"}}
+	_, err := s.insert(story, "writer", "", "", now)
+	must(t, err)
+	// Newly registered names must not turn old text into links or alerts.
+	founder(t, s, "newmember")
+	_, err = s.do("ZADD", s.prefix+"subs", now, "retro")
+	must(t, err)
+	writer := authorRequest(t, s, "writer", now)
+	for _, form := range []url.Values{
+		{"id": {num(story.ID)}, "version": {"0"}, "title": {"New title"}},
+		{"id": {num(story.ID)}, "version": {"1"}, "title": {"Another title"}, "text": {story.Text}},
+	} {
+		writer.w = httptest.NewRecorder()
+		must(t, writer.changeItem("/edit", form))
+		got, err := s.get(story.ID, "")
+		must(t, err)
+		if got.Title != form.Get("title") || got.mentions != "reader" || len(got.communityTags) != 0 {
+			t.Fatalf("unexpected title or links: %q, %q, %v", got.Title, got.mentions, got.communityTags)
+		}
+	}
+	for name, want := range map[string]int{"reader": 1, "newmember": 0} {
+		n, err := redis.Int(s.do("ZCARD", s.prefix+"alerts:"+name))
+		must(t, err)
+		if n != want {
+			t.Errorf("%s has %d alerts, want %d", name, n, want)
+		}
 	}
 }
 
@@ -229,5 +263,121 @@ func TestMentionRetirement(t *testing.T) {
 	must(t, err)
 	if n != 0 {
 		t.Fatal("erased story still present in the inbox")
+	}
+}
+
+func TestCommunityMentions(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Unix()
+	founder(t, s, "writer")
+	founder(t, s, "reader")
+	founder(t, s, "other")
+	q := authorRequest(t, s, "writer", now)
+	_, err := s.do("ZADD", s.prefix+"subs", now, "retro", now, "reader", now, "123")
+	must(t, err)
+	_, err = s.run(communities, "propose", now, "reader", "pending", 1)
+	must(t, err)
+	_, err = s.do("ZADD", s.prefix+"proposals", now-proposalLifetime, "expired")
+	must(t, err)
+	post := &item{content: content{Title: "#reader s/reader @reader", Text: "In #Retro and s/READER, (s/pending) or s/123.\n#123 #expired s/missing `#reader` https://example.com/s/reader"}}
+	_, err = s.insert(post, "writer", "", "", now)
+	must(t, err)
+	comment := &item{Root: post.ID, Parent: post.ID, content: content{Text: "Try #reader and s/retro. C# sup#retro #retro_name\n```\n#retro\n```"}}
+	_, err = s.insert(comment, "other", "", "", now)
+	must(t, err)
+	checkLinks := func(id int64, want ...string) {
+		t.Helper()
+		it, err := s.get(id, "")
+		must(t, err)
+		html := string(it.BodyHTML())
+		if strings.Count(html, `class="mention"`) != len(want) {
+			t.Fatalf("unexpected links in %s", html)
+		}
+		for _, name := range want {
+			if !strings.Contains(html, `<a class="mention" href="/`+name+`">`+name+`</a>`) {
+				t.Errorf("missing %s in %s", name, html)
+			}
+		}
+	}
+	checkLinks(post.ID, "s/retro", "s/reader", "s/pending", "s/123")
+	checkLinks(comment.ID, "s/reader", "s/retro")
+	checkInbox := func(want int) {
+		t.Helper()
+		for _, index := range []string{"mentions:reader", "alerts:reader", "mentions:retro", "alerts:retro"} {
+			n, err := redis.Int(s.do("ZCARD", s.prefix+index))
+			must(t, err)
+			expected := 0
+			if strings.HasSuffix(index, ":reader") {
+				expected = want
+			}
+			if n != expected {
+				t.Errorf("%s has %d entries, want %d", index, n, expected)
+			}
+		}
+	}
+	checkInbox(0)
+	edit := func(version, text string) {
+		t.Helper()
+		q.w = httptest.NewRecorder()
+		must(t, q.changeItem("/edit", url.Values{"id": {num(post.ID)}, "version": {version}, "title": {post.Title}, "text": {text}}))
+	}
+	edit("0", "Hi @reader, have you seen #reader?")
+	checkLinks(post.ID, "u/reader", "s/reader")
+	checkInbox(1)
+	edit("1", "Just s/retro")
+	checkLinks(post.ID, "s/retro")
+	checkInbox(0)
+	edit("2", "Plain text")
+	if n, err := redis.Int(s.do("HEXISTS", s.prefix+"i:"+num(post.ID), "community_tags")); err != nil || n != 0 {
+		t.Fatal("stale community names after edit")
+	}
+}
+
+func TestCommunityMentionSuggestions(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Unix()
+	key := founder(t, s, "reader")
+	founder(t, s, "other")
+	run := func(op, user, sub string) {
+		t.Helper()
+		_, err := s.run(communities, op, now, user, sub, 1)
+		must(t, err)
+	}
+	run("propose", "reader", "design")
+	run("back", "other", "design")
+	run("propose", "other", "art")
+	run("back", "reader", "art")
+	run("unsubscribe", "reader", "art")
+	run("propose", "reader", "pending")
+	run("propose", "other", "absent")
+	_, err := s.do("ZADD", s.prefix+"subs", now, "zoo", now, "music", now, "adminonly")
+	must(t, err)
+	// An original creator may no longer be on the active team.
+	_, err = s.do("RPUSH", s.prefix+"founders:music", "reader")
+	must(t, err)
+	_, err = s.do("HSET", s.prefix+"u:reader", "mod:adminonly", "1")
+	must(t, err)
+	_, err = s.do("HDEL", s.prefix+"u:reader", "creator:pending")
+	must(t, err)
+	must(t, s.upgrade(creatorUpgrade))
+	must(t, s.upgrade(creatorUpgrade))
+	run("subscribe", "reader", "zoo")
+	q := authorRequest(t, s, "reader", now)
+	must(t, q.login("reader", key))
+	session := q.w.(*httptest.ResponseRecorder).Result().Cookies()[0]
+	check := func(want string) {
+		t.Helper()
+		html := getPage(t, q.app, "/submit", 200, session).Body.String()
+		if !strings.Contains(html, `data-communities="`+want+`"`) {
+			t.Errorf("expected suggestions %q", want)
+		}
+	}
+	check("design zoo music pending art")
+	run("withdraw", "reader", "pending")
+	check("design zoo music art")
+	run("unsubscribe", "reader", "design")
+	check("zoo design music art")
+	if q.User.FounderOf("music") {
+		t.Fatal("original credit must not confer founder powers")
 	}
 }

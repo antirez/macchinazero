@@ -35,7 +35,7 @@
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" sizes="any">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="manifest" href="/static/site.webmanifest">
-<link rel="stylesheet" href="/static/site.css?v=157">
+<link rel="stylesheet" href="/static/site.css?v=158">
 {{$earlyControls := or .Followed (eq .View "thread" "feed" "submit")}}
 {{if $earlyControls}}<link rel="preload" href="/static/controls.js?v=6{{if eq lang "it"}}&amp;lang=it{{end}}" as="script">{{end}}
 {{range .Feeds}}<link rel="alternate" type="application/rss+xml" title="{{.Title}}" href="{{.URL}}">
@@ -51,7 +51,7 @@
 {{if $writing}}<link rel="stylesheet" href="/static/writer.css?v=2">{{end}}
 {{if or $writing (eq .View "edit-comment") (eq .View "anonymous-comment")}}
 <script type="application/json" id="code-languages">{{codeLanguages}}</script>
-<script type="module" src="/static/preview.js?v=16{{if eq lang "it"}}&amp;lang=it{{end}}"></script>
+<script type="module" src="/static/preview.js?v=17{{if eq lang "it"}}&amp;lang=it{{end}}"></script>
 {{end}}
 {{if eq .View "account"}}
 <link rel="stylesheet" href="/static/avatar.css?v=4">
@@ -60,7 +60,7 @@
 </head>
 <body data-timezone="{{.TimeZone}}" data-zone-offset="{{.ZoneOffset}}">
 {{if .MentionEditor}}
-<script src="/static/mentions.js?v=1" data-label="{{t "inline_help.mention"}}" defer></script>
+<script src="/static/mentions.js?v=2" data-label="{{t "inline_help.mention"}}" data-community-label="{{t "inline_help.community"}}" data-communities="{{.MentionCommunities}}" defer></script>
 {{end}}
 {{if .Offer}}
   {{template "save-key" .}}

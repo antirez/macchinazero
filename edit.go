@@ -140,12 +140,14 @@ func (q *request) changeItem(path string, f url.Values) error {
 		if unchanged && f.Get("version") == num(it.Version) && q.Now-it.Time < editWindow {
 			return q.afterEdit(it)
 		}
-		mentions, err := mentionCandidates(it.Text, it.Story())
-		if err != nil {
-			return err
+		if !it.Story() || changedBody != nil {
+			mentions, communityTags, err := mentionCandidates(it.Text, it.Story())
+			if err != nil {
+				return err
+			}
+			args = append(args, mentions, communityTags)
+			args = append(args, changedBody...)
 		}
-		args = append(args, mentions)
-		args = append(args, changedBody...)
 	} else if f.Get("confirm") != "yes" {
 		return bad("Confirm deletion first.")
 	}

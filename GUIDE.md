@@ -881,15 +881,20 @@ to mark that page as read. The browser refreshes the count on returning to
 a tab and once a minute while visible.
 
 Type `u/nickname` in a post body or comment to link to a member. Story
-titles always use plain text.
-Starting a name with `@` at the beginning of a line or after whitespace
-works too. The editor suggests the person you’re replying to, then the
-story’s author and other participants. Suggestions are filtered locally.
-You can type any username, even if it is absent from the list.
-Choose a suggestion by tapping it or
-using the arrow keys and Enter. Email addresses, URLs and code are skipped.
-Each contribution can mention up to 16 different usernames. Only existing
-accounts are linked. The author receives no self-notification.
+titles always use plain text. The editor suggests the person you’re replying
+to, then the story’s author and other participants. Each contribution can
+mention up to 16 different usernames. Only existing accounts are linked.
+The author receives no self-notification.
+
+Use `s/retro` to link to a community or active proposal. The editor suggests
+your subscriptions first, then communities you created or help run as a
+founder. Community links never send notifications.
+
+Shortcuts work at the beginning of a line or after whitespace. Type
+`@nickname` for a person or `#retro` for a community. Use `s/` for names
+starting with a digit. Suggestions are filtered locally. Tap a suggestion,
+use the arrow keys and Enter, or type the full name even if it is absent
+from the list. Email addresses, URLs and code are skipped.
 
 **Mentions** keeps the posts and comments that mention you. A direct reply
 or subscription that also mentions you appears once in **Unread**. Editing

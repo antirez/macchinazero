@@ -63,13 +63,13 @@ if op == 'edit' or deleting then
     end
     if (field('version') or '0') ~= ARGV[7] then return '!This item changed. Reload before continuing.' end
     if op == 'edit' then
-        local body = ARGV[11] -- Present only for a changed story body, including a clear.
+        local body = ARGV[12] -- Present only for a changed story body, including a clear.
         -- Two long versions can have the same opening. Go compares full
         -- text, and the version check above serializes concurrent edits.
         if not body and field('replacement') == ARGV[8] then
             return 'unchanged'
         end
-        local price = tonumber(ARGV[12])
+        local price = tonumber(ARGV[13])
         local extra = price and price - tonumber(field('story_paid') or '4') or 0
         if extra > 0 and tonumber(call('HGET',account,'balance')) < extra then
             return '!Not enough streetcred for this longer story.'
@@ -81,8 +81,8 @@ if op == 'edit' or deleting then
                     change(p,now,user,-extra,'extension',id)
                     call('HSET',item,'story_paid',price)
                 end
-                if ARGV[13] and ARGV[13] ~= '' then
-                    call('SET',item..':article',ARGV[13])
+                if ARGV[14] and ARGV[14] ~= '' then
+                    call('SET',item..':article',ARGV[14])
                     call('HSET',item,'article',1)
                 elseif field('article') then
                     call('DEL',item..':article')
@@ -100,7 +100,11 @@ if op == 'edit' or deleting then
                 call('HSET',item,'terms',ARGV[9])
             end
         end
-        setMentions(p,id,root,author,field('seq'),ARGV[10])
+        -- Title-only edits omit both lists. An empty list clears old links.
+        if ARGV[10] then
+            setMentions(p,id,root,author,field('seq'),ARGV[10])
+            setCommunityLinks(p,item,now,ARGV[11])
+        end
         call('HSET',item,'replacement',ARGV[8])
         call('HINCRBY',item,'version',1)
         -- Reports still count, but an old model label no longer applies.
@@ -236,7 +240,7 @@ if op == 'merge' then
 else
     call('HSET',item,'status',deleting and 'deleted' or 'removed')
     if root == id or deleting then
-        call('HDEL',item,'replacement','story_text','terms')
+        call('HDEL',item,'replacement','story_text','terms','community_tags')
         call('ZADD',p..'purge',now,id)
     end
     local link = field('duplicate')

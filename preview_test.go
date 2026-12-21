@@ -18,6 +18,8 @@ func TestPreviewMatchesPublishedComment(t *testing.T) {
 	var drafts []string
 	for _, text := range []string{
 		"> @nico\n>@nico\n\nu/Marta, @nico! **u/anna_1** `@nico` [u/anna](https://a.org) https://a.org/u/nico",
+		"#retro, s/Tools. @coder s/42 #123 #tag_name s/a ##Heading s/name.com (#abc) s/systems! #help",
+		"> #tools\n>#retro\n`s/ignore #code` [s/ignore](https://a.org/s/news) https://a.org/#link",
 		"x@example.org u/bob.com @bob/abc (u/var) (@ann) èu/abc u/a_b +@abc u/étoile",
 		"*ciao* **un *po’* di più** 2 * 3 a*b \\* `a **b**` 🎈",
 		"_ciao_ ***un _po’_ di più*** foo_bar_baz __init__ \\_ok\\_",
