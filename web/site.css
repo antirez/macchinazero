@@ -1096,3 +1096,22 @@ details.composer[open]>summary small {display:none}
 }
 #app-updates button {padding:0 12px;min-height:42px;font:600 14px var(--mono);white-space:nowrap;color:var(--sun)}
 #app-updates button+button {font-size:20px;min-width:42px;color:white;border-left:1px solid #635e88}
+
+/* Use the space between controls for touch without scaling the artwork
+   or changing the alignment of the vote column. */
+@media (pointer:coarse) {
+  #inbox {padding-inline:8px;margin-inline:-8px}
+  .tools .search {min-width:34px;margin-right:-6px}
+  .tools .submit::before {content:"";position:absolute;inset:-5px -2px}
+  .thread-follow :is(button,.rss) {min-height:40px;padding-inline:5px;margin:-8px -5px}
+  .score :is(button,a) {height:calc(100% + 8px);align-self:center}
+  .fold {min-width:42px;min-height:38px;margin-block:-4px}
+  main>.story .bookmark {width:34px;margin-inline:-5px}
+  .comment-controls {--action-height:38px}
+  .comment-controls .save-share {--tap:36px;gap:0;margin-inline-start:calc(5px - var(--tap)/2)}
+  .comment-controls :is(.bookmark,.share) {width:var(--tap)}
+  .reaction-counts+form summary {min-width:36px}
+  @container (max-width:225px) {
+    .comment-controls .save-share {--tap:28px}
+  }
+}
