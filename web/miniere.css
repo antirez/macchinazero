@@ -164,7 +164,7 @@ dialog ul{padding-left:20px}
   .button{min-height:49px}
   #strip{flex-direction:column;gap:4px;height:auto;padding:12px 0}
   #message{width:90%}
-  #result{min-width:76%;inset-block:0;margin-block:auto;height:fit-content;gap:min(3cqw,16px);padding:12px 15px 19px;font-size:14px}
+  #result{min-width:76%;inset-block:0;margin-block:auto;height:fit-content;gap:min(1.75cqw,9px);padding:12px 15px 19px;font-size:14px}
   #result strong{font-size:22px}
   .panel{grid-template-columns:56% 40%;row-gap:15px;padding:12px 4% 18px}
   #weapons{grid-column:span 2}
@@ -255,7 +255,7 @@ dialog ul{padding-left:20px}
   #again{min-height:36px;font-size:14px}
   #controls,.panel{display:contents}
   .turn{grid-area:turn;gap:6px;height:36px;white-space:nowrap}
-  #status{max-width:45%;flex-shrink:0}
+  body:not(.pilot) #status{max-width:45%;flex-shrink:0}
   #hint{min-width:0;white-space:normal;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
   #weapons{grid-area:kit;grid-template-columns:1fr 1fr;margin:0 10px}
   #weapons #grapple{grid-column:auto;grid-row:auto}
@@ -263,7 +263,7 @@ dialog ul{padding-left:20px}
   #weapons canvas{width:clamp(30px,10svh,40px)}
   .walk{grid-area:walk;margin:0 8px;gap:5px 3px}
   .sliders{grid-area:aim;margin:0 10px;grid-template-columns:1fr 1fr;gap:3px;font-size:12px}
-  #angle,#power{grid-column:span 2;grid-row:2}
+  #angle,body:not(.pilot) #power{grid-column:span 2;grid-row:2}
   #angle{height:32px}
   #fire{grid-area:fire;width:auto;margin:0 11px;min-height:44px;font-size:15px}
 }
@@ -409,7 +409,7 @@ body.playing.pilot{
   --glass:#17132ed9;
   --hair:#c1b6e795;
   display:block;overflow:hidden;overscroll-behavior:none;
-  -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;
+  -webkit-tap-highlight-color:transparent;
 }
 .pilot.playing main{width:100%;height:100dvh;min-width:0;margin:0;padding:0;position:relative}
 .pilot.playing .cabinet{display:block;width:100%;height:100%;border:0;box-shadow:none;background:#181533}
@@ -444,7 +444,7 @@ body.playing.pilot{
 .pilot.playing #hint,.pilot.playing #reel,.pilot.playing .sliders,.pilot.playing #walk>*:not([id^=jump]){display:none}
 .pilot.playing #fit{height:44px;min-width:44px;pointer-events:auto;margin:0 -10px 0 -4px}
 .pilot.playing #message{bottom:calc(var(--floor) + 42px);width:min(390px,48%);font-size:12px;pointer-events:none}
-.pilot.playing #result{width:min(65%,390px);left:50%;top:50%;transform:translate(-50%,-50%);padding:16px;gap:14px}
+.pilot.playing #result{width:min(65%,390px);min-width:0;inset-block:0;margin-block:auto;height:fit-content;padding:16px;gap:14px}
 .pilot.playing #again{min-height:44px}
 .pilot.playing #stick,.pilot.playing #armory,.pilot.playing #fuse,.pilot.playing #walk,.pilot.playing #fire{
   position:absolute;display:flex;margin:0;touch-action:none
@@ -501,7 +501,7 @@ body.playing.pilot{
 .pilot.playing #controls[data-phase=charge] #stick{display:none}
 .pilot.playing #controls[data-phase=charge] .sliders{display:block;position:absolute;width:min(36vw,280px);left:50%;transform:translateX(-50%);bottom:calc(var(--floor) + 34px);padding:5px 10px;background:var(--glass);pointer-events:none}
 .pilot.playing .sliders label:first-child{display:none}
-.pilot.playing .sliders label{grid-template-columns:5ch 1fr 4ch}
+.pilot.playing .sliders label{grid-template-columns:max-content minmax(0,1fr) 4ch;gap:6px}
 .pilot.playing #controls[data-under=left] :is(#stick,#walk):not(:active),
 .pilot.playing #controls[data-under=right] :is(#armory,#fuse,#fire):not(:active){opacity:.36}
 .pilot.playing #controls[data-under=center] .turn{background:#17132e66;border-color:transparent;text-shadow:1px 1px 2px var(--ink)}
@@ -534,9 +534,6 @@ body.playing.pilot{
   .ladder :is(td,th){padding:.8em .4em}
   .ladder tr>:nth-child(2){width:auto}
 }
-@media(orientation:portrait) and (max-width:760px){
-  #result{top:50%;transform:translateY(-50%);gap:9px}
-}
 
 /* The cabinet keeps its own coordinate system while chat is paused. */
 .withChat{--rail:clamp(258px,23vw,340px);--board:min(1920px,171svh - 446px)}
@@ -564,13 +561,13 @@ body.playing.withChat main{
 .chatPolicy svg{width:12px;height:14px}
 .chatClock{font-variant-numeric:tabular-nums;color:var(--gold)}
 #chatClose{display:none}
-#chatLog{flex:1;height:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#62517f transparent}
+#chatLog{-webkit-user-select:text;user-select:text;flex:1;height:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#62517f transparent}
 #chatLog>div{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;margin:14px 12px;overflow-wrap:anywhere}
 #chatLog .avatar{width:30px;height:30px;grid-row:span 2;margin-top:2px}
 #chatLog b{font-size:13px}
 .chatBlue b{color:var(--blue)}
 .chatGold b{color:var(--gold)}
-#chatLog b small{font-size:11px;font-weight:400;color:#c1b9d8}
+#chatLog small{font-size:11px;font-weight:400;color:#c1b9d8}
 #chatLog span{white-space:pre-wrap;unicode-bidi:plaintext}
 #chatEmpty{margin:0 12px auto;text-align:center;color:#b1a7d0;font-size:13px}
 #chatLog:empty{flex:.5}
@@ -583,7 +580,7 @@ body.playing.withChat main{
 #chatForm button:disabled{background:#584686;color:#d4c7fe;box-shadow:inset 0 3px #71619c,inset 0 -3px #3f325f,0 0 0 2px var(--ink);filter:none}
 #chatPaused{min-height:66px;justify-content:center;color:#c1b9d8;font-size:13px}
 #chatPaused svg{width:15px;height:17px}
-#chat.paused :is(#chatLog,#chatEmpty){opacity:.64;pointer-events:none;user-select:none}
+#chat.paused :is(#chatLog,#chatEmpty){opacity:.64;pointer-events:none;-webkit-user-select:none;user-select:none}
 
 /* A compact drawer is mounted outside main so the keyboard can resize it
    independently of the canvas. */
@@ -606,8 +603,10 @@ body>#chat #chatClose{display:flex;position:absolute;right:2px;top:3px;width:44p
 body>#chat #chatLog>div{margin:6px 10px;column-gap:7px;line-height:1.26}
 body>#chat #chatLog .avatar{width:26px;height:26px}
 body>#chat #chatText{font-size:16px}
-.pilot.playing.chatting #result{left:calc((100vw - var(--drawer) - env(safe-area-inset-right))/2);width:min(390px,100vw - var(--drawer) - env(safe-area-inset-right) - 24px)}
-@media(orientation:portrait){
+@media(orientation:landscape),(min-width:761px){
+  .playing.chatting #result{right:calc(var(--drawer) + env(safe-area-inset-right));max-width:calc(100vw - var(--drawer) - env(safe-area-inset-right) - 24px)}
+}
+@media(orientation:portrait) and (max-width:760px){
   body>#chat{width:100%;height:min(53dvh,520px,var(--visible,100dvh));border-left:0}
 }
 @media(max-height:340px){

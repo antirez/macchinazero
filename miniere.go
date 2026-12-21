@@ -65,8 +65,8 @@ type mineView struct {
 	Paired                      bool  `json:",omitempty"`
 	Queues                      []int `json:",omitempty"`
 	Now, Balance                int64
-	Misses                      [8]int             // Always zero. Already-open v31 clients index this field.
 	BalanceSeq, Held            int64
+	Misses                      [8]int             // Always zero. Already-open v31 clients index this field.
 	Elo                         *mineElo           `json:",omitempty"`
 	Landings                    [][2]miniere.Point `json:",omitempty"`
 	Original                    *miniere.Terrain   `json:",omitempty"`
