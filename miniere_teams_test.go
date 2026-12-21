@@ -208,6 +208,12 @@ func TestMiniereWaitingBalance(t *testing.T) {
 func mineTeam(t *testing.T, n int) (mineView, []*request) {
 	t.Helper()
 	ps := mineAccounts(t, n)
+	return startMineTeam(t, ps)
+}
+
+func startMineTeam(t *testing.T, ps []*request) (mineView, []*request) {
+	t.Helper()
+	n := len(ps)
 	var id string
 	for _, p := range ps {
 		id = joinSize(t, p, n).ID

@@ -17,6 +17,7 @@
 <header>
   <a class="brand" href="/" title="Return to Macchina Zero"><img src="/static/computer.svg" width="30" height="27" alt=""><img src="/static/logo.svg" height="16" alt="Macchina Zero"></a>
   <span class="space"></span>
+  <a id="ranking" href="/miniere/leaderboard" aria-label="Leaderboard" title="Leaderboard">{{template "mineCup"}}<span>Leaderboard</span></a>
   {{if .User}}<a id="user" href="/account"><span>{{.User.Name}}</span> <b id="balance">{{.User.Balance}}</b><img src="/static/coin.svg" width="17" alt="streetcred"></a>{{end}}
   <button id="help"><b>?</b> <span>How to play</span></button>
   <button id="sound" aria-label="Sound" title="Toggle sound" aria-pressed="true">
@@ -68,7 +69,7 @@
         <button id="cancel" class="button violet">Cancel</button>
       </div>
     </div>
-    <div id="result" hidden><span id="reason"></span><strong id="winner"></strong><button class="button gold" id="again">Back to menu</button></div>
+    <div id="result" hidden><span id="reason"></span><strong id="winner"></strong><span id="rating" hidden></span><button class="button gold" id="again">Back to menu</button></div>
     <output id="message" hidden></output>
   </div>
   <div id="strip"><span><i></i><span id="mode">Four miners per team</span></span><span>Pay {{.Price}} at start <em>·</em> {{.Prize}} streetcred per winner</span></div>
@@ -154,3 +155,42 @@
   <form method="dialog"><button value="no" class="button violet">Stay</button><button value="yes" class="button gold">Leave</button></form>
 </dialog>
 </body></html>{{end}}
+
+{{define "mineCup"}}<svg viewBox="0 0 20 20" aria-hidden="true">
+  <path fill="#d87936" d="M1 3h18v5h-2v2h-3v2h-2v4h3v3H5v-3h3v-4H6v-2H3V8H1z"/>
+  <path fill="#241e3c" d="M3 5h14v3H3z"/>
+  <path fill="#ffce4d" d="M4 1h12v8h-2v2h-3v5h3v2H5v-2h4v-5H6V9H4z"/>
+  <path fill="#fff5bb" d="M4 1h12v2H4zm2 3h2v4H6zm-1 12h5v1H5z"/>
+</svg>{{end}}
+
+{{define "mineLeaderboard"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#100e20">
+<title>Miniere leaderboard · Macchina Zero</title>
+<link rel="icon" href="/static/miniere.svg">
+<link rel="stylesheet" href="/static/miniere.css?v=14">
+</head>
+<body>
+<main class="ladder">
+  <nav><a href="/miniere">← Miniere</a><a href="/about#miniere">How Elo works</a></nav>
+  <section class="cabinet">
+    <h1>{{template "mineCup"}} Leaderboard</h1>
+    <p>Top 50 miners · All online matches</p>
+    {{if .Leaders}}
+    <table aria-label="Miniere Elo rankings">
+      <thead><tr><th scope="col">#</th><th scope="col">Miner</th><th scope="col">Elo</th><th scope="col" aria-label="Wins">W</th><th scope="col" aria-label="Draws">D</th><th scope="col" aria-label="Losses">L</th></tr></thead>
+      <tbody>{{range .Leaders}}
+        <tr {{if eq .Name $.Viewer}}aria-current="true"{{end}} {{if gt .Rank 50}}class="beyond"{{end}}>
+          <td>{{.Rank}}</td><th scope="row"><a href="/u/{{.Name}}">{{.Name}}</a></th><td>{{.Elo}}</td><td>{{.Wins}}</td><td>{{.Draws}}</td><td>{{.Losses}}</td>
+        </tr>{{end}}
+      </tbody>
+    </table>
+    {{else}}<p class="empty">The first miners to finish an online match will appear here.</p>{{end}}
+  </section>
+  <p>Start at 1,200 Elo. Practice is unrated.</p>
+</main>
+</body>
+</html>{{end}}

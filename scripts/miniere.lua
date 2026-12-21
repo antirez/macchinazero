@@ -95,7 +95,7 @@ elseif waiting==who then
 end
 
 local key=room(current)
-local a,b,rev,state,names,n=unpack(call('HMGET',key,'a','b','rev','state','names','size'))
+local a,b,rev,state,names,n,done=unpack(call('HMGET',key,'a','b','rev','state','names','size','done'))
 if not rev then return {'lobby'} end
 local players=names and roster(names) or (b=='' and {a} or {a,b})
 local index
@@ -174,6 +174,9 @@ if rev=='-1' then
         return {'waiting',current,'paired',n or '2',names or (a..','..b)}
     end
     if initial=='' then return {'start',current,n or '2'} end
+    if redis.acl_check_cmd and not redis.acl_check_cmd('XADD',base..'matches','*','started',now) then
+        return {'!Online play is temporarily unavailable.'}
+    end
     if names then
         -- Server-generated permutation, alternating gold and blue seats.
         local shuffled={}
@@ -182,16 +185,21 @@ if rev=='-1' then
         players=shuffled
         call('HSET',key,'names',table.concat(players,','))
     end
+    local ratings=mineRatings(base,players)
     for _,name in ipairs(players) do change(p,tonumber(now),name,-tonumber(price),'miniere') end
     rev,state='0',initial
-    call('HSET',key,'rev',rev,'state',state)
+    call('HSET',key,'rev',rev,'state',state,'started',now,'ratings',cjson.encode(ratings))
     bind(900)
-elseif op=='save' and current==id and rev==version and not call('HGET',key,'done') then
+elseif op=='save' and current==id and rev==version and not done then
     -- Only the winning revision can advance a turn or settle the pool.
+    if result~='' and #players>1 then
+        rateMatch(p,base,key,players,tonumber(result),tonumber(out),ARGV[14],ARGV[15],ARGV[16])
+    end
     rev=tostring(tonumber(rev)+1)
     state=initial
     call('HSET',key,'rev',rev,'state',state)
     if result~='' then
+        done=true
         call('HSET',key,'done',1)
         if #players>1 then
             for i,name in ipairs(players) do
@@ -204,8 +212,8 @@ elseif op=='save' and current==id and rev==version and not call('HGET',key,'done
         end
     end
     bind(result~='' and 90 or 900)
-elseif op=='dismiss' and current==id and call('HGET',key,'done') then
+elseif op=='dismiss' and current==id and done then
     call('DEL',seat(who))
     return {'lobby'}
 end
-return {'play',current,table.concat(players,','),rev,state}
+return {'play',current,table.concat(players,','),rev,state,done and call('HGET',key,'elo:'..who) or ''}

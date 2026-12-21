@@ -144,6 +144,18 @@ func TestMiniereSettlement(t *testing.T) {
 	must(t, err)
 	balance(t, a.store, "orso", 4091)
 	balance(t, a.store, "talpa", 4099)
+	for i, q := range []*request{a, b} {
+		got := mineAction(t, q, "poll", "").Elo
+		delta := -16 + 32*i
+		if got == nil || *got != (mineElo{1200 + delta, delta}) {
+			t.Fatalf("reconnected seat %d has Elo %+v", i, got)
+		}
+	}
+	row := onlyMineMatch(t, a)
+	if row["reason"] != "Knockout" || row["winner"] != "1" || row["seed"] != "42" ||
+		row["seats"] != num(a.User.Serial)+":1200:-16,"+num(b.User.Serial)+":1200:16" {
+		t.Fatalf("wrong match record: %v", row)
+	}
 	for i, who := range []string{"orso", "talpa"} {
 		n, err := redis.Int(a.do("LLEN", a.prefix+"transactions:"+who))
 		must(t, err)
@@ -205,6 +217,11 @@ func TestMinierePractice(t *testing.T) {
 	}
 	balance(t, a.store, "orso", 4096)
 	balance(t, a.store, "talpa", 4096)
+	n, err := redis.Int(a.do("EXISTS", a.prefix+"miniere:1:elo", a.prefix+"miniere:1:matches"))
+	must(t, err)
+	if n != 0 {
+		t.Fatal("practice changed ratings or match history")
+	}
 }
 
 func TestMiniereTimeout(t *testing.T) {
@@ -296,12 +313,17 @@ func TestMiniereLateLeave(t *testing.T) {
 
 func TestMiniereDraw(t *testing.T) {
 	a, b := minePlayers(t)
+	_, err := a.do("ZADD", a.prefix+"miniere:1:elo", 1600, "orso")
+	must(t, err)
 	waiting := mineAction(t, a, "join", "")
 	mineAction(t, b, "join", "")
 	v := mineAction(t, a, "ready", waiting.ID)
 	v.Board.Winner, v.Board.Reason = -1, "Knockout"
-	_, err := a.mineState("save", v.ID, v.mineRound, v.Rev)
+	end, err := a.mineState("save", v.ID, v.mineRound, v.Rev)
 	must(t, err)
+	if end.Elo == nil || *end.Elo != (mineElo{1587, -13}) || mineAction(t, b, "poll", v.ID).Elo.Rating != 1213 {
+		t.Fatal("draw against a stronger opponent should increase Elo")
+	}
 	balance(t, a.store, "orso", 4095)
 	balance(t, a.store, "talpa", 4095)
 }

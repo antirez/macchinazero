@@ -553,6 +553,7 @@ for(const button of document.querySelectorAll('.crew'))
 function display() {
   const playing=state.Status==='play', waiting=state.Status==='waiting';
   document.body.classList.toggle('playing',playing);
+  $('ranking').hidden=playing||waiting;
   $('hud').hidden=$('controls').hidden=!playing;
   $('strip').hidden=$('menu').hidden=playing;
   $('lobby').hidden=waiting;
@@ -580,6 +581,11 @@ function display() {
   $('wind').textContent=b.Wind===0?'Calm':('Wind '+(b.Wind<0?'<< ':'')+Math.abs(b.Wind)+(b.Wind>0?' >>':''));
   if(!animation&&b.Reason){
     $('result').hidden=false;
+    $('rating').hidden=!state.Elo;
+    if(state.Elo){
+      const {Rating,Delta}=state.Elo;
+      $('rating').textContent='Elo '+Rating+' ('+(Delta>0?'+':'')+Delta+')';
+    }
     $('winner').textContent=b.Winner<0?'Draw':b.Winner===state.You?'Victory!':'Defeat';
     const won=practice()?0:b.Winner<0?prize/2:b.Winner===state.You?+prize:0;
     let reason=b.Reason;
