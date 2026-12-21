@@ -47,6 +47,8 @@ local function finish(community, reason)
     call('HDEL',quorum,community)
     call('HDEL',versions,community)
     if reason ~= 'opened' then
+        local creator = call('LINDEX',key,0)
+        if creator then call('HDEL',p..'u:'..creator,'creator:'..community) end
         call('DEL',key)
     else
         -- Search includes empty communities. Popular still needs a recent story.

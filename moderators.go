@@ -17,14 +17,16 @@ var (
 
 // The empty community is Home. "mod:" is its local grant, distinct from
 // the original "mod" flag reserved for a Home founder.
-func communityRoles(fields map[string]string) (moderates, founds []string) {
-	// Keep appointments intact, but withhold suspended grants.
+func communityRoles(fields map[string]string) (moderates, founds, creates []string) {
+	// A suspension withholds moderation grants without changing creator credit.
 	now := time.Now().Unix()
-	if number(fields["blocked:"]) > now {
-		return nil, nil
-	}
+	blocked := number(fields["blocked:"]) > now
 	for field, value := range fields {
-		if sub, ok := strings.CutPrefix(field, "mod:"); ok && number(fields["blocked:"+sub]) <= now {
+		// Original creator credit never grants moderation powers.
+		if sub, ok := strings.CutPrefix(field, "creator:"); ok {
+			creates = append(creates, sub)
+		}
+		if sub, ok := strings.CutPrefix(field, "mod:"); ok && !blocked && number(fields["blocked:"+sub]) <= now {
 			moderates = append(moderates, sub)
 			if value == "founder" && sub != "" {
 				founds = append(founds, sub)
@@ -33,7 +35,8 @@ func communityRoles(fields map[string]string) (moderates, founds []string) {
 	}
 	slices.Sort(moderates)
 	slices.Sort(founds)
-	return moderates, founds
+	slices.Sort(creates)
+	return moderates, founds, creates
 }
 
 func (u *account) Reviewer() bool {

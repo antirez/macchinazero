@@ -159,11 +159,11 @@ func (q *request) changeItem(path string, f url.Values) error {
 			return q.afterEdit(it)
 		}
 		if !it.Story() || changedBody != nil {
-			mentions, err := mentionCandidates(it.Text, it.Story())
+			mentions, communityTags, err := mentionCandidates(it.Text, it.Story())
 			if err != nil {
 				return err
 			}
-			args = append(args, mentions)
+			args = append(args, mentions, communityTags)
 			args = append(args, changedBody...)
 		}
 	} else if path == "/anonymize" {

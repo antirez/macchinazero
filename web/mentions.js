@@ -7,29 +7,33 @@
   const list = document.createElement('ul');
   list.id = 'mention-options';
   list.role = 'listbox';
-  list.setAttribute('aria-label',document.currentScript.dataset.label);
+  const {label,communityLabel,communities} = document.currentScript.dataset;
+  const communityNames = communities ? communities.split(' ') : [];
   list.hidden = true;
   document.body.append(list);
 
-  // Skip code and URLs before looking for usernames, as in format.go.
+  // Skip code and URLs before looking for tags, as in format.go.
   // An unfinished inline code span also suppresses completion while typing.
-  const tokens = /\\`|`[^`\n]*(?:`|$)|\[[^\[\]]+\]\(https?:\/\/\S+\)|https?:\/\/\S+|u\/(?:[a-zA-Z0-9]\w*)?|@[a-zA-Z0-9]\w*/gu;
+  const tokens = /\\`|`[^`\n]*(?:`|$)|\[[^\[\]]+\]\(https?:\/\/\S+\)|https?:\/\/\S+|[us]\/(?:[a-zA-Z0-9]\w*)?|@[a-zA-Z0-9]\w*|#[A-Za-z]\w*/gu;
   function spans(text) {
     const found = [];
-    if (!text.includes('u/') && !text.includes('@')) return found;
+    if (!/[us]\/|[@#]/.test(text)) return found;
     let offset = 0, fenced = false;
     for (const line of text.split('\n')) {
       if (fenced) fenced = line.trim() !== '```';
       else if (line.startsWith('```')) fenced = line.length < 6 || !line.endsWith('```');
       else if (!line.startsWith('    ')) {
         for (const match of line.matchAll(tokens)) {
-          const raw = match[0], alias = raw[0] === '@';
-          if (!alias && raw[0] !== 'u') continue;
+          const raw = match[0], alias = raw[0] === '@' || raw[0] === '#';
+          const community = raw[0] === 's' || raw[0] === '#';
+          if (!alias && !community && raw[0] !== 'u') continue;
           const before = line[match.index-1], end = match.index+raw.length;
-          if (before && !/\p{White_Space}/u.test(before) && (alias || !'([{"\'“‘«*'.includes(before))) continue;
+          const quoted = !alias && match.index === 1 && before === '>';
+          if (before && !quoted && !/\p{White_Space}/u.test(before) && (alias || !'([{"\'“‘«*'.includes(before))) continue;
           if (/^(?:[\/@-]|\.?[_\p{L}\p{N}\p{M}])/u.test(line.slice(end))) continue;
           const name = raw.slice(alias ? 1 : 2).toLowerCase();
-          if (name.length <= 16) found.push({start:offset+match.index,end:offset+end,name,alias});
+          if (community ? name.length > 20 || name.includes('_') : name.length > 16) continue;
+          found.push({start:offset+match.index,end:offset+end,name,alias,prefix:community ? 's/' : 'u/'});
         }
       }
       offset += line.length+1;
@@ -114,12 +118,13 @@
   }
   function show(names) {
     if (!names.length) return;
+    list.setAttribute('aria-label',active.prefix === 's/' ? communityLabel : label);
     const options = names.slice(0,5).map((name,i) => {
       const row = document.createElement('li');
       row.role = 'option';
       row.id = 'mention-option-'+i;
       row.dataset.name = name;
-      row.textContent = 'u/'+name;
+      row.textContent = active.prefix+name;
       return row;
     });
     active.field.setAttribute('aria-controls',list.id);
@@ -132,6 +137,10 @@
   }
   function suggest(field, span) {
     active = {...span,field};
+    if (span.prefix === 's/') {
+      show(communityNames.filter(name => name.startsWith(span.name)));
+      return;
+    }
     const names = new Set();
     function add(name) {
       if (name && name !== viewer && name.startsWith(span.name)) names.add(name);
@@ -139,9 +148,9 @@
     // A reply target comes first, then the original poster and the other
     // public bylines on this thread. Never infer anonymous identities.
     const author = 'a.author[href^="/u/"]';
-    add(field.closest('.comment')?.querySelector(author)?.pathname.slice(3));
+    add(field.closest('.comment-row')?.querySelector('.comment-heading '+author)?.pathname.slice(3));
     if (document.querySelector('.lead')) {
-      participants ??= new Set(Array.from(document.querySelectorAll('main '+author),a => a.pathname.slice(3)));
+      participants ??= new Set(Array.from(document.querySelectorAll('.lead '+author+', .comments .comment-heading '+author),a => a.pathname.slice(3)));
       for (const name of participants) {
         add(name);
         if (names.size === 5) break;
@@ -155,7 +164,7 @@
     const found = spans(field.value);
     const span = field.selectionStart === field.selectionEnd && found.find(s => s.end === field.selectionStart);
     if (typing && span?.alias && (field.maxLength < 0 || field.value.length < field.maxLength)) {
-      field.setRangeText('u/',span.start,span.start+1,'preserve');
+      field.setRangeText(span.prefix,span.start,span.start+1,'preserve');
       return update(field,false);
     }
     paint(field,found);
@@ -163,7 +172,7 @@
   }
   function choose(row) {
     const {field,start,end} = active;
-    const text = 'u/'+row.dataset.name;
+    const text = active.prefix+row.dataset.name;
     const room = field.maxLength < 0 ? Infinity : field.maxLength-field.value.length+end-start;
     if (text.length > room) return close();
     field.setRangeText(text+(end === field.value.length && room > text.length ? ' ' : ''),start,end,'end');

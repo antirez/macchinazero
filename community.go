@@ -13,6 +13,7 @@ var (
 	communityInfo    = script("community_info", "authority")
 	setDescription   = script("description", "authority", "modlog")
 	communityUpgrade = script("community_upgrade")
+	creatorUpgrade   = script("creator_upgrade")
 	directoryUpgrade = script("directory_upgrade", "front")
 	directoryPage    = script("directory")
 	communitySearch  = script("community_search")

@@ -260,6 +260,9 @@ func main() {
 	if err := db.upgrade(founderUpgrade); err != nil {
 		log.Fatal(err)
 	}
+	if err := db.upgrade(creatorUpgrade); err != nil {
+		log.Fatal(err)
+	}
 	if err := db.upgrade(directoryUpgrade, time.Now().Unix()-directoryLifetime); err != nil {
 		log.Fatal(err)
 	}

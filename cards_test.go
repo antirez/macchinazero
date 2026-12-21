@@ -441,6 +441,9 @@ func TestCardStaffAndScope(t *testing.T) {
 	if u.CanModerate("music") || !u.CanModerate("home") {
 		t.Fatal("incorrect scoped suspension")
 	}
+	if len(u.Creates) != 2 {
+		t.Fatal("suspension removed creator attribution")
+	}
 	// Someone appointed after receiving a warning cannot review it themselves.
 	postCard(t, owner, offerCard(t, owner, "music", "david", "yellow", "", 0))
 	_, err = s.do("HSET", s.prefix+"u:david", "mod:music", "admin")
