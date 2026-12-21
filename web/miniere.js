@@ -1,11 +1,11 @@
-import {renderer, paintWeapon, names, Camera, shotPower, health, stickOffset} from './miniere-art.js?v=20';
-import {Live} from './miniere-live.js?v=1';
+import {renderer, paintWeapon, names, Camera, shotPower, health, stickOffset} from './miniere-art.js?v=21';
+import {Live} from './miniere-live.js?v=2';
 import {hook,Swing} from './miniere-rope.js?v=2';
 
 const $=id=>document.getElementById(id);
 const world=$('world'), art=renderer(world);
 const pad=[...$('weapons').querySelectorAll('button')];
-const {csrf,price,prize}=document.body.dataset;
+const {csrf,price,prize,airTurn}=document.body.dataset;
 let {ticket}=document.body.dataset;
 const camera=new Camera();
 let state, animation, nextCheck, synced=0, busy=false, pending, aim, charge, pressed=0;
@@ -32,7 +32,7 @@ const hints=[
   'Grenade · Select again to change fuse.',
   'Vortex · Pulls miners in before it bursts.',
   'Rail · Pierces miners and thin walls.',
-  'Meteors · Pick a zone for three strikes.',
+  'Meteors · Pick a spot. Select again to reverse direction.',
   touch?'Rope · Aim up, tap Hook, then Release.':'Rope · Aim at rock or the overhead cable. Space to hook.'
 ];
 const overhead=w=>w===3||w===7;
@@ -418,11 +418,9 @@ function animate(a,now){
 
 function prepare(exitPath,starting=false){
   const b=state.Board, i=b.Active;
-  const rival=i<4?4:0;
   const elevation=b.Miners[i].Y>135?22:34;
-  const target=b.Miners.slice(rival,rival+4).filter(m=>m.HP).sort((a,b)=>a.Y-b.Y)[0];
   const dir=b.Miners[i].X<240?1:-1;
-  aim={x:b.Miners[i].X,dir,angle:dir===1?elevation:180-elevation,weapon:0,target:target?.X??240,walk:0,fuse:2};
+  aim={x:b.Miners[i].X,dir,angle:dir===1?elevation:180-elevation,weapon:0,target:-1,approach:1,walk:0,fuse:2};
   const shooter=state.Last?.Shooter;
   if(!b.Reason&&state.Retreat&&clock()<state.Ready){
     const m=b.Miners[shooter];
@@ -610,6 +608,11 @@ function refresh(force=false){
   $('hint').textContent=animation?'':b.Reason?'':can?hints[aim.weapon]:b.Turn>=14?'Watch the rising lava!':'';
   $('fire').disabled=!can&&!charge;
   $('fire').textContent=charge?'Release':adjustable(aim.weapon)?'Hold fire':'Fire!';
+  if(can&&overhead(aim.weapon)&&aim.target<0){
+    trigger.disabled=true;
+    trigger.textContent='Pick spot';
+  }
+  if(can&&aim.weapon===7)$('hint').textContent=(aim.approach===1?'From left':'From right')+' · Select Meteors again to reverse';
   if(charge)$('hint').textContent=touch?'Release to fire':'Release to fire · Esc cancels';
   if(can&&aim.weapon===4)$('hint').textContent=aim.fuse+'s fuse · Select grenade again to change';
   const walk=exit?.own?state.Retreat:b;
@@ -622,9 +625,11 @@ function refresh(force=false){
   $('angle').disabled=!can;
   pad.forEach((button,j)=>{
     const count=j===rope?(b.Jumped?0:1):b.Ammo[state.You][j];
-    button.disabled=!can||count===0;
+    const locked=overhead(j)&&b.Turn<+airTurn;
+    button.disabled=!can||count===0||locked;
     button.setAttribute('aria-pressed',String(aim.weapon===j));
-    if(j&&j!==rope)button.querySelector('b').textContent=count;
+    if(overhead(j))button.title=locked?'Available in round 4':hints[j];
+    if(j&&j!==rope)button.querySelector('b').textContent=locked?'R4':count;
   });
   $('reel').hidden=!ride;
   $('walk').hidden=!!ride;
@@ -654,7 +659,7 @@ function refresh(force=false){
 
 function refreshDeck(can){
   const {ride,exit,weapon,fuse}=aim;
-  const phase=trigger.disabled?'watch':ride?'rope':exit?'retreat':charge?'charge':'aim';
+  const phase=can?'aim':trigger.disabled?'watch':ride?'rope':exit?'retreat':'charge';
   const deck=$('controls');
   if(deck.dataset.phase!==phase){
     deck.dataset.phase=phase;
@@ -672,7 +677,11 @@ function refreshDeck(can){
   }
   const count=pad[weapon].querySelector('b')?.textContent||'';
   if(armory.querySelector('b').textContent!==count)armory.querySelector('b').textContent=count;
-  if(weapon===4&&$('fuse').textContent!==fuse+'s')$('fuse').textContent=fuse+'s';
+  if(weapon===4||weapon===7){
+    const option=$('fuse');
+    option.textContent=weapon===4?fuse+'s':aim.approach===1?'↘':'↙';
+    option.setAttribute('aria-label',weapon===4?'Change grenade fuse':'Reverse meteor approach');
+  }
 }
 
 // Keep the thumb targets stationary. Let the active miner and sight show
@@ -697,8 +706,8 @@ function updateAim(){
   }else aim.hook=null;
   $('angle').min=drill?0:grappling?1:-90;
   $('angle').max=drill?479:grappling?179:270;
-  $('angle').value=drill?aim.target:aim.angle;
-  $('degrees').textContent=drill?aim.target:aim.angle+'°';
+  $('angle').value=drill?(aim.target<0?240:aim.target):aim.angle;
+  $('degrees').textContent=drill?(aim.target<0?'—':aim.target):aim.angle+'°';
   $('aimLabel').textContent=drill?'Drop':'Angle';
   meter(0);
   refresh(true);
@@ -719,6 +728,7 @@ function startFire(source){
     return;
   }
   if(!canAct())return;
+  if(overhead(aim.weapon)&&aim.target<0)return message('Pick a spot in the mine first.');
   pressed=0;
   if(aim.weapon===rope){
     if(!aim.hook)return message('Aim up at a ledge or the overhead cable.');
@@ -785,7 +795,8 @@ function fire(power){
   if(!canAct())return;
   const {x,angle,weapon,target}=aim;
   meter(adjustable(weapon)?power:0);
-  const params={x,angle,power,weapon,target};
+  const params={x,angle,power,weapon,target:overhead(weapon)?target:0};
+  if(weapon===7)params.approach=aim.approach;
   if(weapon===4)params.fuse=aim.fuse;
   send('fire',params);
   refresh(true);
@@ -823,6 +834,8 @@ function choose(i){
   if(!canAct()||fireTouch||pad[i].disabled)return;
   closeKit();
   if(i===4&&aim.weapon===4)aim.fuse=aim.fuse%3+1;
+  if(i===7&&aim.weapon===7)aim.approach*=-1;
+  if(i!==aim.weapon)aim.target=-1;
   aim.weapon=i;
   if(i===rope)aim.angle=aim.dir===1?65:115;
   tone(430+i*100,820,.09);
@@ -854,7 +867,7 @@ armory.onclick=()=>{
   armory.setAttribute('aria-expanded','true');
 };
 $('closeWeapons').onclick=closeKit;
-$('fuse').onclick=()=>choose(4);
+$('fuse').onclick=()=>choose(aim.weapon);
 
 // Keep the stick separate from keyboard state.
 function resetStick(){
@@ -938,7 +951,7 @@ $('confirm').onclose=()=>{if($('confirm').returnValue==='yes')send('leave');};
 // autorepeat. Limit catch-up after a stall so a tab switch can't move us.
 let nextStep=0,nextAim=0;
 function turnBarrel(delta){
-  if(overhead(aim.weapon))aim.target=clamp(aim.target+delta,0,479);
+  if(overhead(aim.weapon))aim.target=clamp((aim.target<0?240:aim.target)+delta,0,479);
   else aim.angle=aim.dir===1?clamp(aim.angle+delta,-90,90):clamp(aim.angle-delta,90,270);
   updateAim();
 }

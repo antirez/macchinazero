@@ -414,7 +414,9 @@ body.playing.pilot{
 #armory b{position:absolute;top:1px;right:3px;font-size:11px}
 #armory:after{content:"";position:absolute;width:4px;height:4px;bottom:9px;left:4px;background:var(--gold);box-shadow:5px 0 var(--gold),0 5px var(--gold),5px 5px var(--gold)}
 .pilot.playing #fuse{display:none;right:calc(var(--edge-x) + var(--trigger) + 3px);bottom:calc(var(--floor) + var(--trigger) + 12px + (var(--tile) - 44px)/2);color:var(--gold);font-weight:bold}
-.pilot.playing #armory[data-weapon="4"]+#fuse{display:flex}
+.pilot.playing #armory:is([data-weapon="4"],[data-weapon="7"])+#fuse{display:flex}
+.pilot.playing #armory[data-weapon="7"]+#fuse{font: bold 26px/1 ui-monospace,monospace}
+#fire:disabled{opacity:.64}
 .pilot.playing #fire{
   right:var(--edge-x);bottom:var(--floor);width:var(--trigger);height:var(--trigger);padding:0 4px 4px;
   font:clamp(12px,3.8dvh,16px)/1.16 var(--pixel);letter-spacing:0;white-space:normal;

@@ -1176,14 +1176,20 @@ export function renderer(canvas) {
       }
     }
     const drop=liningUp?s.Weapon:!anim&&interactive&&!ride&&!exit?move.weapon:-1;
-    if(drop===3||drop===7){
+    const target=liningUp?s.Target:move.target;
+    if((drop===3||drop===7)&&target>=0){
+      const height=Math.min(b.Rock[target]?.[0]??b.Lava,b.Lava);
+      const slope=drop===7 ? .4*((liningUp?s.Approach:move.approach)||0) : 0;
       for(const offset of drop===3?[0]:[-29,0,29]){
-        const x=(liningUp?s.Target:move.target)+offset;
-        if(x<0||x>=W)continue;
-        const y=Math.min(b.Rock[x][0]??b.Lava,b.Lava);
-        for(let i=0;i<y;i+=5)box(x,i,1,3,liningUp?'#ff8b67':'#fff1c8');
-        box(x-6,y-1,13,2,'#fff6b8');
+        // Mark the approach in calm air. Leave wind correction to the player.
+        for(let y=0;y<height;y+=5){
+          const x=round(target+offset+slope*(y-height));
+          if(x<0||x>=W)continue;
+          if(y>=(b.Rock[x]?.[0]??b.Lava))break;
+          line(x,y,x+2*slope,y+2,liningUp?'#ff8b67':'#fff1c8');
+        }
       }
+      box(target-6,height-1,13,2,'#fff6b8');
     }
     const anchor=anim?.anchor||(ride?.attached?ride.hook.anchor:null);
     if((aiming&&move.weapon===8)||anchor?.[1]===2){

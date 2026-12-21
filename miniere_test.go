@@ -246,7 +246,7 @@ func TestMiniereRejoinAfterMiss(t *testing.T) {
 		q.r.URL.Path = "/miniere"
 		x := num(int64(v.Board.Miners[v.Board.Active].X))
 		must(t, q.playMine(url.Values{"op": {"fire"}, "id": {id}, "rev": {rev},
-			"x": {x}, "angle": {"45"}, "weapon": {"3"}, "power": {"100"}, "target": {"240"}}))
+			"x": {x}, "angle": {"45"}, "weapon": {"6"}, "power": {"100"}, "target": {"0"}}))
 	}
 	shoot(b, "1")
 	v = mineAction(t, b, "poll", id)
@@ -385,6 +385,8 @@ func TestMiniereRopeAndRetreat(t *testing.T) {
 	f.Set("rev", "1")
 	refused(t, a.playMine(f))
 	fire := url.Values{"op": {"fire"}, "id": {id}, "rev": {"1"}, "x": {x}, "angle": {"45"}, "weapon": {"3"}, "power": {"100"}, "target": {"240"}}
+	refused(t, a.playMine(fire)) // The drill is locked even after a rope ride.
+	fire.Set("weapon", "6")
 	must(t, a.playMine(fire))
 	v = mineAction(t, b, "poll", id)
 	if v.Rev != 2 || v.Last.Rope == nil || v.Last.End == 0 || v.Retreat == nil || v.Board.Turn != 1 {

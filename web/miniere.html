@@ -6,13 +6,13 @@
 <meta name="theme-color" content="#100e20">
 <title>Miniere · Macchina Zero</title>
 <link rel="icon" href="/static/miniere.svg">
-<link rel="stylesheet" href="/static/miniere.css?v=13">
-<link rel="modulepreload" href="/static/miniere-art.js?v=20">
+<link rel="stylesheet" href="/static/miniere.css?v=14">
+<link rel="modulepreload" href="/static/miniere-art.js?v=21">
 <link rel="modulepreload" href="/static/miniere-rope.js?v=2">
-<link rel="modulepreload" href="/static/miniere-live.js?v=1">
-<script type="module" src="/static/miniere.js?v=27"></script>
+<link rel="modulepreload" href="/static/miniere-live.js?v=2">
+<script type="module" src="/static/miniere.js?v=28"></script>
 </head>
-<body data-csrf="{{.CSRF}}" data-ticket="{{.Ticket}}" data-price="{{.Price}}" data-prize="{{.Prize}}">
+<body data-csrf="{{.CSRF}}" data-ticket="{{.Ticket}}" data-price="{{.Price}}" data-prize="{{.Prize}}" data-air-turn="{{.AirTurn}}">
 <main class="loading">
 <header>
   <a class="brand" href="/" title="Return to Macchina Zero"><img src="/static/computer.svg" width="30" height="27" alt=""><img src="/static/logo.svg" height="16" alt="Macchina Zero"></a>
@@ -137,12 +137,13 @@
     <li><b>Rocket</b> · unlimited. Blast rivals off a ledge.</li>
     <li><b>Banana</b> · five bouncing fragments burst in a fan.</li>
     <li><b>Scatter</b> · five pellets lose force over distance.</li>
-    <li><b>Drill</b> · tap a column. Bores into rock before detonating.</li>
+    <li><b>Drill</b> · pick a column. Bores into rock and deals up to 55 damage before chain reactions.</li>
     <li><b>Grenade</b> · ricochets off rock. Select it again or press 5 to cycle between two, three and one seconds. A direct hit sets it off early.</li>
     <li><b>Vortex</b> · pulls nearby miners together, then explodes.</li>
     <li><b>Railgun</b> · a straight shot through miners and thin walls.</li>
-    <li><b>Meteors</b> · pick a spot for three staggered strikes.</li>
+    <li><b>Meteors</b> · pick a spot on the surface. Select Meteors again or press 8 to reverse the approach. In landscape, tap the diagonal arrow. Wind can push the three strikes off course.</li>
   </ul>
+  <p><b>Air strikes.</b> Each crew gets one Drill and one Meteor shower, available from round 4. Click or tap the mine to pick a target, or use the aim controls. Press Fire to confirm.</p>
   <p><b>Online.</b> Join a game under Players waiting or start a new one. The helmet count shows how many seats are taken. Choose 1 vs 1, 2 vs 2 or 4 vs 4. In team games, the server shuffles players into two equal crews at the start. Tap a team’s health bar to see who plays next. Teammates take turns controlling the surviving miners and share ammo.</p>
   <p>You have 30 seconds to fire, even if you disconnect. Reopen Miniere to rejoin. Miss two of your own turns in a row or choose Leave to forfeit your place and prize. Your teammates can keep playing.</p>
   <p>Cancel for free while waiting. Each player spends {{.Price}} streetcred at the start. Each winner receives {{.Prize}}. A draw pays 4 each. After 15 minutes without a game update the match expires without a payout or refund. Practice is free and has no turn clock.</p>

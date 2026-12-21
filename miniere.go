@@ -72,8 +72,9 @@ func (q *request) minePage() error {
 	return q.pages.ExecuteTemplate(q.w, "miniere", struct {
 		*request
 		Price, Prize int
+		AirTurn      int
 		Ticket       string
-	}{q, minePrice, 2 * mineShare, q.issue("miniere", q.CSRF, q.Now)})
+	}{q, minePrice, 2 * mineShare, miniere.AirTurn, q.issue("miniere", q.CSRF, q.Now)})
 }
 
 func (q *request) mineState(op, id string, round *mineRound, rev int) (*mineView, error) {
@@ -166,6 +167,13 @@ func (q *request) mineMatch(op, id string, round *mineRound, rev, size int) (*mi
 
 func mineMove(f url.Values) (miniere.Move, error) {
 	var m miniere.Move
+	if f.Has("approach") {
+		n, err := strconv.Atoi(f.Get("approach"))
+		if err != nil || n != 1 && n != -1 {
+			return m, bad("Invalid approach.")
+		}
+		m.Approach = n
+	}
 	if f.Has("fuse") {
 		n, err := strconv.Atoi(f.Get("fuse"))
 		if err != nil || n < 1 || n > 3 {

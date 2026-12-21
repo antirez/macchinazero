@@ -43,8 +43,11 @@ func TestCaves(t *testing.T) {
 				}
 			}
 			m := Move{X: b.Left + r.IntN(b.Right-b.Left+1), Angle: r.IntN(361) - 90, Power: r.IntN(91) + 10, Weapon: r.IntN(Weapons), Target: r.IntN(Width)}
-			if b.Ammo[i/Crew][m.Weapon] == 0 {
+			if !b.Available(m.Weapon) {
 				m.Weapon = Rocket
+			}
+			if m.Weapon == Meteors {
+				m.Approach = 2*r.IntN(2) - 1
 			}
 			if !b.Legal(m) {
 				t.Fatalf("invalid walk at seed %d", seed)
@@ -118,10 +121,15 @@ func TestWeaponEffects(t *testing.T) {
 			b.Miners[i].Y = 140
 			b.Miners[i].X = 40 + i*44
 		}
+		b.Turn = AirTurn
 		b.paths()
 		m := Move{X: b.Miners[0].X, Power: 75, Weapon: weapon, Target: b.Miners[1].X}
+		if weapon == Meteors {
+			m.Approach = 1
+			b.Wind = 0
+		}
 		if !b.Legal(m) {
-			t.Fatal("opening shot rejected")
+			t.Fatal("legal shot rejected")
 		}
 		shot := b.Play(m)
 		if len(shot.Flights) != flights || b.Miners[1].HP == 100 {

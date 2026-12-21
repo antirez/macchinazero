@@ -56,6 +56,9 @@ func TestOrdnance(t *testing.T) {
 		}
 		c := b
 		m := Move{X: 60, Power: 64, Weapon: w, Target: 106}
+		if w == Meteors {
+			m.Approach = -1
+		}
 		if w == Grenade {
 			m.Angle = 35
 		}
@@ -215,5 +218,86 @@ func TestGrenadeFuse(t *testing.T) {
 	b := firingRange()
 	if b.Legal(Move{X: 60, Weapon: Rocket, Power: 42, Fuse: 1}) {
 		t.Fatal("accepted fuse on a rocket")
+	}
+}
+
+func TestAirStrikes(t *testing.T) {
+	for _, w := range []int{Drill, Meteors} {
+		for _, turn := range []int{0, 1, 4, 5, 6, 7} {
+			b := New(41, true)
+			for range turn {
+				b.Skip()
+			}
+			m := Move{X: b.Miners[b.Active].X, Power: 60, Weapon: w, Target: 240}
+			if w == Meteors {
+				if b.Legal(m) {
+					t.Fatal("missing approach")
+				}
+				m.Approach = -1
+			}
+			if b.Legal(m) != (turn >= 6) {
+				t.Fatalf("weapon %d on turn %d", w, turn)
+			}
+			if turn < 6 {
+				continue
+			}
+			m.Target = -1
+			if b.Legal(m) {
+				t.Fatal("accepted unset target")
+			}
+			m.Target = 240
+			crew := b.Side()
+			b.Play(m)
+			if b.Ammo[crew][w] != 0 || b.Ammo[1-crew][w] != 1 {
+				t.Fatal("air strike not charged to the firing team")
+			}
+			b.Skip()
+			if b.Available(w) {
+				t.Fatal("second strike available to same crew")
+			}
+		}
+	}
+	// Under the first layer, standing at the centre of the blast.
+	b := firingRange()
+	b.Turn = 6
+	for x := 95; x <= 115; x++ {
+		b.Rock[x] = column{140, 144, 162, Height}
+	}
+	b.Miners[Crew].Y = 162
+	b.Play(Move{X: 60, Weapon: Drill, Target: 106, Power: 60})
+	if b.Miners[Crew].HP != 45 || b.Rock[106].solid(158) {
+		t.Fatalf("drill hit %+v, rock %v", b.Miners[Crew], b.Rock[106])
+	}
+}
+
+func TestMeteorApproach(t *testing.T) {
+	strike := func(target, dir, wind int, ridge bool) Impact {
+		t.Helper()
+		b := firingRange()
+		b.Turn, b.Wind = 6, wind
+		if ridge {
+			for x := 252; x < 266; x++ {
+				b.Rock[x] = column{33, Height}
+			}
+		}
+		s := b.Play(Move{X: 60, Weapon: Meteors, Target: target, Power: 60, Approach: dir})
+		if len(s.Impacts) == 0 {
+			t.Fatal("missing strike")
+		}
+		return s.Impacts[0]
+	}
+	for _, dir := range []int{-1, 1} {
+		for _, target := range []int{5, 290, 475} {
+			hit := strike(target, dir, 0, false)
+			if hit.Effect != "blast" || abs(hit.X-target) > 1 {
+				t.Fatalf("target %d from %d: %+v", target, dir, hit)
+			}
+		}
+		if strike(290, dir, -8, false).X >= 289 || strike(290, dir, 8, false).X <= 291 {
+			t.Fatal("wind did not affect strike")
+		}
+	}
+	if strike(290, 1, 0, true).Y >= 140 || strike(290, -1, 0, true).Y != 140 {
+		t.Fatal("ridge did not protect one approach")
 	}
 }
