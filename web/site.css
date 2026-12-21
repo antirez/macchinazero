@@ -29,7 +29,8 @@
 [hidden] {display:none!important}
 body {margin:0;background:var(--outer);color:var(--ink);font:16px/1.5 system-ui,-apple-system,sans-serif}
 body {padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
-.shell {max-width:1060px;width:calc(100% - 48px);margin:22px auto 36px;background:var(--paper);box-shadow:0 0 0 1px var(--border),0 4px 0 #29254d18}
+/* Size navigation after safe-area insets and page margins have been applied. */
+.shell {container:page / inline-size;max-width:1060px;width:calc(100% - 48px);margin:22px auto 36px;background:var(--paper);box-shadow:0 0 0 1px var(--border),0 4px 0 #29254d18}
 /* Per-control touch-action makes iOS WebKit rebuild touch regions on
    every keystroke in a long discussion. Keep the native touch behavior. */
 a,button,summary {color:var(--active);text-decoration:none;cursor:pointer}
@@ -401,7 +402,7 @@ label input,label select,label textarea {margin-top:5px}
 @media(forced-colors:active) {
   .link-settings input:checked+span {border-bottom:4px solid Highlight}
 }
-@media(max-width:420px) {
+@container page (max-width:420px) {
   nav .tools {gap:10px}
   nav .tools:has(#inbox) .submit span {display:none}
   nav .tools:has(#inbox) .submit {padding:0 6px}
@@ -652,10 +653,12 @@ details.composer>summary {color:inherit;gap:5px}
 .link {color:var(--active)}
 @media(max-width:850px) {
   .shell {margin:0 auto;width:100%;box-shadow:none}
+  .mast {height:84px;background-size:880px 88px;background-position:60% bottom}
+}
+@container page (max-width:850px) {
   .tools {gap:12px}
   nav {padding:0 15px;font-size:13px}
   .tools .login>span {max-width:72px}
-  .mast {height:84px;background-size:880px 88px;background-position:60% bottom}
 }
 @media(max-width:690px) {
   .mast {height:74px;padding:0 13px;gap:10px;background-size:740px 74px;background-position:65% bottom}
@@ -665,6 +668,8 @@ details.composer>summary {color:inherit;gap:5px}
   .mast small {font-size:10px;margin-top:2px;letter-spacing:0}
   .mast>div {filter:drop-shadow(1px 1px 0 #231f52)}
   .cursor {height:8px;width:5px;margin-left:4px}
+}
+@container page (max-width:690px) {
   nav {flex-direction:column-reverse;align-items:stretch;padding:0;gap:0}
   .tools,.tabs {padding:0 13px}
   .review-alert {order:4;min-height:40px;padding-inline:13px;font-size:13px}
@@ -673,6 +678,8 @@ details.composer>summary {color:inherit;gap:5px}
   .tools .login>span {max-width:110px}
   nav a {min-height:39px}
   .tools .submit {min-height:25px;padding:0 8px 0 5px}
+}
+@media(max-width:690px) {
   main {--vote-inset:3px;--vote-width:36px}
   .story {--action-gap:5px;grid-template-columns:var(--vote-column) minmax(0,1fr) 43px auto;padding:10px 7px 10px var(--vote-inset)}
   .story h2 {font-size:15px}
@@ -764,13 +771,13 @@ footer .theme-picker>div {inset:auto auto 100% 0}
 .subscriptions a {min-height:36px;font-weight:500;overflow-wrap:anywhere}
 .subscriptions svg,.subscriptions a::after {flex:none}
 .destinations>a:last-child {color:#92ecc4;font-size:13px}
-@media(min-width:691px) {
+@container page (width > 690px) {
   /* Size for the longest label and reserve the checkmark on every page. */
   .destinations {width:max-content;min-width:280px;max-width:380px}
   .destinations small {margin-right:12px}
   .destinations>a:not([aria-current])::after {content:"";width:12px}
 }
-@media(max-width:690px) {
+@container page (max-width:690px) {
   .arcade {margin-right:-8px}
   nav .theme-picker>div {left:8px;right:auto}
   nav .theme-picker summary {height:39px}
@@ -778,7 +785,7 @@ footer .theme-picker>div {inset:auto auto 100% 0}
   .community-menu summary,footer .theme-picker summary {min-height:39px}
   .destinations a,.theme-picker button {min-height:44px}
 }
-@media(max-width:540px) {
+@container page (max-width:540px) {
   .community-menu {position:static}
   .destinations {inset-inline:10px;width:auto;max-height:min(520px,max(280px,100dvh - 244px))}
 }
@@ -823,10 +830,10 @@ footer .theme-picker>div {inset:auto auto 100% 0}
 .description-editor {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 12px;margin-top:15px;padding-top:13px;border-top:1px solid var(--line)}
 .description-editor label {grid-column:1/-1;display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px}
 .description-editor input {color:var(--ink);padding:5px 8px}
-@media(max-width:850px) {
+@container page (max-width:850px) {
   .community-banner {padding-inline:14px}
 }
-@media(max-width:690px) {
+@container page (max-width:690px) {
   /* Keep the community name next to its tabs when the tools get their own row. */
   .community-header {display:flex;flex-direction:column;background:var(--night)}
   .community-header nav {display:contents}
