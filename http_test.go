@@ -836,11 +836,12 @@ func TestNativeCommentTyping(t *testing.T) {
 	if _, err := exec.LookPath("node"); err != nil {
 		t.Skip("no JavaScript runtime")
 	}
-	// Include the reading timer. Neither it nor the reaction menu should
-	// run JavaScript for each character typed anywhere in a thread.
+	// The reading timer, reaction menu and draft saver should not run
+	// JavaScript for each character typed anywhere in a thread.
 	const test = `
 const elements = {"#visit": {dataset:{limit:"100"}}, "[data-balance]": {textContent:"100"}};
 const document = {
+  currentScript: {dataset:{comments:"test"}},
   querySelector: s => elements[s] || null,
   querySelectorAll: () => [],
   addEventListener(type) {
@@ -848,7 +849,7 @@ const document = {
       throw Error("document-wide " + type + " handler");
   }
 };
-require("node:vm").runInNewContext(["controls","app"].map(name => require("node:fs").readFileSync("web/"+name+".js", "utf8")).join("\n"),
+require("node:vm").runInNewContext(["controls","app","publish"].map(name => require("node:fs").readFileSync("web/"+name+".js", "utf8")).join("\n"),
   {document, window:document, setInterval(){}});
 `
 	if out, err := exec.Command("node", "-e", test).CombinedOutput(); err != nil {

@@ -533,6 +533,19 @@ func TestCommentPublicationReceipt(t *testing.T) {
 	story := &item{content: content{Title: "Test post", Text: "What do you think?"}}
 	_, err := s.insert(story, "writer", "", "", q.Now)
 	must(t, err)
+	p := &page{request: q, View: "thread"}
+	keyAttr := `data-comments="` + p.CommentDraftKey() + `"`
+	for _, path := range []string{story.Permalink(), "/anonymous/comment?parent=1", "/submit"} {
+		doc := getPage(t, q.app, path, 200, cookie).Body.String()
+		if strings.Contains(doc, keyAttr) != (path == story.Permalink()) {
+			t.Fatalf("unexpected comment draft access on %s", path)
+		}
+	}
+	p.User.Serial++
+	if keyAttr == `data-comments="`+p.CommentDraftKey()+`"` {
+		t.Fatal("account generations share comment drafts")
+	}
+	p.User.Serial--
 	send := func(path string, f url.Values, enhanced bool) *httptest.ResponseRecorder {
 		t.Helper()
 		f.Set("csrf", q.sign("form", cookie.Value, ""))

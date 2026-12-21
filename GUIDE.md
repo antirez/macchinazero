@@ -689,6 +689,13 @@ Failed requests keep the editor open. Check the story
 or discussion before retrying an uncertain save. No write is replayed
 automatically when the connection returns.
 
+Signed-in comment and reply boxes keep a local draft per account and
+parent for seven days, including text that may be posted anonymously.
+Resume or discard it in the same box. Disable autosave to remove this
+copy and continue writing without saving. Logout clears these drafts too.
+Imported duplicate-link text and pass redemption forms are excluded.
+A confirmed comment (201) clears only the matching draft.
+
 The comment editor previews changes beside the source, or below it on
 a narrow screen. Each input updates the preview locally. Only Save sends
 the draft to the server, which checks the author, version and edit window.

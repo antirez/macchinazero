@@ -438,7 +438,8 @@ try {
       if (!key.startsWith('mz:draft:')) continue;
       let saved;
       try { saved = JSON.parse(localStorage.getItem(key))?.time; } catch {}
-      if (logout || !(saved > Date.now() - 30*86400000)) localStorage.removeItem(key);
+      const days = key.startsWith('mz:draft:comment:') ? 7 : 30;
+      if (logout || !(saved > Date.now() - days*86400000)) localStorage.removeItem(key);
     }
     if (logout) localStorage.setItem('mz:logged-out',String(Date.now()));
     localStorage.setItem('mz:checked',String(today));

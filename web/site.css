@@ -1084,3 +1084,8 @@ a.mention {color:var(--active);font-weight:600;overflow-wrap:anywhere}
 @media (hover:hover) {
   #mention-options li:hover {background:var(--tint)}
 }
+
+.reply-draft,.reply-draft>span {display:flex;flex-wrap:wrap;gap:0 14px;align-items:center;color:var(--muted);font-size:13px}
+.reply-draft button.link {font:inherit;color:var(--active);background:none;box-shadow:none;padding:6px 0;min-height:var(--action-height,36px)}
+details.composer>summary small {color:var(--active);font-size:12px}
+details.composer[open]>summary small {display:none}
