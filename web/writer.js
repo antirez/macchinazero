@@ -361,16 +361,15 @@ export function setup(form, storyPreview) {
     frame = requestAnimationFrame(update);
   });
 
-  // Only clear the matching draft once the server confirms the write.
   form.addEventListener('submit',event => {
+    if (form.dataset.view && form.dataset.view !== 'review') {
+      event.preventDefault();
+      showReview();
+    } else draft.save();
+  });
+  form.addEventListener('published',() => {
     if (!draft.active) return;
-    event.preventDefault();
-    if (form.inert) return;
-    if (form.dataset.view && form.dataset.view !== 'review') return showReview();
-    const button = event.submitter;
-    if (!button || button.disabled || (editing ? !button.hasAttribute('data-story-button') :
-      button.name !== 'byline' && button.name !== 'lookup')) return;
-    draft.save();
-    return sendPost(form,button,draft.published);
+    try { draft.published(); }
+    catch { alert(/*t:published_clear_site_data_to_remove_the*/'Published. Clear site data to remove the draft on this device.'); }
   });
 }

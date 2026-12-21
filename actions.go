@@ -196,7 +196,7 @@ func (q *request) post(path string, f url.Values) error {
 		err := q.comment(f, true)
 		// A mistyped or spent pass shouldn't cost the writer their draft.
 		// Redisplay only for the same, still-open discussion. Never echo the pass.
-		if refusal, ok := err.(*problem); ok && refusal.code == 400 {
+		if refusal, ok := err.(*problem); ok && refusal.code == 400 && !q.publicationRequest() {
 			p := &page{request: q, Path: path, Message: q.lang.problem(refusal.message), Draft: f.Get("text")}
 			if p.anonymousComment(f.Get("parent")) == nil && num(p.Story.ID) == f.Get("root") {
 				return q.render(refusal.code, p)
@@ -439,7 +439,7 @@ func (q *request) submit(f url.Values, prepaid bool) error {
 	err = q.submitStory(sub, f, prepaid)
 	// Writing mode keeps its own draft and displays errors inline. Give
 	// ordinary forms the same chance to correct a link without losing text.
-	if prepaid || q.postRequest() || (!f.Has("lookup") && f.Get("url") == "") {
+	if prepaid || q.publicationRequest() || (!f.Has("lookup") && f.Get("url") == "") {
 		return err
 	}
 	if refusal, ok := err.(*problem); ok && refusal.code == 400 {
@@ -509,7 +509,7 @@ func (q *request) findDiscussion(sub string, f url.Values) error {
 		return q.existingStory(result, content{Title: title, URL: link, Text: text}, false)
 	}
 	const message = "No one posted this link here in the last 24 hours. A new story costs 4 streetcred."
-	if q.postRequest() {
+	if q.publicationRequest() {
 		return bad(message)
 	}
 	return q.returnDraft(sub, f, http.StatusOK, message)
@@ -588,12 +588,18 @@ func (q *request) publishItem(it *item, duplicate string, f url.Values, prepaid 
 	} else if !it.Story() && f.Get("comment_policy") != "1" {
 		return bad("The comment rules have changed. Copy your draft and reload to review them before posting.")
 	}
-	result, err := q.insert(it, q.viewer(), duplicate, pass, q.Now)
+	// Match only an identical retry from this form and session. The short-
+	// lived Redis key contains no text, username, pass or client identifier.
+	var receipt string
+	if q.r != nil {
+		if key := q.r.Header.Get("X-Publication-Key"); key != "" && len(key) <= 64 && q.publicationRequest() {
+			receipt = q.sign("publication", q.CSRF, key+"\x00"+q.r.URL.RequestURI()+"\x00"+digest(f.Encode()))
+		}
+	}
+	result, err := q.insertOnce(it, q.viewer(), duplicate, pass, q.Now, receipt)
 	if wait, ok := err.(postCooldown); ok {
 		q.w.Header().Set("Retry-After", num(int64(wait)))
-		if q.postRequest() {
-			return &problem{http.StatusTooManyRequests, wait.message(q.lang)}
-		} else {
+		if !q.publicationRequest() {
 			// Native submissions (including tabs opened before the JS update)
 			// must retain the exact draft, destination and chosen byline.
 			retry := &postRetry{After: int64(wait), Price: 1}
@@ -617,7 +623,13 @@ func (q *request) publishItem(it *item, duplicate string, f url.Values, prepaid 
 	if strings.HasPrefix(result, "duplicate:") {
 		return q.existingStory(result, it.content, prepaid || byline == "anonymous")
 	}
-	return q.postSaved(it, http.StatusCreated)
+	if saved, ok := strings.CutPrefix(result, "published:"); ok {
+		if it.Story() {
+			it.Root = number(saved)
+		}
+		it.ID = number(saved)
+	}
+	return q.publicationResult(it.Permalink(), http.StatusCreated)
 }
 
 func (q *request) unreadReplies() (int, error) {

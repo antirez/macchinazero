@@ -774,6 +774,9 @@
   "feed.submit_the_first_story": "Pubblica il primo post",
   "feed.spent_one": "speso",
   "refresh.action": "Aggiorna",
+  "script.comment_unconfirmed": "Pubblicazione non confermata. Controlla la discussione prima di riprovare.",
+  "script.lookup_failed": "Verifica del link non riuscita. Controlla la connessione e riprova.",
+  "script.publish_offline": "Sembra che tu sia offline. Il testo è ancora qui.",
   "story_form.incoming": "Controlla il titolo e il link prima di pubblicare. Puoi modificarli entrambi.",
   "story_form.invalid_share": "Il link condiviso non è valido. Incolla qui sotto un link HTTP o HTTPS.",
   "privacy.incoming": "Se condividi un link con Macchina Zero da un’altra app, il dispositivo invia al sito il link, il titolo e l’eventuale testo di accompagnamento nell’indirizzo della pagina. Solo il titolo e il link vengono usati per compilare il modulo. Decidi tu se pubblicare.",
@@ -1306,6 +1309,7 @@
   "script.compact_view": "Vista compatta ↙",
   "script.back_to_writing": "Torna a scrivere",
   "script.write_some_text_before_reviewing_your_story": "Scrivi qualcosa prima di rileggere il post.",
+  "script.comment_edit_unconfirmed": "Salvataggio non confermato. Controlla il commento prima di riprovare.",
   "script.could_not_confirm_the_save_check_the": "Impossibile confermare il salvataggio. Controlla il post prima di riprovare.",
   "script.could_not_confirm_publication_check_new_before": "Impossibile confermare la pubblicazione. Controlla in Recenti prima di riprovare.",
   "script.published_clear_site_data_to_remove_the": "Post pubblicato. Cancella i dati del sito per rimuovere la bozza da questo dispositivo.",
@@ -2409,9 +2413,5 @@
   "chat.suspension": "La chat di Home ha votato per sospenderti fino alle %s. Puoi continuare a usare il resto del sito.",
   "chat.rejoin": "Leggere è gratis. Per partecipare per 8 ore apri /chat in una nuova scheda e paga %d streetcred. Poi torna qui per inviare la bozza.",
   "chat.confirm_price": "Ricarica la chat per confermare il prezzo attuale di %d streetcred.",
-  "script.chat_remaining": "rimanenti",
-  "script.uncertain_edit": "Salvataggio non confermato. Controlla il post prima di riprovare.",
-  "script.uncertain_comment": "Pubblicazione non confermata. Controlla la discussione prima di riprovare.",
-  "script.uncertain_story": "Pubblicazione non confermata. Controlla la pagina Recenti prima di riprovare.",
-  "script.clear_draft": "Pubblicazione riuscita. Cancella i dati del sito per eliminare la bozza da questo dispositivo."
+  "script.chat_remaining": "rimanenti"
 }

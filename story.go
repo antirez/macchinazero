@@ -78,20 +78,27 @@ func (s *store) loadArticle(it *item) error {
 	return err
 }
 
-func (q *request) postRequest() bool {
+func (q *request) publicationRequest() bool {
 	path := q.r.URL.Path
-	fragment := q.r.Header.Get("X-Fragment")
-	return q.r.Method == "POST" && (path == "/comment" && fragment == "comment" ||
-		(path == "/submit" || path == "/edit") && fragment == "story")
+	if q.r.Method != "POST" {
+		return false
+	}
+	switch q.r.Header.Get("X-Fragment") {
+	case "story":
+		return path == "/submit" || path == "/edit" || path == "/anonymous"
+	case "comment":
+		return path == "/comment" || path == "/anonymous/comment" || path == "/edit"
+	}
+	return false
 }
 
-// In-place submissions navigate only after a confirmed write or duplicate.
-// Native forms still redirect to the discussion.
-func (q *request) postSaved(it *item, status int) error {
-	if !q.postRequest() {
-		return q.redirect(it.Permalink())
+// Enhanced editors need a receipt before leaving the page or clearing a
+// draft. A regular form still follows the redirect.
+func (q *request) publicationResult(path string, status int) error {
+	if !q.publicationRequest() {
+		return q.redirect(path)
 	}
-	q.w.Header().Set("Location", it.Permalink())
+	q.w.Header().Set("Location", path)
 	q.w.WriteHeader(status)
 	return nil
 }
@@ -160,7 +167,7 @@ func (q *request) confirmStoryPrice(f url.Values, it *item, draft content) (bool
 	if q.User.Balance < int64(cost) {
 		p.Message = q.lang.text("notice.you_need_d_streetcred_for_this_length", cost)
 	}
-	if q.postRequest() {
+	if q.publicationRequest() {
 		return true, bad(p.Message)
 	}
 	return true, q.render(http.StatusOK, p)

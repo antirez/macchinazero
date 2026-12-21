@@ -274,7 +274,7 @@ if (editor) {
     preview.scrollTop = field.selectionStart === field.value.length ? preview.scrollHeight : scroll;
   }
   field.addEventListener('input',update);
-  editor.addEventListener('submit',() => window.removeEventListener('beforeunload',warn));
+  editor.addEventListener('published',() => window.removeEventListener('beforeunload',warn));
   window.addEventListener('pageshow',update);
   update();
 }
@@ -339,4 +339,4 @@ function storyPreview(container) {
 }
 
 const writing = document.getElementById('writing');
-if (writing) import('./writer.js?v=6').then(module => module.setup(writing,storyPreview));
+if (writing) import('./writer.js?v=7').then(module => module.setup(writing,storyPreview));

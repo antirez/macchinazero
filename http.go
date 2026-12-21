@@ -298,7 +298,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		switch name {
-		case "chat.css", "chat.js", "chat-mentions.js", "chat-ban.js", "chat-images.js", "app.js", "mentions.js", "refresh.js", "controls.js", "story.js", "preview.js", "writer.js", "writer.css", "proof.js", "avatar.js", "portraits.js", "pixel.js", "sky.js", "landscape.js",
+		case "chat.css", "chat.js", "chat-mentions.js", "chat-ban.js", "chat-images.js", "app.js", "publish.js", "mentions.js", "refresh.js", "controls.js", "story.js", "preview.js", "writer.js", "writer.css", "proof.js", "avatar.js", "portraits.js", "pixel.js", "sky.js", "landscape.js",
 			"miniere.ttf", "miniere.js", "miniere-art.js", "miniere-rope.js", "miniere-live.js", "miniere-chat.js", "miniere.css", "miniere.svg",
 			"avatar.css", "site.css", "sky.svg", "logo.svg", "computer.svg", "reactions.svg", "coin.svg", "deleted.svg",
 			"favicon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png",
@@ -344,7 +344,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		} else {
 			p.message = q.lang.problem(p.message)
 		}
-		if q.postRequest() || r.URL.Path == "/chat/sync" || strings.HasPrefix(r.URL.Path, "/chat/image/") {
+		if q.publicationRequest() || r.URL.Path == "/chat/sync" || strings.HasPrefix(r.URL.Path, "/chat/image/") {
 			http.Error(w, p.message, p.code)
 			return
 		}
