@@ -37,6 +37,17 @@ func TestInstallAssets(t *testing.T) {
 	if !strings.Contains(home.Body.String(), `rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"`) {
 		t.Fatal("missing root Apple touch icon")
 	}
+	for _, path := range []string{"/miniere", "/miniere/leaderboard"} {
+		html := getPage(t, a, path, 200, nil).Body.String()
+		for _, asset := range []string{`rel="manifest" href="/static/site.webmanifest"`, `href="/apple-touch-icon.png"`, `src="/static/install.js?v=`, `href="/static/miniere.svg"`} {
+			if !strings.Contains(html, asset) {
+				t.Errorf("%s missing %s", path, asset)
+			}
+		}
+		if strings.Contains(html, `src="/static/app.js`) {
+			t.Fatal("Miniere must not load the discussion UI")
+		}
+	}
 	sizes := map[string]int{"/apple-touch-icon.png": 180, "/static/apple-touch-icon.png": 180, "/static/rss.png": 96}
 	for _, icon := range m.Icons {
 		n := 512
@@ -66,7 +77,7 @@ func TestInstallAssets(t *testing.T) {
 func TestAppleLaunchImages(t *testing.T) {
 	a, err := newApp(testStore(t), "https://example.test")
 	must(t, err)
-	script := getPage(t, a, "/static/app.js", 200, nil).Body.String()
+	script := getPage(t, a, "/static/install.js", 200, nil).Body.String()
 	if !strings.Contains(script, "apple-touch-startup-image") || !strings.Contains(script, `"1170x2532"`) {
 		t.Fatal("missing startup images in the installation script")
 	}
@@ -119,7 +130,7 @@ func TestOfflineWorker(t *testing.T) {
 		w.Header().Get("Cache-Control") != "no-cache" || w.Header().Get("Set-Cookie") != "" {
 		t.Fatal("expected a public, revalidatable service worker")
 	}
-	if !strings.Contains(getPage(t, a, "/static/app.js", 200, nil).Body.String(), "register('/sw.js')") {
+	if !strings.Contains(getPage(t, a, "/static/install.js", 200, nil).Body.String(), "register('/sw.js')") {
 		t.Fatal("missing service worker registration")
 	}
 	if _, err := exec.LookPath("node"); err != nil {

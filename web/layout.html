@@ -3,6 +3,10 @@
 <meta name="theme-color" content="#14151d" media="(prefers-color-scheme: dark)">
 <script>{{themeInit}}</script>{{end}}
 
+{{define "install-head"}}<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/static/site.webmanifest">
+<script src="/static/install.js?v=1" defer></script>{{end}}
+
 {{define "layout"}}<!doctype html>
 <html lang="{{lang}}">
 <head>
@@ -33,8 +37,7 @@
 {{else}}<meta name="robots" content="noindex">{{end}}
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" sizes="any">
-<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
-<link rel="manifest" href="/static/site.webmanifest">
+{{template "install-head"}}
 <link rel="stylesheet" href="/static/site.css?v=162">
 {{$earlyControls := or .Followed (eq .View "thread" "feed" "submit")}}
 {{if $earlyControls}}<link rel="preload" href="/static/controls.js?v=6{{if eq lang "it"}}&amp;lang=it{{end}}" as="script">{{end}}
@@ -45,7 +48,7 @@
 <script src="/static/sky.js?v=6"></script>
 {{end}}
 {{if not $earlyControls}}<script src="/static/controls.js?v=6{{if eq lang "it"}}&amp;lang=it{{end}}" defer></script>{{end}}
-<script src="/static/app.js?v=70{{if eq lang "it"}}&amp;lang=it{{end}}" defer></script>
+<script src="/static/app.js?v=71{{if eq lang "it"}}&amp;lang=it{{end}}" defer></script>
 {{if or (eq .View "submit") (eq .View "edit")}}<script src="/static/story.js?v=6{{if eq lang "it"}}&amp;lang=it{{end}}" defer></script>{{end}}
 {{$writing := .WritingMode}}
 {{if $writing}}<link rel="stylesheet" href="/static/writer.css?v=2">{{end}}
