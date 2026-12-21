@@ -1089,3 +1089,10 @@ a.mention {color:var(--active);font-weight:600;overflow-wrap:anywhere}
 .reply-draft button.link {font:inherit;color:var(--active);background:none;box-shadow:none;padding:6px 0;min-height:var(--action-height,36px)}
 details.composer>summary small {color:var(--active);font-size:12px}
 details.composer[open]>summary small {display:none}
+
+#app-updates {
+  position:fixed;z-index:4;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;background:var(--night);color:white;box-shadow:2px 2px var(--active)
+}
+#app-updates button {padding:0 12px;min-height:42px;font:600 14px var(--mono);white-space:nowrap;color:var(--sun)}
+#app-updates button+button {font-size:20px;min-width:42px;color:white;border-left:1px solid #635e88}

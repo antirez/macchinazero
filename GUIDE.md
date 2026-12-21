@@ -111,6 +111,11 @@ zoom. Writing and key recovery screens have no refresh shortcut. Ordinary
 browser tabs keep their own reload controls. Miniere reserves gestures on
 the game surface for play, including its own two-finger camera zoom.
 
+After five minutes in the background, the installed app checks for new
+stories or comments once when it returns. On first-page feeds and threads,
+a dismissible count offers a manual refresh. The check reads existing
+publication indexes and never replaces an open page automatically.
+
 After an online visit, supported browsers install `/sw.js`. It includes
 the offline page and its artwork. When a page navigation fails to reach
 the server, Retry reloads the original URL, including filters and comment

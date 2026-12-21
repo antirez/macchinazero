@@ -92,6 +92,8 @@ func (q *request) read(path string) error {
 	}
 	key := ""
 	switch path {
+	case "/updates":
+		return q.feedUpdates(args)
 	case "/":
 		p.Title, key = q.lang.text("title.top"), "top"
 	case "/following":

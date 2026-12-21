@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestInstallAssets(t *testing.T) {
@@ -171,5 +172,54 @@ function navigate(overrides={}, preloadResponse) {
 	cmd.Stdin = w.Body
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, out)
+	}
+}
+
+func TestReturnUpdates(t *testing.T) {
+	s := testStore(t)
+	founder(t, s, "writer")
+	a, err := newApp(s, "https://example.test")
+	must(t, err)
+	now := time.Now().Unix()
+	post := &item{content: content{Title: "First story", Text: "Question"}}
+	_, err = s.insert(post, "writer", "", "", now)
+	must(t, err)
+	for path, feed := range map[string]string{"/": "new", "/new": "new", "/comments": "comments", post.Permalink(): "thread:1"} {
+		doc := getPage(t, a, path, 200, nil).Body.String()
+		if !strings.Contains(doc, `data-updates="/updates?feed=`+feed+`&amp;after=`) {
+			t.Errorf("wrong update feed for %s", path)
+		}
+	}
+	insert := func(it *item) {
+		_, err := s.insert(it, "writer", "", "", now)
+		must(t, err)
+	}
+	insert(&item{Root: post.ID, Parent: post.ID, content: content{Text: "A reply"}})
+	insert(&item{content: content{Title: "Another post", Text: "Second story"}})
+	insert(&item{Root: post.ID, Parent: post.ID, content: content{Text: "Another reply"}})
+	_, err = s.do("HSET", s.prefix+"i:2", "status", "removed")
+	must(t, err)
+	for feed, want := range map[string]string{"new": "1", "thread:1": "1", "thread:3": "0", "new:retro": "0"} {
+		w := getPage(t, a, "/updates?feed="+feed+"&after=1", 200, nil)
+		if got := w.Body.String(); got != want {
+			t.Errorf("%s got %s want %s", feed, got, want)
+		}
+	}
+	for _, feed := range []string{"following", "thread:01", "thread:1:replies", "saved:writer", "new:foo:bar", "alerts:writer"} {
+		getPage(t, a, "/updates?feed="+feed+"&after=0", 404, nil)
+	}
+	// A recently hidden reply must not push an older live reply out of
+	// the count. Once 51 are visible the notice can use a lower bound.
+	for range 50 {
+		insert(&item{Root: post.ID, Parent: post.ID, content: content{Text: "One more reply"}})
+	}
+	_, err = s.do("HSET", s.prefix+"i:54", "status", "removed")
+	must(t, err)
+	for _, want := range []string{"50", "50+"} {
+		got := getPage(t, a, "/updates?feed=thread:1&after=1", 200, nil).Body.String()
+		if got != want {
+			t.Fatalf("visible update count %q, want %q", got, want)
+		}
+		insert(&item{Root: post.ID, Parent: post.ID, content: content{Text: "Another reply"}})
 	}
 }

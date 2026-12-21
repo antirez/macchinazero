@@ -12,5 +12,8 @@ end
 if recordFront(p,feed,nil,tonumber(ARGV[4])) then invalidateFeed(p,feed) end
 if ARGV[3] == 'refresh' then return 'ok' end
 local ids, pin = topPage(p,feed,start)
+-- Ranked stories are not ordered by publication. Snapshot the boundary
+-- in this read so a returning app can count only subsequent stories.
+table.insert(ids,1,redis.call('GET',p..'published') or '0')
 table.insert(ids,1,pin)
 return ids
