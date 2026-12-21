@@ -105,6 +105,12 @@ links the portrait and landscape PNGs matching the screen's pixel dimensions.
 Unlisted sizes and iPad multitasking windows may use the system default.
 The OS controls the duration. The site adds no delay to navigation.
 
+On platforms that support incoming web shares, choose Macchina Zero in
+the system share sheet. A read-only GET to `/share` fills the Home submission
+form with a link and optional title. The shared text may contain the URL.
+It never becomes the story body. Review the fields and submit explicitly.
+The app does not fetch the link or replace a stored draft.
+
 In the installed app on touch devices, pull down from the top of a reading
 page. Release when the ring around the computer above the header closes.
 An earlier release cancels the gesture. Refresh in the footer works without

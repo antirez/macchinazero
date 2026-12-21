@@ -26,6 +26,7 @@ type page struct {
 	Originals      []string
 	Server         *serverInfo
 	Submission     *content
+	Incoming       bool
 	Duplicate      *duplicateStory
 	Decisions      []moderationEntry
 	ScopedReview   bool
@@ -213,10 +214,16 @@ func (q *request) read(path string) error {
 		if err := p.anonymousComment(args.Get("parent")); err != nil {
 			return err
 		}
-	case "/submit", "/anonymous":
-		sub, err := q.postingCommunity(nil)
-		if err != nil {
-			return err
+	case "/submit", "/anonymous", "/share":
+		var sub string
+		if path == "/share" {
+			p.sharedLink(args)
+		} else {
+			var err error
+			sub, err = q.postingCommunity(nil)
+			if err != nil {
+				return err
+			}
 		}
 		p.View, p.Sub = "submit", sub
 		where := communityLabel(sub)

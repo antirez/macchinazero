@@ -209,7 +209,7 @@
 {{define "story-form"}}
 {{$editing := eq .View "edit"}}
 {{if eq .Path "/submit"}}
-  <p>{{t "story_form.share"}}</p>
+  <p>{{if .Incoming}}{{t "story_form.incoming"}}{{else}}{{t "story_form.share"}}{{end}}</p>
 {{else if eq .Path "/anonymous"}}
   <p>{{t "story_form.this_page_accepts_previously_purchased_passes"}}</p>
   <p>{{t "story_form.to_comment_instead_use"}} <code>/anonymous/comment?parent=ID</code> {{t "story_form.with_the_story_or_comment_number"}}</p>

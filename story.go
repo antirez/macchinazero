@@ -180,3 +180,37 @@ func (q *request) confirmStoryPrice(f url.Values, it *item, draft content) (bool
 	}
 	return true, q.render(http.StatusOK, p)
 }
+
+// A share is untrusted input, never a submission. Some senders put the
+// link in text instead of url. Ignore prose and ambiguous multi-link text.
+func (p *page) sharedLink(args url.Values) {
+	p.Path, p.Return = "/submit", "/submit"
+	link := strings.TrimSpace(args.Get("url"))
+	if link == "" {
+		for _, word := range strings.Fields(args.Get("text")) {
+			if _, err := linkKey(word); err != nil {
+				continue
+			}
+			if link != "" && link != word {
+				link = ""
+				break
+			}
+			link = word
+		}
+	}
+	if _, err := linkKey(link); err != nil {
+		p.Message = p.lang.text("story_form.invalid_share")
+		return
+	}
+	title := strings.Join(strings.Fields(args.Get("title")), " ")
+	if title == link || !validText(title, 140) {
+		title = ""
+	}
+	if p.User == nil {
+		// Only carry the two validated fields through login.
+		p.Return = "/share?" + url.Values{"url": {link}, "title": {title}}.Encode()
+		return
+	}
+	p.Incoming = true
+	p.Submission = &content{URL: link, Title: title}
+}

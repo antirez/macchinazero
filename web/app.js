@@ -1,5 +1,9 @@
 'use strict';
 
+// The server has populated Submit (or its login return path). Do not
+// leave an incoming share in the address bar or the current history slot.
+if (globalThis.location?.pathname === '/share') history.replaceState(history.state,'','/submit');
+
 // The header picker may already be in use while a long thread streams.
 initThemePicker($('footer .theme-picker'));
 

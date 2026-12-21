@@ -173,7 +173,14 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Please slow down.", 429)
 		return
 	}
-	if len(r.RequestURI) > 2048 {
+	// A percent-encoded share can contain a full 2048-byte URL and title.
+	uriLimit := 2048
+	if r.Method == "GET" && r.URL.Path == "/share" {
+		uriLimit = 8192
+		// Keep the shared query out of referrers while preserving the login POST origin.
+		h.Set("Referrer-Policy", "strict-origin")
+	}
+	if len(r.RequestURI) > uriLimit {
 		http.Error(w, "Address too long", 414)
 		return
 	}
