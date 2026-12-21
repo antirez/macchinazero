@@ -3,6 +3,10 @@
 <meta name="theme-color" content="#14151d" media="(prefers-color-scheme: dark)">
 <script>{{themeInit}}</script>{{end}}
 
+{{define "install-head"}}<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/static/site.webmanifest">
+<script src="/static/install.js?v=1" defer></script>{{end}}
+
 {{define "layout"}}<!doctype html>
 <html lang="{{lang}}"{{if .Refreshable}} data-release="{{webRelease}}"{{end}}>
 <head>
@@ -33,8 +37,7 @@
 {{else}}<meta name="robots" content="noindex">{{end}}
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" sizes="any">
-<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
-<link rel="manifest" href="/static/site.webmanifest">
+{{template "install-head"}}
 <link rel="stylesheet" href="/static/site.css?v={{webRelease}}">
 {{if eq .View "chat"}}
 <link rel="stylesheet" href="/static/chat.css?v={{webRelease}}">

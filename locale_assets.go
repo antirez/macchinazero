@@ -20,16 +20,16 @@ func (l locale) scripts() (map[string][]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, name := range []string{"app.js", "refresh.js", "publish.js", "controls.js", "story.js", "avatar.js", "pixel.js", "preview.js", "writer.js", "miniere.js", "miniere-chat.js", "chat.js", "chat-ban.js", "chat-images.js", "chat-mentions.js"} {
+	for _, name := range []string{"app.js", "install.js", "refresh.js", "publish.js", "controls.js", "story.js", "avatar.js", "pixel.js", "preview.js", "writer.js", "miniere.js", "miniere-chat.js", "chat.js", "chat-ban.js", "chat-images.js", "chat-mentions.js"} {
 		src, err := files.ReadFile("web/" + name)
 		if err != nil {
 			return nil, err
 		}
-		// Include the shared helper without adding a request.
+		// Share the helper without another request before the first vote.
 		if name == "controls.js" || name == "miniere.js" {
 			src = append(src, balance...)
 		}
-		if name == "app.js" {
+		if name == "install.js" {
 			// Keep the device list in the cacheable script, off each page's
 			// critical path. Only advertise sizes we actually ship.
 			images, err := files.ReadDir("web/launch")
