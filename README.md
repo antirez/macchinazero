@@ -43,7 +43,9 @@ Walk with **← →** and aim with **↑ ↓** or click. **Enter** jumps forward
 You can jump or use the rope once per turn. Press **R** or **9**, aim
 up at a rock face or overhang, and press **Space** to hook on.
 Swing with **← →** and reel with **↑ ↓**. Press **Space** again to let go.
-Aim while falling and press **Space** again to re-hook. All swings share a
+Press **Space** again while falling to re-hook in the direction of travel.
+The throwing elevation stays fixed; it mirrors automatically as the miner
+reverses. All swings share a
 six-second limit; you can fire after landing.
 Pick a weapon with **1–8** or **F1–F8**.
 Select the grenade again with **5** or its icon to cycle the fuse through
@@ -73,7 +75,8 @@ It imports `web/miniere-rope.js` and `web/miniere-art.js` directly and
 provides a simple overhead slab, position/velocity readouts, pause and
 single-step controls, and the predicted request payload. Press Space to
 hook, hold the right and up arrows to gain momentum, release with Space
-and press Space again while airborne. Reset after landing. The lab tests
+and press Space again while airborne. Set the angle before the first throw;
+it mirrors as the miner changes direction. Reset after landing. The lab tests
 only browser prediction and rendering, not the HTTP handler or multiplayer
 state.
 

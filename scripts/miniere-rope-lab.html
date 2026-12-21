@@ -28,8 +28,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#211b31;padding:12px;
   <button id="toggle">Space · Hook</button>
   <button id="left" data-key="Left" aria-label="Swing left">←</button>
   <button id="right" data-key="Right" aria-label="Swing right">→</button>
-  <button id="up" data-key="Up" aria-label="Reel in or aim up">↑</button>
-  <button id="down" data-key="Down" aria-label="Reel out or aim down">↓</button>
+  <button id="up" data-key="Up" aria-label="Reel in">↑</button>
+  <button id="down" data-key="Down" aria-label="Reel out">↓</button>
   <button id="reset">Reset</button>
   <button id="pause">Pause</button>
   <button id="step">Step</button>
@@ -41,7 +41,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#211b31;padding:12px;
   <output id="degrees">60°</output>
 </div>
 <p id="status" role="status">Loading…</p>
-<p>Space attaches, releases, and re-hooks in midair. Hold ← / → to swing, ↑ / ↓ to reel while attached or adjust aim while falling. Click the ceiling to aim. The six-second session limit includes intermediate free falls.</p>
+<p>Space attaches, releases, and re-hooks in midair. Hold ← / → to swing, ↑ / ↓ to reel while attached. Set the angle before the first throw; it mirrors automatically when the miner reverses direction. Click the ceiling to aim before throwing. The six-second session limit includes intermediate free falls.</p>
 <dl>
   <div><dt>Position</dt><dd id="position">—</dd></div>
   <div><dt>Velocity</dt><dd id="velocity">—</dd></div>
@@ -49,6 +49,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#211b31;padding:12px;
   <div><dt>Hooks</dt><dd id="hooks">—</dd></div>
   <div><dt>Keys bytes</dt><dd id="bytes">—</dd></div>
   <div><dt>Anchor</dt><dd id="anchor">—</dd></div>
+  <div><dt>Facing / next throw</dt><dd id="facing">—</dd></div>
 </dl>
 <details open><summary>Predicted request payload (not submitted)</summary><pre id="payload">—</pre></details>
 <script type="module">
@@ -71,6 +72,7 @@ function reset(){
   $('status').textContent='Ready — throw the rope';
 }
 function setAngle(a){
+  if(move.ride)return;
   move.angle=Math.max(1,Math.min(179,Math.round(a)));
   if(move.angle!==90)move.dir=move.angle<90?1:-1;
   $('angle').value=move.angle;
@@ -84,10 +86,10 @@ function toggle(){
   if(done)return;
   if(!move.ride){
     if(!move.hook){$('status').textContent='No reachable rock';return;}
-    move.ride=new Swing(state.Board,move.x,FLOOR,move.hook);
+    move.ride=new Swing(state.Board,move.x,FLOOR,move.hook,move.angle,move.dir);
     $('status').textContent='Attached';
-  }else if(move.ride.toggle(move.angle)){
-    $('status').textContent=move.ride.attached?'Re-hooked — velocity preserved':'Released — aim and hook again';
+  }else if(move.ride.toggle()){
+    $('status').textContent=move.ride.attached?'Re-hooked — velocity preserved':'Released — hook again in direction of travel';
   }else $('status').textContent='Cannot toggle at this tick or angle';
 }
 const axis=(a,b)=>Number(held.has(a))-Number(held.has(b));
@@ -96,16 +98,21 @@ function tick(){
   const r=move.ride;
   if(!r||done)return;
   const h=axis('Right','Left'),v=axis('Down','Up');
-  if(r.canRehook&&v)setAngle(move.angle-v*move.dir);
   if(r.step(h,v)){
     r.sent=true;done=true;
     $('status').textContent='Movement ended — reset to try again';
   }else if(!r.attached&&!r.canRehook)$('status').textContent='Final fall — session budget exhausted';
-  if(r.canRehook)aim();
+  move.angle=r.angle;
+  move.dir=r.dir;
+  $('angle').value=move.angle;
+  $('degrees').value=move.angle+'°';
+  if(r.canCast)aim();else move.hook=null;
 }
 function draw(){
   const r=move.ride;
   art.play(clock/60,state,move,null,camera,!done,0);
+  $('angle').disabled=!!r;
+  $('facing').textContent=(move.dir<0?'Left':'Right')+' · '+move.angle+'°';
   $('toggle').disabled=done||!!r&&!(r.attached||r.canRehook);
   $('toggle').textContent='Space · '+(r?.attached?'Release':'Hook');
   $('position').textContent=r?r.x+', '+r.y:START+', '+FLOOR;
@@ -129,7 +136,7 @@ $('step').onclick=()=>{paused=true;$('pause').textContent='Resume';tick();};
 $('angle').oninput=e=>setAngle(+e.target.value);
 canvas.onpointerdown=e=>{
   const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*480/r.width,y=(e.clientY-r.top)*270/r.height-15;
-  if(!move.ride||move.ride.canRehook)setAngle(Math.atan2((move.ride?.y??FLOOR)-4-y,x-(move.ride?.x??move.x))*180/Math.PI);
+  if(!move.ride)setAngle(Math.atan2((move.ride?.y??FLOOR)-4-y,x-(move.ride?.x??move.x))*180/Math.PI);
   canvas.focus();
 };
 window.addEventListener('keydown',e=>{

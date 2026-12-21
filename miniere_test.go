@@ -875,6 +875,32 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 const src=fs.readFileSync('web/miniere-rope.js').toString('base64');
 const {Swing,hook}=await import('data:text/javascript;base64,'+src);
+// The lab fixture gives us room to reverse and re-hook without a wall.
+const b={Rock:Array.from({length:480},()=>[15,35,185,240]),Miners:[{X:160,Y:185,HP:100}],Active:0,Lava:216};
+const r=new Swing(b,160,185,hook(b,160,185,60),60,1);
+const firstAnchor=r.hook.anchor;
+for(let i=0;i<35;i++)assert.equal(r.step(1,-1),false);
+assert.equal(r.angle,60);
+while(r.dir===1&&r.tick<200)assert.equal(r.step(-1,0),false);
+assert.equal(r.angle,120);
+assert.deepEqual(r.hook.anchor,firstAnchor); // Never move the active anchor.
+assert.equal(r.toggle(),true);
+for(let i=0;i<4;i++)assert.equal(r.step(0,-1),false);
+assert.equal(r.angle,120); // Reeling/aim inputs cannot alter the fall angle.
+const velocity=[r.vx,r.vy];
+assert.equal(r.toggle(),true);
+assert.deepEqual(r.casts,[[-512,-887]]);
+assert.deepEqual([r.vx,r.vy],velocity);
+assert(r.hook.anchor[0]<r.x);
+while(r.dir<0&&r.tick<200)assert.equal(r.step(1,-1),false);
+assert.equal(r.angle,60);
+const vertical=new Swing(b,160,185,hook(b,160,185,90),90,-1);
+assert.equal(vertical.angle,90);
+assert.equal(vertical.dir,-1);
+vertical.vx=0;
+assert.equal(vertical.step(0,0),false);
+assert.equal(vertical.dir,-1);
+assert.equal(vertical.angle,90);
 for(const [b,angle,keys,s,angles] of JSON.parse(fs.readFileSync(0,'utf8'))){
   const {X,Y}=b.Miners[b.Active], h=hook(b,X,Y,angle);
   const ride=new Swing(b,X,Y,h);

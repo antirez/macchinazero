@@ -100,14 +100,15 @@ export class Live {
     const a=frames[0],b=frames[1]||a;
     const f=b===a||a.mode!==b.mode?0:Math.max(0,Math.min(1,(t-a.tick)/(b.tick-a.tick||1)));
     const mix=k=>Math.round(a[k]+(b[k]-a[k])*f);
-    const x=mix('x'),angle=mix('angle');
+    // Mirrored rope angles are a facing change, not a gradual aim change.
+    const x=mix('x'),angle=a.mode===1?a.angle:mix('angle');
     if(a.mode===2){
       const r=this.state.Retreat;
       if(!aim.exit||!r)return null;
       return {...aim,exit:{...aim.exit,x,y:r.Walk[x-r.Left]},dir:Math.sign(b.x-a.x)||aim.dir,striding:a.x!==b.x,walk:Math.floor(t/32)};
     }
     if(aim.exit)return null;
-    const ride=a.mode===1?{x:mix('u'),y:mix('v'),attached:!!a.ax,hook:{anchor:[a.ax,a.ay]}}:null;
+    const ride=a.mode===1?{x:mix('u'),y:mix('v'),dir:angle===90?(Math.sign(b.u-a.u)||aim.dir):(angle>90?-1:1),attached:!!a.ax,hook:{anchor:[a.ax,a.ay]}}:null;
     const target=a.weapon===b.weapon&&a.target>=0&&b.target>=0?mix('target'):a.target;
     return {x,angle,ride,weapon:a.weapon,target,approach:a.u,power:mix('power'),dir:angle>90?-1:1,
       striding:a.x!==b.x,walk:Math.floor(t/32)};

@@ -1,7 +1,7 @@
-import {renderer, paintWeapon, names, Camera, shotPower, health, stickOffset} from './miniere-art.js?v=24';
-import {Live} from './miniere-live.js?v=3';
+import {renderer, paintWeapon, names, Camera, shotPower, health, stickOffset} from './miniere-art.js?v=25';
+import {Live} from './miniere-live.js?v=4';
 import {MatchChat,portrait} from './miniere-chat.js?v=2';
-import {hook,Swing} from './miniere-rope.js?v=4';
+import {hook,Swing} from './miniere-rope.js?v=5';
 
 const $=id=>document.getElementById(id);
 const world=$('world'), art=renderer(world);
@@ -21,7 +21,7 @@ const expired=()=>state?.Status==='play'&&!practice()&&clock()>=state.Deadline;
 const myTurn=()=>state?.Status==='play'&&!disconnected&&!expired()&&!state.Board.Reason&&!animation&&state.Actor===state.Seat&&clock()>=state.Ready;
 const canAct=()=>!charge&&!pending&&myTurn()&&!aim?.ride&&!aim?.exit&&(!busy||busy==='poll');
 const rope=8;
-const canReaim=()=>aim?.ride?.canRehook&&!disconnected&&!expired();
+const canRehook=()=>aim?.ride?.canRehook&&!disconnected&&!expired();
 const held=new Set();
 const touch=matchMedia('(pointer:coarse)').matches;
 const landscape=matchMedia('(pointer:coarse) and (orientation:landscape) and (max-height:610px)');
@@ -661,7 +661,7 @@ function refresh(force=false){
   const until=practice()?clock():Math.min(clock(),state.Deadline);
   const spent=b.Reason||practice()&&state.Actor===1?0:Math.max(0,until-state.Ready);
   const lava=Math.max(0,Math.ceil(suddenDeath-b.Played-spent));
-  const stamp=[left,can,animation?.phase,b.Turn,seconds,ride?.attached,ride?.sent,canReaim(),exit?.own,disconnected,lava].join('/');
+  const stamp=[left,can,animation?.phase,b.Turn,seconds,ride?.attached,ride?.sent,canRehook(),exit?.own,disconnected,lava].join('/');
   if(!force&&lastStamp===stamp)return;
   lastStamp=stamp;
   chat.sync(state,!!animation,disconnected);
@@ -690,7 +690,7 @@ function refresh(force=false){
   const landings=state.Landings?.[aim.x-b.Left];
   $('jumpLeft').disabled=!can||!landings?.[0][0];
   $('jumpRight').disabled=!can||!landings?.[1][0];
-  $('angle').disabled=!can&&!canReaim();
+  $('angle').disabled=!can;
   pad.forEach((button,j)=>{
     const count=j===rope?(b.Jumped?0:1):b.Ammo[state.You][j];
     const locked=overhead(j)&&b.Turn<+airTurn;
@@ -702,9 +702,9 @@ function refresh(force=false){
   $('reel').hidden=!ride;
   $('walk').hidden=!!ride;
   if(ride){
-    $('status').textContent=ride.attached?'On rope · '+seconds+'s':canReaim()?'Free fall · '+seconds+'s':'Landing';
-    $('hint').textContent=ride.attached?'← → swing · ↑ ↓ reel · '+(touch?'Tap Release':'Space releases'):canReaim()?'↑ ↓ aim · '+(touch?'Tap Hook':'Space hooks'):'';
-    $('fire').disabled=ride.sent||(!ride.attached&&!canReaim());
+    $('status').textContent=ride.attached?'On rope · '+seconds+'s':canRehook()?'Free fall · '+seconds+'s':'Landing';
+    $('hint').textContent=ride.attached?'← → swing · ↑ ↓ reel · '+(touch?'Tap Release':'Space releases'):canRehook()?'Auto aim · '+(touch?'Tap Hook':'Space hooks'):'';
+    $('fire').disabled=ride.sent||(!ride.attached&&!canRehook());
     $('fire').textContent=ride.attached?'Release':'Hook';
   }else if(exit){
     $('status').textContent=exit.own?'Retreat':state.Players[state.LastSeat]+' · Retreat';
@@ -786,7 +786,7 @@ function startFire(source){
   if(disconnected||expired())return;
   if(aim?.exit?.own)return finishExit();
   if(aim?.ride){
-    if(aim.ride.toggle(aim.angle)){
+    if(aim.ride.toggle()){
       tone(aim.ride.attached?370:650,aim.ride.attached?1300:220,.12);
       refresh(true);
     }
@@ -798,7 +798,7 @@ function startFire(source){
   if(aim.weapon===rope){
     if(!aim.hook)return message('Aim at a rock face or overhang.');
     const b=state.Board;
-    aim.ride=new Swing(b,aim.x,b.Walk[aim.x-b.Left],aim.hook);
+    aim.ride=new Swing(b,aim.x,b.Walk[aim.x-b.Left],aim.hook,aim.angle,aim.dir);
     aim.ride.start=performance.now();
     tone(370,1300,.12);tone(890,450,.08,.08);
     refresh(true);
@@ -836,15 +836,7 @@ function travel(now){
   if(ride&&!ride.sent){
     const axis=(a,b)=>Number(held.has(a))-Number(held.has(b));
     const tick=Math.floor((now-ride.start)*.06);
-    let reaimed=false;
     while(ride.tick<tick){
-      if(ride.canRehook){
-        const delta=grip?.y||axis('Down','Up');
-        if(delta){
-          aim.angle=clamp(aim.angle+(aim.dir===1?-delta:delta),1,179);
-          reaimed=true;
-        }
-      }
       if(ride.step(grip?.x||axis('Right','Left'),grip?.y||axis('Down','Up'))){
         ride.sent=true;
         const {dx,dy}=ride.initialHook;
@@ -854,8 +846,11 @@ function travel(now){
         break;
       }
     }
-    if(reaimed&&!ride.sent)updateAim();
-    if(ride.canRehook)aim.hook=hook(state.Board,ride.x,ride.y,aim.angle);
+    aim.angle=ride.angle;
+    aim.dir=ride.dir;
+    $('angle').value=aim.angle;
+    $('degrees').textContent=aim.angle+'°';
+    aim.hook=ride.canCast?hook(state.Board,ride.x,ride.y,aim.angle):null;
   }
   if(!exit||exit.sent)return;
   if(exit.path){
@@ -923,7 +918,7 @@ function setAngle(degrees){
   if(degrees!==90)aim.dir=degrees>90?-1:1;
 }
 $('angle').oninput=e=>{
-  if(!canAct()&&!canReaim())return;
+  if(!canAct())return;
   if(overhead(aim.weapon))aim.target=+e.target.value;
   else setAngle(+e.target.value);
   updateAim();
@@ -1158,7 +1153,7 @@ function pointer(e){
   return [240+((e.clientX-r.left)/r.width-.5)*art.width,(e.clientY-r.top)*270/r.height-15];
 }
 function point(u,v){
-  if(!canAct()&&!canReaim())return;
+  if(!canAct())return;
   const [x,y]=camera.point(u,v);
   if(overhead(aim.weapon)){
     const target=clamp(Math.round(x),0,479);
@@ -1192,7 +1187,7 @@ world.onpointerdown=e=>{
   if(state?.Status!=='play'||e.button!==0||pointers.size>=2)return;
   world.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId,pointer(e));
-  tap=pointers.size===1&&(canAct()||canReaim())&&!(landscape.matches&&e.shiftKey)?{x:e.clientX,y:e.clientY,aim}:null;
+  tap=pointers.size===1&&canAct()&&!(landscape.matches&&e.shiftKey)?{x:e.clientX,y:e.clientY,aim}:null;
   if(pointers.size===2){
     const [x,y,d]=span();
     pinch={anchor:camera.point(x,y),distance:d,zoom:camera.zoom};
