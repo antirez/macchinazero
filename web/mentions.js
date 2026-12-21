@@ -216,6 +216,8 @@
   },true);
   window.visualViewport?.addEventListener('resize',position);
   window.visualViewport?.addEventListener('scroll',position);
+  // Restoring a comment should paint its tags without opening suggestions.
+  document.addEventListener('draftrestored',e => paint(e.target,spans(e.target.value)));
   // The expanded writer restores and discards local drafts programmatically.
   document.getElementById('writing')?.addEventListener('balance',e => {
     for (const field of e.target.querySelectorAll(selector)) paint(field,spans(field.value));

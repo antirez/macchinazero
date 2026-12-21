@@ -144,3 +144,127 @@ document.addEventListener('submit',async event => {
   error.hidden = false;
   error.scrollIntoView({block:'nearest'});
 });
+
+// A discussion can have thousands of reply boxes. Only initialize boxes
+// with an existing local draft or on first focus, never one listener per row.
+if (document.currentScript.dataset.comments) commentDrafts(document.currentScript.dataset.comments);
+
+function commentDrafts(account) {
+  const prefix = 'mz:draft:comment:' + account + ':';
+  const slots = new Map();
+  let logout;
+  try { logout = localStorage.getItem('mz:logged-out'); } catch {}
+
+  function setup(form) {
+    if (slots.has(form)) return;
+    const field = form.elements.text;
+    const key = prefix + form.elements.parent.value;
+    let last = null, lastText = '', timer;
+
+    function restore() {
+      if (timer || form.inert) return;
+      try {
+        let raw = localStorage.getItem(key);
+        if (raw === last) return;
+        let draft;
+        try { draft = JSON.parse(raw); } catch {}
+        if (raw && !(draft?.time > Date.now()-7*86400000 && typeof draft.text === 'string')) {
+          localStorage.removeItem(key);
+          raw = null;
+        }
+        // A reader may already have typed while a long thread was streaming.
+        const text = raw ? draft.text : '';
+        last = raw;
+        if (field.value !== lastText && field.value !== text) {
+          // We saw a newer draft, but never loaded it into this editor.
+          // Only a new edit here can replace it.
+          lastText = null;
+          return;
+        }
+        lastText = text;
+        // The installed app checks defaultValue before offering a refresh.
+        // A restored draft in a closed reply is not a new edit.
+        field.defaultValue = field.value = lastText;
+        field.dispatchEvent(new Event('draftrestored',{bubbles:true}));
+      } catch { /* Storage may be unavailable. Keep editing in memory. */ }
+    }
+
+    function write(text) {
+      clearTimeout(timer);
+      timer = null;
+      try {
+        if (logout !== localStorage.getItem('mz:logged-out')) return checkLogout();
+        // A pending save or publication must not erase a newer copy from another tab.
+        if (last !== localStorage.getItem(key)) return restore();
+        const raw = text.trim() ? JSON.stringify({text,time:Date.now()}) : null;
+        if (raw) localStorage.setItem(key,raw);
+        else if (lastText !== null) localStorage.removeItem(key);
+        else return;
+        last = raw;
+        lastText = raw ? text : '';
+        if (!raw) field.defaultValue = '';
+      } catch { /* Storage may be unavailable. Keep editing in memory. */ }
+    }
+    function flush() { if (timer) write(field.value); }
+    function edit() {
+      clearTimeout(timer);
+      timer = setTimeout(flush,650);
+    }
+    slots.set(form,{flush,restore});
+    field.addEventListener('input',edit);
+    form.addEventListener('published',() => write(''));
+    restore();
+    if (field.value !== lastText) edit();
+  }
+
+  function flush() { for (const slot of slots.values()) slot.flush(); }
+  // Match the story editor. Logout in another tab removes the saved
+  // copies, but the open forms and the back/forward cache can retain text.
+  function checkLogout() {
+    if (!slots.size || logout === undefined) return;
+    try {
+      if (logout === localStorage.getItem('mz:logged-out')) return;
+    } catch { return; }
+    for (const form of slots.keys()) {
+      const field = form.elements.text;
+      field.defaultValue = field.value = '';
+    }
+    slots.clear();
+    location.reload();
+  }
+  function findDraft(key) {
+    const id = key.slice(prefix.length);
+    const top = document.querySelector('.thread-compose [data-composer]');
+    const form = top?.elements.parent.value === id ? top :
+      document.getElementById('c'+id)?.querySelector('details.composer [data-composer]');
+    if (form?.elements.parent.value !== id || form.elements.text.hasAttribute('data-draft')) return;
+    if (slots.has(form)) slots.get(form).restore();
+    else setup(form);
+  }
+  function loadDrafts() {
+    try {
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith(prefix)) findDraft(key);
+      }
+    } catch {} // Private browsing may disable persistence.
+  }
+  window.addEventListener('storage',event => {
+    if (event.key === 'mz:logged-out') checkLogout();
+    else if (event.key?.startsWith(prefix)) findDraft(event.key);
+  });
+  window.addEventListener('pageshow',event => {
+    checkLogout();
+    if (event.persisted) {
+      for (const slot of slots.values()) slot.restore();
+      loadDrafts();
+    }
+  });
+  window.addEventListener('pagehide',flush);
+  document.addEventListener('visibilitychange',() => { if (document.hidden) flush(); });
+  function watch(field) {
+    if (field?.matches('[data-composer] textarea[name=text]:not([data-draft])')) setup(field.form);
+  }
+  document.addEventListener('focusin',event => watch(event.target));
+  watch(document.activeElement);
+  loadDrafts();
+}

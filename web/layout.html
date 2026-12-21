@@ -67,8 +67,8 @@
 </head>
 <body data-timezone="{{.TimeZone}}" data-zone-offset="{{.ZoneOffset}}">
 {{if .MentionEditor}}
-<script src="/static/mentions.js?v=2" data-label="{{t "inline_help.mention"}}" data-community-label="{{t "inline_help.community"}}" data-communities="{{.MentionCommunities}}" defer></script>
-<script src="/static/publish.js?v=1{{if eq lang "it"}}&amp;lang=it{{end}}" defer></script>
+<script src="/static/mentions.js?v=3" data-label="{{t "inline_help.mention"}}" data-community-label="{{t "inline_help.community"}}" data-communities="{{.MentionCommunities}}" defer></script>
+<script src="/static/publish.js?v=4{{if eq lang "it"}}&amp;lang=it{{end}}"{{with .CommentDraftKey}} data-comments="{{.}}"{{end}} defer></script>
 {{end}}
 {{if .Offer}}
   {{template "save-key" .}}

@@ -960,11 +960,12 @@ func TestNativeCommentTyping(t *testing.T) {
 	if _, err := exec.LookPath("node"); err != nil {
 		t.Skip("no JavaScript runtime")
 	}
-	// Include the reading timer. Neither it nor the reaction menu should
-	// run JavaScript for each character typed anywhere in a thread.
+	// The reading timer, reaction menu and draft saver should not run
+	// JavaScript for each character typed anywhere in a thread.
 	const test = `
 const elements = {"#visit": {dataset:{limit:"100"}}, "[data-balance]": {textContent:"100",dataset:{held:"0",tx:"1",account:"1"}}};
 const document = {
+  currentScript: {dataset:{comments:"test"}},
   querySelector: s => elements[s] || null,
   querySelectorAll: () => [],
   addEventListener(type) {
@@ -972,8 +973,75 @@ const document = {
       throw Error("document-wide " + type + " handler");
   }
 };
-require("node:vm").runInNewContext(["balance","controls","app"].map(name => require("node:fs").readFileSync("web/"+name+".js", "utf8")).join("\n"),
+require("node:vm").runInNewContext(["balance","controls","app","publish"].map(name => require("node:fs").readFileSync("web/"+name+".js", "utf8")).join("\n"),
   {document, window:document, setInterval(){}});
+`
+	if out, err := exec.Command("node", "-e", test).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+}
+
+func TestAutomaticCommentDraft(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no JavaScript runtime")
+	}
+	const test = `
+const assert = require("node:assert/strict");
+const source = require("node:fs").readFileSync("web/publish.js","utf8");
+const key = "mz:draft:comment:reader:1";
+const draft = JSON.stringify({text:"Hi u/alice",time:Date.now()-60000});
+const localStorage = {
+  [key]:draft,
+  getItem(k){return this[k] ?? null},
+  setItem(k,v){this[k]=v},
+  removeItem(k){delete this[k]}
+};
+function visit(value="") {
+  const field = Object.assign(new EventTarget(),{value,hasAttribute:()=>false});
+  const form = Object.assign(new EventTarget(),{
+    elements:{text:field,parent:{value:"1"}}
+  });
+  const document = Object.assign(new EventTarget(),{
+    currentScript:{dataset:{comments:"reader"}},
+    querySelector:()=>form,
+    createElement(){throw Error("Saving drafts should add no UI")}
+  });
+  const window = new EventTarget();
+  require("node:vm").runInNewContext(source,{document,window,localStorage,Event,setTimeout,clearTimeout});
+  return {field,form,leave:()=>window.dispatchEvent(new Event("pagehide"))};
+}
+const first = visit();
+assert.equal(first.field.value,"Hi u/alice");
+first.leave();
+assert.equal(localStorage[key],draft); // Reading a draft doesn't extend its lifetime.
+const early = visit("Already typing");
+assert.equal(early.field.value,"Already typing");
+early.leave();
+assert.equal(JSON.parse(localStorage[key]).text,"Already typing");
+const next = visit();
+next.field.value="";
+next.field.dispatchEvent(new Event("input"));
+next.leave();
+assert.equal(localStorage.getItem(key),null);
+localStorage[key]=draft;
+visit().form.dispatchEvent(new Event("published"));
+assert.equal(localStorage.getItem(key),null);
+// The second tab saves before the first tab's debounce timer fires.
+// Publishing the first comment may only clear a draft it actually used.
+localStorage[key]=draft;
+const one=visit(), two=visit();
+function type(tab,text) {
+  tab.field.value=text;
+  tab.field.dispatchEvent(new Event("input"));
+}
+type(one,"Publish me");
+type(two,"Keep me");
+two.leave();
+assert.equal(JSON.parse(localStorage[key]).text,"Keep me");
+one.leave();
+assert.equal(one.field.value,"Publish me");
+one.form.dispatchEvent(new Event("published"));
+assert.equal(visit().field.value,"Keep me");
 `
 	if out, err := exec.Command("node", "-e", test).CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, out)

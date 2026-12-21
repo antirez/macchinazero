@@ -116,6 +116,14 @@ func (p *page) DraftKey() string {
 	return p.sign("draft", p.User.Name, num(p.User.Serial)+"."+p.Sub)
 }
 
+// Parent IDs distinguish individual reply slots in this browser.
+func (p *page) CommentDraftKey() string {
+	if p.User == nil || (p.View != "feed" && p.View != "thread") {
+		return ""
+	}
+	return p.sign("comment-draft", p.User.Name, num(p.User.Serial))
+}
+
 type storyForm struct {
 	Writer bool
 	content
