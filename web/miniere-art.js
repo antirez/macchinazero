@@ -401,9 +401,10 @@ function crewMember(i,x,y,hp,t,angle,weapon,active,walk,zoom,aiming,power,anchor
   let at=across?-dir*(w+6):0;
   if(at<lo||at>hi)at=-at;
   at=Math.max(lo,Math.min(at,hi));
-  box(at-w,-40,w*2,12,'#100d21');box(at-11,-29,22,11,'#100d21');
+  if(active)box(at-w-1,-41,w*2+2,14,ink);
+  box(at-w,-40,w*2,12,active?a:'#100d21');box(at-11,-29,22,11,'#100d21');
   box(at-w,-40,w*2,1,a);
-  c.fillStyle=h;c.fillText(names[i],at,-31);
+  c.fillStyle=active?ink:h;c.fillText(names[i],at,-31);
   c.fillStyle='#fffbde';c.fillText(String(hp),at,-20);
   if(active&&power){
     // Charge in place of the arrow, so the player can watch the barrel.
@@ -416,9 +417,12 @@ function crewMember(i,x,y,hp,t,angle,weapon,active,walk,zoom,aiming,power,anchor
       if(width>0)box(left+i*4,-49,width,6,color);
     }
   }else if(active){
-    const py=-50+round(sin(t*6)*2),px=across?at:0;
-    for(let j=0;j<6;j++)box(px-5+j,py+j,11-2*j,1,a);
-    box(px-2,py-4,5,5,a);
+    const py=-52+round(sin(t*6)*2),px=at;
+    box(px-4,py-6,9,7,ink);
+    for(let j=0;j<9;j++)box(px-8+j,py-1+j,17-2*j,1,ink);
+    for(let j=0;j<7;j++)box(px-6+j,py+j,13-2*j,1,a);
+    box(px-3,py-5,7,6,a);
+    box(px-3,py-5,7,1,h);
   }
   c.restore();
 }
@@ -800,29 +804,37 @@ function projectile(f,w,frame,fuse,camera,scale){
 
 // Coordinates passed to the camera use the unzoomed 480 x 240 viewport.
 // The inverse transform is shared by pointer aiming and cursor-anchored zoom.
+// Extra travel in screen units. A corner of the mine can be pulled
+// roughly a third of the way across the screen at any magnification.
+const panX=152, panY=72, borderY=panY+18;
 export class Camera {
   zoom=1; left=0; top=0;
   moving=false;
   lead={};
+  get fitted(){return this.zoom===1&&this.left===0&&this.top===0;}
+  get outside(){
+    return this.left<0||this.top<0||this.left>W-W/this.zoom||this.top>H-H/this.zoom;
+  }
   point(x,y){return [this.left+x/this.zoom,this.top+y/this.zoom];}
-  place(x,y){
-    this.left=Math.max(0,Math.min(W-W/this.zoom,x));
-    this.top=Math.max(0,Math.min(H-H/this.zoom,y));
+  place(x,y,extra=false){
+    const minX=extra?-panX/this.zoom:0,minY=extra?-panY/this.zoom:0;
+    this.left=Math.max(minX,Math.min(W-W/this.zoom-minX,x));
+    this.top=Math.max(minY,Math.min(H-H/this.zoom-minY,y));
   }
   center(x,y){this.place(x-W/2/this.zoom,y-H/2/this.zoom);}
   stop(){
     this.moving=false;
     this.lead={};
   }
-  pan(dx,dy){
+  pan(dx,dy,extra=false){
     this.stop();
-    this.place(this.left-dx/this.zoom,this.top-dy/this.zoom);
+    this.place(this.left-dx/this.zoom,this.top-dy/this.zoom,extra);
   }
-  scale(z,x=W/2,y=H/2){
+  scale(z,x=W/2,y=H/2,extra=false,anchor=this.point(x,y)){
     this.stop();
-    const [u,v]=this.point(x,y);
+    const [u,v]=anchor;
     this.zoom=Math.max(1,Math.min(4,z));
-    this.place(u-x/this.zoom,v-y/this.zoom);
+    this.place(u-x/this.zoom,v-y/this.zoom,extra);
   }
   // Smooth the viewport edges together, so even a move between opposite
   // corners stays inside the mine. Two exponential stages ease both ends
@@ -842,8 +854,11 @@ export class Camera {
     const u=step('left',this.left,left),v=step('top',this.top,top);
     this.moving=abs(width-w)+abs(u-left)+abs(v-top)>.12;
     if(this.moving){
+      const outside=this.outside;
       this.zoom=W/width;
-      this.place(u,v);
+      // The starting view may have been dragged beyond the rock.
+      // Ease back from there without snapping to the edge first.
+      this.place(u,v,outside);
     }else{
       this.zoom=z;this.left=left;this.top=top;
       this.stop();
@@ -851,7 +866,8 @@ export class Camera {
   }
   // Give the barrel room. Anchor the choice of rival to the turn's starting
   // point so a single step never flips the view to the other side of a cliff.
-  aim(board,x,y,dir,ms){
+  aim(board,x,y,dir,ms,focus=false){
+    if(focus)return this.glide(x,y-12,2.15,ms,72);
     const origin=board.Miners[board.Active];
     let target, best=Infinity;
     for(const [i,m] of board.Miners.entries()){
@@ -906,6 +922,13 @@ export class Camera {
     const z=Math.max(1,Math.min(damage?1.55:1.35,W/(r-l+96),H/(b-t+88)));
     this.glide((l+r)/2,(t+b)/2,z,ms,damage?88:65);
   }
+}
+
+// Snap the thumb and its input to the same axis. Around a diagonal,
+// favour the previous direction so small tremors don't swap walk and aim.
+export function stickOffset(dx,dy,grip){
+  const bias=grip.x ? .85 : grip.y ? 1/.85 : 1;
+  return abs(dx)>=abs(dy)*bias ? [dx,0] : [0,dy];
 }
 
 export function shotPower(ms){
@@ -991,12 +1014,26 @@ function headstone(x,y,age,team){
 
 export function renderer(canvas) {
   const view=canvas.getContext('2d',{alpha:false});
-  view.imageSmoothingEnabled=false;
-  view.scale(canvas.width/W,canvas.height/(H+30));
-  view.translate(0,15);
-  let labelScale=1;
+  // Keep the 480-unit mine and camera coordinates intact. Wider screens
+  // see more terrain to either side of the camera at the same pixel scale.
+  let labelScale=1,width=W,supports;
+  function resize(w,h){
+    const wide=document.body.matches('.playing.pilot')&&w/h>W/(H+30)+.001;
+    width=wide?(H+30)*w/h:W;
+    const density=wide?Math.min(3,1920/width):4;
+    if(canvas.width!==round(width*density))canvas.width=round(width*density);
+    if(canvas.height!==round((H+30)*density))canvas.height=round((H+30)*density);
+    view.imageSmoothingEnabled=false;
+    view.setTransform(canvas.width/width,0,0,canvas.height/(H+30),0,0);
+    view.translate((width-W)/2,15);
+    supports=null;
+  }
+  resize(W,H+30);
   new ResizeObserver(([entry])=>{
-    labelScale=Math.min(2.2,Math.max(1,1050/Math.max(1,entry.contentRect.width)));
+    const {width:w,height:h}=entry.contentRect;
+    if(!w||!h)return;
+    resize(w,h);
+    labelScale=Math.min(2.2,Math.max(1,1050*width/(w*W)));
   }).observe(canvas);
   const horizon=sky(),logo=wordmark();
   const ridge=Array.from({length:W},(_,x)=>{
@@ -1026,20 +1063,56 @@ export function renderer(canvas) {
   }
   function backdrop(t,battle=false) {
     c=view;
-    box(0,-17,W,17,'#19183d');
+    box(0,-15,W,15,'#19183d');
     for(let j=0;j<28;j++)box((j*97)%W,-(j*13%15)-1,1,1,j%5?'#5c5786':'#ead9ef');
     c.drawImage(horizon,0,0);
     if(battle){
       box(0,-15,W,H+15,'#1514306b');
       const mist=c.createLinearGradient(0,70,0,200);
       mist.addColorStop(0,'#1a1c4500');mist.addColorStop(1,'#121329cc');
-      box(0,70,W,H,mist);
+      box(0,70,W,H-70,mist);
     }else cables(t);
     for(let i=0;i<5;i++){
       const x=(t*7+123+i*6)%510,y=96+sin(t*.72+i)*3.3+i;
       const flap=Math.sign(sin(t*7+i));
       box(x,y,1,1,'#56305b');box(x-2,y+flap,2,1,'#56305b');box(x+1,y+flap,2,1,'#56305b');
     }
+  }
+  // Beyond either end of the traversable rock, continue the distant
+  // skyline behind the mine supports. Never mirror playable terrain.
+  function outskirts(extra){
+    const image=layer(W+extra*2,H+borderY*2),r=rng(314);
+    c.translate(extra,borderY);
+    box(-extra,-borderY,image.width,image.height,ink);
+    box(-extra,-borderY,image.width,borderY,'#171637');
+    for(let i=0;i<120;i++)box(r(image.width)-extra,-r(borderY)-1,1,1,i%7?'#564a78':'#c3b9dd');
+    // Let the lava cool into darker bands below its usual visible edge.
+    const bands=['#c63037','#b3293c','#93233e','#721f40','#501b3c','#341735','#21142f'];
+    bands.forEach((color,i)=>{
+      const y=H+15+i*11;
+      box(0,y,W,11,color);
+      for(let j=0;j<52;j++)box(r(W-12),y-r(4),3+r(10),4,color);
+    });
+    for(const edge of [0,W]){
+      c.save();
+      c.translate(edge,0);
+      if(!edge)c.scale(-1,1);
+      const slice=Math.min(extra,112);
+      c.drawImage(horizon,edge?W-slice:0,0,slice,H,0,0,extra,H);
+      box(0,0,extra,H,'#15143094');
+      const heat=c.createLinearGradient(0,H-30,0,H+borderY);
+      heat.addColorStop(0,'#68203900');heat.addColorStop(.4,'#602037');heat.addColorStop(1,ink);
+      box(0,H-30,extra,borderY+30,heat);
+      for(let x=0;x<extra;x+=46){
+        box(x,0,6,H+borderY,'#17122b');box(x+1,0,1,H+borderY,'#3e2d4d');
+        for(let y=0;y<H+borderY;y+=48){
+          line(x,y,x+46,y+48,'#17122b',3);
+          box(x-1,y,8,5,'#473053');box(x+2,y+2,2,1,'#b67b81');
+        }
+      }
+      c.restore();
+    }
+    return image;
   }
   function menu(t) {
     backdrop(t);
@@ -1071,9 +1144,14 @@ export function renderer(canvas) {
         if(age>=0&&age<11&&e.Effect==='blast')kick=Math.max(kick,e.R*.14*(1-age/11));
       }
       if(kick){
-        box(0,-15,W,H+30,ink);
+        box((W-width)/2,-15,width,H+30,ink);
         view.translate(round(kick*cos(frame*3)),round(kick*sin(frame*2)));
       }
+    }
+    if(width>W||camera.outside){
+      const extra=Math.ceil((width-W)/2)+panX+2;
+      supports??=outskirts(extra);
+      view.drawImage(supports,-extra,-borderY);
     }
     backdrop(t,true);
     ground(settled?after:b,settled?null:impacts,frame,state.Original);
@@ -1103,14 +1181,20 @@ export function renderer(canvas) {
       }
     }
     const drop=liningUp?s.Weapon:!anim&&interactive&&!ride&&!exit?move.weapon:-1;
-    if(drop===3||drop===7){
+    const target=liningUp?s.Target:move.target;
+    if((drop===3||drop===7)&&target>=0){
+      const height=Math.min(b.Rock[target]?.[0]??b.Lava,b.Lava);
+      const slope=drop===7 ? .4*((liningUp?s.Approach:move.approach)||0) : 0;
       for(const offset of drop===3?[0]:[-29,0,29]){
-        const x=(liningUp?s.Target:move.target)+offset;
-        if(x<0||x>=W)continue;
-        const y=Math.min(b.Rock[x][0]??b.Lava,b.Lava);
-        for(let i=0;i<y;i+=5)box(x,i,1,3,liningUp?'#ff8b67':'#fff1c8');
-        box(x-6,y-1,13,2,'#fff6b8');
+        // Mark the approach in calm air. Leave wind correction to the player.
+        for(let y=0;y<height;y+=5){
+          const x=round(target+offset+slope*(y-height));
+          if(x<0||x>=W)continue;
+          if(y>=(b.Rock[x]?.[0]??b.Lava))break;
+          line(x,y,x+2*slope,y+2,liningUp?'#ff8b67':'#fff1c8');
+        }
       }
+      box(target-6,height-1,13,2,'#fff6b8');
     }
     const anchor=anim?.anchor||(ride?.attached?ride.hook.anchor:null);
     if((aiming&&move.weapon===8)||anchor?.[1]===2){
@@ -1186,5 +1270,5 @@ export function renderer(canvas) {
     }
     view.restore();
   }
-  return {menu,play};
+  return {menu,play,get width(){return width;}};
 }

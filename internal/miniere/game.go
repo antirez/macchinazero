@@ -9,9 +9,12 @@ import (
 )
 
 const (
-	Crew   = 4
-	Width  = 480
-	Height = 240
+	Crew        = 4
+	Width       = 480
+	Height      = 240
+	AirTurn     = 6       // Two turns per round. Both crews unlock strikes in round four.
+	SuddenDeath = 10 * 60 // Seconds of turn time shared by both crews.
+	lavaStep    = 5       // 20 display pixels at 1920 x 1080.
 )
 
 const (
@@ -40,7 +43,8 @@ type Board struct {
 	Ammo                     [2][Weapons]int
 	Next                     [2]int // Next miner in each crew’s rotation.
 	Turn, Active, Wind, Lava int
-	Left, Right              int // Inclusive walking range of the active miner.
+	Played                   int64 // Completed turns only, capped at SuddenDeath.
+	Left, Right              int   // Inclusive walking range of the active miner.
 	Jumped                   bool
 	Winner                   int // -1 for a draw or an unfinished game.
 	Reason                   string
@@ -48,6 +52,7 @@ type Board struct {
 
 type Move struct {
 	X, Angle, Power, Weapon, Target int
+	Approach                        int `json:",omitempty"` // Meteor travel direction, -1 or +1.
 	Jump                            int // -1 or +1 for a jump instead of firing.
 	Fuse                            int // Grenade seconds. Zero selects the two-second default.
 }
@@ -125,6 +130,11 @@ func (b *Board) begin() {
 	b.paths()
 }
 
+func (b *Board) Available(w int) bool {
+	return w >= Rocket && w < Weapons && b.Ammo[b.Side()][w] != 0 &&
+		(b.Turn >= AirTurn || w != Drill && w != Meteors)
+}
+
 func (b *Board) Legal(m Move) bool {
 	if b.Reason != "" || m.X < b.Left || m.X > b.Right {
 		return false
@@ -135,7 +145,14 @@ func (b *Board) Legal(m Move) bool {
 	if m.Jump != 0 {
 		return !b.Jumped && (m.Jump == -1 || m.Jump == 1) && b.jump(m.X, m.Jump, nil) != (Point{})
 	}
-	return m.Weapon >= Rocket && m.Weapon < Weapons && b.Ammo[b.Side()][m.Weapon] != 0 &&
+	if m.Weapon == Meteors {
+		if m.Approach != -1 && m.Approach != 1 {
+			return false
+		}
+	} else if m.Approach != 0 {
+		return false
+	}
+	return b.Available(m.Weapon) &&
 		m.Angle >= -90 && m.Angle <= 270 && m.Power >= 10 && m.Power <= 100 &&
 		m.Target >= 0 && m.Target < Width
 }
@@ -202,35 +219,43 @@ func (b *Board) carve(x, y, r int) {
 	}
 }
 
-func (b *Board) drown() {
-	for i, m := range b.Miners {
-		if m.Y >= b.Lava {
-			b.Miners[i].HP = 0
-		}
-	}
-}
-
-func (b *Board) next() {
-	b.Next[b.Side()] = (b.Active + 1) % Crew
-	side := 1 - b.Side()
-	b.Turn++
-	if b.Turn >= 16 && b.Turn%2 == 0 {
-		b.Lava -= 14
-		b.drown()
-	}
+func (b *Board) finished(reason string) bool {
 	var hp [2]int
 	for i, m := range b.Miners {
 		hp[i/Crew] += m.HP
 	}
 	if hp[0] == 0 || hp[1] == 0 {
-		b.Reason = "Knockout"
+		b.Reason = reason
+		b.Winner = -1
 		if hp[0] > 0 {
 			b.Winner = 0
 		}
 		if hp[1] > 0 {
 			b.Winner = 1
 		}
+		return true
+	}
+	return false
+}
+
+func (b *Board) next() {
+	b.Next[b.Side()] = (b.Active + 1) % Crew
+	side := 1 - b.Side()
+	b.Turn++
+	// Resolve the shot first. Flooding must never undo a decisive hit.
+	if b.finished("Knockout") {
 		return
+	}
+	if b.Played >= SuddenDeath {
+		b.Lava = max(0, b.Lava-lavaStep)
+		for i, m := range b.Miners {
+			if m.Y >= b.Lava {
+				b.Miners[i].HP = 0
+			}
+		}
+		if b.finished("Lava") {
+			return
+		}
 	}
 	for j := range Crew {
 		b.Active = side*Crew + (b.Next[side]+j)%Crew
@@ -292,7 +317,7 @@ func (b *Board) bestShot(samples int) (Move, int) {
 		// Mix indirect fire with bank shots, crowd control and a few
 		// direct shots. Keep heavy ordnance for a worthwhile hit.
 		w := [...]int{Scatter, Rocket, Rocket, Banana, Rocket, Grenade, Rail, Vortex, Rocket, Meteors, Rocket, Drill}[i%12]
-		if b.Ammo[1][w] != 0 && (airSupport || w != Drill && w != Meteors) {
+		if b.Available(w) && (airSupport || w != Drill && w != Meteors) {
 			m.Weapon = w
 		}
 		if m.Weapon == Grenade {
@@ -300,6 +325,9 @@ func (b *Board) bestShot(samples int) (Move, int) {
 		}
 		if m.Weapon == Drill || m.Weapon == Meteors {
 			m.Target = clamp(target.X+r.IntN(13)-6, 0, Width-1)
+			if m.Weapon == Meteors {
+				m.Approach = 2*r.IntN(2) - 1
+			}
 		}
 		if m.Weapon == Scatter || m.Weapon == Rail {
 			dx, dy := target.X-x, b.Walk[x-b.Left]-target.Y

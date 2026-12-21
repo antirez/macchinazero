@@ -69,8 +69,14 @@ func (v *volley) run() {
 	case Drill:
 		v.add(round{x: float64(s.Target), y: -28, vy: 4})
 	case Meteors:
+		// In calm air the centre meteor crosses the marked surface.
+		// The volley stays parallel. Wind and intervening ridges can
+		// change the actual impacts, including on the two outer lanes.
+		y := b.Rock[s.Target].floor(0)
+		slope := .4 * float64(s.Approach)
 		for i, offset := range []int{0, -29, 29} {
-			v.add(round{x: float64(s.Target + offset), y: -18, vy: 3.4, at: i * 17})
+			x := float64(s.Target+offset) - slope*float64(min(y, b.Lava)+18)
+			v.add(round{x: x, y: -18, vx: slope * 3.4, vy: 3.4, at: i * 17})
 		}
 	case Rail:
 		v.add(launch(a, 15))
@@ -169,6 +175,11 @@ func (v *volley) step(p *round) bool {
 		nx, ny := p.x+p.vx/float64(steps), p.y+p.vy/float64(steps)
 		x, y := int(math.Round(nx)), int(math.Round(ny))
 		if x < 0 || x >= Width {
+			// A diagonal strike can enter over the side of the map.
+			if w == Meteors && y < b.Lava && (x < 0 && p.vx > 0 || x >= Width && p.vx < 0) {
+				p.x, p.y = nx, ny
+				continue
+			}
 			return true
 		}
 		if y >= b.Lava {
@@ -188,7 +199,7 @@ func (v *volley) step(p *round) bool {
 			if p.cuts > 0 {
 				p.x, p.y = nx, ny
 				if y >= p.cuts {
-					v.blast(x, y, 20, 78, 1.9, 0)
+					v.blast(x, y, 20, 55, 1.9, 0)
 					return true
 				}
 				if (p.cuts-y)%3 == 0 && (rock || b.Rock[x].solid(y+3)) {
@@ -286,6 +297,7 @@ func (v *volley) step(p *round) bool {
 		p.vy += .014
 	case Rail, Drill:
 	case Meteors:
+		p.vx += .045*.4*float64(v.shot.Approach) + float64(b.Wind)*.0019
 		p.vy += .045
 	default:
 		p.vx += float64(b.Wind) * .0019

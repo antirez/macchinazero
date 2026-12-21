@@ -7,17 +7,18 @@
 <meta name="theme-color" content="#100e20">
 <title>Miniere · Macchina Zero</title>
 <link rel="icon" href="/static/miniere.svg">
-<link rel="stylesheet" href="/static/miniere.css?v=15">
-<link rel="modulepreload" href="/static/miniere-art.js?v=17">
+<link rel="stylesheet" href="/static/miniere.css?v=16">
+<link rel="modulepreload" href="/static/miniere-art.js?v=22">
 <link rel="modulepreload" href="/static/miniere-rope.js?v=2">
-<link rel="modulepreload" href="/static/miniere-live.js?v=1">
-<script type="module" src="/static/miniere.js?v=26{{if eq lang "it"}}&amp;lang=it{{end}}"></script>
+<link rel="modulepreload" href="/static/miniere-live.js?v=2">
+<script type="module" src="/static/miniere.js?v=31{{if eq lang "it"}}&amp;lang=it{{end}}"></script>
 </head>
-<body data-csrf="{{.CSRF}}" data-ticket="{{.Ticket}}" data-price="{{.Price}}" data-prize="{{.Prize}}">
+<body data-csrf="{{.CSRF}}" data-ticket="{{.Ticket}}" data-price="{{.Price}}" data-prize="{{.Prize}}" data-air-turn="{{.AirTurn}}" data-sudden-death="{{.SuddenDeath}}">
 <main class="loading">
 <header>
   <a class="brand" href="/" title="{{t "miniere.home"}}"><img src="/static/computer.svg" width="30" height="27" alt=""><img src="/static/logo.svg" height="16" alt="Macchina Zero"></a>
   <span class="space"></span>
+  <a id="ranking" href="/miniere/leaderboard" aria-label="{{t "miniere.leaderboard"}}" title="{{t "miniere.leaderboard"}}">{{template "mineCup"}}<span>{{t "miniere.leaderboard"}}</span></a>
   {{if .User}}<a id="user" href="/account"><span>{{.User.Name}}</span> <b id="balance">{{.User.Balance}}</b><img src="/static/coin.svg" width="17" alt="streetcred"></a>{{end}}
   <button id="help"><b>?</b> <span>{{t "miniere.help"}}</span></button>
   <button id="sound" aria-label="{{t "miniere.sound"}}" title="{{t "miniere.toggle_sound"}}" aria-pressed="true">
@@ -69,13 +70,19 @@
         <button id="cancel" class="button violet">{{t "miniere.cancel"}}</button>
       </div>
     </div>
-    <div id="result" hidden><span id="reason"></span><strong id="winner"></strong><button class="button gold" id="again">{{t "miniere.back"}}</button></div>
+    <div id="result" hidden><span id="reason"></span><strong id="winner"></strong><span id="rating" hidden></span><button class="button gold" id="again">{{t "miniere.back"}}</button></div>
     <output id="message" hidden></output>
   </div>
   <div id="strip"><span><i></i><span id="mode">{{t "miniere.miners"}}</span></span><span>{{t "miniere.fee" .Price}} <em>·</em> {{t "miniere.prize" .Prize}}</span></div>
   <section id="controls" hidden aria-label="{{t "miniere.controls"}}">
     <div class="turn"><strong id="status" role="status"></strong><b id="clock"></b><span id="hint"></span><button id="fit" hidden title="{{t "miniere.fit_title"}}">{{t "miniere.fit"}}</button><button id="exit">{{t "miniere.leave"}}</button></div>
     <div class="panel">
+      <button id="stick" aria-label="{{t "script.mine_stick"}}"><i></i></button>
+      <button id="armory" aria-controls="weapons" aria-expanded="false" aria-label="{{t "miniere.choose_weapon"}}">
+        <canvas width="20" height="16"></canvas><b></b>
+      </button>
+      <button id="fuse" aria-label="{{t "script.mine_change_fuse"}}"></button>
+      <button id="closeWeapons" aria-label="{{t "miniere.close_weapons"}}"></button>
       <div id="weapons" aria-label="{{t "miniere.weapons"}}">
         <button aria-label="{{t "miniere.rocket"}}" aria-keyshortcuts="1"><canvas width="20" height="16"></canvas><span>{{t "miniere.rocket"}}</span></button>
         <button aria-label="{{t "miniere.split"}}" aria-keyshortcuts="2"><canvas width="20" height="16"></canvas><span>Banana</span><b></b></button>
@@ -119,9 +126,12 @@
   <div id="instructions" tabindex="0" autofocus>
     <h2 id="rules-title">{{t "miniere.help"}}</h2>
     <p>{{t "miniere.rules_goal"}}</p>
+    <p><b>{{t "miniere.sudden_death"}}</b> {{t "miniere.rules_lava"}}</p>
     <p><b>{{t "miniere.camera"}}</b> {{t "miniere.rules_view"}}</p>
     <p><b>{{t "miniere.dynamite"}}</b> {{t "miniere.rules_fuse"}}</p>
     <p><b>{{t "miniere.phone"}}</b> {{t "miniere.rules_mobile"}}</p>
+    <p><b>{{t "miniere.landscape"}}</b> {{t "miniere.rules_landscape"}}</p>
+    <p><b>{{t "miniere.obscured"}}</b> {{t "miniere.rules_obscured"}}</p>
     <p><b>{{t "miniere.move"}}</b> {{t "miniere.rules_movement"}}</p>
     <p><b>{{t "miniere.hook"}}</b> {{t "miniere.rules_swinging"}}</p>
     <p><b>{{t "miniere.retreat"}}</b> {{t "miniere.rules_cover"}}</p>
@@ -137,6 +147,7 @@
       <li><b>{{t "miniere.railgun"}}</b> {{t "miniere.rules_railguns"}}</li>
       <li><b>{{t "miniere.meteors"}}</b> {{t "miniere.rules_strikes"}}</li>
     </ul>
+    <p><b>{{t "miniere.air_strikes"}}</b> {{t "miniere.rules_air"}}</p>
     <p><b>Online.</b> {{t "miniere.rules_online"}}</p>
     <p>{{t "miniere.rules_timeout"}}</p>
     <p>{{t "miniere.rules_costs" .Price .Prize}}</p>
@@ -148,3 +159,43 @@
   <form method="dialog"><button value="no" class="button violet">{{t "miniere.stay"}}</button><button value="yes" class="button gold">{{t "miniere.leave"}}</button></form>
 </dialog>
 </body></html>{{end}}
+
+{{define "mineCup"}}<svg viewBox="0 0 20 20" aria-hidden="true">
+  <path fill="#d87936" d="M1 3h18v5h-2v2h-3v2h-2v4h3v3H5v-3h3v-4H6v-2H3V8H1z"/>
+  <path fill="#241e3c" d="M3 5h14v3H3z"/>
+  <path fill="#ffce4d" d="M4 1h12v8h-2v2h-3v5h3v2H5v-2h4v-5H6V9H4z"/>
+  <path fill="#fff5bb" d="M4 1h12v2H4zm2 3h2v4H6zm-1 12h5v1H5z"/>
+</svg>{{end}}
+
+{{define "mineLeaderboard"}}<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#100e20">
+<title>{{t "miniere.leaderboard_title"}} · Macchina Zero</title>
+<link rel="icon" href="/static/miniere.svg">
+<link rel="stylesheet" href="/static/miniere.css?v=16">
+</head>
+<body>
+<main class="ladder">
+  <nav><a href="/miniere">← Miniere</a><a href="/about#miniere">{{t "miniere.elo_help"}}</a></nav>
+  <section class="cabinet">
+    <h1>{{template "mineCup"}} {{t "miniere.leaderboard"}}</h1>
+    <p>{{t "miniere.leaders"}}</p>
+    {{if .Leaders}}
+    <table aria-label="{{t "miniere.ranking"}}">
+      <thead><tr><th scope="col">#</th><th scope="col">{{t "miniere.miner"}}</th><th scope="col">Elo</th><th scope="col" aria-label="{{t "miniere.wins"}}">{{t "miniere.wins_short"}}</th><th scope="col" aria-label="{{t "miniere.draws"}}">{{t "miniere.draws_short"}}</th><th scope="col" aria-label="{{t "miniere.losses"}}">{{t "miniere.losses_short"}}</th></tr></thead>
+      <tbody>{{range .Leaders}}
+        <tr {{if eq .Name $.Viewer}}aria-current="true"{{end}} {{if gt .Rank 50}}class="beyond"{{end}}>
+          <td>{{.Rank}}</td><th scope="row"><a href="/u/{{.Name}}">{{.Name}}</a></th><td>{{.Elo}}</td><td>{{.Wins}}</td><td>{{.Draws}}</td><td>{{.Losses}}</td>
+        </tr>{{end}}
+      </tbody>
+    </table>
+    {{else}}<p class="empty">{{t "miniere.empty"}}</p>{{end}}
+  </section>
+  <p>{{t "miniere.initial"}}</p>
+</main>
+</body>
+</html>{{end}}

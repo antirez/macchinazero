@@ -144,6 +144,18 @@ func TestMiniereSettlement(t *testing.T) {
 	must(t, err)
 	balance(t, a.store, "orso", 4091)
 	balance(t, a.store, "talpa", 4099)
+	for i, q := range []*request{a, b} {
+		got := mineAction(t, q, "poll", "").Elo
+		delta := -16 + 32*i
+		if got == nil || *got != (mineElo{1200 + delta, delta}) {
+			t.Fatalf("reconnected seat %d has Elo %+v", i, got)
+		}
+	}
+	row := onlyMineMatch(t, a)
+	if row["reason"] != "Knockout" || row["winner"] != "1" || row["seed"] != "42" ||
+		row["seats"] != num(a.User.Serial)+":1200:-16,"+num(b.User.Serial)+":1200:16" {
+		t.Fatalf("wrong match record: %v", row)
+	}
 	for i, who := range []string{"orso", "talpa"} {
 		n, err := redis.Int(a.do("LLEN", a.prefix+"transactions:"+who))
 		must(t, err)
@@ -205,6 +217,11 @@ func TestMinierePractice(t *testing.T) {
 	}
 	balance(t, a.store, "orso", 4096)
 	balance(t, a.store, "talpa", 4096)
+	n, err := redis.Int(a.do("EXISTS", a.prefix+"miniere:1:elo", a.prefix+"miniere:1:matches"))
+	must(t, err)
+	if n != 0 {
+		t.Fatal("practice changed ratings or match history")
+	}
 }
 
 func TestMiniereTimeout(t *testing.T) {
@@ -239,14 +256,14 @@ func TestMiniereRejoinAfterMiss(t *testing.T) {
 	// turn instead of charging both players for time spent out of game.
 	b.Now += 70
 	v := mineAction(t, b, "poll", id)
-	if v.Misses != [8]int{1, 0} || v.Board.Side() != 1 || v.Deadline != b.Now+30 {
+	if v.Misses != [8]int{1, 0} || v.Board.Side() != 1 || v.Deadline != b.Now+30 || v.Board.Played != 30 {
 		t.Fatal("wrong turn after both browsers were suspended")
 	}
 	shoot := func(q *request, rev string) {
 		q.r.URL.Path = "/miniere"
 		x := num(int64(v.Board.Miners[v.Board.Active].X))
 		must(t, q.playMine(url.Values{"op": {"fire"}, "id": {id}, "rev": {rev},
-			"x": {x}, "angle": {"45"}, "weapon": {"3"}, "power": {"100"}, "target": {"240"}}))
+			"x": {x}, "angle": {"45"}, "weapon": {"6"}, "power": {"100"}, "target": {"0"}}))
 	}
 	shoot(b, "1")
 	v = mineAction(t, b, "poll", id)
@@ -296,12 +313,17 @@ func TestMiniereLateLeave(t *testing.T) {
 
 func TestMiniereDraw(t *testing.T) {
 	a, b := minePlayers(t)
+	_, err := a.do("ZADD", a.prefix+"miniere:1:elo", 1600, "orso")
+	must(t, err)
 	waiting := mineAction(t, a, "join", "")
 	mineAction(t, b, "join", "")
 	v := mineAction(t, a, "ready", waiting.ID)
 	v.Board.Winner, v.Board.Reason = -1, "Knockout"
-	_, err := a.mineState("save", v.ID, v.mineRound, v.Rev)
+	end, err := a.mineState("save", v.ID, v.mineRound, v.Rev)
 	must(t, err)
+	if end.Elo == nil || *end.Elo != (mineElo{1587, -13}) || mineAction(t, b, "poll", v.ID).Elo.Rating != 1213 {
+		t.Fatal("draw against a stronger opponent should increase Elo")
+	}
 	balance(t, a.store, "orso", 4095)
 	balance(t, a.store, "talpa", 4095)
 }
@@ -344,7 +366,7 @@ func TestMiniereJump(t *testing.T) {
 	must(t, a.playMine(f)) // Retry with stale rev.
 	v = mineAction(t, a, "poll", id)
 	m := v.Board.Miners[v.Board.Active]
-	if v.Rev != 1 || !v.Board.Jumped || v.Deadline != round.Deadline || v.Ready != round.Ready ||
+	if v.Rev != 1 || !v.Board.Jumped || v.Deadline != round.Deadline || v.Ready != round.Ready || v.Board.Played != 0 ||
 		v.Board.Turn != 0 || v.Board.Ammo != round.Board.Ammo || m.X != landing[0] || m.Y != landing[1] || len(v.Landings) != 0 {
 		t.Fatal("jump did not preserve the turn")
 	}
@@ -355,7 +377,7 @@ func TestMiniereJump(t *testing.T) {
 	shot := url.Values{"op": {"fire"}, "id": {id}, "rev": {"1"}, "x": {f.Get("x")}, "angle": {"65"}, "weapon": {"0"}, "power": {"66"}, "target": {"0"}}
 	must(t, a.playMine(shot))
 	replay := mineAction(t, b, "poll", id)
-	if replay.Rev != 2 || replay.Board.Turn != 1 || replay.Board.Jumped || replay.Last.Landing != len(v.Last.Route) || replay.Last.Route[replay.Last.Landing-1] != landing {
+	if replay.Rev != 2 || replay.Board.Turn != 1 || replay.Board.Played != 8 || replay.Board.Jumped || replay.Last.Landing != len(v.Last.Route) || replay.Last.Route[replay.Last.Landing-1] != landing {
 		t.Fatal("missing jump in rival replay")
 	}
 	if (replay.Ready-a.Now)*60 < int64(replay.Last.End) || replay.Deadline != replay.Ready+30 {
@@ -385,6 +407,8 @@ func TestMiniereRopeAndRetreat(t *testing.T) {
 	f.Set("rev", "1")
 	refused(t, a.playMine(f))
 	fire := url.Values{"op": {"fire"}, "id": {id}, "rev": {"1"}, "x": {x}, "angle": {"45"}, "weapon": {"3"}, "power": {"100"}, "target": {"240"}}
+	refused(t, a.playMine(fire)) // The drill is locked even after a rope ride.
+	fire.Set("weapon", "6")
 	must(t, a.playMine(fire))
 	v = mineAction(t, b, "poll", id)
 	if v.Rev != 2 || v.Last.Rope == nil || v.Last.End == 0 || v.Retreat == nil || v.Board.Turn != 1 {
@@ -407,6 +431,57 @@ func TestMiniereRopeAndRetreat(t *testing.T) {
 	if v.Rev != 3 || v.Retreat != nil || v.Board.Miners[0].X != to || len(v.Last.Exit) == 0 ||
 		v.Board.Turn != 1 || v.Board.Side() != 1 || v.Deadline != v.Ready+30 {
 		t.Fatal("retreat must preserve the rival's full turn")
+	}
+}
+
+func TestMiniereLavaClock(t *testing.T) {
+	a, b := minePlayers(t)
+	id := mineAction(t, a, "join", "").ID
+	mineAction(t, b, "join", "")
+	round := mineRound{Board: miniere.New(42, true), Ready: a.Now, Deadline: a.Now + 30}
+	round.Board.Played = miniere.SuddenDeath - 31
+	_, err := a.mineState("ready", id, &round, 0)
+	must(t, err)
+	a.Now = round.Deadline
+	v := mineAction(t, a, "poll", id)
+	if v.Board.Lava != 216 || v.Board.Played != 599 {
+		t.Fatal("wrong clock after a missed turn")
+	}
+	b.Now = v.Ready + 1
+	b.r.URL.Path = "/miniere"
+	f := url.Values{"op": {"fire"}, "id": {id}, "rev": {"1"}, "x": {num(int64(v.Board.Miners[v.Board.Active].X))}, "angle": {"90"}, "weapon": {"6"}, "power": {"100"}, "target": {"0"}}
+	must(t, b.playMine(f))
+	must(t, b.playMine(f))
+	v = mineAction(t, b, "poll", "")
+	if v.Board.Lava != 211 || v.Board.Played != 600 || v.Rev != 2 {
+		t.Fatal("duplicate or missing rise after a shot")
+	}
+	a.Now = v.Ready - 1
+	if got := mineAction(t, a, "poll", id); got.Board.Lava != 211 || got.Rev != 2 {
+		t.Fatal("rise during replay or retreat")
+	}
+	b.Now = v.Deadline
+	v = mineAction(t, b, "poll", id)
+	if v.Board.Reason != "Time out" || v.Board.Lava != 211 {
+		t.Fatal("forfeit must not trigger another rise")
+	}
+}
+
+func TestMiniereExistingRoom(t *testing.T) {
+	a, _ := minePlayers(t)
+	v := mineAction(t, a, "practice", "")
+	key := a.prefix + "miniere:1:game:" + v.ID
+	for _, turn := range []int{8, 18} {
+		v.Board.Turn = turn
+		raw, err := json.Marshal(v.mineRound)
+		must(t, err)
+		raw = bytes.Replace(raw, []byte(`"Played":0,`), nil, 1)
+		_, err = a.do("HSET", key, "state", raw)
+		must(t, err)
+		got := mineAction(t, a, "poll", v.ID)
+		if got.Board.Played != int64(min(turn, 16))*miniere.SuddenDeath/16 {
+			t.Fatalf("clock reset at turn %d", turn)
+		}
 	}
 }
 
@@ -483,7 +558,17 @@ func TestMiniereControls(t *testing.T) {
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 const src=fs.readFileSync('web/miniere-art.js').toString('base64');
-const {Camera,shotPower,health,graveY}=await import('data:text/javascript;base64,'+src);
+const {Camera,shotPower,health,graveY,stickOffset}=await import('data:text/javascript;base64,'+src);
+// A thumb landing off centre can turn straight into a walk, then aim
+// again, without lifting or passing through the middle.
+const grip={};
+for(const [dx,dy,x,y] of [[1,-13,0,-13],[31,-13,31,0],[22,-23,22,0],
+                         [-33,-13,-33,0],[-8,-33,0,-33],[-23,-22,0,-22],
+                         [3,34,0,34],[32,9,32,0],[0,0,0,0]]){
+  const offset=stickOffset(dx,dy,grip);
+  assert.deepEqual(offset,[x,y]);
+  [grip.x,grip.y]=offset.map(Math.sign);
+}
 const cam=new Camera();
 for(const [x,y] of [[0,0],[113,70],[480,240]]){
   cam.scale(1);
@@ -501,6 +586,33 @@ cam.center(250,110);
 assert.deepEqual(cam.point(240,120),[250,110]);
 cam.scale(0);
 assert.deepEqual([cam.zoom,cam.left,cam.top],[1,0,0]);
+// A landscape drag can pull any corner into the middle of the screen
+// without changing zoom, even at Fit. Returning to Fit clears the offset.
+for(const z of [1,1.3,2,4])for(const x of [0,480])for(const y of [0,240]){
+  const c=new Camera();
+  c.scale(z);
+  c.pan(x?-2000:2000,y?-2000:2000,true);
+  const sx=(x-c.left)*z,sy=(y-c.top)*z;
+  assert(sx>=144&&sx<=336&&sy>=64&&sy<=176);
+  assert(c.outside&&!c.fitted);
+  const [u,v]=c.point(sx,sy);
+  assert(Math.abs(u-x)+Math.abs(v-y)<1e-8);
+  const before=c.left;
+  c.glide(240,120,1,16);
+  assert(Math.abs(before-c.left)<20);
+  c.scale(1);
+  assert(c.fitted&&!c.outside);
+}
+// Simulate one finger moving before the other at a zoom limit. The final
+// midpoint should still have its original terrain coordinate underneath it.
+for(const z of [1,4]){
+  const c=new Camera();
+  c.scale(z);
+  const anchor=c.point(240,120);
+  c.scale(z===1 ? 0.7 : 5,255,120,true,anchor);
+  c.scale(z,270,120,true,anchor);
+  assert.deepEqual(c.point(270,120),anchor);
+}
 // A half-second handoff has the same timing on a phone and a desktop.
 const fast=new Camera();
 for(let i=0;i<6;i++)cam.glide(470,225,2,1000/30);
@@ -524,6 +636,10 @@ for(const ms of [8,1000/60,33.4,50]){
   for(const dir of [-1,1]){
     const x=dir<0?470:10,target=480-x;
     const board={Active:0,Miners:[{X:x,Y:30,HP:100},{},{},{},{X:target,Y:202,HP:50}]};
+    // At handoff the new miner is prominent, then the rival comes back
+    // into view. Neither phase should clip the miner's name or feet.
+    for(let t=0;t<720;t+=ms)c.aim(board,x,30,dir,ms,true);
+    assert(c.zoom>2&&visible(x,30)&&visible(x,10));
     for(let t=0;t<1000;t+=ms)c.aim(board,x,30,dir,ms);
     assert(visible(x,30)&&visible(target,202));
     const Path=Array.from({length:91},(_,i)=>[x+3*i*dir,30-4*i+.05*i*i]);

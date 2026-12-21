@@ -418,6 +418,9 @@ func (q *request) handle() error {
 	if path == "/miniere" {
 		return q.minePage()
 	}
+	if path == "/miniere/leaderboard" {
+		return q.mineLeaderboard()
+	}
 	return q.read(path)
 }
 

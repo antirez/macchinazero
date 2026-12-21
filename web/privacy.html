@@ -1,6 +1,6 @@
 {{define "privacy"}}
 <section class="guide">
-  <p>{{t "privacy.last_updated_14_december_2026"}}</p>
+  <p>{{t "privacy.last_updated"}}</p>
   <p>{{if .Controller}}{{.Controller}} {{t "privacy.runs_this_site_and_is_responsible"}}{{else}}{{t "privacy.the_site_operator"}}{{if .HasContact}} ({{.OperatorName}}){{end}} {{t "privacy.manages_your_data"}}{{end}} {{if .HasContact}}{{t "privacy.you_can"}} <a href="#contact">{{t "privacy.contact_the_operator_privately"}}</a> {{t "privacy.without_signing_in"}}{{end}}</p>
 
   <h2>{{t "privacy.reading_and_participating"}}</h2>
@@ -10,6 +10,7 @@
   <p>{{t "privacy.your_browser_previews_comment_edits_locally"}}</p>
   <p>{{t "privacy.when_you_expand_the_story_editor"}}</p>
   <p>{{t "privacy.your_profile_shows_a_streetcred_spending"}}</p>
+  <p>{{t "privacy.miniere"}}</p>
   <p>{{t "privacy.each_community_publishes_its_latest_500"}}</p>
   <p>{{t "privacy.only_the_founders_of_the_affected"}}</p>
   <p>{{t "privacy.bookmarks_subscriptions_votes_reactions_reports_reply"}} <a href="/about#mining">{{t "privacy.how_mining_works"}}</a></p>

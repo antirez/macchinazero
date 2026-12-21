@@ -1,11 +1,11 @@
-import {renderer, paintWeapon, names, Camera, shotPower, health} from './miniere-art.js?v=17';
-import {Live} from './miniere-live.js?v=1';
+import {renderer, paintWeapon, names, Camera, shotPower, health, stickOffset} from './miniere-art.js?v=22';
+import {Live} from './miniere-live.js?v=2';
 import {hook,Swing} from './miniere-rope.js?v=2';
 
 const $=id=>document.getElementById(id);
 const world=$('world'), art=renderer(world);
 const pad=[...$('weapons').querySelectorAll('button')];
-const {csrf,price,prize}=document.body.dataset;
+const {csrf,price,prize,airTurn,suddenDeath}=document.body.dataset;
 let {ticket}=document.body.dataset;
 const camera=new Camera();
 let state, animation, nextCheck, synced=0, busy=false, pending, aim, charge, pressed=0;
@@ -22,6 +22,9 @@ const canAct=()=>!charge&&!pending&&myTurn()&&!aim?.ride&&!aim?.exit&&(!busy||bu
 const rope=8;
 const held=new Set();
 const touch=matchMedia('(pointer:coarse)').matches;
+const landscape=matchMedia('(pointer:coarse) and (orientation:landscape) and (max-height:610px)');
+const stick=$('stick'),armory=$('armory'),trigger=$('fire');
+let grip,fireTouch;
 const hints=[
   touch?/*t:mine_hint_rocket_tap*/'Rocket · Tap to aim. Hold Fire, then release.':/*t:mine_hint_rocket*/'Rocket · Aim ↑ ↓ · Hold Space to fire.',
   /*t:mine_hint_banana*/'Banana · Splits into five bouncing bombs.',
@@ -30,7 +33,7 @@ const hints=[
   /*t:mine_hint_grenade*/'Grenade · Select again to change fuse.',
   /*t:mine_hint_vortex*/'Vortex · Pulls miners in before it bursts.',
   /*t:mine_hint_rail*/'Rail · Pierces miners and thin walls.',
-  /*t:mine_hint_meteors*/'Meteors · Pick a zone for three strikes.',
+  /*t:mine_hint_meteors*/'Meteors · Pick a spot. Select again to reverse direction.',
   touch?/*t:mine_hint_rope_tap*/'Rope · Aim up, tap Hook, then Release.':/*t:mine_hint_rope*/'Rope · Aim at rock or the overhead cable. Space to hook.'
 ];
 const overhead=w=>w===3||w===7;
@@ -327,7 +330,7 @@ function replay(before,shot,watched){
   const seen=own||watched&&watched.mode!==2;
   const route=shot.Route||[];
   const movement=shot.Jump||shot.Rope&&!shot.End;
-  if(!movement&&camera.zoom>1)resumeCamera();
+  if(!movement&&!camera.fitted)resumeCamera();
   if((own||watched?.mode===1)&&movement&&shot.Rope){
     animation=null;
     prepare();
@@ -418,13 +421,12 @@ function animate(a,now){
   }
 }
 
+let focusedTurn='';
 function prepare(exitPath,starting=false){
   const b=state.Board, i=b.Active;
-  const rival=i<4?4:0;
   const elevation=b.Miners[i].Y>135?22:34;
-  const target=b.Miners.slice(rival,rival+4).filter(m=>m.HP).sort((a,b)=>a.Y-b.Y)[0];
   const dir=b.Miners[i].X<240?1:-1;
-  aim={x:b.Miners[i].X,dir,angle:dir===1?elevation:180-elevation,weapon:0,target:target?.X??240,walk:0,fuse:2};
+  aim={x:b.Miners[i].X,dir,angle:dir===1?elevation:180-elevation,weapon:0,target:-1,approach:1,walk:0,fuse:2};
   const shooter=state.Last?.Shooter;
   if(!b.Reason&&state.Retreat&&clock()<state.Ready){
     const m=b.Miners[shooter];
@@ -432,6 +434,14 @@ function prepare(exitPath,starting=false){
       end:Math.min(3,state.Ready-clock()-.4)*1000+performance.now()};
   }else if(exitPath?.length&&state.LastSeat!==state.Seat){
     aim.exit={i:shooter,x:exitPath[0][0],y:exitPath[0][1],path:exitPath,start:performance.now()};
+  }
+  // Wait for the previous shooter's retreat. A rope landing or a poll can
+  // prepare the same turn again without a second close-up.
+  const turn=state.ID+':'+b.Turn;
+  if(!b.Reason&&!aim.exit&&turn!==focusedTurn){
+    focusedTurn=turn;
+    aim.focusUntil=performance.now()+720;
+    aim.startAngle=aim.angle;
   }
   resumeCamera();
   if(b.Reason)fanfare(b.Winner===state.You);
@@ -552,11 +562,12 @@ function roster(){
   }));
 }
 for(const button of document.querySelectorAll('.crew'))
-  button.onclick=()=>{roster();$('teams').showModal();};
+  button.onclick=()=>{cancelInput();roster();$('teams').showModal();};
 
 function display() {
   const playing=state.Status==='play', waiting=state.Status==='waiting';
   document.body.classList.toggle('playing',playing);
+  $('ranking').hidden=playing||waiting;
   $('hud').hidden=$('controls').hidden=!playing;
   $('strip').hidden=$('menu').hidden=playing;
   $('lobby').hidden=waiting;
@@ -580,10 +591,14 @@ function display() {
   if($('teams').open)roster();
   const b=animation?.before||state.Board;
   score(b,animation?.hp);
-  $('round').textContent='Round '+(1+(b.Turn>>1));
   $('wind').textContent=b.Wind===0?/*t:mine_calm*/'Calm':(/*t:mine_wind*/'Wind '+(b.Wind<0?'<< ':'')+Math.abs(b.Wind)+(b.Wind>0?' >>':''));
   if(!animation&&b.Reason){
     $('result').hidden=false;
+    $('rating').hidden=!state.Elo;
+    if(state.Elo){
+      const {Rating,Delta}=state.Elo;
+      $('rating').textContent='Elo '+Rating+' ('+(Delta>0?'+':'')+Delta+')';
+    }
     $('winner').textContent=b.Winner<0?/*t:mine_draw*/'Draw':b.Winner===state.You?/*t:mine_victory*/'Victory!':/*t:mine_defeat*/'Defeat';
     const won=practice()?0:b.Winner<0?prize/2:b.Winner===state.You?+prize:0;
     let reason=b.Reason==='Knockout'?/*t:mine_knockout*/'Knockout':b.Reason;
@@ -607,15 +622,28 @@ function refresh(force=false){
   const {ride,exit}=aim;
   const left=Math.max(0,Math.ceil(exit?.own?(exit.end-performance.now())/1000:state.Deadline-clock()));
   const seconds=ride?Math.ceil((360-ride.keys.length)/60):0;
-  const stamp=[left,can,animation?.phase,b.Turn,seconds,ride?.attached,exit?.own,disconnected].join('/');
+  const until=practice()?clock():Math.min(clock(),state.Deadline);
+  const spent=b.Reason||practice()&&state.Actor===1?0:Math.max(0,until-state.Ready);
+  const lava=Math.max(0,Math.ceil(suddenDeath-b.Played-spent));
+  const stamp=[left,can,animation?.phase,b.Turn,seconds,ride?.attached,exit?.own,disconnected,lava].join('/');
   if(!force&&lastStamp===stamp)return;
   lastStamp=stamp;
+  const round=1+((animation?.before||b).Turn>>1);
+  const timer=lava?Math.floor(lava/60)+':'+String(lava%60).padStart(2,'0'):'LAVA';
+  $('round').textContent='R'+round+' · '+timer;
+  $('round').title='Round '+round+(lava?' · '+timer+/*t:mine_to_lava*/' to sudden death':/*t:mine_sudden_death*/' · Sudden death');
+  $('round').classList.toggle('danger',lava<=30);
   const team=b.Active>>2;
   $('clock').textContent=animation||b.Reason?'':practice()?/*t:mine_practice*/'Practice':left+'s';
   $('status').textContent=animation?animation.phase:b.Reason?/*t:mine_over*/'Game over':charge?/*t:mine_charging*/'Charging':can?/*t:mine_your_turn*/'Your turn · '+names[b.Active]:state.Actor===state.Seat?/*t:mine_ready*/'Get ready':state.Size>2?crews[team]+' · '+state.Players[state.Actor]:practice()?/*t:mine_cpu*/'CPU thinking…':/*t:mine_rival_turn*/'Rival’s turn';
-  $('hint').textContent=animation?'':b.Reason?'':can?hints[aim.weapon]:b.Turn>=14?/*t:mine_lava*/'Watch the rising lava!':'';
+  $('hint').textContent=animation||b.Reason?'':can?hints[aim.weapon]:lava<=30?/*t:mine_lava*/'Head for high ground!':'';
   $('fire').disabled=!can&&!charge;
   $('fire').textContent=charge?/*t:mine_release*/'Release':adjustable(aim.weapon)?/*t:mine_hold*/'Hold fire':/*t:mine_fire*/'Fire!';
+  if(can&&overhead(aim.weapon)&&aim.target<0){
+    trigger.disabled=true;
+    trigger.textContent=/*t:mine_pick*/'Pick spot';
+  }
+  if(can&&aim.weapon===7)$('hint').textContent=(aim.approach===1?/*t:mine_from_left*/'From left':/*t:mine_from_right*/'From right')+/*t:mine_reverse*/' · Select Meteors again to reverse';
   if(charge)$('hint').textContent=touch?/*t:mine_release_touch*/'Release to fire':/*t:mine_release_hint*/'Release to fire · Esc cancels';
   if(can&&aim.weapon===4)$('hint').textContent=/*t:mine_fuse*/'%ss fuse · Select grenade again to change'.replace('%s',aim.fuse);
   const walk=exit?.own?state.Retreat:b;
@@ -628,9 +656,11 @@ function refresh(force=false){
   $('angle').disabled=!can;
   pad.forEach((button,j)=>{
     const count=j===rope?(b.Jumped?0:1):b.Ammo[state.You][j];
-    button.disabled=!can||count===0;
+    const locked=overhead(j)&&b.Turn<+airTurn;
+    button.disabled=!can||count===0||locked;
     button.setAttribute('aria-pressed',String(aim.weapon===j));
-    if(j&&j!==rope)button.querySelector('b').textContent=count;
+    if(overhead(j))button.title=locked?/*t:mine_locked*/'Available in round 4':hints[j];
+    if(j&&j!==rope)button.querySelector('b').textContent=locked?'R4':count;
   });
   $('reel').hidden=!ride;
   $('walk').hidden=!!ride;
@@ -655,6 +685,47 @@ function refresh(force=false){
   }else if(can&&state.Misses[state.Seat]){
     $('hint').textContent=/*t:mine_must_fire*/'Fire this turn to avoid forfeiting. · '+$('hint').textContent;
   }
+  if(landscape.matches)refreshDeck(can);
+}
+
+function refreshDeck(can){
+  const {ride,exit,weapon,fuse}=aim;
+  const phase=can?'aim':trigger.disabled?'watch':ride?'rope':exit?'retreat':'charge';
+  const deck=$('controls');
+  if(deck.dataset.phase!==phase){
+    deck.dataset.phase=phase;
+    if(!can)closeKit();
+    if(phase==='watch'||charge)resetStick();
+    stick.setAttribute('aria-label',ride?/*t:mine_stick_rope*/'Drag to swing and reel':exit?/*t:mine_stick_move*/'Drag sideways to walk':/*t:mine_stick*/'Drag sideways to walk, up or down to aim');
+  }
+  if(!can)return;
+  if(armory.dataset.weapon!==String(weapon)){
+    armory.dataset.weapon=weapon;
+    const icon=armory.querySelector('canvas').getContext('2d');
+    icon.clearRect(0,0,20,16);
+    icon.drawImage(pad[weapon].querySelector('canvas'),0,0);
+    armory.setAttribute('aria-label',pad[weapon].getAttribute('aria-label')+/*t:mine_change_weapon*/' · Change weapon');
+  }
+  const count=pad[weapon].querySelector('b')?.textContent||'';
+  if(armory.querySelector('b').textContent!==count)armory.querySelector('b').textContent=count;
+  if(weapon===4||weapon===7){
+    const option=$('fuse');
+    option.textContent=weapon===4?fuse+'s':aim.approach===1?'↘':'↙';
+    option.setAttribute('aria-label',weapon===4?/*t:mine_change_fuse*/'Change grenade fuse':/*t:mine_reverse_meteors*/'Reverse meteor approach');
+  }
+}
+
+// Keep the thumb targets stationary. Let the active miner and sight show
+// through if either passes under the controls, including at full-map zoom.
+function clearSight(){
+  const deck=$('controls');
+  if(deck.dataset.phase==='watch')return;
+  const m=aim.ride||aim.exit||aim;
+  const y=m.y??state.Board.Walk[m.x-state.Board.Left];
+  const u=.5+((m.x-camera.left)*camera.zoom-240)/art.width;
+  const v=((y-camera.top)*camera.zoom+15)/270;
+  const side=tap?.sweep?'both':v<.4?'':u<.24?'left':u>.76?'right':v>.79?'center':'';
+  if(deck.dataset.under!==side)deck.dataset.under=side;
 }
 function updateAim(){
   const drill=overhead(aim.weapon);
@@ -666,8 +737,8 @@ function updateAim(){
   }else aim.hook=null;
   $('angle').min=drill?0:grappling?1:-90;
   $('angle').max=drill?479:grappling?179:270;
-  $('angle').value=drill?aim.target:aim.angle;
-  $('degrees').textContent=drill?aim.target:aim.angle+'°';
+  $('angle').value=drill?(aim.target<0?240:aim.target):aim.angle;
+  $('degrees').textContent=drill?(aim.target<0?'—':aim.target):aim.angle+'°';
   $('aimLabel').textContent=drill?/*t:mine_drop*/'Drop':/*t:mine_angle*/'Angle';
   meter(0);
   refresh(true);
@@ -688,6 +759,7 @@ function startFire(source){
     return;
   }
   if(!canAct())return;
+  if(overhead(aim.weapon)&&aim.target<0)return message(/*t:mine_pick_first*/'Pick a spot in the mine first.');
   pressed=0;
   if(aim.weapon===rope){
     if(!aim.hook)return message(/*t:mine_aim_high*/'Aim up at a ledge or the overhead cable.');
@@ -711,6 +783,9 @@ function release(source){
 function cancelInput(){
   pressed=0;
   held.clear();
+  fireTouch=null;
+  resetStick();
+  closeKit();
   if(charge){
     charge=null;meter(0);refresh(true);
   }
@@ -728,7 +803,7 @@ function travel(now){
     const axis=(a,b)=>Number(held.has(a))-Number(held.has(b));
     const tick=Math.floor((now-ride.start)*.06);
     while(ride.tick<tick){
-      if(ride.step(axis('Right','Left'),axis('Down','Up'))){
+      if(ride.step(grip?.x||axis('Right','Left'),grip?.y||axis('Down','Up'))){
         ride.sent=true;
         const {dx,dy}=ride.hook;
         send('rope',{x:aim.x,dx,dy,keys:ride.keys});
@@ -751,7 +826,8 @@ function fire(power){
   if(!canAct())return;
   const {x,angle,weapon,target}=aim;
   meter(adjustable(weapon)?power:0);
-  const params={x,angle,power,weapon,target};
+  const params={x,angle,power,weapon,target:overhead(weapon)?target:0};
+  if(weapon===7)params.approach=aim.approach;
   if(weapon===4)params.fuse=aim.fuse;
   send('fire',params);
   refresh(true);
@@ -786,8 +862,11 @@ function move(dir) {
   if(aim.weapon===rope)updateAim();else refresh(true);
 }
 function choose(i){
-  if(!canAct()||pad[i].disabled)return;
+  if(!canAct()||fireTouch||pad[i].disabled)return;
+  closeKit();
   if(i===4&&aim.weapon===4)aim.fuse=aim.fuse%3+1;
+  if(i===7&&aim.weapon===7)aim.approach*=-1;
+  if(i!==aim.weapon)aim.target=-1;
   aim.weapon=i;
   if(i===rope)aim.angle=aim.dir===1?65:115;
   tone(430+i*100,820,.09);
@@ -810,15 +889,80 @@ pad.forEach((button,i)=>{
   button.onpointerleave=()=>{if(canAct())refresh(true);};
   button.onclick=()=>choose(i);
 });
-const trigger=$('fire');
+function closeKit(){
+  if(armory.getAttribute('aria-expanded')==='true')armory.setAttribute('aria-expanded','false');
+}
+armory.onclick=()=>{
+  if(!canAct()||fireTouch)return;
+  resetStick();
+  armory.setAttribute('aria-expanded','true');
+};
+$('closeWeapons').onclick=closeKit;
+$('fuse').onclick=()=>choose(aim.weapon);
+
+// Keep the stick separate from keyboard state.
+function resetStick(){
+  if(!grip)return;
+  grip=null;
+  stick.firstElementChild.style.transform='';
+}
+function dragStick(e){
+  if(grip?.id!==e.pointerId)return;
+  let dx=e.clientX-grip.cx,dy=e.clientY-grip.cy;
+  if(aim.exit)dy=0;
+  else if(!aim.ride)[dx,dy]=stickOffset(dx,dy,grip);
+  const distance=Math.hypot(dx,dy),radius=grip.r;
+  const scale=radius/Math.max(radius,distance);
+  stick.firstElementChild.style.transform='translate('+dx*scale+'px,'+dy*scale+'px)';
+  const axis=v=>Math.abs(v)>radius*.3?Math.sign(v):0;
+  const x=axis(dx),y=axis(dy);
+  if(x&&x!==grip.x)nextStep=performance.now();
+  if(y&&y!==grip.y)nextAim=performance.now();
+  grip.x=x;grip.y=y;
+  grip.fine=distance<radius*.68;
+}
+stick.onpointerdown=e=>{
+  if(grip||e.button!==0)return;
+  const r=stick.getBoundingClientRect();
+  stick.setPointerCapture(e.pointerId);
+  grip={id:e.pointerId,cx:r.left+r.width/2,cy:r.top+r.height/2,r:r.width*.31};
+  dragStick(e);
+};
+stick.onpointermove=dragStick;
+stick.onpointercancel=stick.onlostpointercapture=stick.onpointerup=e=>{
+  if(grip?.id===e.pointerId)resetStick();
+};
+
+// A touch on a fixed-power weapon, Hook or Done commits on release.
+// Sliding well clear of the button cancels even a fully charged shot.
+function offFire(e){
+  const r=fireTouch.rect;
+  return e.clientX<r.left-34||e.clientX>r.right+34||e.clientY<r.top-34||e.clientY>r.bottom+34;
+}
 trigger.onpointerdown=e=>{
-  if(e.button!==0||trigger.disabled)return;
+  if(e.button!==0||trigger.disabled||charge||fireTouch||armory.getAttribute('aria-expanded')==='true')return;
   trigger.setPointerCapture(e.pointerId);
+  if(landscape.matches){
+    fireTouch={id:e.pointerId,rect:trigger.getBoundingClientRect(),phase:$('controls').dataset.phase};
+    resetStick();
+    if(aim.ride||aim.exit||!adjustable(aim.weapon))return;
+  }
   startFire(e.pointerId);
 };
-trigger.onpointerup=e=>release(e.pointerId);
+trigger.onpointermove=e=>{
+  if(fireTouch?.id===e.pointerId&&offFire(e))cancelInput();
+};
+trigger.onpointerup=e=>{
+  if(fireTouch?.id===e.pointerId){
+    if(offFire(e))return cancelInput();
+    if(fireTouch.phase!==$('controls').dataset.phase&&!charge)return cancelInput();
+    fireTouch=null;
+    if(!charge&&!trigger.disabled)return startFire(e.pointerId);
+  }
+  release(e.pointerId);
+};
 trigger.onpointercancel=trigger.onlostpointercapture=e=>{
-  if(charge?.source===e.pointerId)cancelInput();
+  if(charge?.source===e.pointerId||fireTouch?.id===e.pointerId)cancelInput();
 };
 trigger.oncontextmenu=e=>e.preventDefault();
 trigger.onclick=e=>{if(!e.detail){startFire('click');release('click');}};
@@ -838,20 +982,20 @@ $('confirm').onclose=()=>{if($('confirm').returnValue==='yes')send('leave');};
 // autorepeat. Limit catch-up after a stall so a tab switch can't move us.
 let nextStep=0,nextAim=0;
 function turnBarrel(delta){
-  if(overhead(aim.weapon))aim.target=clamp(aim.target+delta,0,479);
+  if(overhead(aim.weapon))aim.target=clamp((aim.target<0?240:aim.target)+delta,0,479);
   else aim.angle=aim.dir===1?clamp(aim.angle+delta,-90,90):clamp(aim.angle-delta,90,270);
   updateAim();
 }
 function repeatControls(now){
   if(aim.ride||(!canAct()&&!aim.exit?.own))return;
-  const dir=pressed||Number(held.has('Right'))-Number(held.has('Left'));
+  const dir=grip?.x||pressed||Number(held.has('Right'))-Number(held.has('Left'));
   if(dir&&now>=nextStep){
     nextStep=Math.max(now-60,nextStep);
-    do {move(dir);nextStep+=40;} while(now>=nextStep);
+    do {move(dir);nextStep+=grip?.fine?100:40;} while(now>=nextStep);
   }
-  const delta=Number(held.has('Up'))-Number(held.has('Down'));
+  const delta=grip?.y?-grip.y:Number(held.has('Up'))-Number(held.has('Down'));
   if(delta&&canAct()&&now>=nextAim){
-    const period=overhead(aim.weapon)?6:18;
+    const period=(overhead(aim.weapon)?6:18)*(grip?.fine?4:1);
     const n=1+Math.floor(Math.min(now-nextAim,60)/period);
     nextAim=Math.max(now-60,nextAim)+n*period;
     turnBarrel(n*delta);
@@ -913,11 +1057,11 @@ document.addEventListener('keyup',e=>{
 
 // Panning or zooming takes over for the rest of the turn, including jumps.
 let manual=false;
-function frameCamera(ms,aim){
-  if(manual||tap)return;
+function frameCamera(ms,aim,focus){
+  if(manual||tap||pinch)return;
   const a=animation,b=a?.before||state.Board;
   if(reduced.matches){
-    if(camera.zoom!==1)camera.scale(1);
+    if(!camera.fitted)camera.scale(1);
   }else if(aim.exit){
     camera.glide(aim.exit.x,aim.exit.y-12,1.65,ms);
   }else if(aim.ride?.attached||a?.anchor){
@@ -937,37 +1081,43 @@ function frameCamera(ms,aim){
     const x=a?.position?.[0]??aim.x;
     const y=a?.position?.[1]??b.Walk[x-b.Left];
     if(a)camera.glide(x,y-12,1.55,ms,76);
-    else camera.aim(b,x,y,aim.dir,ms);
+    else camera.aim(b,x,y,aim.dir,ms,focus);
   }
 }
 function cameraControls(){
-  const close=camera.zoom>1;
-  world.classList.toggle('zoomed',close);
+  const fitted=camera.fitted;
+  world.classList.toggle('zoomed',!fitted);
   const fit=$('fit');
-  fit.hidden=!close&&(!manual||reduced.matches);
-  fit.textContent=close?/*t:mine_fit*/'Fit':'Auto';
-  fit.title=close?/*t:mine_fit_title*/'Show the whole mine (0)':/*t:mine_auto*/'Follow the action (Home)';
+  fit.hidden=fitted&&(!manual||reduced.matches);
+  fit.textContent=fitted?'Auto':/*t:mine_fit*/'Fit';
+  fit.title=fitted?/*t:mine_auto*/'Follow the action (Home)':/*t:mine_fit_title*/'Show the whole mine (0)';
 }
 function resumeCamera(){
   manual=false;
   cameraControls();
 }
-function zoom(z,x,y){
-  const close=camera.zoom>1;
-  const wasManual=manual;
-  manual=true;
-  camera.scale(z,x,y);
-  if(!wasManual||close!==(camera.zoom>1))cameraControls();
+function zoom(z,x,y,anchor){
+  const fitted=camera.fitted;
+  // An explicit Fit has no pointer anchor and always recentres the map.
+  camera.scale(z,x,y,landscape.matches&&x!==undefined,anchor);
+  if(!manual||fitted!==camera.fitted){
+    manual=true;
+    cameraControls();
+  }
 }
-$('fit').onclick=()=>camera.zoom>1?zoom(1):resumeCamera();
+$('fit').onclick=()=>camera.fitted?resumeCamera():zoom(1);
 function pointer(e){
   const r=world.getBoundingClientRect();
-  return [(e.clientX-r.left)*480/r.width,(e.clientY-r.top)*270/r.height-15];
+  return [240+((e.clientX-r.left)/r.width-.5)*art.width,(e.clientY-r.top)*270/r.height-15];
 }
 function point(u,v){
   if(!canAct())return;
   const [x,y]=camera.point(u,v);
-  if(overhead(aim.weapon))aim.target=clamp(Math.round(x),0,479);
+  if(overhead(aim.weapon)){
+    const target=clamp(Math.round(x),0,479);
+    if(target===aim.target)return;
+    aim.target=target;
+  }
   else{
     const dx=x-aim.x,dy=state.Board.Walk[aim.x-state.Board.Left]-4-y;
     const a=Math.round(Math.atan2(dy,dx)*180/Math.PI);
@@ -982,10 +1132,11 @@ world.addEventListener('wheel',e=>{
   zoom(camera.zoom*Math.exp(-amount*.0025),...pointer(e));
 },{passive:false});
 
-// A click aims, a drag explores. Pinching keeps the terrain anchored
-// under the midpoint even when both fingers are moving.
+// Measure a pinch from its initial span and map coordinate. The two
+// fingers move in separate events, so incremental clamping at 1x or 4x
+// would turn even a parallel two-finger pan into an unintended zoom.
 const pointers=new Map();
-let tap;
+let tap,pinch;
 function span(){
   const [[x,y],[u,v]]=pointers.values();
   return [(x+u)/2,(y+v)/2,Math.max(1,Math.hypot(u-x,v-y))];
@@ -994,37 +1145,63 @@ world.onpointerdown=e=>{
   if(state?.Status!=='play'||e.button!==0||pointers.size>=2)return;
   world.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId,pointer(e));
-  tap=pointers.size===1&&canAct()?{x:e.clientX,y:e.clientY,aim}:null;
+  tap=pointers.size===1&&canAct()&&!(landscape.matches&&e.shiftKey)?{x:e.clientX,y:e.clientY,aim}:null;
+  if(pointers.size===2){
+    const [x,y,d]=span();
+    pinch={anchor:camera.point(x,y),distance:d,zoom:camera.zoom};
+  }
 };
 world.onpointermove=e=>{
   const old=pointers.get(e.pointerId);
   if(!old)return;
-  if(tap&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<4)return;
-  tap=null;
+  if(tap&&!tap.sweep&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<(landscape.matches?9:4))return;
   const pos=pointer(e);
+  pointers.set(e.pointerId,pos);
+  // Keep one-finger aiming at 1x. Two fingers can pan at every zoom.
+  if(tap&&tap.aim===aim&&landscape.matches&&camera.zoom===1){
+    tap.sweep=true;
+    point(...pos);
+    return;
+  }
+  tap=null;
   if(pointers.size===2){
     const [x,y,d]=span();
-    pointers.set(e.pointerId,pos);
-    const [u,v,next]=span();
-    zoom(camera.zoom*next/d,x,y);
-    camera.pan(u-x,v-y);
+    // Keep a parallel drag at exactly 1x despite finger and rounding noise.
+    const ratio=d/pinch.distance;
+    const panOnly=landscape.matches&&Math.abs(ratio-1)<.03;
+    zoom(panOnly?pinch.zoom:pinch.zoom*ratio,x,y,pinch.anchor);
   }else{
-    pointers.set(e.pointerId,pos);
-    if(camera.zoom===1)return;
-    camera.pan(pos[0]-old[0],pos[1]-old[1]);
+    if(camera.zoom===1&&!landscape.matches)return;
+    const fitted=camera.fitted;
+    camera.pan(pos[0]-old[0],pos[1]-old[1],landscape.matches);
+    manual=true;
+    if(fitted!==camera.fitted)cameraControls();
   }
-  manual=true;
 };
 world.onpointerup=world.onpointercancel=world.onlostpointercapture=e=>{
   if(!pointers.delete(e.pointerId))return;
   if(e.type==='pointerup'&&tap&&tap.aim===aim)point(...pointer(e));
-  tap=null;
+  tap=pinch=null;
 };
-window.addEventListener('blur',()=>{cancelInput();pointers.clear();tap=null;});
+function interruptGestures(){
+  cancelInput();pointers.clear();tap=pinch=null;
+}
+function layout(){
+  interruptGestures();
+  document.body.classList.toggle('pilot',landscape.matches);
+  if(!landscape.matches&&camera.outside){
+    camera.place(camera.left,camera.top);
+    cameraControls();
+  }
+  refresh(true);
+}
+layout();
+landscape.addEventListener('change',layout);
+window.addEventListener('blur',interruptGestures);
 window.addEventListener('offline',interrupt);
 window.addEventListener('online',()=>{if(!busy)schedule(0);});
 document.addEventListener('visibilitychange',()=>{
-  cancelInput();
+  interruptGestures();
   live.sync(state);
   if(!document.hidden&&!busy&&state?.Status!=='waiting')schedule(0);
 });
@@ -1032,18 +1209,18 @@ let previous=0;
 function draw(now){
   requestAnimationFrame(draw);
   const ms=now-previous;
-  if(ms<(animation||charge||pressed||held.size||aim?.ride||aim?.exit||camera.moving?13:30))return;
+  if(ms<(animation||charge||grip||pressed||held.size||aim?.ride||aim?.exit||camera.moving?13:30))return;
   previous=now;
   const t=reduced.matches?0:now/1000;
   if(state?.Status!=='play'){art.menu(t);return;}
-  if(expired()&&(charge||aim.ride||held.size||pressed)){
+  if(expired()&&(charge||fireTouch||grip||aim.ride||held.size||pressed)){
     aim.ride=null;
     cancelInput();
   }
   if(animation)animate(animation,now);
-  else if(held.size||pressed)repeatControls(now);
+  else if(grip||held.size||pressed)repeatControls(now);
   if(!animation&&!disconnected&&!expired())travel(now);
-  const close=camera.zoom>1;
+  const fitted=camera.fitted;
   const power=charge?shotPower(now-charge.start):0;
   const sending=!animation&&!disconnected&&(aim.exit?aim.exit.own:myTurn());
   if(sending)live.transmit(now,aim,power);
@@ -1052,15 +1229,21 @@ function draw(now){
     const b=state.Board;
     remote.hook=hook(b,remote.x,b.Walk[remote.x-b.Left],remote.angle);
   }
-  frameCamera(ms,remote||aim);
-  if(close!==(camera.zoom>1))cameraControls();
+  const pose=remote||aim;
+  // Give control back immediately, including when watching a live rival.
+  if(aim.focusUntil&&(now>=aim.focusUntil||manual||tap||pinch||animation||reduced.matches||
+     charge||pose.power||pose.weapon||pose.angle!==aim.startAngle||pose.x!==state.Board.Miners[state.Board.Active].X))
+    aim.focusUntil=0;
+  frameCamera(ms,pose,!!aim.focusUntil);
+  if(fitted!==camera.fitted)cameraControls();
   refresh();
+  if(landscape.matches)clearSight();
   if(power&&power!==$('power').value){
     if(Math.floor(power/10)>Math.floor($('power').value/10))
       tone(180+power*4,260+power*4,.09,0,.026,'triangle');
     meter(power);
   }
-  aim.striding=!!pressed||held.has('Left')||held.has('Right');
+  aim.striding=!!(grip?.x||pressed)||held.has('Left')||held.has('Right');
   art.play(t,state,remote||aim,animation,camera,myTurn()||!!remote,remote?.power??power);
 }
 // Keep controls hidden from first paint until handlers and the initial

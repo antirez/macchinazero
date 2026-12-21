@@ -208,6 +208,12 @@ func TestMiniereWaitingBalance(t *testing.T) {
 func mineTeam(t *testing.T, n int) (mineView, []*request) {
 	t.Helper()
 	ps := mineAccounts(t, n)
+	return startMineTeam(t, ps)
+}
+
+func startMineTeam(t *testing.T, ps []*request) (mineView, []*request) {
+	t.Helper()
+	n := len(ps)
 	var id string
 	for _, p := range ps {
 		id = joinSize(t, p, n).ID
@@ -316,6 +322,17 @@ func TestMiniereLive(t *testing.T) {
 	c.Close()
 	must(t, actor.mineLive(form, false))
 	read(0, v.Actor, x, 50, 0, 200, 75, 0, 0, 0, 0, 0)
+	for _, w := range []int{3, 7} {
+		p := fmt.Sprintf("%d,50,%d,-1,0,0,-1,0,0,0", x, w)
+		view := mineAction(t, actor, "poll", v.ID)
+		if _, ok := view.frame(p); ok {
+			t.Fatal("locked air strike relayed")
+		}
+		view.Board.Turn = 6
+		if _, ok := view.frame(p); !ok {
+			t.Fatal("unset air strike could not be relayed")
+		}
+	}
 	snapshot := mineAction(t, actor, "poll", v.ID)
 	if snapshot.Rev != 0 || snapshot.Board.Turn != 0 {
 		t.Fatal("cosmetic update changed game")

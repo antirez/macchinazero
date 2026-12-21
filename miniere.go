@@ -19,7 +19,7 @@ const (
 	mineShare = 4 // One point of each entry leaves circulation.
 )
 
-var mines = script("miniere", "ledger")
+var mines = script("miniere", "ledger", "mine_rating")
 
 // The server owns the board. Only the most recent replay is needed, since
 // every reply also includes a complete snapshot for reconnecting clients.
@@ -40,6 +40,10 @@ type mineRetreat struct {
 	At, Handoff int64
 }
 
+type mineElo struct {
+	Rating, Delta int
+}
+
 type mineView struct {
 	Status, ID, Ticket          string
 	Players                     []string // Alternating gold and blue, in turn order.
@@ -48,6 +52,7 @@ type mineView struct {
 	Paired                      bool  `json:",omitempty"`
 	Queues                      []int `json:",omitempty"`
 	Now, Balance                int64
+	Elo                         *mineElo           `json:",omitempty"`
 	Landings                    [][2]miniere.Point `json:",omitempty"`
 	Original                    *miniere.Terrain   `json:",omitempty"`
 	*mineRound
@@ -61,7 +66,7 @@ func (q *request) minePlayer() string {
 	return "~" + q.sign("practice", q.CSRF, "")
 }
 
-func (q *request) minePage() error {
+func (q *request) mineHTML(template string, data any) error {
 	if q.renew {
 		if err := q.renewSession(); err != nil {
 			return err
@@ -69,11 +74,49 @@ func (q *request) minePage() error {
 	}
 	q.w.Header().Set("Content-Security-Policy", contentSecurityPolicy+"; font-src 'self'")
 	q.w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	return q.templates().ExecuteTemplate(q.w, "miniere", struct {
+	return q.templates().ExecuteTemplate(q.w, template, data)
+}
+
+func (q *request) minePage() error {
+	return q.mineHTML("miniere", struct {
 		*request
-		Price, Prize int
-		Ticket       string
-	}{q, minePrice, 2 * mineShare, q.issue("miniere", q.CSRF, q.Now)})
+		Price, Prize         int
+		AirTurn, SuddenDeath int
+		Ticket               string
+	}{q, minePrice, 2 * mineShare, miniere.AirTurn, miniere.SuddenDeath, q.issue("miniere", q.CSRF, q.Now)})
+}
+
+var mineLeaders = script("mine_leaderboard")
+
+type mineLeader struct {
+	Rank                     int
+	Name                     string
+	Elo, Wins, Draws, Losses int
+}
+
+func (q *request) mineLeaderboard() error {
+	viewer := q.viewer()
+	c := q.primary.Get()
+	rows, err := redis.Values(mineLeaders.Do(c, q.prefix, viewer))
+	c.Close()
+	if err != nil {
+		return err
+	}
+	leaders := make([]mineLeader, len(rows))
+	for i, row := range rows {
+		fields, err := redis.Values(row, nil)
+		if err != nil {
+			return err
+		}
+		r := &leaders[i]
+		if _, err := redis.Scan(fields, &r.Rank, &r.Name, &r.Elo, &r.Wins, &r.Draws, &r.Losses); err != nil {
+			return err
+		}
+	}
+	return q.mineHTML("mineLeaderboard", struct {
+		Viewer  string
+		Leaders []mineLeader
+	}{viewer, leaders})
 }
 
 func (q *request) mineState(op, id string, round *mineRound, rev int) (*mineView, error) {
@@ -84,7 +127,9 @@ func (q *request) mineMatch(op, id string, round *mineRound, rev, size int) (*mi
 	var raw []byte
 	var out uint8
 	var order string
-	result := ""
+	var result, reason string
+	var turns int
+	var seed uint32
 	if round != nil {
 		out = round.Out
 		if op == "ready" && size > 2 {
@@ -99,12 +144,13 @@ func (q *request) mineMatch(op, id string, round *mineRound, rev, size int) (*mi
 		}
 		if round.Board.Reason != "" {
 			result = strconv.Itoa(round.Board.Winner)
+			reason, turns, seed = round.Board.Reason, round.Board.Turn, round.Board.Seed
 		}
 	}
 	player := q.minePlayer()
 	c := q.primary.Get()
 	defer c.Close()
-	row, err := redis.Strings(mines.Do(c, q.prefix, op, player, id, q.Now, minePrice, raw, rev, result, mineShare, size, order, int(out)))
+	row, err := redis.Strings(mines.Do(c, q.prefix, op, player, id, q.Now, minePrice, raw, rev, result, mineShare, size, order, int(out), reason, turns, seed))
 	if err != nil {
 		return nil, err
 	}
@@ -149,8 +195,19 @@ func (q *request) mineMatch(op, id string, round *mineRound, rev, size int) (*mi
 			return nil, err
 		}
 		v.mineRound = &mineRound{}
+		v.Board.Played = -1
 		if err = json.Unmarshal([]byte(row[4]), v.mineRound); err != nil {
 			return nil, err
+		}
+		// Rooms opened before the clock update used a 16-turn grace period.
+		// Preserve progress, especially if lava has already started rising.
+		if v.Board.Played < 0 {
+			v.Board.Played = int64(min(v.Board.Turn, 16)) * miniere.SuddenDeath / 16
+		}
+		if row[5] != "" {
+			if err = json.Unmarshal([]byte(row[5]), &v.Elo); err != nil {
+				return nil, err
+			}
 		}
 		side := v.Board.Side()
 		v.Actor = side + 2*v.Next[side]
@@ -166,6 +223,13 @@ func (q *request) mineMatch(op, id string, round *mineRound, rev, size int) (*mi
 
 func mineMove(f url.Values) (miniere.Move, error) {
 	var m miniere.Move
+	if f.Has("approach") {
+		n, err := strconv.Atoi(f.Get("approach"))
+		if err != nil || n != 1 && n != -1 {
+			return m, bad("Invalid approach.")
+		}
+		m.Approach = n
+	}
 	if f.Has("fuse") {
 		n, err := strconv.Atoi(f.Get("fuse"))
 		if err != nil || n < 1 || n > 3 {
@@ -237,8 +301,20 @@ func (v *mineView) forfeit(seat int, reason string) {
 // retreat stays with the same player, even on a shared crew.
 func (v *mineView) advance(op string, f url.Values) (bool, error) {
 	turn, side := v.Board.Turn, v.Board.Side()
+	// Resolve every turn-ending action with the same server clock. A late
+	// poll costs at most one turn. Replays and retreats precede Ready.
+	played := v.Board.Played
+	until := v.Now
+	if !v.Practice {
+		until = min(until, v.Deadline)
+	} else if side == 1 {
+		until = v.Ready // Browser suspension isn't CPU thinking time.
+	}
+	v.Board.Played = min(miniere.SuddenDeath, played+max(1, until-v.Ready))
 	changed, err := v.act(op, f)
-	if changed && v.Board.Turn != turn && v.Size > 2 {
+	if v.Board.Turn == turn {
+		v.Board.Played = played
+	} else if v.Size > 2 {
 		v.rotate(side)
 	}
 	return changed, err
@@ -318,6 +394,14 @@ func (v *mineView) act(op string, f url.Values) (bool, error) {
 		} else {
 			var err error
 			m, err = mineMove(f)
+			if err == nil && (m.Weapon == miniere.Meteors || m.Weapon == miniere.Drill) {
+				if b.Turn < miniere.AirTurn {
+					return false, bad("Air strikes unlock in round 4.")
+				}
+				if m.Weapon == miniere.Meteors && !f.Has("approach") {
+					return false, bad("Reload Miniere to choose the meteor direction.")
+				}
+			}
 			if err != nil || !b.Legal(m) {
 				return false, bad("Invalid shot.")
 			}

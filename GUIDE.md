@@ -462,6 +462,35 @@ Only validated positions for the current turn or retreat are relayed.
 The normal turn endpoint remains authoritative and clients fall back to
 polling if streaming is unavailable.
 
+Allow the application Redis user `+xadd` on `mz:miniere:1:matches` before
+enabling paid games. The app does not need stream read permissions. Integration
+tests also use `+xrange` on the test prefix.
+
+Each completed online match appends one entry to this untrimmed stream in
+the same Lua operation that pays the winners and updates the leaderboard
+(`mz:miniere:1:elo`, a sorted set). Practice, canceled queues and rooms that
+expire without a result are unrated. No backfill is needed. The stream ID
+gives the finish time. To read a UTC interval as an operator, use inclusive
+Unix milliseconds. For example, to read the first 100 results on 1 January 2027
+UTC, run `XRANGE mz:miniere:1:matches 1798761600000 1798847999999 COUNT 100`.
+Continue using `(last-id` as the exclusive lower bound.
+
+`started` is Unix seconds (0 if unknown). `seed`, `turns`, `reason` and
+`winner` describe the board and outcome (0 Gold, 1 Blue, -1 draw).
+`seats` contains comma-separated `member-number:initial-Elo:delta` triples,
+alternating Gold and Blue. A zero member number means unavailable. Bit 0
+of `out` is the first seat, bit 1 the second and so on. Set bits identify
+forfeited team seats. Watch the stream size as part of normal Redis capacity
+planning. No moves, usernames or session identifiers are logged here.
+
+Elo starts at 1,200 with K = 32. Expected score is
+`1 / (1 + 10 ^ ((opposing mean - own mean) / 400))`. We round K times
+the difference between actual and expected scores to the nearest integer.
+The actual score is 1, 0.5 or 0 for a win, draw or loss. A player who forfeits
+scores 0 regardless of their team's result. Expectations use pre-match
+ratings, and changes apply to the latest rating even if a player left and
+started another match.
+
 ### Private streetcred history
 
 The account page shows the three most recent changes. Open

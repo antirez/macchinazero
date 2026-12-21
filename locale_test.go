@@ -22,7 +22,7 @@ func TestSiteLanguage(t *testing.T) {
 	must(t, err)
 	check := func(l string) {
 		t.Helper()
-		for _, path := range []string{"/", "/new", "/comments", "/about", "/miniere", "/sw.js"} {
+		for _, path := range []string{"/", "/new", "/comments", "/about", "/miniere", "/miniere/leaderboard", "/sw.js"} {
 			w := getPage(t, other, path, 200, nil)
 			if w.Header().Get("Content-Language") != l || path != "/sw.js" && !strings.Contains(w.Body.String(), `<html lang="`+l+`">`) {
 				t.Fatalf("expected %s on %s", l, path)
@@ -210,9 +210,19 @@ func TestLanguageSurfaces(t *testing.T) {
 	check("/search?q=author:writer", 200, "it", "Save", "1 commento")
 	check("/u/writer?show=stories", 200, "it", "Post di writer", "Mostra tutto", "Save")
 	check("/u/writer?show=comments", 200, "it", "Commenti di writer", "Page not found.")
-	check("/miniere", 200, "it", "Come si gioca", "Allenati con la CPU", "miniere.js?v=", "&amp;lang=it")
-	check("/static/miniere.js?lang=it", 200, "it", "Tocca a te", "Il tempo del turno continua a scorrere.")
-	check("/static/miniere.js", 200, "en", "Your turn", "The turn clock keeps running.")
+	check("/about", 200, "it", `href="/miniere/leaderboard"`, "La classifica di Miniere", "Trivella e Meteore si sbloccano")
+	check("/privacy", 200, "it", "21 dicembre 2026", "lo storico delle partite online")
+	check("/miniere", 200, "it", "Come si gioca", "Allenati con la CPU", "miniere.js?v=", "&amp;lang=it",
+		`aria-label="Classifica"`, "Morte improvvisa.", "Attacchi aerei.", "Trascina di lato per camminare")
+	check("/miniere/leaderboard", 200, "it", "Classifica di Miniere", "Come funziona l’Elo", "Qui compariranno i primi minatori")
+	_, err = db.do("ZADD", db.prefix+"miniere:1:elo", 1216, "writer")
+	must(t, err)
+	check("/miniere/leaderboard", 200, "it", `aria-label="Vittorie">V`, `aria-label="Pareggi">P`, `aria-label="Sconfitte">S`, `href="/u/writer"`, "<td>1216</td>")
+	check("/static/miniere.js?lang=it", 200, "it", "Tocca a te", "Il tempo del turno continua a scorrere.", "Disponibile dal quarto round", "Inverti la direzione di arrivo delle meteore")
+	check("/static/miniere.js", 200, "en", "Your turn", "The turn clock keeps running.", "Available in round 4", "Reverse meteor approach")
+	if got := italian.problem("Air strikes unlock in round 4."); got != "Gli attacchi aerei si sbloccano al quarto round." {
+		t.Fatal(got)
+	}
 	check("/item/999999", 404, "it", "Pagina non trovata.")
 	if got := italian.problem("Not enough streetcred."); got != "Non hai abbastanza streetcred." {
 		t.Fatal(got)
