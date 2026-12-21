@@ -178,7 +178,7 @@ if (inbox) {
         visible.delete(el);
         observer?.unobserve(el);
         el.removeAttribute('data-unread');
-        el.closest('.comment')?.querySelector('.unread-label')?.remove();
+        el.closest('.comment,.story')?.querySelector('.unread-label')?.remove();
       }
       if (manual) manual.hidden = true;
       if (visible.size) schedule();

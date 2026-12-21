@@ -63,13 +63,13 @@ if op == 'edit' or deleting then
     end
     if (field('version') or '0') ~= ARGV[7] then return '!This item changed. Reload before continuing.' end
     if op == 'edit' then
-        local body = ARGV[10] -- Present only for a changed story body, including a clear.
+        local body = ARGV[11] -- Present only for a changed story body, including a clear.
         -- Two long versions can have the same opening. Go compares full
         -- text, and the version check above serializes concurrent edits.
         if not body and field('replacement') == ARGV[8] then
             return 'unchanged'
         end
-        local price = tonumber(ARGV[11])
+        local price = tonumber(ARGV[12])
         local extra = price and price - tonumber(field('story_paid') or '4') or 0
         if extra > 0 and tonumber(call('HGET',account,'balance')) < extra then
             return '!Not enough streetcred for this longer story.'
@@ -81,8 +81,8 @@ if op == 'edit' or deleting then
                     change(p,now,user,-extra,'extension',id)
                     call('HSET',item,'story_paid',price)
                 end
-                if ARGV[12] and ARGV[12] ~= '' then
-                    call('SET',item..':article',ARGV[12])
+                if ARGV[13] and ARGV[13] ~= '' then
+                    call('SET',item..':article',ARGV[13])
                     call('HSET',item,'article',1)
                 elseif field('article') then
                     call('DEL',item..':article')
@@ -100,6 +100,7 @@ if op == 'edit' or deleting then
                 call('HSET',item,'terms',ARGV[9])
             end
         end
+        setMentions(p,id,root,author,field('seq'),ARGV[10])
         call('HSET',item,'replacement',ARGV[8])
         call('HINCRBY',item,'version',1)
         -- Reports still count, but an old model label no longer applies.
@@ -129,6 +130,7 @@ if op == 'unhide' then
     end
     call('HSET',item,'status','live','checked_by',user,'checked_at',now,'decision',op)
     indexComment(p,id,root,parent,sub,author,seq,field('hidden_unread'),true)
+    setMentions(p,id,root,author,seq,field('mentions'),true)
     call('HDEL',item,'hidden_unread')
     if signed and call('ZADD',p..'by:'..author,seq,id) == 1 then
         call('ZADD',p..'by-comments:'..author,seq,id)
@@ -251,6 +253,7 @@ if not string.match(author,'^ghost%-') and call('HGET',p..'u:'..author,'created'
     end
 end
 if root == id then
+    removeMentions(p,id)
     unlistStory(p,sub,id,now)
     unindex()
 else

@@ -90,7 +90,7 @@ nav a:hover {color:white;text-decoration:none}
   background:var(--highlight);color:var(--ink);border-bottom:1px solid var(--line);font:600 14px/1.3 var(--mono)}
 .review-alert strong {color:var(--active);white-space:nowrap}
 #inbox.unread {color:#ff983d}
-.comment .unread-label {color:var(--voted);font:600 11px var(--mono)}
+:is(.story,.comment) .unread-label {color:var(--voted);font:600 11px var(--mono)}
 .login {min-width:0}
 /* Center the letters alongside pixel art without font-specific offsets.
    Leave room for descenders where long account names are clipped. */
@@ -1069,3 +1069,17 @@ footer .theme-picker>div {inset:auto auto 100% 0}
 .role-review legend {padding:0;font-weight:600}
 .role-review fieldset label {display:inline-flex;align-items:center;width:auto;gap:7px;margin:12px 20px 0 0;cursor:pointer}
 .role-review input[type=radio] {width:18px;height:18px;margin:0;accent-color:var(--active)}
+
+/* Paint only the highlight over the native text. The suggestion list lives
+   outside scrollable comment branches, so their edges cannot clip it. */
+a.mention,.mention-mirror mark {background:color-mix(in srgb,var(--active) 16%,transparent);border-radius:3px}
+a.mention {color:var(--active);font-weight:600;overflow-wrap:anywhere}
+.mention-host {position:relative}
+.mention-mirror {position:absolute;z-index:2;display:block;margin:0;pointer-events:none;user-select:none;overflow:hidden;white-space:pre-wrap;overflow-wrap:break-word}
+.mention-mirror,.mention-mirror mark {color:transparent;font:inherit}
+#mention-options {position:fixed;z-index:100;margin:0;padding:3px;list-style:none;background:var(--paper);border:1px solid var(--border);box-shadow:3px 3px 0 var(--ink);font:600 14px/1.5 var(--mono);min-width:12rem;max-width:calc(100vw - 16px);overflow:auto;overscroll-behavior:contain}
+#mention-options li {color:var(--active);padding:8px 12px;cursor:pointer}
+#mention-options [aria-selected=true] {background:var(--selected)}
+@media (hover:hover) {
+  #mention-options li:hover {background:var(--tint)}
+}

@@ -203,7 +203,7 @@ func (b *commentWriter) comment(r row) error {
 			b.put(` data-unread="`, decimal(it.ID), `"`)
 		}
 		b.put(`>`)
-		writeBody(&b.Buffer, it.Text)
+		renderBody(&b.Buffer, it.Text, false, it)
 		b.put(`</div>`)
 	} else if err := r.templates().ExecuteTemplate(b, "placeholder-body", it); err != nil {
 		return err

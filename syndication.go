@@ -258,11 +258,8 @@ func (q *request) rssEntry(it *item, published int64) rssItem {
 	// The HTML renderer escapes user text. The XML encoder then escapes
 	// that HTML as character data for readers that render descriptions.
 	if it.Text != "" {
-		render := body
-		if it.Story() {
-			render = storyBody
-		}
-		entry.Description = strings.ReplaceAll(string(render(it.Text)), "\n", "<br>") + "<br><br>"
+		description := strings.ReplaceAll(string(it.BodyHTML()), `href="/u/`, `href="`+html.EscapeString(origin)+`/u/`)
+		entry.Description = strings.ReplaceAll(description, "\n", "<br>") + "<br><br>"
 	}
 	label := l.text("rss.discussion")
 	if it.article {

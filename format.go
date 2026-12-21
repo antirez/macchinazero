@@ -15,6 +15,8 @@ import (
 type formatter struct {
 	out               *bytes.Buffer
 	links, highlights int
+	published         *item
+	collect           *[]string
 }
 
 func (f *formatter) literal(s string) {
@@ -94,21 +96,29 @@ func (f *formatter) list(lines []string, parent int, tag string, story bool) []s
 }
 
 func body(text string) template.HTML {
-	var out bytes.Buffer
-	writeBody(&out, text)
-	return template.HTML(out.String())
+	return formattedBody(text, false, nil)
 }
 
 func storyBody(text string) template.HTML {
+	return formattedBody(text, true, nil)
+}
+
+func (it *item) BodyHTML() template.HTML {
+	return formattedBody(it.Text, it.Story(), it)
+}
+
+func formattedBody(text string, story bool, published *item) template.HTML {
 	var out bytes.Buffer
-	f := formatter{out: &out, links: 128, highlights: 2048}
-	f.render(text, true)
+	renderBody(&out, text, story, published)
 	return template.HTML(out.String())
 }
 
-func writeBody(out *bytes.Buffer, text string) {
-	f := formatter{out: out, links: 16, highlights: 128}
-	f.render(text, false)
+func renderBody(out *bytes.Buffer, text string, story bool, published *item) {
+	f := formatter{out: out, links: 16, highlights: 128, published: published}
+	if story {
+		f.links, f.highlights = 128, 2048
+	}
+	f.render(text, story)
 }
 
 func (f *formatter) render(text string, story bool) {
@@ -161,7 +171,7 @@ func (f *formatter) render(text string, story bool) {
 			f.out.WriteString("<hr>")
 		case quote:
 			f.out.WriteString("<q>")
-			f.inline(strings.TrimSpace(line[1:]))
+			f.inlineText(strings.TrimSpace(line[1:]), strings.HasPrefix(line, ">@"))
 			f.out.WriteString("</q>")
 		default:
 			if plain {
@@ -184,7 +194,7 @@ var inlineToken = regexp.MustCompile(
 		"`[^`]+`|" +
 		`\[[^\[\]]+\]\(https?://(?:` + urlChar + `|\(` + urlChar + `*\))+\)|` +
 		"https?://[^\\s\\p{Z}<>\"'`]+|" +
-		`\*+|_+`)
+		`(?:u/|@)[A-Za-z0-9][A-Za-z0-9_]*|\*+|_+`)
 
 func word(r rune) bool {
 	return r == '_' || unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.IsMark(r)
@@ -251,9 +261,19 @@ func bareURL(token string) string {
 }
 
 func (f *formatter) inline(line string) {
+	f.inlineText(line, false)
+}
+
+// The quote marker does not count as whitespace before an @ alias.
+func (f *formatter) inlineText(line string, joinedQuote bool) {
 	// Plain prose is common. Skip it before asking the regexp engine
 	// for tokens, preserving the prefix for word-boundary checks.
 	start := strings.IndexAny(line, "\\`[*_")
+	for _, prefix := range []string{"u/", "@"} {
+		if pos := strings.Index(line, prefix); pos >= 0 && (start < 0 || pos < start) {
+			start = pos
+		}
+	}
 	// Without other markup the only possible tokens are bare URLs.
 	// Once the link budget is exhausted the rest is escaped prose.
 	limit := -1
@@ -285,6 +305,12 @@ func (f *formatter) inline(line string) {
 			f.out.WriteString("<code>")
 			f.literal(token[1 : len(token)-1])
 			f.out.WriteString("</code>")
+		case 'u', '@':
+			if joinedQuote && start == 0 {
+				f.literal(token)
+			} else {
+				f.mention(line, start, end)
+			}
 		case '*', '_':
 			if tags != nil && tags[i] != "" {
 				f.out.WriteString(tags[i])

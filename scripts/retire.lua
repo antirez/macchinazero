@@ -32,7 +32,7 @@ for _,root in ipairs(call('ZRANGE',p..'subscriptions:'..name,0,-1)) do
 end
 for _,prefix in ipairs({'tg:invite:','tg:pair:','tg:recover:','backup:chat:',
         'by:','by-stories:','by-comments:','activity:','following:','subscriptions:','saved:',
-        'replies:','direct:','unread:','alerts:','transactions:',
+        'mentions:','replies:','direct:','unread:','alerts:','transactions:',
         'cool:story:','cool:comment:','voting:','pass:','avatar-saves:','profile-saves:'}) do
     call('DEL',p..prefix..name)
 end

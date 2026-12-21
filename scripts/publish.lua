@@ -38,6 +38,7 @@ local function publish(root, parent, sub, author)
         call('HINCRBY', p..'u:'..author, 'accepted', 1)
         if id == root then call('HINCRBY',p..'u:'..author,'stories',1) end
     end
+    if ARGV[17] and ARGV[17] ~= '' then setMentions(p,id,root,author,seq,ARGV[17]) end
     return 'live'
 end
 

@@ -41,7 +41,7 @@ type accountExport struct {
 	NewTab                                                 bool
 	Following                                              []string
 	Moderates, Founds                                      []string
-	Bookmarks, UnreadReplies, SubscribedStories            []int64
+	Bookmarks, UnreadReplies, Mentions, SubscribedStories  []int64
 	Streetcred                                             []transaction
 }
 
@@ -84,6 +84,10 @@ func (q *request) exportAccount(f url.Values) error {
 		return err
 	}
 	data.SubscribedStories, err = redis.Int64s(q.do("ZREVRANGE", q.prefix+"subscriptions:"+u.Name, 0, -1))
+	if err != nil {
+		return err
+	}
+	data.Mentions, err = redis.Int64s(q.do("ZREVRANGE", q.prefix+"mentions:"+u.Name, 0, -1))
 	if err != nil {
 		return err
 	}

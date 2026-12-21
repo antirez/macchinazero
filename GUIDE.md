@@ -368,7 +368,7 @@ hosting elsewhere.
 
 The JSON export uses a dedicated POST and requires the current key. It
 contains profile and settings, account and reading counters, the last 1,000
-streetcred entries, subscriptions, bookmark and unread IDs and the member's
+streetcred entries, subscriptions, bookmark, mention and unread IDs and the member's
 published contributions. It excludes credentials and recovery identifiers.
 
 Before upgrading an existing deployment, index all legacy account keys with
@@ -864,19 +864,37 @@ rewards in `paid` and any progress toward the next point in
 `reward_progress`. Existing stories continue from their old reward count.
 Votes beyond the former cap receive no retroactive credit.
 
-The orange envelope opens unread replies to your comments first. Once
-caught up, it opens **My comments**, including unanswered signed comments.
+The orange envelope opens **Unread** for mentions, replies to your comments
+and new top-level comments on stories you follow. Once caught up, it opens
+**My comments**, including unanswered signed comments.
 Each page has up to ten conversations ordered by your comment or its latest
 incoming direct reply, whichever is newer. Each shows up to three replies
 and links to the full discussion. Reactions are visible without moving a
-conversation or creating alerts. **All replies** includes responses to
-your stories and posts you subscribe to. Unread and All replies group messages on the current page
-under their original comment. A hidden or deleted parent shows only a
-placeholder. Opening the inbox in a visible tab
+conversation or creating alerts. **All replies** includes mentions and
+responses to your stories, comments and posts you subscribe to. Unread and
+All replies group direct replies on the current page under their original
+comment. A hidden or deleted parent shows only a placeholder. Opening the
+inbox in a visible tab
 acknowledges just the IDs on that page. Other views acknowledge individual
 replies after scrolling settles. With JavaScript disabled, use the button
 to mark that page as read. The browser refreshes the count on returning to
 a tab and once a minute while visible.
+
+Type `u/nickname` in a post body or comment to link to a member. Story
+titles always use plain text.
+Starting a name with `@` at the beginning of a line or after whitespace
+works too. The editor suggests the person you’re replying to, then the
+story’s author and other participants. Suggestions are filtered locally.
+You can type any username, even if it is absent from the list.
+Choose a suggestion by tapping it or
+using the arrow keys and Enter. Email addresses, URLs and code are skipped.
+Each contribution can mention up to 16 different usernames. Only existing
+accounts are linked. The author receives no self-notification.
+
+**Mentions** keeps the posts and comments that mention you. A direct reply
+or subscription that also mentions you appears once in **Unread**. Editing
+a contribution updates its mentions. Unchanged mentions stay read. Hiding
+a comment hides its mentions, and restoring it preserves read status.
 
 Choose **Subscribe** beside RSS above the comments on another member’s
 post. Future top-level comments from others appear in **Subscribed**

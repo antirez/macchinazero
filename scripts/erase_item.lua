@@ -8,6 +8,7 @@ if get('author') ~= name then return 'purge' end
 if get('incoming') or get('status') == 'merging' then return 'wait' end
 local root = get('root')
 if root == id then
+    removeMentions(p,id)
     call('DEL',item..':article')
     call('HDEL',item,'article')
     unlistStory(p,get('sub'),id,now)

@@ -36,7 +36,7 @@
 <section class="lead">
   {{if eq .Story.Status "discussion"}}<h1 class="removed-story">{{t "thread.discussion_of_a_deleted_story"}}</h1>
   {{else}}{{template "story" (row . .Story)}}{{end}}
-  {{if .Story.Text}}<div class="body">{{storyBody .Story.Text}}</div>{{end}}
+  {{if .Story.Text}}<div class="body">{{.Story.BodyHTML}}</div>{{end}}
 </section>
 <div id="comments" class="bar thread-tabs" data-thread="{{.Story.ID}}" data-latest="{{.Latest}}" data-since="{{.Since}}" data-new-label="{{t "action.new"}}">
   <h2>{{.Story.Count}} {{if eq .Story.Count 1}}{{t "thread.comment"}}{{else}}{{t "thread.comments"}}{{end}}</h2>

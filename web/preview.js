@@ -1,7 +1,7 @@
 // The editor mirrors format.go locally so the next paint always shows the
 // current draft. The server formats published text. All user text
 // goes through DOM text nodes, including link labels and highlighted code.
-const inlineToken = /\\[\\*_+>`-]|`[^`]+`|\[[^\[\]]+\]\(https?:\/\/(?:[^ \t\r\n\f\p{Z}<>"'`()]|\([^ \t\r\n\f\p{Z}<>"'`()]*\))+\)|https?:\/\/[^ \t\r\n\f\p{Z}<>"'`]+|\*+|_+/gu;
+const inlineToken = /\\[\\*_+>`-]|`[^`]+`|\[[^\[\]]+\]\(https?:\/\/(?:[^ \t\r\n\f\p{Z}<>"'`()]|\([^ \t\r\n\f\p{Z}<>"'`()]*\))+\)|https?:\/\/[^ \t\r\n\f\p{Z}<>"'`]+|(?:u\/|@)[A-Za-z0-9][A-Za-z0-9_]*|\*+|_+/gu;
 const bullet = /^( {0,3})[-*+][ \t]+([^ \t].*)$/s;
 const numbered = /^( {0,3})[0-9]{1,9}\.[ \t]+([^ \t].*)$/s;
 const blankLine = /^[ \t]*$/;
@@ -86,7 +86,7 @@ function previewBody(text, budget = {links:16, highlights:128}, plain = false) {
   // A cached section only resumes in plain text after an empty line.
   let blank = plain;
 
-  function inline(parent, line) {
+  function inline(parent, line, joinedQuote = false) {
     const tokens = Array.from(line.matchAll(inlineToken));
     emphasis(line,tokens);
     let last = 0;
@@ -101,7 +101,19 @@ function previewBody(text, budget = {links:16, highlights:128}, plain = false) {
       } else if (raw[0] === '*' || raw[0] === '_') parent.append(raw);
       else if (raw[0] === '\\') parent.append(raw.slice(1));
       else if (raw[0] === '`') child(parent,'code').textContent = raw.slice(1,-1);
-      else {
+      else if (raw[0] === 'u' || raw[0] === '@') {
+        const name = raw.slice(raw[0] === '@' ? 1 : 2).toLowerCase();
+        const before = line[token.index-1];
+        if ((joinedQuote && token.index === 0) || name.length < 3 || name.length > 16 ||
+            (before && !/\p{White_Space}/u.test(before) && (raw[0] === '@' || !'([{"\'“‘«*'.includes(before))) ||
+            /^(?:[\/@-]|\.?[_\p{L}\p{N}\p{M}])/u.test(line.slice(last))) parent.append(raw);
+        else {
+          const a = child(parent,'a');
+          a.className = 'mention';
+          a.setAttribute('href','/u/'+name);
+          a.textContent = 'u/'+name;
+        }
+      } else {
         const cut = raw[0] === '[' ? raw.indexOf('](') : -1;
         const href = cut < 0 ? bareURL(raw) : raw.slice(cut+2,-1);
         const label = cut < 0 ? href : raw.slice(1,cut);
@@ -195,7 +207,7 @@ function previewBody(text, budget = {links:16, highlights:128}, plain = false) {
       const sub = line[2] === '#';
       inline(child(out,sub ? 'h3' : 'h2'),line.slice(sub ? 4 : 3).trim());
     } else if (budget.story && line === '---') child(out,'hr');
-    else if (quote) inline(child(out,'q'),line.slice(1).trim());
+    else if (quote) inline(child(out,'q'),line.slice(1).trim(),line.startsWith('>@'));
     else {
       if (plain) out.append('\n');
       inline(out,line);

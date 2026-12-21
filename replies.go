@@ -37,6 +37,10 @@ func (p *page) replies(n int64, args url.Values) error {
 		}
 		before = "(" + num(seq)
 	}
+	if show == "mentions" {
+		p.Mode = show
+		return p.feed("mentions:"+p.viewer(), n)
+	}
 	if show == "all" || show == "subscribed" {
 		p.Mode = show
 		if show == "subscribed" && args.Has("manage") {
@@ -77,9 +81,8 @@ func (p *page) replies(n int64, args url.Values) error {
 	return p.myComments(before)
 }
 
-// A subscription starts after the last committed publication. Top-level
-// comments are disjoint from the reader's own inbox because authors
-// already receive responses to their stories and cannot subscribe again.
+// A subscription starts after the last committed publication. The same
+// item can also be a mention, so merge by unique publication sequence.
 func (p *page) storyReplies(before string, n int64) error {
 	subs, err := redis.Int64s(p.do("ZREVRANGE", p.prefix+"subscriptions:"+p.viewer(), 0, storySubscriptionLimit-1, "WITHSCORES"))
 	if err != nil {
@@ -87,7 +90,14 @@ func (p *page) storyReplies(before string, n int64) error {
 	}
 	var feeds []sequenceFeed
 	if p.Mode == "all" {
-		if len(subs) == 0 && before == "+inf" {
+		mentioned, err := redis.Bool(p.do("EXISTS", p.prefix+"mentions:"+p.viewer()))
+		if err != nil {
+			return err
+		}
+		if mentioned {
+			feeds = append(feeds, sequenceFeed{"mentions:" + p.viewer(), "-inf"})
+		}
+		if !mentioned && len(subs) == 0 && before == "+inf" {
 			return p.feed("replies:"+p.viewer(), n)
 		}
 		feeds = append(feeds, sequenceFeed{"replies:" + p.viewer(), "-inf"})
@@ -173,7 +183,7 @@ func (p *page) myComments(before string) error {
 func (p *page) groupReplies(byID map[int64]*item) {
 	groups := p.Items[:0]
 	for _, it := range p.Items {
-		if it.Parent == it.Root {
+		if it.Story() || it.Parent == it.Root || (it.mentionsUser(p.viewer()) && byID[it.Parent].Author != p.viewer()) {
 			groups = append(groups, it)
 			continue
 		}

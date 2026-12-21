@@ -3,7 +3,7 @@ local queue = p..'subscription-events'
 local event = redis.call('LINDEX',queue,0)
 if not event then return 'done' end
 local job = cjson.decode(event)
-if subscriptionBatch(p,job) then
+if subscriptionBatch(p,job,true) then
     redis.call('LSET',queue,0,cjson.encode(job))
 else
     redis.call('LPOP',queue)

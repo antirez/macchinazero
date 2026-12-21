@@ -35,7 +35,7 @@
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" sizes="any">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="manifest" href="/static/site.webmanifest">
-<link rel="stylesheet" href="/static/site.css?v=156">
+<link rel="stylesheet" href="/static/site.css?v=157">
 {{$earlyControls := or .Followed (eq .View "thread" "feed" "submit")}}
 {{if $earlyControls}}<link rel="preload" href="/static/controls.js?v=6{{if eq lang "it"}}&amp;lang=it{{end}}" as="script">{{end}}
 {{range .Feeds}}<link rel="alternate" type="application/rss+xml" title="{{.Title}}" href="{{.URL}}">
@@ -45,13 +45,13 @@
 <script src="/static/sky.js?v=6"></script>
 {{end}}
 {{if not $earlyControls}}<script src="/static/controls.js?v=6{{if eq lang "it"}}&amp;lang=it{{end}}" defer></script>{{end}}
-<script src="/static/app.js?v=67{{if eq lang "it"}}&amp;lang=it{{end}}" defer></script>
+<script src="/static/app.js?v=68{{if eq lang "it"}}&amp;lang=it{{end}}" defer></script>
 {{if or (eq .View "submit") (eq .View "edit")}}<script src="/static/story.js?v=6{{if eq lang "it"}}&amp;lang=it{{end}}" defer></script>{{end}}
 {{$writing := .WritingMode}}
 {{if $writing}}<link rel="stylesheet" href="/static/writer.css?v=2">{{end}}
 {{if or $writing (eq .View "edit-comment") (eq .View "anonymous-comment")}}
 <script type="application/json" id="code-languages">{{codeLanguages}}</script>
-<script type="module" src="/static/preview.js?v=15{{if eq lang "it"}}&amp;lang=it{{end}}"></script>
+<script type="module" src="/static/preview.js?v=16{{if eq lang "it"}}&amp;lang=it{{end}}"></script>
 {{end}}
 {{if eq .View "account"}}
 <link rel="stylesheet" href="/static/avatar.css?v=4">
@@ -59,6 +59,9 @@
 {{end}}
 </head>
 <body data-timezone="{{.TimeZone}}" data-zone-offset="{{.ZoneOffset}}">
+{{if .MentionEditor}}
+<script src="/static/mentions.js?v=1" data-label="{{t "inline_help.mention"}}" defer></script>
+{{end}}
 {{if .Offer}}
   {{template "save-key" .}}
 {{else}}

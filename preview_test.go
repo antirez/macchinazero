@@ -17,6 +17,8 @@ func TestPreviewMatchesPublishedComment(t *testing.T) {
 	}
 	var drafts []string
 	for _, text := range []string{
+		"> @nico\n>@nico\n\nu/Marta, @nico! **u/anna_1** `@nico` [u/anna](https://a.org) https://a.org/u/nico",
+		"x@example.org u/bob.com @bob/abc (u/var) (@ann) èu/abc u/a_b +@abc u/étoile",
 		"*ciao* **un *po’* di più** 2 * 3 a*b \\* `a **b**` 🎈",
 		"_ciao_ ***un _po’_ di più*** foo_bar_baz __init__ \\_ok\\_",
 		"***a _b*** c_ _left* *right_ ***[go](https://a.org/a_b)***",
@@ -94,8 +96,9 @@ class Node {
     if (!this.tag || this.tag === 'div') return body;
     if (this.tag === 'hr') return '<hr>';
     let attrs = '';
-    if (this.href) attrs = ' rel="' + this.rel + '" href="' + escape(this.href) + '"';
-    if (this.className) attrs = ' class="' + this.className + '"';
+    if (this.rel) attrs += ' rel="' + this.rel + '"';
+    if (this.className) attrs += ' class="' + this.className + '"';
+    if (this.href) attrs += ' href="' + escape(this.href) + '"';
     return '<' + this.tag + attrs + '>' + body + '</' + this.tag + '>';
   }
 }

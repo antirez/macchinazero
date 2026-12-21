@@ -19,6 +19,16 @@ if cursor < last then
         for _,field in ipairs({'checked_by','pin_by'}) do
             if call('HGET',item,field) == name then call('HDEL',item,field) end
         end
+        -- Other people's text stays intact. Drop the retired profile link
+        -- and any saved receipt for a temporarily hidden comment.
+        local mentions = call('HGET',item,'mentions')
+        if mentions and string.find(' '..mentions..' ',' '..name..' ',1,true) then
+            for _,field in ipairs({'mentions','hidden_mentions'}) do
+                local names = ' '..(call('HGET',item,field) or '')..' '
+                local rest = string.sub(string.gsub(names,' '..name..' ',' '),2,-2)
+                if rest == '' then call('HDEL',item,field) else call('HSET',item,field,rest) end
+            end
+        end
         local tag = n..':'..name
         call('ZREM',p..'due',tag)
         call('DEL',p..'undo:'..tag..':up',p..'undo:'..tag..':down',p..'grant-refund:'..tag)

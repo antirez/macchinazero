@@ -284,6 +284,7 @@ func (s *store) newestIDs(feeds []sequenceFeed, before string) ([]feedEntry, err
 			}
 		}
 		sort.Slice(entries, func(i, j int) bool { return entries[i].seq > entries[j].seq })
+		entries = slices.Compact(entries)
 		entries = entries[:min(len(entries), feedSize+1)]
 	}
 	return entries, nil

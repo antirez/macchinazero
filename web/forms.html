@@ -454,6 +454,7 @@
     <p>{{t "about.thread_ranks_replies_to_the_same"}}</p>
     <p>{{t "about.newest_shows_replies_across_branches_in"}}</p>
     <p>{{t "about.the_envelope_turns_orange_for_unread"}} <strong>{{t "about.unread"}}</strong> {{t "about.first_once_you_re_caught_up"}} <strong>{{t "about.my_comments"}}</strong>{{t "about.choose2"}} <strong>{{t "about.all_replies"}}</strong> {{t "about.to_include_responses_to_your_stories"}}</p>
+    <p><a href="/replies?show=mentions">{{t "feed.mentions"}}</a> · {{t "about.mentions"}}</p>
     <p>{{t "about.choose"}} <strong>{{t "about.subscribe"}}</strong> {{t "about.above_a_post_s_comments_to"}} <strong>{{t "about.subscribed"}}</strong> {{t "about.and"}} <strong>{{t "about.all_replies"}}</strong>. {{t "about.subscription_alerts"}} <a href="/replies?show=subscribed&amp;manage=1">{{t "about.manage_subscriptions"}}</a> {{t "about.to_remove_those_responses_from_both"}}</p>
     <p><strong>{{t "about.my_comments"}}</strong> {{t "about.includes_comments_you_signed_even_those"}}</p>
     <p>{{t "about.opening_replies_in_a_visible_tab"}}</p>
@@ -489,7 +490,7 @@
 {{end}}
 {{define "otp"}}<label>{{t "otp.telegram_code"}}<input name="code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="one-time-code" required></label><small>{{t "otp.eight_digits_the_code_expires_in"}}</small>{{end}}
 
-{{define "inline-help"}}<strong>{{t "inline_help.bold"}}</strong> · <em>{{t "inline_help.italic"}}</em> {{t "inline_help.or"}} <em>{{t "inline_help.italic2"}}</em> · <strong><em>{{t "inline_help.both"}}</em></strong> · <code>{{t "example.code"}}</code> · <code>\*</code> {{t "inline_help.literal_star"}}{{end}}
+{{define "inline-help"}}<strong>{{t "inline_help.bold"}}</strong> · <em>{{t "inline_help.italic"}}</em> {{t "inline_help.or"}} <em>{{t "inline_help.italic2"}}</em> · <strong><em>{{t "inline_help.both"}}</em></strong> · <code>{{t "example.code"}}</code> · <code>\*</code> {{t "inline_help.literal_star"}} · {{t "inline_help.mention"}} <code>u/nickname</code> {{t "inline_help.or"}} <code>@nickname</code>{{end}}
 
 {{define "comment-preview"}}<div id="comment-preview" class="body">{{body .}}</div>{{end}}
 
@@ -528,7 +529,7 @@
     <strong>{{.Target.Title}}</strong>
     <p>{{t "delete.you_can_only_delete_a_story"}}</p>
   {{else}}
-    <div class="body">{{body .Target.Text}}</div>
+    <div class="body">{{.Target.BodyHTML}}</div>
     <p>{{t "delete.your_name_and_comment_will_disappear"}} <strong>{{t "delete.deleted_comment"}}</strong>{{t "delete.this_can_t_be_undone"}}</p>
   {{end}}
   <div class="inline"><button name="confirm" value="yes">{{.Title}}</button><a href="{{.Target.Permalink}}">{{t "delete.cancel"}}</a></div>

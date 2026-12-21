@@ -26,6 +26,7 @@
     <div class="view-tabs">
       <a href="/replies?show=unread" {{if eq .Mode "unread"}}aria-current="page"{{end}}>{{t "feed.unread"}}</a>
       <a href="/replies?show=comments" {{if eq .Mode "comments"}}aria-current="page"{{end}}>{{t "feed.my_comments"}}</a>
+      <a href="/replies?show=mentions" {{if eq .Mode "mentions"}}aria-current="page"{{end}}>{{t "feed.mentions"}}</a>
       <a href="/replies?show=subscribed" {{if eq .Mode "subscribed"}}aria-current="page"{{end}}>{{t "feed.subscribed"}}</a>
       <a href="/replies?show=all" {{if eq .Mode "all"}}aria-current="page"{{end}}>{{t "feed.all_replies"}}</a>
     </div>
@@ -99,6 +100,7 @@
     {{else if eq .Path "/saved"}}{{t "feed.no_bookmarks_yet_use_the_bookmark"}}
     {{else if and (eq .Path "/replies") (eq .Mode "unread")}}{{t "feed.you_re_caught_up"}} <a href="/replies?show=comments">{{t "feed.see_my_comments"}}</a>
     {{else if and (eq .Path "/replies") (eq .Mode "comments")}}{{t "feed.you_haven_t_commented_yet"}} <a href="/replies?show=all">{{t "feed.see_replies_to_your_stories"}}</a>
+    {{else if and (eq .Path "/replies") (eq .Mode "mentions")}}{{t "feed.no_mentions"}}
     {{else if .ManageSubscriptions}}{{t "feed.you_re_not_subscribed_to_any"}} <strong>{{t "feed.subscribe"}}</strong> {{t "feed.above_a_post_s_comments"}}
     {{else if and (eq .Path "/replies") .Next}}{{t "feed.no_visible_replies_on_this_page"}}
     {{else if and (eq .Path "/replies") (eq .Mode "subscribed")}}{{t "feed.new_top_level_comments_on_posts"}}
@@ -172,10 +174,10 @@
 {{define "story"}}
 {{$pinned := eq .PinID .Item.ID}}
 {{$discussion := .DiscussionLink .Item}}
-<article class="story{{if $pinned}} pinned{{end}}" id="i{{.Item.ID}}">
+<article class="story{{if $pinned}} pinned{{end}}" id="i{{.Item.ID}}"{{if and .Item.Unread (or (eq .Path "/replies") .Story)}} data-unread="{{.Item.ID}}"{{end}}>
   {{template "score" .}}
   <div class="story-main"{{if and (eq .Path "/") (not .Prev)}} data-nosnippet{{end}}>
-    {{$useSource := and .Item.URL (not (and .User (eq .User.Headline "comments")))}}
+    {{$useSource := and .Item.URL (ne .Path "/replies") (not (and .User (eq .User.Headline "comments")))}}
     {{$blank := .NewTabFor .Item.URL}}
     {{if eq .View "thread"}}<h1>{{else}}<h2>{{end}}{{if $pinned}}<span class="pin-badge" title="{{t "story.pinned_by_a_moderator"}}">{{icon "pin"}}{{t "story.pinned"}}</span> {{end -}}
       <a class="headline" {{if $useSource}}rel="ugc nofollow noreferrer noopener" href="{{.Item.URL}}"{{if $blank}} target="_blank"{{end}}{{else}}href="{{$discussion}}"{{end}}>{{storyTitle .Item}}</a>
@@ -193,6 +195,7 @@
       {{template "author" .Item}}<span class="dot">·</span>
       <a href="{{$discussion}}" title="{{$.DateTime .Item.Time}}">{{$.Age .Item.Time}}</a>
       {{if and .Item.Sub (not .Opened)}}<span class="dot">·</span><a class="tag" href="/s/{{.Item.Sub}}">{{scope .Item.Sub}}</a>{{end}}
+      {{if and .Item.Unread (eq .Path "/replies")}}<span class="unread-label">{{t "action.new"}}</span>{{end}}
       {{.AuthorActions}}
       {{template "story-report" .}}
       {{if .User.CanModerate .Item.Sub}}
