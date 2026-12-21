@@ -95,7 +95,9 @@ intervals such as a 24-hour window keep their original duration.
 
 ## Installation and link previews
 
-Use the browser’s install or Add to Home Screen command. The manifest
+The footer offers **Install Macchina Zero** when the browser supplies a
+native prompt or supports the iOS Home Screen instructions. It stays
+hidden in standalone mode. The manifest
 starts a standalone window at Home and offers New, Replies, Following and
 Submit shortcuts on supporting platforms. Android builds its launch screen
 from the manifest icon and background color. On Apple devices the site
