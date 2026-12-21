@@ -272,8 +272,8 @@ dialog ul{padding-left:20px}
     .cabinet{border:0;box-shadow:none}
     header{position:absolute;z-index:2;right:1%;height:2.5cqw;gap:12px}
     header button{min-height:28px}
-    .brand,.space,#user,#help span{display:none}
-    #hud{position:absolute;z-index:1;inset:0 0 auto;height:2.5cqw;padding:0 136px 0 2%;background:#15112ae6;border:0}
+    .brand,.space,#user,#help span,#ranking span{display:none}
+    #hud{position:absolute;z-index:1;inset:0 0 auto;height:2.5cqw;padding:0 168px 0 2%;background:#15112ae6;border:0}
     .crew{display:flex;align-items:center;gap:16px}
     .blue{flex-direction:row-reverse}
     .crew .scoreLabel{max-width:65%}
@@ -505,6 +505,7 @@ body.playing.pilot{
 .pilot.playing #controls[data-under=both] :is(#stick,#walk,#armory,#fuse,#fire,.turn){opacity:.14}
 
 #ranking{min-height:38px}
+#ranking[inert]{filter:grayscale(1);opacity:.55}
 #rating{color:var(--blue)}
 .ladder{width:min(94vw,740px);align-self:start;margin:5vh auto 0}
 .ladder nav,.ladder h1{display:flex;align-items:center}
@@ -544,7 +545,7 @@ body.playing.withChat main{
 @media(max-height:850px){.withChat{--board:177svh - 402px}}
 @media(min-width:1200px) and (min-height:675px){
   :root:fullscreen body.playing.withChat main{width:min(100vw,calc(177.77778vh + var(--rail) + 14px))}
-  :root:fullscreen .withChat header{right:calc(var(--rail) + 26px)}
+  :root:fullscreen body.playing.withChat header{right:calc(var(--rail) + 26px)}
 }
 #chat{
   background:#151126;border:3px solid #574974;box-shadow:0 0 0 3px #09091a,0 6px 0 3px #080718;

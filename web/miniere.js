@@ -613,7 +613,7 @@ for(const button of document.querySelectorAll('.crew'))
 function display() {
   const playing=state.Status==='play', waiting=state.Status==='waiting';
   document.body.classList.toggle('playing',playing);
-  $('ranking').hidden=playing||waiting;
+  $('ranking').inert=playing||waiting;
   $('hud').hidden=$('controls').hidden=!playing;
   $('strip').hidden=$('menu').hidden=playing;
   $('lobby').hidden=waiting;
