@@ -8,6 +8,12 @@
   --outer:#14151d; --paper:#20212c; --ink:#f1f0eb; --muted:#b9bace;
   --active:#c2b6ff; --border:#59596f; color-scheme:dark
 }
+@media (prefers-color-scheme:dark) {
+  :root:not([data-theme]) {
+    --outer:#14151d; --paper:#20212c; --ink:#f1f0eb; --muted:#b9bace;
+    --active:#c2b6ff; --border:#59596f; color-scheme:dark
+  }
+}
 body {
   box-sizing:border-box;min-height:100vh;min-height:100svh;margin:0;
   display:grid;place-items:center;

@@ -11,8 +11,10 @@ same three choices. System follows the device as it changes between light
 and dark. Light and Dark override it for this browser. Returning to System
 removes the override. Changes apply to open tabs without reloading them.
 
-The site and offline page run `web/theme.js` before the stylesheet to apply
-the colors before the first paint. The skyline follows the site clock.
+The site and offline page follow the device color scheme even without
+JavaScript. When scripts are enabled, `web/theme.js` applies any saved
+override to the page and browser theme color before the stylesheet loads.
+Miniere always uses its own dark theme. The skyline follows the site clock.
 
 ## Header artwork
 

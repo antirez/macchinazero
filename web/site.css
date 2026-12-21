@@ -12,6 +12,18 @@
   --outer:#14151d; --paper:#20212c; --ink:#f1f0eb; --muted:#b9bace;
   --line:#414253; --tint:#2c2d3e; --active:#c2b6ff; --highlight:#493c29; --selected:#3b3859;
   --border:#59596f; --field-border:#7b7d93; --voted:#ffb885; color-scheme:dark;
+  --gain:#8ce4bb; --string:#82d7b2; --placeholder:#a1a2b6; --placeholder-opacity:1;
+  --tag-bg:#203d40; --tag-ink:#9ceacb; --trim:#528a85;
+}
+/* When the early script cannot run, follow the device directly. */
+@media (prefers-color-scheme:dark) {
+  :root:not([data-theme]) {
+    --outer:#14151d; --paper:#20212c; --ink:#f1f0eb; --muted:#b9bace;
+    --line:#414253; --tint:#2c2d3e; --active:#c2b6ff; --highlight:#493c29; --selected:#3b3859;
+    --border:#59596f; --field-border:#7b7d93; --voted:#ffb885; color-scheme:dark;
+    --gain:#8ce4bb; --string:#82d7b2; --placeholder:#a1a2b6; --placeholder-opacity:1;
+    --tag-bg:#203d40; --tag-ink:#9ceacb; --trim:#528a85;
+  }
 }
 * {box-sizing:border-box}
 [hidden] {display:none!important}
@@ -118,8 +130,7 @@ main>.story.pinned {background:var(--tint);box-shadow:inset 3px 0 var(--active)}
 .ledger th {white-space:nowrap}
 .ledger th,.ledger td:first-child {font-size:12px;color:var(--muted)}
 .ledger :is(th,td):nth-last-child(-n+2) {text-align:right;font-family:var(--mono)}
-.ledger .gain {color:#137053}
-:root[data-theme=dark] .ledger .gain {color:#8ce4bb}
+.ledger .gain {color:var(--gain,#137053)}
 .ledger .spent {color:var(--voted)}
 .domain {font-size:12px;color:var(--muted);font-weight:400;letter-spacing:0;margin-left:5px;white-space:normal;overflow-wrap:anywhere}
 .domain .icon {width:1em;height:1em;margin-inline:.25em -1.25em;visibility:hidden}
@@ -169,9 +180,8 @@ main>.story .save-share {margin-left:calc(var(--action-gap) + 6px)}
 
 /* Home subscriptions share the pager row when collapsed. */
 .home-end {display:grid;grid-template-columns:1fr auto;align-items:center}
-#from-communities {--edge:25px;--tag-bg:#dff4e9;--tag-ink:#235b52;--trim:#8ad6be;position:relative;min-width:0;grid-column:2}
-:root[data-theme=dark] #from-communities {--tag-bg:#203d40;--tag-ink:#9ceacb;--trim:#528a85}
-#from-communities[open] {grid-column:1/-1;border-top:2px solid var(--trim)}
+#from-communities {--edge:25px;position:relative;min-width:0;grid-column:2}
+#from-communities[open] {grid-column:1/-1;border-top:2px solid var(--trim,#8ad6be)}
 .from-bar {display:block;list-style:none;color:var(--ink);-webkit-tap-highlight-color:transparent}
 .from-bar::-webkit-details-marker {display:none}
 .from-bar:hover {text-decoration:none}
@@ -193,7 +203,7 @@ main>.story .save-share {margin-left:calc(var(--action-gap) + 6px)}
 #from-communities ul {list-style:none;padding:0;margin:0;display:grid;grid-template-columns:max-content minmax(0,1fr) max-content minmax(50px,max-content);column-gap:18px}
 #from-communities li {display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;padding:7px 25px;min-height:50px}
 #from-communities li+li {border-top:1px solid var(--line)}
-.community-label {justify-self:start;background:var(--tag-bg);color:var(--tag-ink);padding:4px 7px;font:600 13px/1.2 var(--mono);overflow-wrap:anywhere;max-width:23ch}
+.community-label {justify-self:start;background:var(--tag-bg,#dff4e9);color:var(--tag-ink,#235b52);padding:4px 7px;font:600 13px/1.2 var(--mono);overflow-wrap:anywhere;max-width:23ch}
 #from-communities .headline {font-size:15px;line-height:1.35;font-weight:600;letter-spacing:-.01em;overflow-wrap:anywhere;text-wrap:pretty}
 #from-communities time {font:13px var(--mono);color:var(--muted);white-space:nowrap;text-align:right}
 .community-count {display:flex;align-items:center;gap:6px;min-height:36px;color:var(--muted);font:600 13px var(--mono)}
@@ -354,7 +364,7 @@ html.pull-enabled {overscroll-behavior-y:none}
 .stack label {font-size:14px;font-weight:600;width:100%}
 input,textarea,select,.search-query {font:16px/1.45 system-ui,sans-serif}
 input,textarea,select {display:block;min-width:0;width:100%;border:1px solid var(--field-border,var(--border));background:var(--paper);padding:9px 11px}
-:root[data-theme=dark] :is(input,textarea)::placeholder {color:#a1a2b6;opacity:1}
+:is(input,textarea)::placeholder {color:var(--placeholder,revert);opacity:var(--placeholder-opacity,revert)}
 /* Match the pixel arrow in navigation. Keep the system arrow in forced colors. */
 @media (forced-colors:none) {
   select {
@@ -528,8 +538,7 @@ dialog.panel [value=cancel] {background:var(--tint);box-shadow:none;color:var(--
 .c-keyword {color:var(--active);font-weight:bold}
 .c-comment {color:var(--muted);font-style:italic}
 .c-number {color:var(--voted)}
-.c-string {color:#11694d}
-:root[data-theme=dark] .c-string {color:#82d7b2}
+.c-string {color:var(--string,#11694d)}
 .comment-controls {--action-height:28px;grid-column:2;container-type:inline-size;position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:0 clamp(4px,25% - 61px,14px);color:var(--muted);font-size:13px}
 .actions,.actions form,details.composer {display:contents}
 /* Align the 10px bookmark with the text while keeping its 24px tap target. */

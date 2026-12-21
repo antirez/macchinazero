@@ -1,10 +1,13 @@
+{{define "theme-head"}}<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#e7e6f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14151d" media="(prefers-color-scheme: dark)">
+<script>{{themeInit}}</script>{{end}}
+
 {{define "layout"}}<!doctype html>
 <html lang="{{lang}}">
 <head>
 <meta charset="utf-8">
-<meta name="color-scheme" content="light">
-<meta name="theme-color" content="#e7e6f0">
-<script>{{themeInit}}</script>
+{{template "theme-head"}}
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{{.Title}} · Macchina Zero</title>
 {{with .Metadata}}
@@ -32,7 +35,7 @@
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" sizes="any">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="manifest" href="/static/site.webmanifest">
-<link rel="stylesheet" href="/static/site.css?v=155">
+<link rel="stylesheet" href="/static/site.css?v=156">
 {{$earlyControls := or .Followed (eq .View "thread" "feed" "submit")}}
 {{if $earlyControls}}<link rel="preload" href="/static/controls.js?v=6{{if eq lang "it"}}&amp;lang=it{{end}}" as="script">{{end}}
 {{range .Feeds}}<link rel="alternate" type="application/rss+xml" title="{{.Title}}" href="{{.URL}}">

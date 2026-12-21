@@ -640,10 +640,19 @@ func TestEarlyTheme(t *testing.T) {
 	must(t, err)
 	w := getPage(t, a, "/", 200, nil)
 	head, _, ok := strings.Cut(w.Body.String(), "rel=\"stylesheet\"")
-	_, rest, found := strings.Cut(head, "<script>")
+	meta, rest, found := strings.Cut(head, "<script>")
 	script, _, closed := strings.Cut(rest, "</script>")
 	if !ok || !found || !closed || script != themeInit {
 		t.Fatal("saved theme must be applied before the stylesheet")
+	}
+	for _, tag := range []string{
+		`<meta name="color-scheme" content="light dark">`,
+		`<meta name="theme-color" content="#e7e6f0" media="(prefers-color-scheme: light)">`,
+		`<meta name="theme-color" content="#14151d" media="(prefers-color-scheme: dark)">`,
+	} {
+		if !strings.Contains(meta, tag) {
+			t.Errorf("missing system theme fallback %s", tag)
+		}
 	}
 	csp := w.Header().Get("Content-Security-Policy")
 	if !strings.Contains(csp, scriptHash(script)) || strings.Contains(csp, "'unsafe-inline'") {
@@ -652,6 +661,29 @@ func TestEarlyTheme(t *testing.T) {
 	header, footer, found := strings.Cut(w.Body.String(), "<main ")
 	if !found || !strings.Contains(header, `class="theme-picker"`) || !strings.Contains(footer, `class="theme-picker"`) {
 		t.Fatal("missing header or footer theme picker")
+	}
+}
+
+func TestThemeFallbacks(t *testing.T) {
+	a, err := newApp(testStore(t), "https://example.test")
+	must(t, err)
+	game := getPage(t, a, "/miniere", 200, nil).Body.String()
+	if !strings.Contains(game, `<meta name="color-scheme" content="dark">`) ||
+		!strings.Contains(game, `<meta name="theme-color" content="#100e20">`) {
+		t.Fatal("Miniere must advertise its own dark theme")
+	}
+
+	// A saved preference sets data-theme. The system fallback must use
+	// the same palette and only match while that attribute is absent.
+	manual := regexp.MustCompile(`:root\[data-theme=dark\]\s*\{([^}]+)\}`)
+	system := regexp.MustCompile(`@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root:not\(\[data-theme\]\)\s*\{([^}]+)\}`)
+	for _, sheet := range []string{"site.css", "offline.css"} {
+		css, err := files.ReadFile("web/" + sheet)
+		must(t, err)
+		m, s := manual.FindSubmatch(css), system.FindSubmatch(css)
+		if m == nil || s == nil || !bytes.Equal(bytes.Join(bytes.Fields(m[1]), nil), bytes.Join(bytes.Fields(s[1]), nil)) {
+			t.Errorf("%s: system and explicit dark palettes differ or are missing", sheet)
+		}
 	}
 }
 
@@ -667,8 +699,10 @@ function page(saved, dark, {blocked, staticMedia} = {}) {
   const window = {matchMedia:()=>media, addEventListener(type,fn){this[type]=fn}};
   if (staticMedia) delete media.addEventListener;
   if (dark === undefined) delete window.matchMedia;
-  const root = {dataset:{}}, scheme = {}, color = {};
-  const document = {documentElement:root, querySelector:s=>s.includes("theme-color")?color:scheme};
+  const root = {dataset:{}}, scheme = {content:"light dark"};
+  const color = {content:"#e7e6f0", media:"(prefers-color-scheme: light)", removeAttribute(name){delete this[name]}};
+  const darkColor = {content:"#14151d", remove(){this.removed=true}};
+  const document = {documentElement:root, querySelector:()=>scheme, querySelectorAll:()=>[color,darkColor]};
   const localStorage = {
     getItem(){ if(blocked) throw Error(); return saved; },
     setItem(key, value){ if(blocked) throw Error(); saved=value; },
@@ -682,6 +716,8 @@ function page(saved, dark, {blocked, staticMedia} = {}) {
       assert.deepEqual(state,[mode,resolved]);
       assert.equal(root.dataset.theme,resolved);
       assert.equal(scheme.content,resolved);
+      assert.equal(color.media,undefined);
+      assert.equal(darkColor.removed,true);
       assert.equal(color.content,resolved==="dark"?"#14151d":"#e7e6f0");
     },
     system(dark){media.matches=dark;media.change()},
