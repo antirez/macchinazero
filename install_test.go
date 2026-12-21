@@ -74,6 +74,20 @@ func TestInstallAssets(t *testing.T) {
 	getPage(t, a, "/static/favicon.svg", 200, nil)
 }
 
+func TestInstallDiscovery(t *testing.T) {
+	for _, lang := range []locale{english, italian} {
+		a, err := newApp(testStore(t), "https://example.test")
+		must(t, err)
+		must(t, a.initLanguage(lang))
+		body := getPage(t, a, "/", 200, nil).Body.String()
+		for _, want := range []string{`id="install" type="button" hidden`, lang.text("install.action"), lang.text("install.home")} {
+			if !strings.Contains(body, want) {
+				t.Fatalf("missing install UI %q", want)
+			}
+		}
+	}
+}
+
 func TestAppleLaunchImages(t *testing.T) {
 	a, err := newApp(testStore(t), "https://example.test")
 	must(t, err)

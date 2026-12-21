@@ -485,6 +485,9 @@ button:disabled {opacity:.65;cursor:progress}
 dialog.panel {width:min(410px,calc(100% - 32px));padding:22px;border:1px solid var(--border);background:var(--paper);color:var(--ink);box-shadow:4px 4px var(--active);font-size:15px}
 dialog.panel::backdrop {background:#17142b80}
 dialog.panel h2 {margin:0;font-size:19px}
+#install-title {display:flex;align-items:center;gap:12px}
+#install-help ol {padding-inline-start:22px}
+#install-help li+li {margin-top:8px}
 dialog.panel .inline {justify-content:flex-end;margin-bottom:0;gap:12px}
 dialog.panel button {min-height:42px;padding-inline:clamp(8px,3%,15px)}
 dialog.panel button:disabled {cursor:not-allowed}

@@ -16,9 +16,30 @@ if (typeof globalThis.navigator?.standalone === 'boolean') {
   }
 }
 
+const installButton = document.getElementById('install');
 if (globalThis.matchMedia?.('(display-mode: standalone)')?.matches || globalThis.navigator?.standalone) {
   document.documentElement.classList.add('installed');
   if (document.getElementById('refresh')) import('/static/refresh.js?v=3' + (document.documentElement.lang === 'it' ? '&lang=it' : '')).catch(() => {});
+} else if (installButton && window.isSecureContext) {
+  // Only expose a native prompt when the browser has actually offered one.
+  // Safari provides manual installation through its Share menu.
+  if (navigator.standalone === false) {
+    installButton.hidden = false;
+    installButton.onclick = () => document.getElementById('install-help').showModal();
+  }
+  function hideInstall() {
+    installButton.hidden = true;
+    installButton.onclick = null;
+  }
+  window.addEventListener('beforeinstallprompt',event => {
+    event.preventDefault();
+    installButton.hidden = false;
+    installButton.onclick = async () => {
+      hideInstall();
+      try { await event.prompt(); } catch { /* The prompt may have expired. */ }
+    };
+  });
+  window.addEventListener('appinstalled',hideInstall);
 }
 
 // Keep the first visit independent of service worker support and installation.

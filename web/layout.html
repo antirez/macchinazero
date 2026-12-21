@@ -5,7 +5,7 @@
 
 {{define "install-head"}}<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="manifest" href="/static/site.webmanifest">
-<script src="/static/install.js?v=1" defer></script>{{end}}
+<script src="/static/install.js?v=2" defer></script>{{end}}
 
 {{define "layout"}}<!doctype html>
 <html lang="{{lang}}">
@@ -38,7 +38,7 @@
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" sizes="any">
 {{template "install-head"}}
-<link rel="stylesheet" href="/static/site.css?v=162">
+<link rel="stylesheet" href="/static/site.css?v=163">
 {{$earlyControls := or .Followed (eq .View "thread" "feed" "submit")}}
 {{if $earlyControls}}<link rel="preload" href="/static/controls.js?v=6{{if eq lang "it"}}&amp;lang=it{{end}}" as="script">{{end}}
 {{range .Feeds}}<link rel="alternate" type="application/rss+xml" title="{{.Title}}" href="{{.URL}}">
@@ -220,6 +220,7 @@
     <a href="{{.ScopedURL "/modlog"}}">{{t "footer.moderation_log"}}</a>
     {{if and .CurrentSub (.User.FounderOf .CurrentSub)}}<a href="{{.ScopedURL "/founders"}}">{{scope .CurrentSub}} {{t "footer.founders"}}</a>{{end}}
     {{if .User.CanModerate ""}}<a href="/server">{{t "footer.server_info"}}</a>{{end}}
+    <button class="link" id="install" type="button" hidden>{{t "install.action"}}</button>
   </div>
   <div class="rss-links">
     <span class="rss">{{template "rss-icon"}} RSS</span>
@@ -237,6 +238,15 @@
   </div>
 </footer>
 </div>
+<dialog id="install-help" class="panel" aria-labelledby="install-title">
+  <h2 id="install-title"><img src="/static/computer.svg" width="32" height="28" alt=""> {{t "install.action"}}</h2>
+  <ol>
+    <li>{{t "install.share"}}</li>
+    <li>{{t "install.home"}}</li>
+    <li>{{t "install.add"}}</li>
+  </ol>
+  <form method="dialog" class="inline"><button>{{t "install.ok"}}</button></form>
+</dialog>
 {{if and .User (eq .View "feed" "thread" "review")}}
 <output id="mining-status" aria-atomic="true"></output>
 <form hidden id="visit" data-limit="100" data-held="{{.User.Held}}" method="post" action="/visit">{{template "csrf" .}}<input type="hidden" name="ticket"><input type="hidden" name="proof"></form>
