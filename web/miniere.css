@@ -36,7 +36,7 @@ header a:hover,header button:hover,.turn button:hover{color:var(--gold)}
 /* Keep the artwork visible around short labels and let longer ones use the available space. */
 #menu,#result{position:absolute;top:48%;inset-inline:0;margin-inline:auto;width:max-content;min-width:29%;max-width:94%;text-align:center;z-index:1}
 #lobby,#queue,#result{display:grid;gap:1.28cqw}
-.loading header button,.loading #lobby{visibility:hidden}
+header.loading button,.loading #lobby{visibility:hidden}
 #loading{display:none}
 @media(scripting:enabled){
   .loading #loading{display:block;position:absolute;inset:0 0 auto;padding:10px;background:var(--ink);color:var(--gold);line-height:1.3}

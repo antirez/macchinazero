@@ -194,6 +194,7 @@ $('help').onclick=()=>{
   $('rules').showModal();
   $('instructions').scrollTop=0;
 };
+document.querySelector('header').classList.remove('loading');
 
 let messageTimer;
 function message(text,ms=4200) {
@@ -1295,7 +1296,6 @@ function draw(now){
   aim.striding=!!(grip?.x||pressed)||held.has('Left')||held.has('Right');
   art.play(t,state,remote||aim,animation,camera,myTurn()||!!remote,remote?.power??power);
 }
-// Keep controls hidden from first paint until handlers and the initial
-// seat lookup are ready, including on a slow first module download.
-send('poll').finally(()=>document.querySelector('main').classList.remove('loading'));
+// Only the lobby needs to wait for the initial seat lookup.
+send('poll').finally(()=>$('menu').classList.remove('loading'));
 requestAnimationFrame(draw);
