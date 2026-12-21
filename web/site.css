@@ -66,16 +66,16 @@ nav {justify-content:space-between;padding:0 23px;background:var(--night);font:6
 nav a {color:inherit;position:relative;min-height:43px;gap:7px}
 nav a:hover {color:white;text-decoration:none}
 /* Each tab spans its label and a flexible spacer. Share spare width up to
-   26px per gap, then leave the rest before the fixed-size theme button. */
+   26px per gap, then leave the rest before the Miniere link. */
 .tabs {
   display:grid;grid-auto-flow:column;align-items:center;position:relative;flex:1;
   grid-template-columns:repeat(4,max-content minmax(0,21px)) auto;column-gap:5px
 }
-.tabs>:not(.theme-picker) {grid-column:span 2;justify-self:start}
+.tabs>:not(.arcade) {grid-column:span 2;justify-self:start}
 .tabs>a[aria-current],.community-menu .selected {color:var(--sun)}
 .tabs>a[aria-current]:after,.community-menu .selected:after {content:"";position:absolute;inset:auto 0 0;height:3px;background:var(--sun)}
 .tools {gap:20px;min-width:0}
-.arcade {position:relative}
+.arcade {position:relative;justify-self:end;justify-content:center;width:40px;margin-right:8px}
 .arcade.waiting::after {
   content:""; position:absolute; top:calc(50% - 14px); left:calc(50% + 6px);
   width:8px; height:8px; background:#68ffc0; box-shadow:0 0 0 2px #191638,0 0 8px #68ffc0;
@@ -723,7 +723,7 @@ details.composer>summary {color:inherit;gap:5px}
 .theme-picker summary .icon {width:18px;height:18px}
 :root[data-theme=dark] .theme-picker summary .icon:first-child,
 :root:not([data-theme=dark]) .theme-picker summary .icon:last-of-type {display:none}
-nav .theme-picker {margin-left:auto;margin-right:8px}
+nav .theme-picker {margin-inline:-8px}
 nav .theme-picker summary {width:40px;height:43px}
 nav .theme-picker summary:hover,nav .theme-picker[open] summary {color:var(--sun)}
 footer .theme-picker summary {min-height:36px}
@@ -768,7 +768,8 @@ footer .theme-picker>div {inset:auto auto 100% 0}
   .destinations>a:not([aria-current])::after {content:"";width:12px}
 }
 @media(max-width:690px) {
-  nav .theme-picker {margin-right:-8px}
+  .arcade {margin-right:-8px}
+  nav .theme-picker>div {left:8px;right:auto}
   nav .theme-picker summary {height:39px}
   .community-menu summary {gap:4px}
   .community-menu summary,footer .theme-picker summary {min-height:39px}

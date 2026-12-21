@@ -35,7 +35,7 @@
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" sizes="any">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="manifest" href="/static/site.webmanifest">
-<link rel="stylesheet" href="/static/site.css?v=158">
+<link rel="stylesheet" href="/static/site.css?v=159">
 {{$earlyControls := or .Followed (eq .View "thread" "feed" "submit")}}
 {{if $earlyControls}}<link rel="preload" href="/static/controls.js?v=6{{if eq lang "it"}}&amp;lang=it{{end}}" as="script">{{end}}
 {{range .Feeds}}<link rel="alternate" type="application/rss+xml" title="{{.Title}}" href="{{.URL}}">
@@ -102,10 +102,10 @@
       <a href="{{if $base}}{{$base}}?show=new{{else}}/new{{end}}" {{if or (eq .Path "/new") (and $community (eq .Mode "new"))}}aria-current="page"{{end}}>{{t "layout.new"}}</a>
       <a href="{{if $base}}{{$base}}?show=comments{{else}}/comments{{end}}" {{if or (eq .Path "/comments") (and $community (eq .Mode "comments"))}}aria-current="page"{{end}}>{{t "layout.comments"}}</a>
       {{template "community-menu" .}}
-      {{template "theme-picker" "header"}}
+      <a class="arcade" href="/miniere" aria-label="{{t "layout.play_miniere"}}" title="{{t "layout.play_miniere"}}"><img src="/static/miniere.svg" alt="" width="24" height="22"></a>
     </div>
     <div class="tools">
-      <a class="arcade" href="/miniere" aria-label="{{t "layout.play_miniere"}}" title="{{t "layout.play_miniere"}}"><img src="/static/miniere.svg" alt="" width="24" height="22"></a>
+      {{template "theme-picker" "header"}}
       <a class="search" href="/search" aria-label="{{t "layout.search_stories"}}" title="{{t "layout.search_stories"}}">{{icon "search"}}</a>
       <a class="submit" title="{{t "layout.submit_to"}} {{scope .CurrentSub}}" href="{{.ScopedURL "/submit"}}">{{icon "plus"}} <span>{{t "layout.submit"}}</span></a>
       {{if .User}}
