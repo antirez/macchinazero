@@ -401,9 +401,10 @@ function crewMember(i,x,y,hp,t,angle,weapon,active,walk,zoom,aiming,power,anchor
   let at=across?-dir*(w+6):0;
   if(at<lo||at>hi)at=-at;
   at=Math.max(lo,Math.min(at,hi));
-  box(at-w,-40,w*2,12,'#100d21');box(at-11,-29,22,11,'#100d21');
+  if(active)box(at-w-1,-41,w*2+2,14,ink);
+  box(at-w,-40,w*2,12,active?a:'#100d21');box(at-11,-29,22,11,'#100d21');
   box(at-w,-40,w*2,1,a);
-  c.fillStyle=h;c.fillText(names[i],at,-31);
+  c.fillStyle=active?ink:h;c.fillText(names[i],at,-31);
   c.fillStyle='#fffbde';c.fillText(String(hp),at,-20);
   if(active&&power){
     // Charge in place of the arrow, so the player can watch the barrel.
@@ -416,9 +417,12 @@ function crewMember(i,x,y,hp,t,angle,weapon,active,walk,zoom,aiming,power,anchor
       if(width>0)box(left+i*4,-49,width,6,color);
     }
   }else if(active){
-    const py=-50+round(sin(t*6)*2),px=across?at:0;
-    for(let j=0;j<6;j++)box(px-5+j,py+j,11-2*j,1,a);
-    box(px-2,py-4,5,5,a);
+    const py=-52+round(sin(t*6)*2),px=at;
+    box(px-4,py-6,9,7,ink);
+    for(let j=0;j<9;j++)box(px-8+j,py-1+j,17-2*j,1,ink);
+    for(let j=0;j<7;j++)box(px-6+j,py+j,13-2*j,1,a);
+    box(px-3,py-5,7,6,a);
+    box(px-3,py-5,7,1,h);
   }
   c.restore();
 }
@@ -862,7 +866,8 @@ export class Camera {
   }
   // Give the barrel room. Anchor the choice of rival to the turn's starting
   // point so a single step never flips the view to the other side of a cliff.
-  aim(board,x,y,dir,ms){
+  aim(board,x,y,dir,ms,focus=false){
+    if(focus)return this.glide(x,y-12,2.15,ms,72);
     const origin=board.Miners[board.Active];
     let target, best=Infinity;
     for(const [i,m] of board.Miners.entries()){

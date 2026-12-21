@@ -636,6 +636,10 @@ for(const ms of [8,1000/60,33.4,50]){
   for(const dir of [-1,1]){
     const x=dir<0?470:10,target=480-x;
     const board={Active:0,Miners:[{X:x,Y:30,HP:100},{},{},{},{X:target,Y:202,HP:50}]};
+    // At handoff the new miner is prominent, then the rival comes back
+    // into view. Neither phase should clip the miner's name or feet.
+    for(let t=0;t<720;t+=ms)c.aim(board,x,30,dir,ms,true);
+    assert(c.zoom>2&&visible(x,30)&&visible(x,10));
     for(let t=0;t<1000;t+=ms)c.aim(board,x,30,dir,ms);
     assert(visible(x,30)&&visible(target,202));
     const Path=Array.from({length:91},(_,i)=>[x+3*i*dir,30-4*i+.05*i*i]);

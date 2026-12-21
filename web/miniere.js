@@ -1,4 +1,4 @@
-import {renderer, paintWeapon, names, Camera, shotPower, health, stickOffset} from './miniere-art.js?v=21';
+import {renderer, paintWeapon, names, Camera, shotPower, health, stickOffset} from './miniere-art.js?v=22';
 import {Live} from './miniere-live.js?v=2';
 import {hook,Swing} from './miniere-rope.js?v=2';
 
@@ -416,6 +416,7 @@ function animate(a,now){
   }
 }
 
+let focusedTurn='';
 function prepare(exitPath,starting=false){
   const b=state.Board, i=b.Active;
   const elevation=b.Miners[i].Y>135?22:34;
@@ -428,6 +429,14 @@ function prepare(exitPath,starting=false){
       end:Math.min(3,state.Ready-clock()-.4)*1000+performance.now()};
   }else if(exitPath?.length&&state.LastSeat!==state.Seat){
     aim.exit={i:shooter,x:exitPath[0][0],y:exitPath[0][1],path:exitPath,start:performance.now()};
+  }
+  // Wait for the previous shooter's retreat. A rope landing or a poll can
+  // prepare the same turn again without a second close-up.
+  const turn=state.ID+':'+b.Turn;
+  if(!b.Reason&&!aim.exit&&turn!==focusedTurn){
+    focusedTurn=turn;
+    aim.focusUntil=performance.now()+720;
+    aim.startAngle=aim.angle;
   }
   resumeCamera();
   if(b.Reason)fanfare(b.Winner===state.You);
@@ -1039,7 +1048,7 @@ document.addEventListener('keyup',e=>{
 
 // Panning or zooming takes over for the rest of the turn, including jumps.
 let manual=false;
-function frameCamera(ms,aim){
+function frameCamera(ms,aim,focus){
   if(manual||tap||pinch)return;
   const a=animation,b=a?.before||state.Board;
   if(reduced.matches){
@@ -1063,7 +1072,7 @@ function frameCamera(ms,aim){
     const x=a?.position?.[0]??aim.x;
     const y=a?.position?.[1]??b.Walk[x-b.Left];
     if(a)camera.glide(x,y-12,1.55,ms,76);
-    else camera.aim(b,x,y,aim.dir,ms);
+    else camera.aim(b,x,y,aim.dir,ms,focus);
   }
 }
 function cameraControls(){
@@ -1211,7 +1220,12 @@ function draw(now){
     const b=state.Board;
     remote.hook=hook(b,remote.x,b.Walk[remote.x-b.Left],remote.angle);
   }
-  frameCamera(ms,remote||aim);
+  const pose=remote||aim;
+  // Give control back immediately, including when watching a live rival.
+  if(aim.focusUntil&&(now>=aim.focusUntil||manual||tap||pinch||animation||reduced.matches||
+     charge||pose.power||pose.weapon||pose.angle!==aim.startAngle||pose.x!==state.Board.Miners[state.Board.Active].X))
+    aim.focusUntil=0;
+  frameCamera(ms,pose,!!aim.focusUntil);
   if(fitted!==camera.fitted)cameraControls();
   refresh();
   if(landscape.matches)clearSight();
