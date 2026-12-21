@@ -321,6 +321,9 @@ func TestMiniereDraw(t *testing.T) {
 	v.Board.Winner, v.Board.Reason = -1, "Knockout"
 	end, err := a.mineState("save", v.ID, v.mineRound, v.Rev)
 	must(t, err)
+	if v.Balance != 4091 || v.BalanceSeq != 2 || end.Balance != 4095 || end.BalanceSeq != 3 {
+		t.Fatal("match entry and payout must carry their own balance and ledger sequence")
+	}
 	if end.Elo == nil || *end.Elo != (mineElo{1587, -13}) || mineAction(t, b, "poll", v.ID).Elo.Rating != 1213 {
 		t.Fatal("draw against a stronger opponent should increase Elo")
 	}

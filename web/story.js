@@ -11,7 +11,8 @@
     limit: Number(el.dataset.limit), price: Number(el.dataset.price)
   }));
   const named = form.querySelector('[data-story-button]');
-  const lookup = form.elements.lookup;
+  const find = form.elements.lookup;
+  const counter = document.querySelector('[data-balance]');
   const anonymous = form.querySelector('button[value=anonymous]');
   const hint = form.querySelector('#story-hint');
   const counts = form.querySelectorAll('[data-count],[data-review-count]');
@@ -22,11 +23,15 @@
   // Read the new value once and skip duplicate notifications.
   let previous, withLink, withTitle;
   function update(event) {
-    // A mining reward must never replace a lookup with a paid submission
-    // under the reader's finger. Requote on returning to the editor.
-    if (form.dataset.view === 'review') return;
     const raw = text.value;
     const link = meter.hasAttribute('data-link') || !!form.elements.url?.value.trim();
+    const balance = Number(counter?.textContent);
+    // Keep Enter bound to Post on a funded form. Once a free lookup is
+    // offered, a refund must never turn it into a paid submission.
+    if (find?.type === 'button' && link && balance < tiers[0].price && form.dataset.view !== 'review') {
+      find.type = 'submit';
+    }
+    const lookup = find?.type === 'submit' && find;
     const titled = !lookup || !!form.elements.title.value.trim();
     if (event?.type === 'input' && raw === previous && link === withLink && titled === withTitle) return;
     previous = raw;
@@ -50,11 +55,9 @@
     for (const count of counts) count.textContent = format(length) + ' / ' + format(max);
     const tier = tiers.find(t => Math.min(length, max) <= t.limit);
     const charge = Math.max(0, tier.price - paid);
-    const balance = Number(document.querySelector('[data-balance]')?.textContent);
     const short = named && charge > balance;
-    if (lookup) {
-      // Keep the original action first, even when a new story becomes
-      // affordable. Only publishing requires a title.
+    // Keep actions in place during review, even when posting becomes disabled.
+    if (lookup && form.dataset.view !== 'review') {
       lookup.hidden = lookup.disabled = !link;
       named.hidden = link && (short || !titled);
       form.elements.title.required = !link;

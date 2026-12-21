@@ -13,7 +13,7 @@
 <link rel="modulepreload" href="/static/miniere-rope.js?v=2">
 <link rel="modulepreload" href="/static/miniere-live.js?v=3">
 <link rel="modulepreload" href="/static/miniere-chat.js?v=3{{if eq lang "it"}}&amp;lang=it{{end}}">
-<script type="module" src="/static/miniere.js?v=33{{if eq lang "it"}}&amp;lang=it{{end}}"></script>
+<script type="module" src="/static/miniere.js?v=34{{if eq lang "it"}}&amp;lang=it{{end}}"></script>
 </head>
 <body data-csrf="{{.CSRF}}" data-ticket="{{.Ticket}}" data-price="{{.Price}}" data-prize="{{.Prize}}" data-air-turn="{{.AirTurn}}" data-sudden-death="{{.SuddenDeath}}">
 <main class="loading">
@@ -21,7 +21,7 @@
   <a class="brand" href="/" title="{{t "miniere.home"}}"><img src="/static/computer.svg" width="30" height="27" alt=""><img src="/static/logo.svg" height="16" alt="Macchina Zero"></a>
   <span class="space"></span>
   <a id="ranking" href="/miniere/leaderboard" aria-label="{{t "miniere.leaderboard"}}" title="{{t "miniere.leaderboard"}}">{{template "mineCup"}}<span>{{t "miniere.leaderboard"}}</span></a>
-  {{if .User}}<a id="user" href="/account"><span>{{.User.Name}}</span> <b id="balance">{{.User.Balance}}</b><img src="/static/coin.svg" width="17" alt="streetcred"></a>{{end}}
+  {{if .User}}<a id="user" href="/account"><span>{{.User.Name}}</span> <b id="balance" data-account="{{.User.Serial}}" data-tx="{{.User.BalanceSeq}}" data-held="{{.User.Held}}">{{.User.Balance}}</b><img src="/static/coin.svg" width="17" alt="streetcred"></a>{{end}}
   <button id="help"><b>?</b> <span>{{t "miniere.help"}}</span></button>
   <button id="sound" aria-label="{{t "miniere.sound"}}" title="{{t "miniere.toggle_sound"}}" aria-pressed="true">
     <svg viewBox="0 0 20 18" aria-hidden="true"><path d="M1 6h4V4h2V2h3v14H7v-2H5v-2H1z"/><path id="waves" d="M12 5h2v2h1v4h-1v2h-2v-2h1V7h-1zM15 2h2v2h1v2h1v6h-1v2h-1v2h-2v-2h1v-2h1V6h-1V4h-1z"/><path id="silent" d="M12 6h2v2h2V6h2v2h-2v2h2v2h-2v-2h-2v2h-2v-2h2V8h-2z"/></svg>

@@ -4,6 +4,7 @@ import {MatchChat} from './miniere-chat.js?v=3';
 import {hook,Swing} from './miniere-rope.js?v=2';
 
 const $=id=>document.getElementById(id);
+const showBalance=$('balance') && trackBalance($('balance'));
 const world=$('world'), art=renderer(world);
 const pad=[...$('weapons').querySelectorAll('button')];
 const {csrf,price,prize,airTurn,suddenDeath}=document.body.dataset;
@@ -246,11 +247,11 @@ async function send(op,params={}) {
       throw Error(doc.querySelector('main .notice,main .error,main p')?.textContent.trim().slice(0,120)||/*t:mine_failed*/'Could not complete the move.');
     }
     let data=await res.json();
+    showBalance?.(data.Balance,data.BalanceSeq,data.Held);
     if(data.Status==='unchanged')data={...state,Now:data.Now,Balance:data.Balance,ChatSeq:data.ChatSeq};
     const resumed=disconnected;
     if(resumed){disconnected=false;message('');}
     if(data.Ticket)ticket=data.Ticket;
-    if($('balance'))$('balance').textContent=data.Balance;
     const prev=state;
     const frame=live.frames.at(-1);
     const watched=frame&&performance.now()-frame.tick<2600&&frame.seat===data.LastSeat?frame:null;

@@ -40,16 +40,16 @@
 {{template "install-head"}}
 <link rel="stylesheet" href="/static/site.css?v=164">
 {{$earlyControls := or .Followed (eq .View "thread" "feed" "submit")}}
-{{if $earlyControls}}<link rel="preload" href="/static/controls.js?v=6{{if eq lang "it"}}&amp;lang=it{{end}}" as="script">{{end}}
+{{if $earlyControls}}<link rel="preload" href="/static/controls.js?v=7{{if eq lang "it"}}&amp;lang=it{{end}}" as="script">{{end}}
 {{range .Feeds}}<link rel="alternate" type="application/rss+xml" title="{{.Title}}" href="{{.URL}}">
 {{end}}
 {{if not .Offer}}
 <script src="/static/landscape.js?v=2"></script>
 <script src="/static/sky.js?v=6"></script>
 {{end}}
-{{if not $earlyControls}}<script src="/static/controls.js?v=6{{if eq lang "it"}}&amp;lang=it{{end}}" defer></script>{{end}}
-<script src="/static/app.js?v=72{{if eq lang "it"}}&amp;lang=it{{end}}" defer></script>
-{{if or (eq .View "submit") (eq .View "edit")}}<script src="/static/story.js?v=6{{if eq lang "it"}}&amp;lang=it{{end}}" defer></script>{{end}}
+{{if not $earlyControls}}<script src="/static/controls.js?v=7{{if eq lang "it"}}&amp;lang=it{{end}}" defer></script>{{end}}
+<script src="/static/app.js?v=73{{if eq lang "it"}}&amp;lang=it{{end}}" defer></script>
+{{if or (eq .View "submit") (eq .View "edit")}}<script src="/static/story.js?v=7{{if eq lang "it"}}&amp;lang=it{{end}}" defer></script>{{end}}
 {{$writing := .WritingMode}}
 {{if $writing}}<link rel="stylesheet" href="/static/writer.css?v=2">{{end}}
 {{if or $writing (eq .View "edit-comment") (eq .View "anonymous-comment")}}
@@ -118,7 +118,7 @@
         {{else if .UnreadReplies}}{{$inbox = t "layout.unread_many" .UnreadReplies}}{{end}}
         <a id="inbox" href="/replies" data-csrf="{{.CSRF}}" {{if .UnreadReplies}}class="unread"{{end}} title="{{$inbox}}" aria-label="{{$inbox}}">{{icon "mail"}}</a>
         <a class="login" href="/account">{{avatar .User.Name .User.Avatar}} <span>{{.User.Name}}</span>
-          <b class="balance" aria-live="polite" aria-atomic="true"><span data-balance>{{.User.Balance}}</span> {{template "coin"}}</b>
+          <b class="balance" aria-live="polite" aria-atomic="true"><span data-account="{{.User.Serial}}" data-tx="{{.User.BalanceSeq}}" data-held="{{.User.Held}}" data-balance>{{.User.Balance}}</span> {{template "coin"}}</b>
         </a>
       {{else}}
         <a class="login" href="/login">{{t "layout.log_in"}}</a>
@@ -138,7 +138,7 @@
   {{end}}
 </header>
 <main id="main">
-{{if $earlyControls}}<script src="/static/controls.js?v=6{{if eq lang "it"}}&amp;lang=it{{end}}"></script>{{end}}
+{{if $earlyControls}}<script src="/static/controls.js?v=7{{if eq lang "it"}}&amp;lang=it{{end}}"></script>{{end}}
 {{if and .ShowWelcome .User}}<div class="fresh">{{template "welcome" .}}</div>{{end}}
 {{if eq .View "feed"}}{{template "feed" .}}
 {{else if eq .View "review" "moderate"}}{{template "review" .}}
@@ -190,7 +190,7 @@
   {{else if eq .View "delete-account"}}{{template "delete-account" .}}
   {{else if eq .View "deleted"}}{{template "deleted" .}}
   {{else if eq .View "streetcred"}}
-    <p><a href="/account">{{t "layout.account"}}</a> {{t "layout.available"}} <strong>{{.User.Balance}} {{template "coin"}}</strong>{{if .User.Held}} · {{.User.Held}} {{t "layout.held"}}{{end}}</p>
+    <p><a href="/account">{{t "layout.account"}}</a> {{t "layout.available"}} <strong><span data-available>{{.User.Balance}}</span> {{template "coin"}}</strong><span data-holds{{if not .User.Held}} hidden{{end}}> · <span>{{.User.Held}}</span> {{t "layout.held"}}</span></p>
     <p>{{t "layout.only_you_can_see_your_last"}}</p>
     {{template "transactions" .}}
     {{template "pager" .}}
@@ -249,7 +249,7 @@
 </dialog>
 {{if and .User (eq .View "feed" "thread" "review")}}
 <output id="mining-status" aria-atomic="true"></output>
-<form hidden id="visit" data-limit="100" data-held="{{.User.Held}}" method="post" action="/visit">{{template "csrf" .}}<input type="hidden" name="ticket"><input type="hidden" name="proof"></form>
+<form hidden id="visit" data-limit="100" method="post" action="/visit">{{template "csrf" .}}<input type="hidden" name="ticket"><input type="hidden" name="proof"></form>
 {{end}}
 {{end}}
 </body></html>{{end}}

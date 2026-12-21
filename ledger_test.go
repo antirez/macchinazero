@@ -109,8 +109,11 @@ func TestStreetcredTransfersAndHolds(t *testing.T) {
 	sender := authorRequest(t, s, "sender", now)
 	member := authorRequest(t, s, "member", now)
 	nonce := token()
-	_, err = s.run(accounts, "send", now, "sender", "member", 64, nonce)
+	receipt, err := s.run(accounts, "send", now, "sender", "member", 64, nonce)
 	must(t, err)
+	if sender.User.applyReceipt(receipt) != "57" || sender.User.Balance != 4032 || sender.User.BalanceSeq != 2 {
+		t.Fatal("transfer receipt disagrees with the ledger")
+	}
 	_, err = s.run(accounts, "send", now, "sender", "member", 64, nonce)
 	refused(t, err)
 	got := history(t, sender)

@@ -64,7 +64,7 @@
   {{if eq .Query "nomination-closed"}}<p class="notice">{{t "account.nomination_closed_without_an_appointment"}}</p>{{end}}
   {{if and (eq .Query "resigned") (not .User.Founder)}}<p class="notice">{{t "account.you_ve_stepped_down_as_a"}}</p>{{end}}
   <div class="account-overview">
-    <div class="identity">{{template "account-name" .}} <strong>{{.User.Balance}} {{template "coin"}}</strong>
+    <div class="identity">{{template "account-name" .}} <strong><span data-available>{{.User.Balance}}</span> {{template "coin"}}</strong>
       {{if .User.AvatarLocked}}<small>{{t "account.a_moderator_disabled_avatar_editing"}}</small>{{else}}
       <button class="edit-avatar" type="button" aria-expanded="false" aria-controls="avatar-editor" hidden>{{t "account.edit_avatar"}}</button>
       <noscript>{{t "account.enable_javascript_to_edit_your_avatar"}}</noscript>{{end}}
@@ -129,8 +129,8 @@
   <h2>{{t "account_streetcred.recent_streetcred"}}</h2>
   {{template "transactions" .}}
   <p class="inline"><a href="/account/streetcred">{{t "account_streetcred.view_full_history"}}</a><a href="/about#streetcred">{{t "account_streetcred.how_streetcred_works"}}</a></p>
-  {{if and (eq .User.Balance 0) (not .DailyLimitReached)}}<p>{{t "account_streetcred.read_a_feed_or_discussion_to"}} <a href="/about#mining">{{t "account_streetcred.mine_streetcred"}}</a>{{t "account_streetcred.after_ten_minutes_of_active_reading"}}</p>{{end}}
-  {{if .User.Held}}<p>{{t "account_streetcred.another"}} {{.User.Held}} {{t "account_streetcred.streetcred_is_held_for"}} <a href="/communities">{{t "account_streetcred.community_proposals"}}</a>{{t "account_streetcred.it_counts_toward_your_balance_limits"}}</p>{{end}}
+  {{if not .DailyLimitReached}}<p data-below-balance="1"{{if .User.Balance}} hidden{{end}}>{{t "account_streetcred.read_a_feed_or_discussion_to"}} <a href="/about#mining">{{t "account_streetcred.mine_streetcred"}}</a>{{t "account_streetcred.after_ten_minutes_of_active_reading"}}</p>{{end}}
+  <p data-holds{{if not .User.Held}} hidden{{end}}>{{t "account_streetcred.another"}} <span>{{.User.Held}}</span> {{t "account_streetcred.streetcred_is_held_for"}} <a href="/communities">{{t "account_streetcred.community_proposals"}}</a>{{t "account_streetcred.it_counts_toward_your_balance_limits"}}</p>
   {{if .User.Welcome}}<p>{{t "account_streetcred.you_received_a_one_time_welcome"}}</p>{{end}}
   {{if .User.Founder}}
   <details><summary>{{t "account_streetcred.send_streetcred"}}</summary>
@@ -215,7 +215,12 @@
   <p>{{t "story_form.to_comment_instead_use"}} <code>/anonymous/comment?parent=ID</code> {{t "story_form.with_the_story_or_comment_number"}}</p>
 {{end}}
 {{$form := .StoryForm}}
-{{if .Message}}<p class="notice" role="alert">{{.Message}}</p>{{end}}
+{{if .Message}}<p class="notice" role="alert">{{.Message}}</p>
+{{else if eq .Path "/submit"}}
+  <p class="notice" role="alert" data-below-balance="4"{{if ge .User.Balance 4}} hidden{{end}}>
+    {{if .DailyLimitReached}}{{t "notice.stories_start_at_4_streetcred_limit" .ZoneLabel}}{{else}}{{t "notice.stories_start_at_4_streetcred_you_can"}}{{end}}
+  </p>
+{{end}}
 <form method="post" action="{{if $editing}}/edit{{else}}{{.ScopedURL .Path}}{{end}}" class="stack story-form"{{if $form.Writer}} id="writing" data-draft-key="{{.DraftKey}}" autocomplete="off"{{end}}>
   {{if $form.Writer}}{{template "writer-head" .}}{{end}}
   {{template "csrf" .}}
@@ -240,9 +245,7 @@
     </div>
   {{else}}
   <div class="inline post-options">
-    {{if lt .User.Balance 4}}
-      <button name="lookup" value="find" formnovalidate>{{t "story_form.lookup"}}</button>
-    {{end}}
+    <button name="lookup" value="find" formnovalidate{{if ge .User.Balance 4}} type="button" hidden{{end}}>{{t "story_form.lookup"}}</button>
     <button name="byline" value="named" data-story-button{{if lt .User.Balance 4}} disabled{{end}}><span class="priced"><span class="compact-label">{{t "story_form.post_to"}} {{scope .Sub}}</span><span class="review-label" hidden>{{t "story_form.post_as"}} {{.User.Name}}</span> <span class="price" data-charge>{{$form.Charge}}</span> {{template "coin"}}</span><span data-extra {{if not $form.Extra}}hidden{{end}}>{{t "story_form.includes"}} {{$form.Extra}} {{t "story_form.for_length"}}</span></button>
     {{template "post-anonymously" .}}
   </div>

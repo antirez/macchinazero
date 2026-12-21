@@ -16,10 +16,18 @@ var localizedModule = regexp.MustCompile(`'\./(writer|pixel|miniere-chat)\.js\?v
 
 func (l locale) scripts() (map[string][]byte, error) {
 	scripts := make(map[string][]byte)
+	balance, err := files.ReadFile("web/balance.js")
+	if err != nil {
+		return nil, err
+	}
 	for _, name := range []string{"app.js", "install.js", "refresh.js", "publish.js", "controls.js", "story.js", "avatar.js", "pixel.js", "preview.js", "writer.js", "miniere.js", "miniere-chat.js"} {
 		src, err := files.ReadFile("web/" + name)
 		if err != nil {
 			return nil, err
+		}
+		// Share the helper without another request before the first vote.
+		if name == "controls.js" || name == "miniere.js" {
+			src = append(src, balance...)
 		}
 		if name == "install.js" {
 			// Keep the device list in the cacheable script, off each page's

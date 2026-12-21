@@ -232,12 +232,6 @@ func (q *request) read(path string) error {
 			p.Title = q.lang.text("title.submit_anonymously_to", where)
 		} else if q.User == nil {
 			p.View, p.Title = "login", q.lang.text("title.log_in_to_submit_to", where)
-		} else if q.User.Balance < 4 {
-			// A member can still recover or download a local draft.
-			p.Message = q.lang.text("notice.stories_start_at_4_streetcred_you_can")
-			if q.DailyLimitReached() {
-				p.Message = q.lang.text("notice.stories_start_at_4_streetcred_limit", q.ZoneLabel())
-			}
 		}
 	case "/moderators":
 		target := url.URL{Path: "/admins", RawQuery: q.r.URL.RawQuery}

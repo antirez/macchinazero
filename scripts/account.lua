@@ -66,6 +66,9 @@ end
 local created = field('created')
 if not created then return '!Sign in first.' end
 local balance = tonumber(field('balance'))
+local function receipt(updated,amount)
+    return table.concat({updated,amount,field('tx'),field('held') or 0},':')
+end
 -- Evaluate the tier again at payout. Neither a proposal hold nor a vote
 -- that can still be undone should move a reader into a higher-paying tier.
 local function readingReward()
@@ -115,7 +118,7 @@ elseif op == 'visit' then
     -- Requests can reach Redis out of order. Never move the clock backwards.
     local last = math.max(now,tonumber(field('last') or now))
     call('HSET',key,'next',last+pause,'reading',0,'last',last)
-    return updated..':'..earned
+    return receipt(updated,earned)
 elseif op == 'send' then
     local recipient, amount, nonce = ARGV[5], tonumber(ARGV[6]), ARGV[7]
     if not founder then return '!Only founders can send streetcred.' end
@@ -126,9 +129,9 @@ elseif op == 'send' then
     local cap = call('HGET',to,'founder') == '1' and 4096 or 255
     if tonumber(call('HGET',to,'balance')) + tonumber(call('HGET',to,'held') or 0) + net > cap then return '!This would exceed their balance limit.' end
     if not call('SET',p..'sent:'..nonce,1,'NX','EX',3600) then return '!Already sent.' end
-    change(p,now,name,-amount,'sent',recipient)
+    local remaining = change(p,now,name,-amount,'sent',recipient)
     change(p,now,recipient,net,'received',name)
-    return tostring(net)
+    return receipt(remaining,net)
 else
     return '!Unknown operation.'
 end

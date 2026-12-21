@@ -338,10 +338,11 @@ func TestEarlyStorySubmission(t *testing.T) {
 			must(t, q.read("/submit"))
 			// A low balance must not lock a member out of a saved draft.
 			doc := w.Body.String()
+			lookup := `name="lookup" value="find" formnovalidate`
 			if w.Code != 200 || !strings.Contains(doc, `id="resume-draft"`) ||
 				!strings.Contains(doc, `data-story-button`) ||
 				strings.Contains(doc, `data-story-button disabled`) == tc.allowed ||
-				strings.Contains(doc, `name="lookup" value="find"`) != (tc.amount < 4) ||
+				!strings.Contains(doc, lookup) || strings.Contains(doc, lookup+` type="button" hidden`) != tc.allowed ||
 				strings.Contains(doc, `name="lookup" value="upvote"`) ||
 				strings.Contains(doc, `value="anonymous" disabled`) != (tc.amount < 12) {
 				t.Fatal("submission buttons disagree with eligibility")

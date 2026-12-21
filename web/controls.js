@@ -257,18 +257,47 @@ function updateComposer(form) {
   $('[data-hint]',form).hidden = locked;
 }
 
-function showBalance(balance) {
-  const current = $('[data-balance]');
-  if (current.textContent === balance) return;
-  current.textContent = balance;
-  $('.story-form')?.dispatchEvent(new Event('balance'));
+const balanceCounter = $('[data-balance]');
+const syncBalance = balanceCounter && trackBalance(balanceCounter,updateBalanceControls);
+
+function showBalance(response) {
+  const value = response.headers.get('X-Streetcred');
+  if (value) syncBalance(...value.split(':').map(Number));
+}
+
+function updateBalanceControls() {
+  // Another tab can post while this page is still streaming its forms.
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded',updateBalanceControls,{once:true});
+  }
+  const balance = Number(balanceCounter.textContent);
   // A vote on the story can finish before the top-level editor arrives.
   if ($('.lead')) {
     const separate = $('[data-separate-price]');
-    if (separate) separate.disabled = Number(balance) < Number(separate.dataset.separatePrice);
+    if (separate) separate.disabled = balance < Number(separate.dataset.separatePrice);
     whenParsed($('main'),'.thread-compose button[value=anonymous],.thread-compose>p',button => {
       if (button.form) updateComposer(button.form);
     });
+  } else {
+    $('.story-form')?.dispatchEvent(new Event('balance'));
+    for (const el of document.querySelectorAll('[data-below-balance]')) {
+      el.hidden = balance >= Number(el.dataset.belowBalance);
+    }
+    for (const el of document.querySelectorAll('[data-min-balance]')) {
+      el.hidden = balance < Number(el.dataset.minBalance);
+    }
+    const available = $('[data-available]');
+    if (available) {
+      available.textContent = balance;
+      const amount = $('form[action="/send"] input[name=amount]');
+      if (amount) amount.max = balance;
+      const holds = $('[data-holds]');
+      if (holds) {
+        holds.hidden = !Number(balanceCounter.dataset.held);
+        const value = $('span',holds);
+        if (value) value.textContent = balanceCounter.dataset.held;
+      }
+    }
   }
   // Closed replies (including ones still in transit) check on opening.
   for (const form of document.querySelectorAll('details.composer[open] [data-composer]')) {
@@ -418,7 +447,7 @@ document.addEventListener('submit',async e => {
     if (!data) return location.reload();
     const row = item.classList.contains('comment') ? $('.comment-row',item) : item;
     $('.score',row).replaceWith($('.score',doc));
-    showBalance(data.dataset.balance);
+    showBalance(res);
     // The score can arrive before the rest of the row. Patch only the
     // controls already present, leaving the share link and drafts in place.
     $('.bookmark',row)?.replaceWith($('.bookmark',doc));

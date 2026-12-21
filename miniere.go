@@ -54,6 +54,7 @@ type mineView struct {
 	Paired                      bool  `json:",omitempty"`
 	Queues                      []int `json:",omitempty"`
 	Now, Balance                int64
+	BalanceSeq, Held            int64
 	Elo                         *mineElo           `json:",omitempty"`
 	Landings                    [][2]miniere.Point `json:",omitempty"`
 	Original                    *miniere.Terrain   `json:",omitempty"`
@@ -173,10 +174,13 @@ func (q *request) mineMatch(op, id string, round *mineRound, rev, size int) (*mi
 	}
 	v := &mineView{Status: row[0], Now: q.Now}
 	if q.User != nil {
-		v.Balance = q.User.Balance
+		v.Balance, v.BalanceSeq, v.Held = q.User.Balance, q.User.BalanceSeq, q.User.Held
 		if (op == "ready" || op == "save") && v.Status == "play" {
-			v.Balance, err = redis.Int64(c.Do("HGET", q.prefix+"u:"+player, "balance"))
+			fields, err := redis.Values(c.Do("HMGET", q.prefix+"u:"+player, "balance", "tx", "held"))
 			if err != nil {
+				return nil, err
+			}
+			if _, err := redis.Scan(fields, &v.Balance, &v.BalanceSeq, &v.Held); err != nil {
 				return nil, err
 			}
 		}

@@ -299,8 +299,7 @@ if (join) join.onsubmit = e => {
 // Send no page identifiers or reading history. Long idle gaps do not count.
 const visit = $('#visit');
 if (visit) {
-  // An inline vote can bring the balance back below the limit without a reload.
-  const limit = Number(visit.dataset.limit) - Number(visit.dataset.held || 0);
+  const limit = Number(visit.dataset.limit);
   const status = $('#mining-status');
   let activity = Date.now(), busy = false, lastLength = 0;
   for (const event of ['pointerdown','focusin','scroll']) {
@@ -336,11 +335,12 @@ if (visit) {
     if (length && length !== lastLength) activity = Date.now();
     lastLength = length;
     if (Date.now()-activity > 90000) return;
-    if (+$('[data-balance]').textContent >= limit) return;
+    if (Number(balanceCounter.textContent) + Number(balanceCounter.dataset.held) >= limit) return;
     busy = true;
     try {
       const body = new URLSearchParams({csrf:visit.elements.csrf.value});
       const res = await fetch('/reading',{method:'POST',body});
+      showBalance(res);
       if (res.status !== 200 || document.hidden) return finish();
       const challenge = await res.json();
       const ticket = visit.elements.ticket;
@@ -353,7 +353,7 @@ if (visit) {
           const body = new URLSearchParams(new FormData(visit));
           const credit = await fetch('/visit',{method:'POST',body});
           if (credit.ok) {
-            showBalance(await credit.text());
+            showBalance(credit);
             earned = credit.headers.get('X-Streetcred-Earned');
           }
         } catch { /* No retry of an ambiguous payment. */ }

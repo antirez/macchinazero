@@ -217,7 +217,7 @@ func TestMiningTiers(t *testing.T) {
 	founder(t, s, "reader")
 	now := (time.Now().Unix()/86400 + 1) * 86400
 	key := s.prefix + "u:reader"
-	for _, trial := range []struct{ start, used, want int }{
+	for i, trial := range []struct{ start, used, want int }{
 		{0, 0, 5}, {5, 0, 5}, {9, 0, 5},
 		{10, 0, 2}, {42, 0, 2}, {49, 0, 2},
 		{50, 0, 1}, {99, 0, 1},
@@ -234,7 +234,7 @@ func TestMiningTiers(t *testing.T) {
 		}
 		got, err := s.run(accounts, "visit", now, "reader", now)
 		must(t, err)
-		if want := fmt.Sprintf("%d:%d", trial.start+trial.want, trial.want); got != want {
+		if want := fmt.Sprintf("%d:%d:%d:0", trial.start+trial.want, trial.want, i+2); got != want {
 			t.Errorf("balance %d, earned %d today: got %s, want %s", trial.start, trial.used, got, want)
 		}
 	}
@@ -273,7 +273,7 @@ func TestMiningLimit(t *testing.T) {
 	}
 	result, err := s.run(accounts, "visit", now+1200, "reader", now+1200)
 	must(t, err)
-	if result != "100:1" {
+	if result != "100:1:2:0" {
 		t.Fatalf("expected a final one-point reward, got %q", result)
 	}
 	balance(t, s, "reader", 100)
@@ -299,7 +299,7 @@ func TestMiningAwardWithHold(t *testing.T) {
 	must(t, err)
 	result, err := s.run(accounts, "visit", now+601, "reader", now+600)
 	must(t, err)
-	if result != "43:1" {
+	if result != "43:1:3:8" {
 		t.Fatalf("expected a one-point reward, got %q", result)
 	}
 	checkFunds(t, s, "reader", 43, 8)
@@ -403,7 +403,7 @@ func TestSharedDailyEarnings(t *testing.T) {
 	run(votes, "up", now+541, "reader", story.ID)
 	run(votes, "up", now+541, "reader", reply.ID)
 	run(votes, "settle", now+601)
-	if got := run(accounts, "visit", now+602, writer, now+600); got != "41:2" {
+	if got := run(accounts, "visit", now+602, writer, now+600); got != "41:2:6:0" {
 		t.Fatalf("expected the final two points of today's allowance, got %s", got)
 	}
 	// Simulated time has passed the story cooldown. Redis uses wall time.

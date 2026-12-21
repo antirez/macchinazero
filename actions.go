@@ -37,6 +37,7 @@ type account struct {
 	keyHash                          string
 	Name                             string
 	Balance, Held, Created, Accepted int64
+	BalanceSeq                       int64
 	Stories                          int64
 	Spent                            int64
 	SpentPartial                     bool
@@ -61,7 +62,7 @@ func (s *store) lookup(name string) (*account, error) {
 	moderates, founds, creates := communityRoles(m)
 	return &account{Name: name, Serial: number(m["serial"]), Bio: m["bio"], Website: m["website"], ProfileLocked: m["profile_locked"] == "1", ProfileVersion: number(m["profile_version"]),
 		Avatar: m["avatar"], AvatarLocked: m["avatar_locked"] == "1", keyHash: m["key"], Created: number(m["created"]),
-		Balance: number(m["balance"]), Held: number(m["held"]), Accepted: number(m["accepted"]),
+		Balance: number(m["balance"]), Held: number(m["held"]), BalanceSeq: number(m["tx"]), Accepted: number(m["accepted"]),
 		Stories:   number(m["stories"]),
 		earnedDay: number(m["earned_day"]), earned: number(m["earned"]),
 		Spent: number(m["spent"]), SpentPartial: m["spent_partial"] == "1",
@@ -69,6 +70,23 @@ func (s *store) lookup(name string) (*account, error) {
 		Headline: m["headline"], NewTab: m["tab"] == "new",
 		Mod: m["founder"] == "1" && m["mod"] == "1", Moderates: moderates, Founds: founds, Creates: creates,
 		Founder: m["founder"] == "1", Linked: m["telegram"] != ""}, nil
+}
+
+// The ledger sequence orders snapshots even when concurrent replies arrive
+// in reverse order. Include holds because they count towards the mining cap.
+func (q *request) balanceHeader() {
+	u := q.User
+	q.w.Header().Set("X-Streetcred", num(u.Balance)+":"+num(u.BalanceSeq)+":"+num(u.Held))
+}
+
+// Mining and transfers return the account snapshot from the same atomic
+// operation as the charge. The amount is the award or the recipient's net.
+func (u *account) applyReceipt(receipt string) string {
+	balance, rest, _ := strings.Cut(receipt, ":")
+	amount, rest, _ := strings.Cut(rest, ":")
+	seq, held, _ := strings.Cut(rest, ":")
+	u.Balance, u.BalanceSeq, u.Held = number(balance), number(seq), number(held)
+	return amount
 }
 
 // A short fingerprint binds sessions to the key that authorized them. A
@@ -241,6 +259,7 @@ func (q *request) post(path string, f url.Values) error {
 		if err != nil {
 			return err
 		}
+		q.balanceHeader()
 		if state != "ready" {
 			q.w.WriteHeader(http.StatusNoContent)
 			return nil
@@ -256,11 +275,12 @@ func (q *request) post(path string, f url.Values) error {
 		if err != nil {
 			return err
 		}
-		// Already open tabs expect just the new balance in the response body.
-		balance, earned, _ := strings.Cut(result, ":")
+		earned := q.User.applyReceipt(result)
+		q.balanceHeader()
 		q.w.Header().Set("X-Streetcred-Earned", earned)
 		q.w.Header().Set("Content-Type", "text/plain")
-		fmt.Fprint(q.w, balance)
+		// Already open tabs expect just the new balance in the response body.
+		fmt.Fprint(q.w, q.User.Balance)
 		return nil
 	case "/submit":
 		return q.submit(f, false)
@@ -664,6 +684,7 @@ func (q *request) vote(f url.Values) error {
 			return err
 		}
 		p := &page{request: q, Return: localPath(f.Get("next")), Message: result}
+		q.balanceHeader()
 		q.w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		return q.templates().ExecuteTemplate(q.w, "vote-result", row{p, it})
 	}
@@ -687,11 +708,11 @@ func (q *request) transfer(f url.Values) error {
 	if !username.MatchString(to) || amount < 2 || amount > 4096 {
 		return bad("Check the username and amount.")
 	}
-	net, err := q.run(accounts, "send", q.Now, name, to, amount, digest(nonce))
+	receipt, err := q.run(accounts, "send", q.Now, name, to, amount, digest(nonce))
 	if err != nil {
 		return err
 	}
-	q.User.Balance -= amount
+	net := q.User.applyReceipt(receipt)
 	return q.render(200, &page{request: q, View: "message", Title: q.lang.text("title.transfer_sent"),
 		Message: q.lang.text("notice.s_received_s_streetcred_the_fee_was", to, net, amount-number(net))})
 }
