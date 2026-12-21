@@ -114,3 +114,45 @@ if (navigator.maxTouchPoints && CSS.supports('overscroll-behavior-y', 'none')) {
   document.addEventListener('touchcancel', () => { if (start) reset(); }, passive);
   document.addEventListener('visibilitychange', () => { if (start) reset(); });
 }
+
+// One small read on returning from a long absence. Never poll, move the
+// reader, or replace a page while someone is writing.
+if (labels.updates) {
+  const feed = new URL(labels.updates,location.href).searchParams.get('feed');
+  const comments = /^(comments|thread)\b/.test(feed);
+  let left = document.hidden ? Date.now() : 0, pending, notice;
+  document.addEventListener('visibilitychange',async () => {
+    if (document.hidden) {
+      left = Date.now();
+      pending?.abort();
+      return;
+    }
+    const away = left && Date.now() - left;
+    left = 0;
+    if (away < 5*60000 || refreshing || edited()) return;
+    pending = new AbortController();
+    try {
+      const response = await fetch(labels.updates,{signal:pending.signal});
+      if (!response.ok) return;
+      const n = await response.text();
+      if (document.hidden || !/^\d+\+?$/.test(n) || refreshing || edited()) return;
+      notice?.remove();
+      if (n === '0') return;
+      notice = document.createElement('div');
+      notice.id = 'app-updates';
+      notice.setAttribute('role','status');
+      const open = document.createElement('button');
+      const text = comments ?
+        (n === '1' ? /*t:update_comment*/'1 new comment' : /*t:update_comments*/'%s new comments') :
+        (n === '1' ? /*t:update_story*/'1 new story' : /*t:update_stories*/'%s new stories');
+      open.textContent = '↑ ' + text.replace('%s',n);
+      open.onclick = () => button.click();
+      const close = document.createElement('button');
+      close.textContent = '×';
+      close.setAttribute('aria-label',/*t:dismiss_update*/'Dismiss');
+      close.onclick = () => notice.remove();
+      notice.append(open,close);
+      document.body.append(notice);
+    } catch { /* The existing pull and footer actions still work offline. */ }
+  });
+}

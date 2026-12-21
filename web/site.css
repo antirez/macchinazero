@@ -1106,6 +1106,13 @@ a.mention {color:var(--active);font-weight:600;overflow-wrap:anywhere}
   #mention-options li:hover {background:var(--tint)}
 }
 
+#app-updates {
+  position:fixed;z-index:4;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;background:var(--night);color:white;box-shadow:2px 2px var(--active)
+}
+#app-updates button {padding:0 12px;min-height:42px;font:600 14px var(--mono);white-space:nowrap;color:var(--sun)}
+#app-updates button+button {font-size:20px;min-width:42px;color:white;border-left:1px solid #635e88}
+
 /* Private moderation desk */
 .card-desk .panel-links,.case-search,.card-label {display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
 .case-search {align-items:end;background:var(--tint);padding:14px;margin:18px 0}

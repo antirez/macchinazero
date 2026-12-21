@@ -32,8 +32,8 @@ func (p *page) topIDs(feed string, start int64) ([]int64, error) {
 	if err != nil {
 		return nil, err
 	}
-	p.PinID = ids[0]
-	return ids[1:], nil
+	p.PinID, p.Latest = ids[0], ids[1]
+	return ids[2:], nil
 }
 
 // A story can only be featured on its own Top page.
