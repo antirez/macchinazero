@@ -32,8 +32,9 @@
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="manifest" href="/static/site.webmanifest">
 <link rel="stylesheet" href="/static/site.css?v=148">
+{{$keyboard := or (eq .View "feed") (eq .View "thread")}}
 {{$earlyControls := or .Followed (eq .View "thread" "feed" "submit")}}
-{{if $earlyControls}}<link rel="preload" href="/static/controls.js?v=5" as="script">{{end}}
+{{if $earlyControls}}<link rel="preload" href="/static/controls.js?v=5" as="script">{{if $keyboard}}<link rel="preload" href="/static/keys.js?v=1" as="script">{{end}}{{end}}
 {{range .Feeds}}<link rel="alternate" type="application/rss+xml" title="{{.Title}}" href="{{.URL}}">
 {{end}}
 {{if not .Offer}}
@@ -67,6 +68,7 @@
 {{end}}
 <div id="toast" role="status" hidden></div>
 {{template "action-dialogs" .}}
+{{if $keyboard}}{{template "keyboard-help" .}}{{end}}
 <div class="shell">
 {{$base := ""}}{{with .CurrentSub}}{{$base = print "/s/" .}}{{end}}
 {{$community := and $base (eq .Path $base)}}
@@ -127,7 +129,8 @@
   {{end}}
 </header>
 <main id="main">
-{{if $earlyControls}}<script src="/static/controls.js?v=5"></script>{{end}}
+{{if $earlyControls}}<script src="/static/controls.js?v=5"></script>
+{{if $keyboard}}<script src="/static/keys.js?v=1"></script>{{end}}{{end}}
 {{if and .ShowWelcome .User}}<div class="fresh">{{template "welcome" .}}</div>{{end}}
 {{if eq .View "feed"}}{{template "feed" .}}
 {{else if eq .View "review" "moderate"}}{{template "review" .}}
@@ -229,6 +232,26 @@
 {{end}}
 </body></html>{{end}}
 
+{{define "keyboard-help"}}
+<dialog id="keyboard-help" class="panel keys-help" aria-labelledby="keyboard-title">
+  <h2 id="keyboard-title">Keyboard shortcuts</h2>
+  <dl class="keys-list">
+    <div><dt><kbd>j</kbd> <kbd>k</kbd></dt><dd>Next and previous story or comment</dd></div>
+    <div><dt><kbd>h</kbd> <kbd>l</kbd></dt><dd>Thread: parent comment and first reply. Listings: previous and next page</dd></div>
+    <div><dt><kbd>Enter</kbd></dt><dd>Open the story title or comment link</dd></div>
+    <div><dt><kbd>c</kbd></dt><dd>Open the story’s comments</dd></div>
+    <div><dt><kbd>a</kbd> <kbd>z</kbd></dt><dd>Upvote and downvote</dd></div>
+    <div><dt><kbd>s</kbd></dt><dd>Save or remove bookmark</dd></div>
+    <div><dt><kbd>r</kbd></dt><dd>Reply</dd></div>
+    <div><dt><kbd>x</kbd></dt><dd>Collapse or expand a comment branch</dd></div>
+    <div><dt><kbd>?</kbd></dt><dd>Show this help</dd></div>
+    <div><dt><kbd>Esc</kbd></dt><dd>Clear selection or close this help</dd></div>
+  </dl>
+  <small>Shortcuts are ignored while typing in a field.</small>
+  <form method="dialog" class="inline"><button autofocus>Close</button></form>
+</dialog>
+{{end}}
+
 {{define "action-dialogs"}}
 {{if and .User (eq .View "feed" "thread")}}
 <dialog id="downvote" class="panel" aria-labelledby="confirm-title" aria-describedby="downvote-reason downvote-price">
@@ -288,4 +311,4 @@
 </svg>{{end}}
 {{define "csrf"}}<input type="hidden" name="csrf" value="{{.CSRF}}">{{end}}
 {{define "proof"}}{{template "csrf" .}}<input type="hidden" name="ticket" value="{{.Work.Ticket}}" data-seed="{{.Work.Seed}}" data-bits="{{.Work.Bits}}" data-rounds="{{.Work.Rounds}}"><input type="hidden" name="proof">{{end}}
-{{define "pager"}}{{if or .Next .Prev}}<div class="pager">{{if .Prev}}<a href="{{.Prev}}">← Previous</a>{{end}}{{if .Next}}<a href="{{.Next}}">More →</a>{{end}}</div>{{end}}{{end}}
+{{define "pager"}}{{if or .Next .Prev}}<div class="pager">{{if .Prev}}<a href="{{.Prev}}" rel="prev">← Previous</a>{{end}}{{if .Next}}<a href="{{.Next}}" rel="next">More →</a>{{end}}</div>{{end}}{{end}}

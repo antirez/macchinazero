@@ -435,6 +435,14 @@ dialog.panel .inline {justify-content:flex-end;margin-bottom:0}
 dialog.panel button {min-height:42px}
 dialog.panel button:disabled {cursor:not-allowed}
 dialog.panel [value=cancel] {background:var(--tint);box-shadow:none;color:var(--ink)}
+dialog.keys-help {width:min(500px,calc(100% - 32px))}
+dialog.keys-help h2 {margin:0 0 14px}
+.keys-list {display:grid;gap:7px;margin:0 0 14px;font-size:14px}
+.keys-list>div {display:grid;grid-template-columns:74px minmax(0,1fr);gap:10px;align-items:baseline}
+.keys-list dt {white-space:nowrap;color:var(--muted)}
+.keys-list dd {margin:0}
+.keys-help kbd {font:600 12px var(--mono);color:var(--ink);background:var(--tint);border:1px solid var(--border);padding:1px 5px;box-shadow:0 1px 0 var(--border)}
+.keys-help small {display:block;margin-bottom:14px}
 
 .lead,.thread-compose {padding:0 25px 16px var(--content-inset);font-size:14px}
 .thread-tabs {padding-left:var(--content-inset)}
@@ -582,6 +590,9 @@ details.composer>summary {color:inherit;gap:5px}
    Native fragment links also work before the script loads or without it. */
 .comments:not(.tracking) .comment:target>.comment-row,
 .comment[aria-current]>.comment-row {background:var(--selected);box-shadow:0 0 0 4px var(--selected);outline:1px solid transparent}
+/* Keyboard selection stays separate from focus so Tab and typing remain native. */
+article.story[data-key-selected] {background:var(--selected);box-shadow:inset 3px 0 var(--active)}
+.comment[data-key-selected]>.comment-row {background:var(--selected);box-shadow:0 0 0 4px var(--selected);outline:2px solid var(--active)}
 .comment:has(>.branch>.comment>.comment-row .parent-link:is(:hover,:focus-visible))>.comment-row .avatar {outline:2px solid var(--active);outline-offset:1px}
 .own-label {display:none}
 .comments:not(.tracking) .comment:target>.comment-row .own-label,
