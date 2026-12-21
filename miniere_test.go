@@ -497,9 +497,21 @@ func TestMiniereRopeAndRetreat(t *testing.T) {
 	round := mineRound{Board: miniere.New(42, true), Ready: a.Now, Deadline: a.Now + mineTurnSeconds}
 	_, err := a.mineState("ready", id, &round, 0)
 	must(t, err)
-	a.r.URL.Path, b.r.URL.Path = "/miniere", "/miniere"
 	x := num(int64(round.Board.Miners[0].X))
+	view := mineAction(t, a, "poll", id)
+	if _, ok := view.frame(x + ",90,8,0,0,1,118,53,118,2"); ok {
+		t.Fatal("rope attached to empty sky shown to spectators")
+	}
+	for _, anchor := range []string{"107,40", "0,0"} {
+		if _, ok := view.frame(x + ",140,8,0,0,1,118,53," + anchor); !ok {
+			t.Fatal("valid rope movement hidden from spectators", anchor)
+		}
+	}
+	a.r.URL.Path, b.r.URL.Path = "/miniere", "/miniere"
 	f := url.Values{"op": {"rope"}, "id": {id}, "rev": {"0"}, "x": {x}, "dx": {"0"}, "dy": {"-1024"}, "keys": {"111111111"}}
+	refused(t, a.playMine(f)) // No rock straight above the starting miner.
+	f.Set("dx", "-784")       // The rock face to the left, at 140 degrees.
+	f.Set("dy", "-658")
 	refused(t, b.playMine(f))
 	must(t, a.playMine(f))
 	must(t, a.playMine(f)) // Stale retry.
@@ -603,7 +615,7 @@ func TestMiniereRopePrediction(t *testing.T) {
 	var cases []any
 	for seed := range 12 {
 		b := miniere.New(uint32(seed), true)
-		for _, angle := range []int{45, 70, 90, 106, 145} {
+		for _, angle := range []int{5, 10, 30, 45, 70, 90, 106, 130, 140, 145, 150, 170} {
 			r := float64(angle) * math.Pi / 180
 			dx, dy := int(math.Floor(math.Cos(r)*1024+.5)), -int(math.Floor(math.Sin(r)*1024+.5))
 			keys := strings.Repeat("2", 16) + strings.Repeat("0", 25) + "345678"
@@ -626,6 +638,11 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 const src=fs.readFileSync('web/miniere-rope.js').toString('base64');
 const {Swing,hook}=await import('data:text/javascript;base64,'+src);
+const empty={Rock:Array.from({length:200},()=>[])};
+assert.equal(hook(empty,100,150,90),undefined);
+assert.equal(hook(empty,100,150,70),undefined);
+empty.Rock[100]=[40,50,110,120];
+assert.deepEqual(hook(empty,100,150,90).anchor,[100,119]);
 for(const [b,angle,keys,s] of JSON.parse(fs.readFileSync(0,'utf8'))){
   const {X,Y}=b.Miners[b.Active], h=hook(b,X,Y,angle);
   assert.deepEqual(h.anchor,s.Rope.Anchor);

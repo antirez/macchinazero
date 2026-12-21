@@ -1197,12 +1197,6 @@ export function renderer(canvas) {
       box(target-6,height-1,13,2,'#fff6b8');
     }
     const anchor=anim?.anchor||(ride?.attached?ride.hook.anchor:null);
-    if((aiming&&move.weapon===8)||anchor?.[1]===2){
-      box(0,1,W,2,ink);box(0,2,W,1,'#9283bd');
-      for(let x=0;x<W;x+=20){
-        box(x,0,3,4,'#423461');box(x+1,1,1,2,'#efe5ac');
-      }
-    }
     if(aiming&&move.weapon===8)lifeline(move.hook?.anchor,0,0,true);
     if(anchor)lifeline(anchor,ride?.x??anim.position[0],ride?.y??anim.position[1],false);
     // Paint memorials first so they never obscure a live miner.

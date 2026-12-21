@@ -20,10 +20,10 @@ func (b *Board) anchor(x, y, dx, dy int) Point {
 	for t := 1; t <= 220; t++ {
 		u := x + int(math.Floor(float64(t*dx)/float64(n)+.5))
 		v := y + int(math.Floor(float64(t*dy)/float64(n)+.5))
-		if u < 0 || u >= Width {
+		if u < 0 || u >= Width || v < 0 {
 			return Point{}
 		}
-		if v <= 2 || b.Rock[u].solid(v) {
+		if b.Rock[u].solid(v) {
 			if y-v < 5 || t < 8 {
 				return Point{}
 			}

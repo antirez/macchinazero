@@ -1,7 +1,7 @@
-import {renderer, paintWeapon, names, Camera, shotPower, health, stickOffset} from './miniere-art.js?v=22';
+import {renderer, paintWeapon, names, Camera, shotPower, health, stickOffset} from './miniere-art.js?v=23';
 import {Live} from './miniere-live.js?v=3';
 import {MatchChat} from './miniere-chat.js?v=1';
-import {hook,Swing} from './miniere-rope.js?v=2';
+import {hook,Swing} from './miniere-rope.js?v=3';
 
 const $=id=>document.getElementById(id);
 const world=$('world'), art=renderer(world);
@@ -35,7 +35,7 @@ const hints=[
   'Vortex · Pulls miners in before it bursts.',
   'Rail · Pierces miners and thin walls.',
   'Meteors · Pick a spot. Select again to reverse direction.',
-  touch?'Rope · Aim up, tap Hook, then Release.':'Rope · Aim at rock or the overhead cable. Space to hook.'
+  touch?'Rope · Aim at rock, tap Hook, then Release.':'Rope · Aim at rock. Space to hook.'
 ];
 const overhead=w=>w===3||w===7;
 const adjustable=w=>!overhead(w)&&w!==2&&w!==6&&w!==rope;
@@ -759,7 +759,7 @@ function startFire(source){
   if(overhead(aim.weapon)&&aim.target<0)return message('Pick a spot in the mine first.');
   pressed=0;
   if(aim.weapon===rope){
-    if(!aim.hook)return message('Aim up at a ledge or the overhead cable.');
+    if(!aim.hook)return message('Aim at a rock face or overhang.');
     const b=state.Board;
     aim.ride=new Swing(b,aim.x,b.Walk[aim.x-b.Left],aim.hook);
     aim.ride.start=performance.now();

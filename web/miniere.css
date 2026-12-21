@@ -243,7 +243,7 @@ dialog ul{padding-left:20px}
   #angle{height:32px}
   #fire{grid-area:fire;width:auto;margin:0 11px;min-height:44px;font-size:15px}
 }
-/* In fullscreen the sky above the cable and the lava below the mine
+/* In fullscreen the sky and the lava below the mine
    leave room for the HUD without taking pixels from the playing field. */
 @media(min-width:1200px) and (min-height:675px){
   :root:fullscreen body.playing{
