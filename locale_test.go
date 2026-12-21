@@ -214,7 +214,8 @@ func TestLanguageSurfaces(t *testing.T) {
 	check("/privacy", 200, "it", "21 dicembre 2026", "lo storico delle partite online", "gli ultimi 100 messaggi")
 	game := check("/miniere", 200, "it", "Come si gioca", "Allenati con la CPU", "miniere.js?v=", "&amp;lang=it",
 		`aria-label="Classifica"`, "Morte improvvisa.", "Attacchi aerei.", "Trascina di lato per camminare",
-		`aria-label="Apri la chat della partita"`, `placeholder="Scrivi a tutti"`, "Il conto alla rovescia indica quanto manca")
+		`aria-label="Apri la chat della partita"`, "Rompi il ghiaccio!", "Entrambe le squadre possono leggere i tuoi messaggi.",
+		`data-duel="Scrivi in chat" data-teams="Scrivi a tutti"`, "Il conto alla rovescia indica quanto manca")
 	check("/miniere/leaderboard", 200, "it", "Classifica di Miniere", "Come funziona l’Elo", "Qui compariranno i primi minatori")
 	_, err = db.do("ZADD", db.prefix+"miniere:1:elo", 1216, "writer")
 	must(t, err)

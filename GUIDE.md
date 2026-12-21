@@ -463,7 +463,7 @@ The stream relays validated movement, board revisions and chat sequence numbers.
 The normal turn endpoint remains authoritative and clients fall back to
 polling if streaming is unavailable.
 
-Both teams share one chat. `POST /miniere/chat` checks the current seat
+All players in a match share one chat. `POST /miniere/chat` checks the current seat
 and turn in Redis for both reads and sends. The shooter stays locked
 through the retreat. Each player can send three messages in a burst,
 then one every three seconds. Each message holds up to 160 characters.

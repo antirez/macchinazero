@@ -66,7 +66,11 @@ export class MatchChat {
       this.reset();
       this.id=state.ID;
       this.wanted=this.seq=this.unread=this.nextRead=0;
-      $('chatEmpty').hidden=false;
+      const mode=state.Size>2?'teams':'duel',empty=$('chatEmpty');
+      empty.textContent=empty.dataset[mode];
+      empty.hidden=false;
+      input.placeholder=input.dataset[mode];
+      input.setAttribute('aria-label',input.placeholder);
       this.layout();
     }
     this.state=state;

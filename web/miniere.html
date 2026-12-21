@@ -11,8 +11,8 @@
 <link rel="modulepreload" href="/static/miniere-art.js?v=22">
 <link rel="modulepreload" href="/static/miniere-rope.js?v=2">
 <link rel="modulepreload" href="/static/miniere-live.js?v=3">
-<link rel="modulepreload" href="/static/miniere-chat.js?v=2{{if eq lang "it"}}&amp;lang=it{{end}}">
-<script type="module" src="/static/miniere.js?v=32{{if eq lang "it"}}&amp;lang=it{{end}}"></script>
+<link rel="modulepreload" href="/static/miniere-chat.js?v=3{{if eq lang "it"}}&amp;lang=it{{end}}">
+<script type="module" src="/static/miniere.js?v=33{{if eq lang "it"}}&amp;lang=it{{end}}"></script>
 </head>
 <body data-csrf="{{.CSRF}}" data-ticket="{{.Ticket}}" data-price="{{.Price}}" data-prize="{{.Prize}}" data-air-turn="{{.AirTurn}}" data-sudden-death="{{.SuddenDeath}}">
 <main class="loading">
@@ -124,13 +124,13 @@
     </div>
   </div>
   <div id="chatLog" role="log" aria-label="{{t "miniere.chat_log"}}"></div>
-  <p id="chatEmpty">{{t "miniere.chat_empty"}}</p>
+  <p id="chatEmpty" data-duel="{{t "miniere.chat_empty"}}" data-teams="{{t "miniere.chat_empty_teams"}}"></p>
   <p id="chatError" role="status" hidden></p>
   <div id="chatPaused" hidden>
     <svg aria-hidden="true" viewBox="0 0 16 18"><path fill-rule="evenodd" d="M5 0h6v2h2v5h2v10H1V7h2V2h2zm0 7h6V2H5zm2 3v4h2v-4H7z"/></svg><span></span>
   </div>
   <form id="chatForm" method="post" autocomplete="off">
-    <input id="chatText" type="text" aria-label="{{t "miniere.chat_input"}}" placeholder="{{t "miniere.chat_input"}}" maxlength="320" enterkeyhint="send">
+    <input id="chatText" type="text" data-duel="{{t "miniere.chat_input"}}" data-teams="{{t "miniere.chat_input_teams"}}" maxlength="320" enterkeyhint="send">
     <button type="submit" class="button gold" aria-label="{{t "miniere.chat_send"}}" disabled><svg aria-hidden="true" viewBox="0 0 18 16"><path d="M9 0h2v2h2v2h2v2h2v4h-2v2h-2v2h-2v2H9v-4h2v-2H1V6h10V4H9z"/></svg></button>
   </form>
 </aside>
