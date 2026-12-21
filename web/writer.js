@@ -247,7 +247,7 @@ export function setup(form, storyPreview) {
   const render = storyPreview(byID('article-preview'));
   const mobile = matchMedia('(max-width: 850px)');
   const draft = drafts(form,open,compact);
-  let frame, sending = false, offset = 0, previewOffset = 0;
+  let frame, offset = 0, previewOffset = 0;
 
   // Markdown and line wrapping give the two panes different heights. If
   // only the preview overflows, use the caret as a guide instead.
@@ -361,43 +361,15 @@ export function setup(form, storyPreview) {
     frame = requestAnimationFrame(update);
   });
 
-  // Only clear the matching draft once the server confirms the write.
-  form.addEventListener('submit',async event => {
+  form.addEventListener('submit',event => {
+    if (form.dataset.view && form.dataset.view !== 'review') {
+      event.preventDefault();
+      showReview();
+    } else draft.save();
+  });
+  form.addEventListener('published',() => {
     if (!draft.active) return;
-    event.preventDefault();
-    if (sending) return;
-    if (form.dataset.view && form.dataset.view !== 'review') return showReview();
-    const button = event.submitter;
-    if (!button || button.disabled || (editing ? !button.hasAttribute('data-story-button') :
-      button.name !== 'byline' && button.name !== 'lookup')) return;
-    const body = new URLSearchParams(new FormData(form));
-    if (!editing) body.set(button.name,button.value);
-    draft.save();
-    sending = form.inert = true;
-    error.hidden = true;
-    const unknown = editing ? /*t:could_not_confirm_the_save_check_the*/'Could not confirm the save. Check the story before trying again.' :
-      /*t:could_not_confirm_publication_check_new_before*/'Could not confirm publication. Check New before trying again.';
-    try {
-      const result = await fetch(form.action,{method:'POST',body,headers:{'X-Fragment':'story'},redirect:'error'});
-      const path = result.headers.get('Location');
-      // An existing link opens its discussion without publishing our text.
-      // Leave the draft available in case the writer wants to reuse it.
-      if (!editing && result.status === 200 && path?.startsWith('/item/')) {
-        sending = form.inert = false;
-        location.replace(path);
-        return;
-      }
-      if (result.status === (editing ? 204 : 201) && path?.startsWith('/item/')) {
-        try { draft.published(); }
-        catch { alert(/*t:published_clear_site_data_to_remove_the*/'Published. Clear site data to remove the draft on this device.'); }
-        location.replace(path);
-        return;
-      }
-      error.textContent = result.status < 500 && result.headers.get('Content-Type')?.startsWith('text/plain')
-        ? await result.text() : unknown;
-    } catch { error.textContent = unknown; }
-    sending = form.inert = false;
-    error.hidden = false;
-    error.scrollIntoView({block:'nearest'});
+    try { draft.published(); }
+    catch { alert(/*t:published_clear_site_data_to_remove_the*/'Published. Clear site data to remove the draft on this device.'); }
   });
 }

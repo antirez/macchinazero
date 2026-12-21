@@ -679,7 +679,15 @@ the text or explicitly replace the other version. Publishing a quick link
 in a fresh compact form leaves a saved article untouched. After review,
 the editor posts the same form with `X-Fragment: story`. It clears the
 matching draft only after receiving the permalink and a 201 for a new
-story or a 204 for an edit. Check the story before retrying an uncertain save.
+story or a 204 for an edit. Compact submissions and comments use the same
+receipt mechanism. The browser sends a random key with each new submission.
+For five minutes Redis matches identical retries from that form to the
+published item so a dropped response cannot cause another charge. The
+temporary key contains no text or account name. Editing the form or
+reopening the page can start a new submission.
+Failed requests keep the editor open. Check the story
+or discussion before retrying an uncertain save. No write is replayed
+automatically when the connection returns.
 
 The comment editor previews changes beside the source, or below it on
 a narrow screen. Each input updates the preview locally. Only Save sends

@@ -73,6 +73,13 @@ if op == 'lookup' then
     return recentLink(ARGV[5],ARGV[6]) or 'absent'
 end
 if op ~= 'submit' then return '!Unknown submission operation.' end
+-- An identical retry must get the first receipt before checking the
+-- cooldown, spending a pass or treating a just-published URL as a duplicate.
+local receipt = ARGV[19] ~= '' and p..'publication:'..ARGV[19]
+if receipt then
+    local saved = call('GET',receipt)
+    if saved then return 'published:'..saved end
+end
 local root, parent, sub, duplicate, ticket, alias = unpack(ARGV, 6)
 local story = root == id
 local anonymous = alias ~= ''
@@ -168,4 +175,6 @@ if story then
         if not anonymous then call('HSET',item,'story_paid',price) end
     end
 end
-return publish(root, parent, sub, author)
+local result = publish(root, parent, sub, author)
+if receipt then call('SET',receipt,id,'EX',300) end
+return result

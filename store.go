@@ -321,10 +321,14 @@ func (s *store) runPublish(link, hash string, args ...any) (string, error) {
 	return s.run(publish, append(args, legacy, id)...)
 }
 
+func (s *store) insert(it *item, user, duplicate, voucher string, now int64) (string, error) {
+	return s.insertOnce(it, user, duplicate, voucher, now, "")
+}
+
 // Allocate before storing content. Only the publish script makes a body
 // reachable or debits a user. An ambiguous timeout may leave an orphan;
 // deleting on a timeout could instead destroy a successfully committed post.
-func (s *store) insert(it *item, user, duplicate, voucher string, now int64) (string, error) {
+func (s *store) insertOnce(it *item, user, duplicate, voucher string, now int64, receipt string) (string, error) {
 	id, err := redis.Int64(s.do("INCR", s.prefix+"seq"))
 	if err != nil {
 		return "", err
@@ -361,10 +365,10 @@ func (s *store) insert(it *item, user, duplicate, voucher string, now int64) (st
 		return "", err
 	}
 	result, err := s.runPublish(it.URL, duplicate, "submit", now, user, id, it.Root, it.Parent, it.Sub,
-		duplicate, voucher, it.Author, strings.Join(terms(it.Title), " "), price, article, storyDomain(it.URL), it.reviewed, mentions, communityTags)
+		duplicate, voucher, it.Author, strings.Join(terms(it.Title), " "), price, article, storyDomain(it.URL), it.reviewed, mentions, communityTags, receipt)
 	var refusal *problem
-	// Discard the provisional body on a refusal or duplicate redirect.
-	if errors.As(err, &refusal) || strings.HasPrefix(result, "duplicate:") {
+	// No new item was committed on refusal, duplicate redirect or retry.
+	if errors.As(err, &refusal) || strings.HasPrefix(result, "duplicate:") || strings.HasPrefix(result, "published:") {
 		c = d.pool.Get()
 		defer c.Close()
 		if _, e := c.Do(d.del, key, slot); e != nil {

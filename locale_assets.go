@@ -16,7 +16,7 @@ var localizedModule = regexp.MustCompile(`'\./(writer|pixel|miniere-chat)\.js\?v
 
 func (l locale) scripts() (map[string][]byte, error) {
 	scripts := make(map[string][]byte)
-	for _, name := range []string{"app.js", "controls.js", "story.js", "avatar.js", "pixel.js", "preview.js", "writer.js", "miniere.js", "miniere-chat.js"} {
+	for _, name := range []string{"app.js", "publish.js", "controls.js", "story.js", "avatar.js", "pixel.js", "preview.js", "writer.js", "miniere.js", "miniere-chat.js"} {
 		src, err := files.ReadFile("web/" + name)
 		if err != nil {
 			return nil, err

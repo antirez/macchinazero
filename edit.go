@@ -61,9 +61,9 @@ func (p *page) authorForm(path, rawID string) error {
 
 func (q *request) afterEdit(it *item) error {
 	if it.Story() {
-		return q.storySaved(it, http.StatusNoContent)
+		return q.publicationResult(it.Permalink(), http.StatusNoContent)
 	}
-	return q.redirect("/edit?id=" + num(it.ID) + "&saved=" + num(it.Version))
+	return q.publicationResult("/edit?id="+num(it.ID)+"&saved="+num(it.Version), http.StatusNoContent)
 }
 
 // Keep the URL, community, author and publication time from the original.

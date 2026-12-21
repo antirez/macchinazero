@@ -523,3 +523,68 @@ func TestWritingModeReceipt(t *testing.T) {
 	send(400)
 	balance(t, s, "writer", 4088)
 }
+
+func TestCommentPublicationReceipt(t *testing.T) {
+	s := testStore(t)
+	key := founder(t, s, "writer")
+	q := authorRequest(t, s, "writer", time.Now().Unix())
+	must(t, q.login("writer", key))
+	cookie := q.w.(*httptest.ResponseRecorder).Result().Cookies()[0]
+	story := &item{content: content{Title: "Test post", Text: "What do you think?"}}
+	_, err := s.insert(story, "writer", "", "", q.Now)
+	must(t, err)
+	send := func(path string, f url.Values, enhanced bool) *httptest.ResponseRecorder {
+		t.Helper()
+		f.Set("csrf", q.sign("form", cookie.Value, ""))
+		r := httptest.NewRequest("POST", q.origin+path, strings.NewReader(f.Encode()))
+		r.AddCookie(cookie)
+		r.Header.Set("Origin", q.origin)
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if enhanced {
+			r.Header.Set("X-Fragment", "comment")
+			if path == "/submit" {
+				r.Header.Set("X-Fragment", "story")
+			}
+			r.Header.Set("X-Publication-Key", "this-form")
+		}
+		w := httptest.NewRecorder()
+		q.app.ServeHTTP(w, r)
+		return w
+	}
+	f := url.Values{"root": {"1"}, "parent": {"1"}, "text": {"Test comment"}}
+	if w := send("/comment", f, true); w.Code != 400 || w.Header().Get("Location") != "" || !strings.HasPrefix(w.Header().Get("Content-Type"), "text/plain") {
+		t.Fatal("expected an inline error and no receipt without a byline", w.Code)
+	}
+	f.Set("byline", "named")
+	if w := send("/comment", f, true); w.Code != 201 || w.Header().Get("Location") != "/item/1#c2" || w.Body.Len() != 0 {
+		t.Fatal("missing comment receipt", w.Code, w.Header().Get("Location"))
+	}
+	if w := send("/edit", url.Values{"id": {"2"}, "version": {"0"}, "text": {"Revised comment"}}, true); w.Code != 204 || w.Header().Get("Location") != "/edit?id=2&saved=1" {
+		t.Fatal("missing edit receipt", w.Code, w.Body.String(), w.Header().Get("Location"))
+	}
+	f.Set("parent", "2")
+	f.Set("text", "A reply")
+	if w := send("/comment", f, false); w.Code != 303 || w.Header().Get("Location") != "/item/1#c3" {
+		t.Fatal("a native reply must still redirect", w.Code)
+	}
+	// A browser may retry after the server commits but loses the response.
+	// Founders have no cooldown to mask an accidental second payment.
+	for _, tc := range []struct {
+		path, location string
+		body           url.Values
+	}{
+		{"/comment", "/item/1#c4", f},
+		{"/comment", "/item/1#c7", url.Values{"root": {"1"}, "parent": {"2"}, "text": {"A reply"}, "byline": {"anonymous"}}},
+		{"/submit", "/item/10/new_link", url.Values{"title": {"New link"}, "url": {"https://example.org/a"}, "byline": {"named"}}},
+	} {
+		for range 3 {
+			w := send(tc.path, tc.body, true)
+			if w.Code != 201 || w.Header().Get("Location") != tc.location {
+				t.Fatal("retry lost the original receipt", w.Code, w.Header().Get("Location"), w.Body.String())
+			}
+		}
+	}
+	balance(t, s, "writer", 4096-4-1-1-1-12-4)
+	checkBodyGone(t, s, &item{Root: 1, ID: 5})
+	checkBodyGone(t, s, &item{Root: 12, ID: 12})
+}
