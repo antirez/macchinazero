@@ -502,6 +502,8 @@ body.playing.withChat main{
 }
 .withChat header{grid-column:1/-1}
 .withChat .cabinet{container-type:inline-size}
+/* Let the game board set the grid row height so messages scroll inside it. */
+main>#chat{contain:size}
 @media(max-height:850px){.withChat{--board:177svh - 402px}}
 @media(min-width:1200px) and (min-height:675px){
   :root:fullscreen body.playing.withChat main{width:min(100vw,calc(177.77778vh + var(--rail) + 14px))}
