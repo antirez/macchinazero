@@ -109,16 +109,16 @@
       <a href="{{if $base}}{{$base}}?show=new{{else}}/new{{end}}" {{if or (eq .Path "/new") (and $community (eq .Mode "new"))}}aria-current="page"{{end}}>{{t "layout.new"}}</a>
       <a href="{{if $base}}{{$base}}?show=comments{{else}}/comments{{end}}" {{if or (eq .Path "/comments") (and $community (eq .Mode "comments"))}}aria-current="page"{{end}}>{{t "layout.comments"}}</a>
       {{template "community-menu" .}}
-      {{template "theme-picker" "header"}}
+      <a class="arcade" href="/miniere" aria-label="{{t "layout.play_miniere"}}" title="{{t "layout.play_miniere"}}"><img src="/static/miniere.svg" alt="" width="24" height="22"></a>
     </div>
     <div class="tools">
-      <a class="arcade" href="/miniere" aria-label="{{t "layout.play_miniere"}}" title="{{t "layout.play_miniere"}}"><img src="/static/miniere.svg" alt="" width="24" height="22"></a>
       {{if and .ChatEnabled (not .CurrentSub) (not $banner)}}
       <a class="chat-link" href="/chat" title="{{t "layout.home_chat"}}" aria-label="{{t "layout.home_chat"}}"{{if eq .View "chat"}} aria-current="page"{{end}}>
         <svg aria-hidden="true" viewBox="0 0 24 22" width="24" height="22" shape-rendering="crispEdges">
 <path fill="#100e29" d="M1 3h20v15H11v2H8v2H4v-4H1z"/><path fill="#a69adb" d="M2 3h18v13H10v2H7v2H5v-4H2z"/><path fill="#fffbec" d="M2 2h18v12H9v2H7v2H5v-4H2z"/><path fill="#32295e" d="M4 4h14v8H4z"/><path fill="#9ceddb" d="M6 7h2v2H6zM10 7h2v2h-2zM14 7h2v2h-2z"/></svg>
       </a>
       {{end}}
+      {{template "theme-picker" "header"}}
       <a class="search" href="/search" aria-label="{{t "layout.search_stories"}}" title="{{t "layout.search_stories"}}">{{icon "search"}}</a>
       <a class="submit" title="{{t "layout.submit_to"}} {{scope .CurrentSub}}" href="{{.ScopedURL "/submit"}}">{{icon "plus"}} <span>{{t "layout.submit"}}</span></a>
       {{if .User}}
