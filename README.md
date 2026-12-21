@@ -32,8 +32,10 @@ The queue stays open while the browser keeps checking in. Two rising notes
 announce an arrival, falling notes signal a departure, and a double beat
 followed by a chord starts play. Cancel before the start to avoid a charge.
 Each player has 30 seconds to fire. A missed turn passes to the other team.
-Missing two consecutive turns of your own forfeits your seat. Reopen Miniere
-to resume. The server checks deadlines on requests from any player.
+While connected you can miss any number of turns. Reopen Miniere to rejoin
+after a disconnect. Three consecutive turns missed offline forfeit your
+seat. In team matches a connected teammate takes an offline player's turn
+at handoff. The server checks deadlines on requests from any player.
 After 15 minutes without a game update the match expires without a payout.
 
 Walk with **← →** and aim with **↑ ↓** or click. **Enter** jumps forward,

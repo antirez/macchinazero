@@ -396,6 +396,14 @@ minutes and practice results last 90 seconds. A revision
 check protects turn changes and prize payments against retries. The public
 queue endpoint returns only the three occupancy counts.
 
+Existing game requests update each seat's last contact time in the room.
+At handoff, a player silent for at least ten seconds can be replaced for
+that turn by the next connected teammate. The normal rotation is preserved.
+Without a substitute the scheduled player gets the full 30 seconds. A
+covered turn or a turn with no contact counts as one offline miss. Three
+consecutive offline misses forfeit that seat. Any new contact resets the
+count. Presence updates never extend the room lifetime or advance the board.
+
 For live movement, allow the application Redis user `+publish +subscribe`
 on `&mz:miniere:1:live:*` (substitute the configured key prefix for `mz:`,
 including `test:` in a restricted test database). The reverse proxy must

@@ -233,15 +233,114 @@ func TestMiniereTimeout(t *testing.T) {
 	wrong := []*request{b, a}[first]
 	wrong.r.URL.Path = "/miniere"
 	refused(t, wrong.playMine(url.Values{"op": {"fire"}, "id": {v.ID}, "rev": {"0"}}))
-	for range 3 {
+	// Both browsers keep polling, neither takes a shot.
+	pass := func() {
+		b.Now = v.Deadline - 1
+		mineAction(t, b, "poll", v.ID)
 		a.Now = v.Deadline
 		v = mineAction(t, a, "poll", v.ID)
 	}
-	if v.Board.Winner != 1-first || v.Board.Reason != "Time out" {
-		t.Fatalf("timeout: winner %d reason %q", v.Board.Winner, v.Board.Reason)
+	for i := 1; i <= 10; i++ {
+		pass()
+		if v.Board.Reason != "" || v.Out != 0 || v.Actor != first^(i%2) ||
+			v.Board.Turn != i || v.Rev != i || v.Deadline != a.Now+30 || v.Board.Played != int64(30*i) {
+			t.Fatalf("miss %d: turn %d, actor %d, reason %q", i, v.Board.Turn, v.Actor, v.Board.Reason)
+		}
+	}
+	for _, k := range []string{"elo", "matches"} {
+		exists, err := redis.Bool(a.do("EXISTS", a.prefix+"miniere:1:"+k))
+		must(t, err)
+		if exists {
+			t.Fatalf("skipped turns wrote %s", k)
+		}
+	}
+	balance(t, a.store, v.Players[first], 4091)
+	balance(t, a.store, v.Players[1-first], 4091)
+	b.Now = a.Now
+	if back := mineAction(t, b, "poll", ""); back.ID != v.ID || back.Seat != 1 || back.Rev != v.Rev {
+		t.Fatal("lost seat after repeated timeouts")
+	}
+	// Even a completely idle match still ends through normal sudden death.
+	for i := 0; i < 60 && v.Board.Reason == ""; i++ {
+		pass()
+	}
+	if v.Board.Reason != "Lava" || v.ChatUntil != a.Now+120 || onlyMineMatch(t, a)["reason"] != "Lava" {
+		t.Fatalf("idle match ended with %q", v.Board.Reason)
+	}
+}
+
+func TestMiniereDisconnectedTurns(t *testing.T) {
+	a, b := minePlayers(t)
+	id := mineAction(t, a, "join", "").ID
+	mineAction(t, b, "join", "")
+	v := mineAction(t, a, "ready", id)
+	first := v.Actor
+	absent, present := []*request{a, b}[first], []*request{b, a}[first]
+	pass := func() {
+		present.Now = v.Deadline
+		v = mineAction(t, present, "poll", id)
+	}
+	// Miss twice, then reconnect while the other player is up.
+	pass()
+	pass()
+	pass()
+	absent.Now = v.Ready + 2
+	if got := mineAction(t, absent, "poll", ""); got.ID != id || got.Board.Reason != "" {
+		t.Fatal("could not rejoin after two disconnected turns")
+	}
+	pass()
+	for i := 1; i <= 3; i++ {
+		pass()
+		if i < 3 {
+			if v.Board.Reason != "" || v.Actor != 1-first || v.Out != 0 {
+				t.Fatalf("premature loss on offline turn %d", i)
+			}
+			pass()
+		}
+	}
+	if v.Board.Reason != "Disconnected" || v.Board.Winner != 1-first || v.ChatUntil != present.Now+120 {
+		t.Fatal("the third consecutive offline miss should forfeit the duel")
 	}
 	balance(t, a.store, v.Players[first], 4091)
 	balance(t, a.store, v.Players[1-first], 4099)
+	if onlyMineMatch(t, present)["reason"] != "Disconnected" {
+		t.Fatal("wrong disconnect result")
+	}
+}
+
+func TestMiniereReconnectDuringForfeit(t *testing.T) {
+	a, b := minePlayers(t)
+	id := mineAction(t, a, "join", "").ID
+	mineAction(t, b, "join", "")
+	v := mineAction(t, a, "ready", id)
+	away, other := []*request{a, b}[v.Actor], []*request{b, a}[v.Actor]
+	for range 4 {
+		other.Now = v.Deadline
+		v = mineAction(t, other, "poll", id)
+	}
+	other.Now = v.Deadline
+	stale, err := other.mineState("poll", id, nil, 0)
+	must(t, err)
+	changed, err := stale.advance("poll", nil)
+	must(t, err)
+	if !changed || stale.Board.Reason != "Disconnected" {
+		t.Fatal("expected a pending third miss")
+	}
+	// The live stream reconnects after the poll read, before settlement.
+	away.Now = other.Now
+	_, err = away.mineState("live", id, nil, 0)
+	must(t, err)
+	got, err := other.mineState("save", id, stale.mineRound, stale.Rev)
+	must(t, err)
+	if got.Status != "retry" {
+		t.Fatal("stale forfeit was accepted")
+	}
+	v = mineAction(t, other, "poll", id)
+	if v.Board.Reason != "" || v.Rev != 5 || v.Actor == stale.Actor || v.ChatUntil != 0 {
+		t.Fatal("reconnection failed to prevent stale settlement")
+	}
+	balance(t, a.store, "orso", 4091)
+	balance(t, a.store, "talpa", 4091)
 }
 
 func TestMiniereRejoinAfterMiss(t *testing.T) {
@@ -256,7 +355,7 @@ func TestMiniereRejoinAfterMiss(t *testing.T) {
 	// turn instead of charging both players for time spent out of game.
 	b.Now += 70
 	v := mineAction(t, b, "poll", id)
-	if v.Misses != [8]int{1, 0} || v.Board.Side() != 1 || v.Deadline != b.Now+30 || v.Board.Played != 30 {
+	if v.Board.Turn != 1 || v.Board.Side() != 1 || v.Deadline != b.Now+30 || v.Board.Played != 30 {
 		t.Fatal("wrong turn after both browsers were suspended")
 	}
 	shoot := func(q *request, rev string) {
@@ -275,14 +374,14 @@ func TestMiniereRejoinAfterMiss(t *testing.T) {
 	a.Now = v.Ready
 	shoot(a, "0")
 	v = mineAction(t, a, "poll", id)
-	if v.Rev != 2 || v.Retreat != nil || v.Misses[0] != 1 || v.Deadline != a.Now+30 {
+	if v.Rev != 2 || v.Retreat != nil || v.Actor != 0 || v.Deadline != a.Now+30 {
 		t.Fatal("late shot or expired retreat affected the next turn")
 	}
 	shoot(a, "2")
 	shoot(a, "2")
 	v = mineAction(t, a, "poll", id)
-	if v.Board.Turn != 3 || v.Misses != [8]int{} || v.Rev != 3 {
-		t.Fatal("reconnecting and firing should clear the miss once")
+	if v.Board.Turn != 3 || v.Rev != 3 || v.Board.Reason != "" {
+		t.Fatal("reconnecting and firing should advance exactly once")
 	}
 	balance(t, a.store, "orso", 4091)
 	balance(t, a.store, "talpa", 4091)
@@ -304,11 +403,11 @@ func TestMiniereLateLeave(t *testing.T) {
 	}
 	rival.Now = v.Deadline
 	v = mineAction(t, rival, "leave", id)
-	if v.Board.Reason != "Time out" || v.Board.Winner != 1-first {
-		t.Fatal("a late leave reversed a completed timeout")
+	if v.Board.Reason != "Forfeit" || v.Board.Winner != first {
+		t.Fatal("Leave should forfeit the requesting player's seat even at the opponent's deadline")
 	}
-	balance(t, a.store, v.Players[first], 4091)
-	balance(t, a.store, v.Players[1-first], 4099)
+	balance(t, a.store, v.Players[first], 4099)
+	balance(t, a.store, v.Players[1-first], 4091)
 }
 
 func TestMiniereDraw(t *testing.T) {
@@ -469,8 +568,8 @@ func TestMiniereLavaClock(t *testing.T) {
 	}
 	b.Now = v.Deadline
 	v = mineAction(t, b, "poll", id)
-	if v.Board.Reason != "Time out" || v.Board.Lava != 211 {
-		t.Fatal("forfeit must not trigger another rise")
+	if v.Board.Reason != "" || v.Board.Lava != 206 || v.Board.Turn != 3 {
+		t.Fatal("a second missed turn should still raise the lava once")
 	}
 }
 

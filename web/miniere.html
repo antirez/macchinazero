@@ -11,7 +11,7 @@
 <link rel="modulepreload" href="/static/miniere-rope.js?v=2">
 <link rel="modulepreload" href="/static/miniere-live.js?v=3">
 <link rel="modulepreload" href="/static/miniere-chat.js?v=1">
-<script type="module" src="/static/miniere.js?v=31"></script>
+<script type="module" src="/static/miniere.js?v=32"></script>
 </head>
 <body data-csrf="{{.CSRF}}" data-ticket="{{.Ticket}}" data-price="{{.Price}}" data-prize="{{.Prize}}" data-air-turn="{{.AirTurn}}" data-sudden-death="{{.SuddenDeath}}">
 <main class="loading">
@@ -173,7 +173,8 @@
   </ul>
   <p><b>Air strikes.</b> Each crew gets one Drill and one Meteor shower, available from round 4. Click or tap the mine to pick a target, or use the aim controls. Press Fire to confirm.</p>
   <p><b>Online.</b> Join a game under Players waiting or start a new one. The helmet count shows how many seats are taken. Choose 1 vs 1, 2 vs 2 or 4 vs 4. In team games, the server shuffles players into two equal crews at the start. Tap a team’s health bar to see who plays next. Teammates take turns controlling the surviving miners and share ammo.</p>
-  <p>You have 30 seconds to fire, even if you disconnect. Reopen Miniere to rejoin. Miss two of your own turns in a row or choose Leave to forfeit your place and prize. Your teammates can keep playing.</p>
+  <p>You have 30 seconds to fire. While connected, running out of time just passes the turn. If you're already offline when your turn comes up, a connected teammate plays it for you. Control never switches mid-turn.</p>
+  <p>Reopen Miniere to rejoin and reset your missed turns. Missing three of your own turns in a row while offline or choosing Leave forfeits your seat and prize. Your teammates can keep playing.</p>
   <p>Cancel for free while waiting. Each player spends {{.Price}} streetcred at the start. Each winner receives {{.Prize}}. A draw pays 4 each. After 15 minutes without a game update the match expires without a payout or refund. Practice is free and has no turn clock.</p>
   <form method="dialog"><button class="button gold">Got it</button></form>
 </dialog>

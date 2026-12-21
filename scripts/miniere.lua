@@ -102,6 +102,32 @@ local index
 for i,name in ipairs(players) do if name==who then index=i end end
 if not index then return {'lobby'} end
 
+-- A room has at most eight seats. Use the existing polls and live
+-- requests, never another timer or a new key. Reconnecting replaces
+-- a negative missed-turn count with the current time, even off turn.
+local online=#players>1 and rev~='-1' and not done
+local seen
+if online and op~='save' then
+    local field='seen:'..(index-1)
+    if op=='live' then
+        local last=tonumber(call('HGET',key,field) or 0)
+        if current==id and tonumber(now)>=last+2 then call('HSET',key,field,now) end
+    else
+        seen=call('HMGET',key,'seen:0','seen:1','seen:2','seen:3','seen:4','seen:5','seen:6','seen:7')
+        -- A room already playing at rollout has no presence history.
+        for i=1,#players do
+            if not seen[i] then
+                seen[i]=tostring(tonumber(now)-1)
+                call('HSET',key,'seen:'..(i-1),seen[i])
+            end
+        end
+        if (current==id or (op=='poll' and id=='')) and tonumber(now)>tonumber(seen[index] or 0) then
+            call('HSET',key,field,now)
+            seen[index]=now
+        end
+    end
+end
+
 local function bind(seconds)
     expires=tonumber(now)+seconds
     if #players>1 then
@@ -196,11 +222,29 @@ if rev=='-1' then
     for _,name in ipairs(players) do change(p,tonumber(now),name,-tonumber(price),'miniere') end
     rev,state='0',initial
     call('HSET',key,'rev',rev,'state',state,'started',now,'ratings',cjson.encode(ratings))
+    -- Everyone just checked in for matchmaking. Give their first board
+    -- requests time to arrive without counting the queue as a played turn.
+    for i=1,#players do call('HSET',key,'seen:'..(i-1),tonumber(now)-1) end
     bind(900)
 elseif op=='save' and current==id and rev==version and not done then
     -- Only the winning revision can advance a turn or settle the pool.
+    -- Check presence before any writes. A heartbeat changes no board
+    -- revision, but must win a race against a stale offline decision.
+    local missed=ARGV[20] and ARGV[20]~='' and cjson.decode(ARGV[20])
+    if missed then
+        for _,entry in ipairs(missed) do
+            if tonumber(call('HGET',key,'seen:'..entry[1]) or 0)~=entry[2] then
+                return {'retry'}
+            end
+        end
+    end
     if result~='' and #players>1 then
         rateMatch(p,base,key,players,tonumber(result),tonumber(out),ARGV[14],ARGV[15],ARGV[16])
+    end
+    if missed then
+        for _,entry in ipairs(missed) do
+            call('HSET',key,'seen:'..entry[1],math.min(entry[2],0)-1)
+        end
     end
     rev=tostring(tonumber(rev)+1)
     state=initial
@@ -226,4 +270,8 @@ end
 -- Rooms already running at upgrade gain the chat gate on their next save.
 local chatSeq=expires and (seq or '0') or '-1'
 local chatUntil=done and #players>1 and expires or 0
-return {'play',current,table.concat(players,','),rev,state,done and call('HGET',key,'elo:'..who) or '',chatSeq,tostring(chatUntil)}
+local reply={'play',current,table.concat(players,','),rev,state,done and call('HGET',key,'elo:'..who) or '',chatSeq,tostring(chatUntil)}
+if seen then
+    for i=1,#players do reply[#reply+1]=seen[i] or '0' end
+end
+return reply

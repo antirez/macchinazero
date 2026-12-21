@@ -239,22 +239,28 @@ func TestMiniereTeamRotation(t *testing.T) {
 		v, ps := mineTeam(t, n)
 		id := v.ID
 		first := v.Actor
-		for i := range n {
-			want := (i % 2) ^ first + 2*(i/2)
+		for i := range 2 * n {
+			want := ((i % 2) ^ first) + 2*((i%n)/2)
 			if v.Actor != want {
 				t.Fatalf("turn %d actor %d, want %d", i, v.Actor, want)
 			}
+			for _, p := range ps {
+				p.Now = v.Deadline - 1
+				mineAction(t, p, "poll", id)
+			}
 			ps[0].Now = v.Deadline
 			v = mineAction(t, ps[0], "poll", id)
-			if v.Misses[want] != 1 || v.Out != 0 {
-				t.Fatal("first miss cost a player their seat")
+			if v.Out != 0 || v.Board.Reason != "" {
+				t.Fatal("missed turn cost a player their seat")
 			}
 		}
 		observer := ps[1-first]
-		observer.Now = v.Deadline
+		observer.Now = v.Ready
+		ps[first].Now = v.Ready
+		mineAction(t, ps[first], "leave", id)
 		v = mineAction(t, observer, "poll", id)
 		if v.Out != 1<<first || v.Board.Reason != "" || v.Actor != 1-first {
-			t.Fatal("personal timeout ended match or failed to pass turn")
+			t.Fatal("leaving ended match or failed to pass turn")
 		}
 		newID := joinSize(t, ps[first], 2).ID
 		// Other side leaves. No one can overwrite the departed player's next
@@ -279,6 +285,72 @@ func TestMiniereTeamRotation(t *testing.T) {
 			}
 			balance(t, p.store, p.User.Name, amount)
 		}
+	}
+}
+
+func TestMiniereTeamHandoff(t *testing.T) {
+	for _, n := range []int{4, 8} {
+		v, ps := mineTeam(t, n)
+		first := v.Actor
+		absent := 1 - first
+		cover := absent + 2
+		for i := 1; i <= 2*n+1; i++ {
+			for j, p := range ps {
+				if j == absent {
+					continue
+				}
+				p.Now = v.Deadline - 1
+				mineAction(t, p, "poll", v.ID)
+			}
+			ps[first].Now = v.Deadline
+			v = mineAction(t, ps[first], "poll", v.ID)
+			want := ((i % 2) ^ first) + 2*((i%n)/2)
+			if want == absent {
+				want = cover
+				if v.Relay != cover+1 || v.Deadline != ps[first].Now+30 {
+					t.Fatal("substitute did not receive a full turn")
+				}
+				chatPage(t, ps[cover], v.ID, 0, "", "paused")
+			} else if v.Relay != 0 {
+				t.Fatal("covering a turn changed the scheduled rotation")
+			}
+			if v.Actor != want || v.Board.Reason != "" || v.Board.Turn != i {
+				t.Fatalf("%d seats turn %d: actor %d want %d", n, i, v.Actor, want)
+			}
+			if (v.Out != 0) != (i == 2*n+1) {
+				t.Fatalf("forfeit timing on turn %d", i)
+			}
+		}
+		if v.Out != 1<<absent || mineAction(t, ps[absent], "poll", v.ID).Status != "lobby" {
+			t.Fatal("only the disconnected player should lose a seat")
+		}
+	}
+}
+
+func TestMiniereNoMidTurnSwitch(t *testing.T) {
+	v, ps := mineTeam(t, 4)
+	first := v.Actor
+	next := 1 - first
+	cover := next + 2
+	ps[cover].Now = v.Deadline - 1
+	mineAction(t, ps[cover], "poll", v.ID)
+	ps[first].Now = v.Deadline
+	v = mineAction(t, ps[first], "poll", v.ID)
+	if v.Actor != cover {
+		t.Fatal("offline player was assigned a new turn")
+	}
+	ps[next].Now = v.Ready + 1
+	if back := mineAction(t, ps[next], "poll", ""); back.Actor != cover || back.Rev != v.Rev {
+		t.Fatal("rejoining took the turn away from the substitute")
+	}
+	ps[next].Now = v.Deadline - 1
+	if mid := mineAction(t, ps[next], "poll", v.ID); mid.Actor != cover || mid.Rev != v.Rev {
+		t.Fatal("silence during a turn must not transfer control")
+	}
+	ps[next].Now = v.Deadline
+	v = mineAction(t, ps[next], "poll", v.ID)
+	if v.Actor != first+2 || v.Relay != 0 || v.Board.Turn != 2 {
+		t.Fatal("without a connected teammate, keep the scheduled player")
 	}
 }
 
@@ -341,6 +413,13 @@ func TestMiniereLive(t *testing.T) {
 		t.Fatal("cosmetic update changed game")
 	}
 	actor.Now = v.Deadline
+	late := *actor
+	w := httptest.NewRecorder()
+	late.w = w
+	must(t, late.mineLive(form, false))
+	if w.Code != http.StatusNoContent {
+		t.Fatal("late movement should be discarded")
+	}
 	mineAction(t, actor, "poll", v.ID)
 	read(1)
 	res.Body.Close()

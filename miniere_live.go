@@ -43,7 +43,9 @@ func (q *request) mineLive(f url.Values, watch bool) error {
 	if watch {
 		return q.mineWatch(v)
 	}
-	if f.Get("rev") != strconv.Itoa(v.Rev) {
+	// A pose can arrive after the clock runs out but before the next
+	// board poll advances the revision. Discard either kind of stale pose.
+	if v.Now >= v.Deadline || f.Get("rev") != strconv.Itoa(v.Rev) {
 		q.w.WriteHeader(http.StatusNoContent)
 		return nil
 	}

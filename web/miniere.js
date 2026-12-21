@@ -263,7 +263,7 @@ async function send(op,params={}) {
       const left=wasPlaying&&(data.Out&~prev.Out);
       if(left&&!data.Board.Reason){
         const seat=Math.log2(left&-left);
-        message(seat===data.Seat?'You forfeited your seat.':data.Players[seat]+' left the match.');
+        message(seat===data.Seat?'You forfeited your seat.':data.Players[seat]+' is out of the match.');
       }
       // A teammate leaving in the background doesn't restart an action.
       const onlyDeparture=left&&!data.Board.Reason&&data.Board.Turn===prev.Board.Turn&&
@@ -283,7 +283,7 @@ async function send(op,params={}) {
           const starting=prev?.Status==='waiting'&&prev.ID===data.ID&&!practice();
           prepare(null,starting);
           if(wasPlaying&&!left&&!data.Last&&!data.Board.Reason&&data.Board.Turn===prev.Board.Turn+1){
-            message(prev.Actor===data.Seat?'You missed a turn. Fire on your next turn to avoid forfeiting.':data.Players[prev.Actor]+' missed a turn.');
+            message(prev.Actor===data.Seat?'Time’s up. '+data.Players[data.Actor]+' plays next.':data.Players[prev.Actor]+' missed a turn.');
           }
         }
       }else if(!animation&&((resumed&&data.Retreat)||(aim.exit?.own&&(!data.Retreat||data.Now>=data.Ready))))prepare();
@@ -599,7 +599,9 @@ function display() {
     $('winner').textContent=b.Winner<0?'Draw':b.Winner===state.You?'Victory!':'Defeat';
     const won=practice()?0:b.Winner<0?prize/2:b.Winner===state.You?+prize:0;
     let reason=b.Reason;
-    if(reason==='Time out'||reason==='Forfeit'){
+    if(reason==='Disconnected'){
+      reason=state.Size>2?crews[1-b.Winner]+' out of players':(b.Winner===state.You?'Opponent':'You')+' missed 3 turns offline';
+    }else if(reason==='Time out'||reason==='Forfeit'){
       const loser=state.Size>2?crews[1-b.Winner]:b.Winner===state.You?'Opponent':'You';
       reason=loser+(reason==='Time out'?' timed out':' forfeited');
     }
@@ -676,8 +678,6 @@ function refresh(force=false){
     $('status').textContent=disconnected?'Reconnecting…':'Time’s up';
     $('hint').textContent=disconnected&&!practice()?'The turn clock keeps running.':'';
     $('fire').disabled=$('left').disabled=$('right').disabled=true;
-  }else if(can&&state.Misses[state.Seat]){
-    $('hint').textContent='Fire this turn to avoid forfeiting. · '+$('hint').textContent;
   }
   if(landscape.matches)refreshDeck(can);
 }
