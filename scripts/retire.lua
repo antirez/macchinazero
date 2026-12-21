@@ -26,6 +26,10 @@ end
 local invite = call('GET',p..'tg:invite:'..name)
 if invite then call('DEL',p..'tg:start:'..invite) end
 revokeSessions(p,name)
+for _,root in ipairs(call('ZRANGE',p..'subscriptions:'..name,0,-1)) do
+    call('ZREM',p..'watchers:'..root,name)
+    call('DEL',p..'notices:'..name..':'..root)
+end
 for _,prefix in ipairs({'tg:invite:','tg:pair:','tg:recover:','backup:chat:',
         'by:','by-stories:','by-comments:','activity:','following:','subscriptions:','saved:',
         'replies:','direct:','unread:','alerts:','transactions:',

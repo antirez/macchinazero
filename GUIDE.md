@@ -880,10 +880,11 @@ a tab and once a minute while visible.
 
 Choose **Subscribe** beside RSS above the comments on another member’s
 post. Future top-level comments from others appear in **Subscribed**
-and **All replies**, newest first. They leave the orange envelope and
-**Unread** unchanged. Choose **Unsubscribe** on the story or go to
+and **All replies**, newest first. They also turn the envelope orange and
+appear in **Unread** until you read them. Existing subscriptions start
+receiving alerts at upgrade without replaying older comments. Choose **Unsubscribe** on the story or go to
 **Subscribed → Manage subscriptions** to remove those responses from
-both tabs. Subscribing again starts fresh. You can follow up to 64 stories
+the inbox. Subscribing again starts fresh. You can follow up to 64 stories
 at a time, independently of community subscriptions. Subscriptions are private
 and apply to the selected post only. A merge ends updates on the source
 post. Subscribe to the destination to follow its discussion.

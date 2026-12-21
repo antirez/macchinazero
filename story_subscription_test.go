@@ -60,8 +60,8 @@ func TestStorySubscriptions(t *testing.T) {
 	add("author", story.ID, story.ID, "Latest top level")
 	count, err := q.unreadReplies()
 	must(t, err)
-	if count != 0 {
-		t.Fatal("subscription created alerts")
+	if count != 2 || !strings.Contains(view("/"), "id=\"inbox\"") || !strings.Contains(view("/"), "class=\"unread\"") {
+		t.Fatal("expected alerts for the two new top-level comments")
 	}
 	add("author", story.ID, own.ID, "Direct response to me")
 	for _, path := range []string{subscribed, all} {
@@ -71,14 +71,15 @@ func TestStorySubscriptions(t *testing.T) {
 			strings.Index(body, "Latest top level") > strings.Index(body, "Another top level") {
 			t.Fatalf("wrong subscribed comments on %s", path)
 		}
-		for _, text := range []string{"Direct response to me", "Response to my story", "My comment here", `data-unread="`} {
+		for _, text := range []string{"Direct response to me", "Response to my story", "My comment here"} {
 			if strings.Contains(body, text) != (path == all) {
 				t.Fatalf("wrong visibility of %q on %s", text, path)
 			}
 		}
 	}
-	if body := view("/replies?show=unread"); !strings.Contains(body, "Direct response to me") || strings.Contains(body, "Latest top level") {
-		t.Fatal("normal direct reply alerts changed")
+	if body := view("/replies?show=unread"); !strings.Contains(body, "Direct response to me") || !strings.Contains(body, "Latest top level") ||
+		strings.Count(body, "data-unread=") != 3 || !strings.Contains(body, "data-mark-read") {
+		t.Fatal("expected direct and subscribed replies in Unread")
 	}
 	_, err = s.run(moderate, "remove", now, "reader", first.ID, "")
 	must(t, err)
@@ -86,6 +87,9 @@ func TestStorySubscriptions(t *testing.T) {
 		t.Fatal("hidden reply still listed")
 	}
 	must(t, action(story, "unsubscribe"))
+	if count, err := q.unreadReplies(); err != nil || count != 1 {
+		t.Fatal("unsubscribing should preserve only the direct reply alert")
+	}
 	if body := view(all); strings.Contains(body, "Latest top level") || !strings.Contains(body, "Direct response to me") {
 		t.Fatal("unsubscribing removed the wrong replies")
 	}
@@ -250,5 +254,74 @@ func TestStorySubscriptionPages(t *testing.T) {
 	must(t, err)
 	if strings.Contains(getPage(t, q.app, "/replies?show=subscribed", 200, session).Body.String(), "Destination only") {
 		t.Fatal("merged story subscribed the reader to a different discussion")
+	}
+}
+
+func TestSubscriptionAlertMigrationAndBatches(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Unix()
+	founder(t, s, "writer")
+	founder(t, s, "reader")
+	story := &item{content: content{Title: "Watched"}}
+	_, err := s.insert(story, "writer", "", "", now)
+	must(t, err)
+	_, err = s.do("ZADD", s.prefix+"subscriptions:reader", 1, story.ID)
+	must(t, err)
+	add := func() int64 {
+		c := &item{Root: story.ID, Parent: story.ID, content: content{Text: "A response"}}
+		_, err := s.insert(c, "writer", "", "", now)
+		must(t, err)
+		return c.ID
+	}
+	add()
+	must(t, s.upgrade(subscriptionUpgrade))
+	q := authorRequest(t, s, "reader", now)
+	for i := range 70 {
+		name := "other" + num(int64(i))
+		_, err = s.do("ZADD", s.prefix+"watchers:1", 0, name)
+		must(t, err)
+		_, err = s.do("ZADD", s.prefix+"subscriptions:"+name, 1, 1)
+		must(t, err)
+	}
+	first := add()
+	second := add()
+	must(t, s.finishModeration())
+	check := func(want int) {
+		t.Helper()
+		if got, err := q.unreadReplies(); err != nil || got != want {
+			t.Fatalf("got %d alerts, want %d: %v", got, want, err)
+		}
+	}
+	check(2)
+	must(t, q.readReplies(url.Values{"id": {num(first)}}))
+	check(1)
+	for _, id := range []int64{first, second} {
+		_, err = s.run(moderate, "remove", now, "writer", id, "")
+		must(t, err)
+	}
+	must(t, s.finishModeration())
+	check(0)
+	for _, id := range []int64{first, second} {
+		_, err = s.run(moderate, "unhide", now, "writer", id, story.ID, 1)
+		must(t, err)
+	}
+	must(t, s.finishModeration())
+	check(1)
+	_, err = s.run(storySubscription, "unsubscribe", now, "reader", 1)
+	must(t, err)
+	check(0)
+
+	// A hide saves outstanding receipts for a possible restore. Removing
+	// the entire discussion must discard them for remaining subscribers.
+	_, err = s.run(moderate, "remove", now, "writer", second, "")
+	must(t, err)
+	_, err = s.run(moderate, "remove", now, "writer", story.ID, "")
+	must(t, err)
+	must(t, s.finishModeration())
+	must(t, s.finishModeration()) // Drain the subscription events queued by the purge.
+	n, err := redis.Int(s.do("ZCARD", s.prefix+"notices:other0:"+num(story.ID)))
+	must(t, err)
+	if n != 0 {
+		t.Fatal("removed discussion retained subscription receipts")
 	}
 }

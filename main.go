@@ -251,6 +251,9 @@ func main() {
 	if err := db.upgrade(directoryUpgrade, time.Now().Unix()-directoryLifetime); err != nil {
 		log.Fatal(err)
 	}
+	if err := db.upgrade(subscriptionUpgrade); err != nil {
+		log.Fatal(err)
+	}
 	if err := db.upgrade(inboxUpgrade); err != nil {
 		log.Fatal(err)
 	}

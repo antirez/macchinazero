@@ -20,7 +20,7 @@ var (
 	sessions      = script("session", "revoke")
 	publish       = calendarScript("publish", 1, "front", "ledger", "inbox", "visible")
 	moderate      = calendarScript("moderate", 1, "front", "ledger", "inbox", "authority", "modlog")
-	mergeBatch    = script("merge", "front")
+	mergeBatch    = script("merge", "front", "inbox")
 	votes         = calendarScript("vote", 1, "front", "ledger", "earnings", "visible", "cast_vote")
 	username      = regexp.MustCompile("^[a-z0-9][a-z0-9_]{2,15}$")
 	communityName = regexp.MustCompile("^[a-z0-9]{2,20}$")
@@ -543,7 +543,7 @@ func (q *request) readReplies(f url.Values) error {
 	if len(f["id"]) > commentBatch {
 		return bad("Too many replies.")
 	}
-	args := redis.Args{}.Add(q.prefix + "alerts:" + q.viewer())
+	args := redis.Args{}.Add(q.prefix).Add(q.viewer())
 	for _, raw := range f["id"] {
 		id, err := parseID(raw)
 		if err != nil {
@@ -551,8 +551,11 @@ func (q *request) readReplies(f url.Values) error {
 		}
 		args = args.Add(id)
 	}
-	if len(args) > 1 {
-		if _, err := q.do("ZREM", args...); err != nil {
+	if len(args) > 2 {
+		c := q.primary.Get()
+		_, err := acknowledge.Do(c, args...)
+		c.Close()
+		if err != nil {
 			return err
 		}
 	}

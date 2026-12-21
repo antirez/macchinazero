@@ -5,7 +5,9 @@ local call, item, key = redis.call, p..'i:'..id, p..'subscriptions:'..name
 if not call('HGET',p..'u:'..name,'created') then return '!Sign in first.' end
 if op == 'unsubscribe' then
     -- Allow cleanup even if the story has since disappeared.
-    call('ZREM',key,id)
+    if call('ZREM',key,id) == 0 then return 'ok' end
+    call('ZREM',p..'watchers:'..id,name)
+    notifySubscribers(p,'unsubscribe',id,name,call('GET',p..'published'))
     return 'ok'
 end
 if op ~= 'subscribe' or call('HGET',item,'root') ~= id or call('HGET',item,'status') ~= 'live' then
@@ -22,4 +24,5 @@ if call('ZCARD',key) >= subscriptionLimit then
     return '!You follow '..subscriptionLimit..' stories. Unsubscribe from one in Replies → Subscribed → Manage subscriptions first.'
 end
 call('ZADD',key,call('GET',p..'published'),id)
+call('ZADD',p..'watchers:'..id,0,name)
 return 'ok'

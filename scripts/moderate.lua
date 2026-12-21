@@ -128,7 +128,7 @@ if op == 'unhide' then
         return '!Comment unavailable.'
     end
     call('HSET',item,'status','live','checked_by',user,'checked_at',now,'decision',op)
-    indexComment(p,id,root,parent,sub,author,seq,field('hidden_unread'))
+    indexComment(p,id,root,parent,sub,author,seq,field('hidden_unread'),true)
     call('HDEL',item,'hidden_unread')
     if signed and call('ZADD',p..'by:'..author,seq,id) == 1 then
         call('ZADD',p..'by-comments:'..author,seq,id)

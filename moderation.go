@@ -348,6 +348,15 @@ func (s *store) purgeBody(id int64) error {
 // A crash between batches or a temporarily unreachable body shard must
 // not strand a moderation action. Work per pass is bounded.
 func (s *store) finishModeration() error {
+	for range 16 {
+		result, err := s.run(subscriptionEvents)
+		if err != nil {
+			return err
+		}
+		if result == "done" {
+			break
+		}
+	}
 	for _, key := range []string{"merges", "purge"} {
 		ids, err := redis.Int64s(s.do("ZRANGE", s.prefix+key, 0, 3))
 		if err != nil {
