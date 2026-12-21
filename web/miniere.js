@@ -478,6 +478,7 @@ function enterGame(n,existing){
 
 // Each format has at most one joinable game. Keep the same buttons on
 // refresh so the list doesn't interrupt keyboard focus or a touch.
+const online=$('join')||$('login');
 const formats=[...document.querySelectorAll('[data-size]')].map(button=>{
   const n=+button.dataset.size;
   const row=$('openGame').content.firstElementChild.cloneNode(true);
@@ -488,7 +489,16 @@ const formats=[...document.querySelectorAll('[data-size]')].map(button=>{
   if($('join'))join.onclick=()=>enterGame(n,true);
   else join.href=loginURL(n);
   $('gameList').append(row);
-  const format={button,row,n};
+  // With any open games, give each remaining format its own Start
+  // button. A queue update can never retarget a paid click.
+  const start=online.cloneNode(true);
+  start.removeAttribute('id');
+  start.hidden=true;
+  start.querySelector('.matchAction').textContent=($('join')?'Start ':'Log in · ')+button.textContent;
+  if($('join'))start.onclick=()=>enterGame(n,false);
+  else start.href=loginURL(n);
+  $('practice').before(start);
+  const format={button,row,n,start};
   button.onclick=()=>chooseSize(format);
   return format;
 });
@@ -496,15 +506,9 @@ const initialSize=Number(new URLSearchParams(location.search).get('size'));
 let selected=formats.find(f=>f.n===initialSize);
 function chooseSize(format){
   selected=format;
-  for(const f of formats){
-    // Keep a selected format in place if someone opens it during a refresh.
-    f.button.hidden=!f.row.hidden&&f!==selected;
-    f.button.setAttribute('aria-pressed',f===selected);
-  }
+  for(const f of formats)f.button.setAttribute('aria-pressed',f===selected);
   $('mode').textContent=modeLabel(selected.n);
-  if($('join')){
-    $('matchAction').textContent=!selected.row.hidden?'Join game':$('menu').dataset.games?'Start game':'Play online';
-  }else $('login').href=loginURL(selected.n);
+  if($('login'))$('login').href=loginURL(selected.n);
 }
 function showGames(counts){
   for(const [i,{row,n}] of formats.entries()){
@@ -513,16 +517,15 @@ function showGames(counts){
     const label=row.querySelector('.seats span'),text=count+' / '+n;
     if(count&&label.textContent!==text)label.textContent=text;
   }
-  const remaining=formats.filter(f=>f.row.hidden);
-  const open=formats.length-remaining.length;
+  const open=formats.filter(f=>!f.row.hidden).length;
   if(open)$('menu').dataset.games=open;
   else delete $('menu').dataset.games;
-  $('sizes').hidden=!remaining.length;
-  ($('join')||$('login')).hidden=!remaining.length;
-  if(remaining.length)chooseSize(selected||remaining[0]);
-  else $('mode').textContent='Choose a game to join';
+  $('sizes').hidden=online.hidden=!!open;
+  for(const f of formats)f.start.hidden=!open||!f.row.hidden;
+  if(!open)chooseSize(selected||formats[0]);
+  else $('mode').textContent=open===formats.length?'Choose a game to join':'Join or start a game';
 }
-if($('join'))$('join').onclick=()=>{if(selected)enterGame(selected.n,!selected.row.hidden);};
+if($('join'))$('join').onclick=()=>{if(selected&&!online.hidden)enterGame(selected.n,false);};
 let queueTimer;
 async function listQueues(){
   clearTimeout(queueTimer);
