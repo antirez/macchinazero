@@ -12,6 +12,11 @@ type column []int
 
 type Terrain [Width]column
 
+// Solid reports whether a world pixel is part of the remaining rock.
+func (t *Terrain) Solid(x, y int) bool {
+	return x >= 0 && x < Width && t[x].solid(y)
+}
+
 // Recreate the grass line after reconnecting without keeping a second map
 // in Redis or transmitting it every turn.
 func OriginalTerrain(seed uint32) *Terrain {

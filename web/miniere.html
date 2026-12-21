@@ -8,12 +8,12 @@
 <title>Miniere · Macchina Zero</title>
 <link rel="icon" href="/static/miniere.svg">
 {{template "install-head"}}
-<link rel="stylesheet" href="/static/miniere.css?v=18">
-<link rel="modulepreload" href="/static/miniere-art.js?v=22">
-<link rel="modulepreload" href="/static/miniere-rope.js?v=2">
+<link rel="stylesheet" href="/static/miniere.css?v=19">
+<link rel="modulepreload" href="/static/miniere-art.js?v=23">
+<link rel="modulepreload" href="/static/miniere-rope.js?v=3">
 <link rel="modulepreload" href="/static/miniere-live.js?v=3">
-<link rel="modulepreload" href="/static/miniere-chat.js?v=3{{if eq lang "it"}}&amp;lang=it{{end}}">
-<script type="module" src="/static/miniere.js?v=34{{if eq lang "it"}}&amp;lang=it{{end}}"></script>
+<link rel="modulepreload" href="/static/miniere-chat.js?v=4{{if eq lang "it"}}&amp;lang=it{{end}}">
+<script type="module" src="/static/miniere.js?v=35{{if eq lang "it"}}&amp;lang=it{{end}}"></script>
 </head>
 <body data-csrf="{{.CSRF}}" data-ticket="{{.Ticket}}" data-price="{{.Price}}" data-prize="{{.Prize}}" data-air-turn="{{.AirTurn}}" data-sudden-death="{{.SuddenDeath}}">
 <main class="loading">
@@ -30,9 +30,9 @@
 </header>
 <section class="cabinet" aria-label="Miniere">
   <div id="hud" hidden>
-    <button class="crew" disabled><span class="scoreLabel"><span id="gold"></span> <span id="points0"></span></span><meter id="hp0" max="400"></meter></button>
+    <button class="crew" disabled><span class="scoreLabel"><span class="faces"></span><span id="gold"></span><span id="points0"></span></span><meter id="hp0" max="400"></meter></button>
     <div class="wind"><span id="round"></span><strong id="wind"></strong></div>
-    <button class="crew blue" disabled><span class="scoreLabel"><span id="blue"></span> <span id="points1"></span></span><meter id="hp1" max="400"></meter></button>
+    <button class="crew blue" disabled><span class="scoreLabel"><span class="faces"></span><span id="blue"></span><span id="points1"></span></span><meter id="hp1" max="400"></meter></button>
   </div>
   <div class="scene">
     <canvas id="world" width="1920" height="1080" aria-label="{{t "miniere.canvas"}}"></canvas>
@@ -60,7 +60,7 @@
           </div>
           {{if .User}}<button id="join" class="button gold">{{else}}<a href="/login?next=/miniere" id="login" class="button gold">{{end}}
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1h3v1h1v1h1v1h1v1h1v1h1V5h1V4h1V3h1V2h1V1h3v3h-1v1h-1v1h-1v1h-1v1h-1v1h2V8h1v2h-1v1h1v1h1v1h1v2h-2v-1h-1v-1h-1v-1h-1v1h-1v1H9v-2h1v-1H9v-1H8v1H7v1h1v2H6v-1H5v-1H4v1H3v1H2v1H0v-2h1v-1h1v-1h1v-1H2V9H1V8h2v1h2V8H4V7H3V6H2V5H1z"/></svg>
-          <span id="matchAction">{{if .User}}{{t "miniere.play"}}{{else}}{{t "miniere.login_play"}}{{end}}</span><span class="price">{{.Price}}<img src="/static/coin.svg" alt="streetcred"></span>
+          <span class="matchAction">{{if .User}}{{t "miniere.play"}}{{else}}{{t "miniere.login_play"}}{{end}}</span><span class="price">{{.Price}}<img src="/static/coin.svg" alt="streetcred"></span>
           {{if .User}}</button>{{else}}</a>{{end}}
           <button id="practice" class="button violet"><svg viewBox="0 0 18 16" aria-hidden="true"><path fill-rule="evenodd" d="M8 0h3v2h-1v2h5v1h1v2h2v5h-2v2h-1v1H3v-1H2v-2H0V7h2V5h1V4h5V2zm-4 6v7h10V6zm2 2h2v3H6zm4 0h2v3h-2z"/></svg> {{t "miniere.practice"}}</button>
         </div>
@@ -177,6 +177,7 @@
     <p><b>{{t "miniere.air_strikes"}}</b> {{t "miniere.rules_air"}}</p>
     <p><b>Online.</b> {{t "miniere.rules_online"}}</p>
     <p>{{t "miniere.rules_timeout"}}</p>
+    <p>{{t "miniere.rules_forfeit"}}</p>
     <p>{{t "miniere.rules_costs" .Price .Prize}}</p>
   </div>
   <form method="dialog"><button class="button gold">{{t "miniere.ok"}}</button></form>
@@ -204,7 +205,7 @@
 <title>{{t "miniere.leaderboard_title"}} · Macchina Zero</title>
 <link rel="icon" href="/static/miniere.svg">
 {{template "install-head"}}
-<link rel="stylesheet" href="/static/miniere.css?v=18">
+<link rel="stylesheet" href="/static/miniere.css?v=19">
 </head>
 <body>
 <main class="ladder">

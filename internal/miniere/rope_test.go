@@ -7,6 +7,9 @@ import (
 
 func TestRope(t *testing.T) {
 	b := firingRange()
+	if _, ok := b.Swing(60, 0, -1024, "4"); ok || b.Jumped {
+		t.Fatal("casting into open sky must leave movement available")
+	}
 	b.Rock[60] = column{42, 54, 140, Height}
 	for _, keys := range []string{"", "94", "2x", strings.Repeat("4", RopeTicks+1)} {
 		if _, ok := b.Swing(60, 0, -1024, keys); ok || b.Jumped {
@@ -42,6 +45,7 @@ func TestRopeRelease(t *testing.T) {
 		t.Fatal("expected to slide off the other miner", ride.pos)
 	}
 	// A short cast to the right carries the shooter off a broken ledge.
+	b.Rock[60] = column{42, 54, 140, Height}
 	for i := 62; i < Width; i++ {
 		b.Rock[i] = column{}
 	}

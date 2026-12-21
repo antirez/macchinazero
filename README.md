@@ -31,15 +31,17 @@ bar to see the roster. Teammates alternate turns with their four miners.
 The queue stays open while the browser keeps checking in. Two rising notes
 announce an arrival, falling notes signal a departure, and a double beat
 followed by a chord starts play. Cancel before the start to avoid a charge.
-Each player has 30 seconds to fire. A missed turn passes to the other team.
-Missing two consecutive turns of your own forfeits your seat. Reopen Miniere
-to resume. The server checks deadlines on requests from any player.
+Each player has 45 seconds to fire. A missed turn passes to the other team.
+While connected you can miss any number of turns. Reopen Miniere to rejoin
+after a disconnect. Three consecutive turns missed offline forfeit your
+seat. In team matches a connected teammate takes an offline player's turn
+at handoff. The server checks deadlines on requests from any player.
 After 15 minutes without a game update the match expires without a payout.
 
 Walk with **← →** and aim with **↑ ↓** or click. **Enter** jumps forward,
 **Backspace** jumps backward, and **Q** and **E** jump left and right.
 You can jump or use the rope once per turn. Press **R** or **9**, aim
-up at a ledge or the overhead cable, and press **Space** to hook on.
+up at a rock face or overhang, and press **Space** to hook on.
 Swing with **← →** and reel with **↑ ↓**. Press **Space** again to let go.
 The rope releases automatically after six seconds. You can fire after landing.
 Pick a weapon with **1–8** or **F1–F8**.

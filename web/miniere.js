@@ -1,7 +1,7 @@
-import {renderer, paintWeapon, names, Camera, shotPower, health, stickOffset} from './miniere-art.js?v=22';
+import {renderer, paintWeapon, names, Camera, shotPower, health, stickOffset} from './miniere-art.js?v=23';
 import {Live} from './miniere-live.js?v=3';
-import {MatchChat} from './miniere-chat.js?v=3';
-import {hook,Swing} from './miniere-rope.js?v=2';
+import {MatchChat,portrait} from './miniere-chat.js?v=4';
+import {hook,Swing} from './miniere-rope.js?v=3';
 
 const $=id=>document.getElementById(id);
 const showBalance=$('balance') && trackBalance($('balance'));
@@ -37,7 +37,7 @@ const hints=[
   /*t:mine_hint_vortex*/'Vortex · Pulls miners in before it bursts.',
   /*t:mine_hint_rail*/'Rail · Pierces miners and thin walls.',
   /*t:mine_hint_meteors*/'Meteors · Pick a spot. Select again to reverse direction.',
-  touch?/*t:mine_hint_rope_tap*/'Rope · Aim up, tap Hook, then Release.':/*t:mine_hint_rope*/'Rope · Aim at rock or the overhead cable. Space to hook.'
+  touch?/*t:mine_hint_rope_tap*/'Rope · Aim at rock, tap Hook, then Release.':/*t:mine_hint_rope*/'Rope · Aim at rock. Space to hook.'
 ];
 const overhead=w=>w===3||w===7;
 const adjustable=w=>!overhead(w)&&w!==2&&w!==6&&w!==rope;
@@ -269,11 +269,12 @@ async function send(op,params={}) {
       const left=wasPlaying&&(data.Out&~prev.Out);
       if(left&&!data.Board.Reason){
         const seat=Math.log2(left&-left);
-        message(seat===data.Seat?/*t:mine_forfeited*/'You forfeited your seat.':data.Players[seat]+/*t:mine_left*/' left the match.');
+        message(seat===data.Seat?/*t:mine_forfeited*/'You forfeited your seat.':data.Players[seat]+/*t:mine_left*/' is out of the match.');
       }
       // A teammate leaving in the background doesn't restart an action.
       const onlyDeparture=left&&!data.Board.Reason&&data.Board.Turn===prev.Board.Turn&&
          data.Board.Jumped===prev.Board.Jumped&&!!data.Retreat===!!prev.Retreat;
+      if(!wasPlaying)seatPlayers(data);
       if(!onlyDeparture&&(!wasPlaying||prev.Rev!==data.Rev)){
         cancelInput();
         if(!wasPlaying){camera.scale(1);message('');if(practice())tone(330,660,.19);}
@@ -289,7 +290,7 @@ async function send(op,params={}) {
           const starting=prev?.Status==='waiting'&&prev.ID===data.ID&&!practice();
           prepare(null,starting);
           if(wasPlaying&&!left&&!data.Last&&!data.Board.Reason&&data.Board.Turn===prev.Board.Turn+1){
-            message(prev.Actor===data.Seat?/*t:mine_missed_turn*/'You missed a turn. Fire on your next turn to avoid forfeiting.':data.Players[prev.Actor]+/*t:mine_missed*/' missed a turn.');
+            message(prev.Actor===data.Seat?/*t:mine_missed_turn*/'Time’s up. %s plays next.'.replace('%s',data.Players[data.Actor]):data.Players[prev.Actor]+/*t:mine_missed*/' missed a turn.');
           }
         }
       }else if(!animation&&((resumed&&data.Retreat)||(aim.exit?.own&&(!data.Retreat||data.Now>=data.Ready))))prepare();
@@ -453,6 +454,25 @@ function prepare(exitPath,starting=false){
   updateAim();
 }
 
+// The seat order stays fixed through handoffs, including substitutions.
+const strips=document.querySelectorAll('.faces');
+let faces=[];
+function seatPlayers(data){
+  for(const strip of strips)strip.replaceChildren();
+  faces=[];
+  if(data.Size<=2)return;
+  faces=data.Players.map((name,i)=>{
+    const face=document.createElement('span');
+    face.className=i===data.Seat?'face self':'face';
+    face.title=name+(i===data.Seat?/*t:mine_you*/' (you)':'');
+    face.setAttribute('aria-hidden','true');
+    if(data.Avatars?.[i])face.append(portrait(data.Avatars[i]));
+    else face.textContent=name[0];
+    strips[i%2].append(face);
+    return face;
+  });
+}
+
 // A committed shot advances the server's turn before the viewer has seen
 // the explosion and retreat. Keep the HUD and roster on the same player.
 function visibleSeat(){
@@ -460,18 +480,37 @@ function visibleSeat(){
   return state.Board.Reason?-1:state.Actor;
 }
 function score(b,values){
-  const seat=visibleSeat();
   for(let i=0;i<2;i++){
-    const team=state.Size>2;
-    const active=seat%2===i;
-    const name=team?(active?state.Players[seat]:crews[i]):state.Players[i];
     const hp=b.Miners.slice(i*4,i*4+4).reduce((sum,m,j)=>sum+(values?values[i*4+j]:m.HP),0);
-    const label=$(i?'blue':'gold');
-    label.textContent=name+(team&&active&&seat===state.Seat?/*t:mine_you*/' (you)':'');
-    label.title=team&&active?crews[i]+' · '+label.textContent:name;
     $('points'+i).textContent=hp;
     $('hp'+i).value=hp;
-    $('hp'+i).setAttribute('aria-label',/*t:mine_health*/'%s health'.replace('%s',team?crews[i]:name));
+  }
+}
+
+function showPlayers(){
+  const seat=visibleSeat(),team=state.Size>2;
+  const turn=$('status').parentElement;
+  if(team&&seat>=0)turn.dataset.crew=seat%2;
+  else delete turn.dataset.crew;
+  faces.forEach((face,i)=>{
+    face.classList.toggle('acting',i===seat);
+    face.classList.toggle('gone',!!(state.Out&(1<<i)));
+  });
+  for(let i=0;i<2;i++){
+    const crew=strips[i].closest('.crew');
+    const name=team?crews[i]:state.Players[i];
+    const active=team&&seat%2===i;
+    crew.disabled=!team;
+    crew.classList.toggle('ours',team&&state.You===i);
+    const label=$(i?'blue':'gold');
+    label.textContent=active?state.Players[seat]:name;
+    $('hp'+i).setAttribute('aria-label',/*t:mine_health*/'%s health'.replace('%s',name));
+    if(team){
+      let description=name+(i===state.You?/*t:mine_your_team*/' (your team)':'');
+      description+=/*t:mine_team_health*/', %s health'.replace('%s',$('points'+i).textContent);
+      if(active)description+=/*t:mine_player_turn*/', %s playing'.replace('%s',state.Players[seat]);
+      crew.setAttribute('aria-label',description+/*t:mine_show_teams*/'. View teams');
+    }else crew.removeAttribute('aria-label');
   }
 }
 
@@ -484,6 +523,7 @@ function enterGame(n,existing){
 
 // Each format has at most one joinable game. Keep the same buttons on
 // refresh so the list doesn't interrupt keyboard focus or a touch.
+const online=$('join')||$('login');
 const formats=[...document.querySelectorAll('[data-size]')].map(button=>{
   const n=+button.dataset.size;
   const row=$('openGame').content.firstElementChild.cloneNode(true);
@@ -494,7 +534,16 @@ const formats=[...document.querySelectorAll('[data-size]')].map(button=>{
   if($('join'))join.onclick=()=>enterGame(n,true);
   else join.href=loginURL(n);
   $('gameList').append(row);
-  const format={button,row,n};
+  // With any open games, give each remaining format its own Start
+  // button. A queue update can never retarget a paid click.
+  const start=online.cloneNode(true);
+  start.removeAttribute('id');
+  start.hidden=true;
+  start.querySelector('.matchAction').textContent=($('join')?/*t:mine_start*/'Start %s':/*t:mine_login_format*/'Log in · %s').replace('%s',button.textContent);
+  if($('join'))start.onclick=()=>enterGame(n,false);
+  else start.href=loginURL(n);
+  $('practice').before(start);
+  const format={button,row,n,start};
   button.onclick=()=>chooseSize(format);
   return format;
 });
@@ -502,15 +551,9 @@ const initialSize=Number(new URLSearchParams(location.search).get('size'));
 let selected=formats.find(f=>f.n===initialSize);
 function chooseSize(format){
   selected=format;
-  for(const f of formats){
-    // Keep a selected format in place if someone opens it during a refresh.
-    f.button.hidden=!f.row.hidden&&f!==selected;
-    f.button.setAttribute('aria-pressed',f===selected);
-  }
+  for(const f of formats)f.button.setAttribute('aria-pressed',f===selected);
   $('mode').textContent=modeLabel(selected.n);
-  if($('join')){
-    $('matchAction').textContent=!selected.row.hidden?/*t:mine_join_game*/'Join game':$('menu').dataset.games?/*t:mine_start*/'Start game':/*t:mine_play*/'Play online';
-  }else $('login').href=loginURL(selected.n);
+  if($('login'))$('login').href=loginURL(selected.n);
 }
 function showGames(counts){
   for(const [i,{row,n}] of formats.entries()){
@@ -519,16 +562,15 @@ function showGames(counts){
     const label=row.querySelector('.seats span'),text=count+' / '+n;
     if(count&&label.textContent!==text)label.textContent=text;
   }
-  const remaining=formats.filter(f=>f.row.hidden);
-  const open=formats.length-remaining.length;
+  const open=formats.filter(f=>!f.row.hidden).length;
   if(open)$('menu').dataset.games=open;
   else delete $('menu').dataset.games;
-  $('sizes').hidden=!remaining.length;
-  ($('join')||$('login')).hidden=!remaining.length;
-  if(remaining.length)chooseSize(selected||remaining[0]);
-  else $('mode').textContent=/*t:mine_choose*/'Choose a game to join';
+  $('sizes').hidden=online.hidden=!!open;
+  for(const f of formats)f.start.hidden=!open||!f.row.hidden;
+  if(!open)chooseSize(selected||formats[0]);
+  else $('mode').textContent=open===formats.length?/*t:mine_choose*/'Choose a game to join':/*t:mine_join_or_start*/'Join or start a game';
 }
-if($('join'))$('join').onclick=()=>{if(selected)enterGame(selected.n,!selected.row.hidden);};
+if($('join'))$('join').onclick=()=>{if(selected&&!online.hidden)enterGame(selected.n,false);};
 let queueTimer;
 async function listQueues(){
   clearTimeout(queueTimer);
@@ -556,7 +598,7 @@ function roster(){
     section.append(title);
     for(let j=i;j<state.Size;j+=2){
       const row=document.createElement('div');
-      row.textContent=state.Players[j]+(j===state.Seat?/*t:mine_you*/' (you)':'');
+      row.append(faces[j].cloneNode(true),state.Players[j]+(j===state.Seat?/*t:mine_you*/' (you)':''));
       if(state.Out&(1<<j))row.className='gone';
       else if(j===visibleSeat())row.className='acting';
       section.append(row);
@@ -590,10 +632,10 @@ function display() {
   }
   if(!playing||state.Board.Reason)$('teams').close();
   if(!playing){chat.reset();return;}
-  for(const button of document.querySelectorAll('.crew'))button.disabled=state.Size<=2;
-  if($('teams').open)roster();
   const b=animation?.before||state.Board;
   score(b,animation?.hp);
+  showPlayers();
+  if($('teams').open)roster();
   $('wind').textContent=b.Wind===0?/*t:mine_calm*/'Calm':(/*t:mine_wind*/'Wind '+(b.Wind<0?'<< ':'')+Math.abs(b.Wind)+(b.Wind>0?' >>':''));
   if(!animation&&b.Reason){
     $('result').hidden=false;
@@ -605,7 +647,10 @@ function display() {
     $('winner').textContent=b.Winner<0?/*t:mine_draw*/'Draw':b.Winner===state.You?/*t:mine_victory*/'Victory!':/*t:mine_defeat*/'Defeat';
     const won=practice()?0:b.Winner<0?prize/2:b.Winner===state.You?+prize:0;
     let reason=b.Reason==='Knockout'?/*t:mine_knockout*/'Knockout':b.Reason;
-    if(reason==='Time out'||reason==='Forfeit'){
+    if(reason==='Disconnected'){
+      if(state.Size>2)reason=/*t:mine_team_out*/'%s out of players'.replace('%s',crews[1-b.Winner]);
+      else reason=b.Winner===state.You?/*t:mine_opponent_offline*/'Opponent missed 3 turns offline':/*t:mine_you_offline*/'You missed 3 turns offline';
+    }else if(reason==='Time out'||reason==='Forfeit'){
       if(state.Size===2&&b.Winner!==state.You){
         reason=reason==='Time out'?/*t:mine_you_timeout*/'You timed out':/*t:mine_you_left*/'You forfeited';
       }else{
@@ -637,9 +682,9 @@ function refresh(force=false){
   $('round').textContent='R'+round+' · '+timer;
   $('round').title='Round '+round+(lava?' · '+timer+/*t:mine_to_lava*/' to sudden death':/*t:mine_sudden_death*/' · Sudden death');
   $('round').classList.toggle('danger',lava<=30);
-  const team=b.Active>>2;
+  const other=state.Actor%2===state.You?/*t:mine_teammate*/'Teammate':/*t:mine_opponent_label*/'Opponent';
   $('clock').textContent=animation||b.Reason?'':practice()?/*t:mine_practice*/'Practice':left+'s';
-  $('status').textContent=animation?animation.phase:b.Reason?/*t:mine_over*/'Game over':charge?/*t:mine_charging*/'Charging':can?/*t:mine_your_turn*/'Your turn · '+names[b.Active]:state.Actor===state.Seat?/*t:mine_ready*/'Get ready':state.Size>2?crews[team]+' · '+state.Players[state.Actor]:practice()?/*t:mine_cpu*/'CPU thinking…':/*t:mine_rival_turn*/'Rival’s turn';
+  $('status').textContent=animation?animation.phase:b.Reason?/*t:mine_over*/'Game over':charge?/*t:mine_charging*/'Charging':can?/*t:mine_your_turn*/'Your turn · '+names[b.Active]:state.Actor===state.Seat?/*t:mine_ready*/'Get ready':state.Size>2?other+' · '+state.Players[state.Actor]:practice()?/*t:mine_cpu*/'CPU thinking…':/*t:mine_rival_turn*/'Rival’s turn';
   $('hint').textContent=animation||b.Reason?'':can?hints[aim.weapon]:lava<=30?/*t:mine_lava*/'Head for high ground!':'';
   $('fire').disabled=!can&&!charge;
   $('fire').textContent=charge?/*t:mine_release*/'Release':adjustable(aim.weapon)?/*t:mine_hold*/'Hold fire':/*t:mine_fire*/'Fire!';
@@ -686,8 +731,6 @@ function refresh(force=false){
     $('status').textContent=disconnected?/*t:mine_reconnect*/'Reconnecting…':/*t:mine_time_up*/'Time’s up';
     $('hint').textContent=disconnected&&!practice()?/*t:mine_clock*/'The turn clock keeps running.':'';
     $('fire').disabled=$('left').disabled=$('right').disabled=true;
-  }else if(can&&state.Misses[state.Seat]){
-    $('hint').textContent=/*t:mine_must_fire*/'Fire this turn to avoid forfeiting. · '+$('hint').textContent;
   }
   if(landscape.matches)refreshDeck(can);
 }
@@ -766,7 +809,7 @@ function startFire(source){
   if(overhead(aim.weapon)&&aim.target<0)return message(/*t:mine_pick_first*/'Pick a spot in the mine first.');
   pressed=0;
   if(aim.weapon===rope){
-    if(!aim.hook)return message(/*t:mine_aim_high*/'Aim up at a ledge or the overhead cable.');
+    if(!aim.hook)return message(/*t:mine_aim_high*/'Aim at a rock face or overhang.');
     const b=state.Board;
     aim.ride=new Swing(b,aim.x,b.Walk[aim.x-b.Left],aim.hook);
     aim.ride.start=performance.now();

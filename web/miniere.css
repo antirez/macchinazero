@@ -18,7 +18,7 @@ header a:hover,header button:hover,.turn button:hover{color:var(--gold)}
 .brand{gap:12px}
 .brand img:last-child{width:auto;height:16px}
 #user{color:#fff3d4;font-weight:600;gap:5px;min-width:0}
-#user span,.scoreLabel>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#user span,#gold,#blue{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #user b{color:var(--gold);margin-left:4px}
 #help b{border:2px solid;width:18px;height:18px;line-height:14px;text-align:center}
 .space{flex:1}
@@ -263,7 +263,7 @@ dialog ul{padding-left:20px}
   #angle{height:32px}
   #fire{grid-area:fire;width:auto;margin:0 11px;min-height:44px;font-size:15px}
 }
-/* In fullscreen the sky above the cable and the lava below the mine
+/* In fullscreen the sky and the lava below the mine
    leave room for the HUD without taking pixels from the playing field. */
 @media(min-width:1200px) and (min-height:675px){
   :root:fullscreen body.playing{
@@ -298,15 +298,51 @@ dialog ul{padding-left:20px}
 #places i{height:.75em;flex:1;background:#3c335b}
 #places .filled{background:var(--blue);box-shadow:inset 0 -.22em #3385a7}
 .crew{justify-content:stretch;grid-template-columns:minmax(0,1fr);text-align:left}
-.scoreLabel{display:flex;gap:.45em;min-width:0}
+.scoreLabel{display:flex;align-items:center;gap:.45em;min-width:0}
 .crew.blue .scoreLabel{justify-content:flex-end}
 .scoreLabel>span:last-child{flex:none}
-.crew:enabled .scoreLabel{text-decoration:underline;text-underline-offset:2px}
+.crew.blue:enabled .scoreLabel{flex-direction:row-reverse;justify-content:flex-start}
+.crew:enabled .scoreLabel>span:last-child{margin-inline-start:auto}
+.crew.blue:enabled .scoreLabel>span:last-child{margin-inline:0 auto}
+.faces:empty{display:none}
+.faces{display:flex;flex:none;gap:8px;padding:0 4px;--portrait:24px}
+.blue .faces{flex-direction:row-reverse}
+.avatar{border-radius:50%;fill:none}
+.face{position:relative;display:grid;place-items:center;flex:none;width:var(--portrait,24px);aspect-ratio:1;border-radius:50%;background:var(--ink);box-shadow:0 0 0 1px currentColor}
+.face .avatar{width:100%;height:100%}
+.face.self{outline:2px solid white;outline-offset:2px}
+.face.acting:after{
+  content:"";position:absolute;width:12px;height:7px;top:-5px;left:calc(50% - 6px);
+  background:currentColor;clip-path:polygon(0 0,100% 0,100% 30%,83% 30%,83% 60%,67% 60%,67% 100%,33% 100%,33% 60%,17% 60%,17% 30%,0 30%)
+}
+.face.gone{filter:grayscale(1);opacity:.4}
+.crew.ours{background:linear-gradient(90deg,#ffda6921,transparent)}
+.crew.ours.blue{background:linear-gradient(-90deg,#69e8ef21,transparent)}
+.crew:enabled:hover :is(#gold,#blue){text-decoration:underline}
+.crew:enabled .scoreLabel{padding-top:4px}
+body.playing .turn[data-crew="1"] :is(#status,#clock){color:var(--blue)}
+body.playing .turn[data-crew="0"] :is(#status,#clock){color:var(--gold)}
+@media(max-height:850px){
+  .faces{--portrait:20px}
+}
+@media(max-height:610px){
+  .faces{--portrait:16px;gap:7px}
+}
+@media(orientation:portrait) and (max-width:520px){
+  .crew:enabled{grid-template-columns:1fr auto;gap:2px 4px}
+  .crew:enabled .scoreLabel{display:contents}
+  .crew:enabled :is(#gold,#blue){display:none}
+  .crew:enabled .faces{--portrait:clamp(16px,5vw,24px);grid-column:1/-1;gap:6px;margin-top:5px}
+  .crew:enabled meter{grid-column:1;grid-row:2;height:8px}
+  .crew.blue:enabled{grid-template-columns:auto 1fr}
+  .crew.blue:enabled meter{grid-column:2}
+  .crew:enabled .scoreLabel>span:last-child{font-size:11px;line-height:1}
+}
 #roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
 #roster section:first-child{color:var(--gold)}
 #roster section:last-child{color:var(--blue)}
 #roster h3{margin:12px 0 6px}
-#roster div{overflow-wrap:anywhere;padding-block:4px}
+#roster div{display:flex;align-items:center;gap:10px;overflow-wrap:anywhere;padding:8px 5px}
 #roster .gone{text-decoration:line-through;opacity:.65}
 #roster .acting{background:var(--ink);font-weight:bold}
 #status{min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -389,6 +425,7 @@ body.playing.pilot{
   pointer-events:none
 }
 .pilot.playing .crew{height:44px;align-content:center;gap:4px;pointer-events:auto}
+.pilot.playing .faces{--portrait:clamp(16px,2.6vw,22px)}
 .pilot.playing meter{height:8px;border-width:1px}
 .pilot.playing .wind{flex:none;display:grid;gap:1px;min-width:9ch;width:auto;font-size:inherit}
 .pilot.playing .wind>*{text-align:center}
@@ -502,8 +539,8 @@ body.playing.withChat main{
 }
 .withChat header{grid-column:1/-1}
 .withChat .cabinet{container-type:inline-size}
-/* Let the game board set the grid row height so messages scroll inside it. */
-main>#chat{contain:size}
+/* Let the game alone size the grid row. Long conversations scroll inside it. */
+.withChat #chat{contain:size}
 @media(max-height:850px){.withChat{--board:177svh - 402px}}
 @media(min-width:1200px) and (min-height:675px){
   :root:fullscreen body.playing.withChat main{width:min(100vw,calc(177.77778vh + var(--rail) + 14px))}
@@ -522,7 +559,7 @@ main>#chat{contain:size}
 #chatClose{display:none}
 #chatLog{-webkit-user-select:text;user-select:text;flex:1;height:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#62517f transparent}
 #chatLog>div{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;margin:14px 12px;overflow-wrap:anywhere}
-#chatLog .avatar{width:30px;height:30px;grid-row:span 2;margin-top:2px;fill:none;border-radius:50%}
+#chatLog .avatar{width:30px;height:30px;grid-row:span 2;margin-top:2px}
 #chatLog b{font-size:13px}
 .chatBlue b{color:var(--blue)}
 .chatGold b{color:var(--gold)}

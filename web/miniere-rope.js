@@ -1,6 +1,7 @@
 // Client prediction for internal/miniere/rope.go. The server receives the
 // input sequence, never the predicted coordinates. One digit per 60 Hz tick.
 const solid=(col,y)=>{
+  if(!col)return false;
   for(let i=0;i<col.length;i+=2)if(col[i]<=y&&y<col[i+1])return true;
   return false;
 };
@@ -11,8 +12,8 @@ export function hook(b,x,y,angle){
   const n=Math.max(Math.abs(dx),-dy);
   for(let t=1;t<=220;t++){
     const u=x+Math.round(t*dx/n),v=y-4+Math.round(t*dy/n);
-    if(u<0||u>=b.Rock.length)return;
-    if(v<=2||solid(b.Rock[u],v)){
+    if(u<0||u>=b.Rock.length||v<0)return;
+    if(solid(b.Rock[u],v)){
       if(y-4-v<5||t<8)return;
       return {dx,dy,anchor:[u,v]};
     }

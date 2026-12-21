@@ -43,7 +43,9 @@ func (q *request) mineLive(f url.Values, watch bool) error {
 	if watch {
 		return q.mineWatch(v)
 	}
-	if f.Get("rev") != strconv.Itoa(v.Rev) {
+	// A pose can arrive after the clock runs out but before the next
+	// board poll advances the revision. Discard either kind of stale pose.
+	if v.Now >= v.Deadline || f.Get("rev") != strconv.Itoa(v.Rev) {
 		q.w.WriteHeader(http.StatusNoContent)
 		return nil
 	}
@@ -103,13 +105,13 @@ func (v *mineView) frame(raw string) ([]int, bool) {
 	}
 	if mode == 1 {
 		// The committed rope action will replay the complete control history.
-		if weapon != miniere.Weapons {
+		if weapon != miniere.Weapons || frame[8] < 0 || frame[8] >= miniere.Width || frame[9] < 0 || frame[9] > miniere.Height {
 			return nil, false
 		}
-		for i := 8; i < 12; i += 2 {
-			if frame[i] < 0 || frame[i] >= miniere.Width || frame[i+1] < 0 || frame[i+1] > miniere.Height {
-				return nil, false
-			}
+		// After release the anchor is (0,0). Never show an attached rope
+		// in empty sky to spectators, even when a player has an old tab.
+		if ax, ay := frame[10], frame[11]; (ax != 0 || ay != 0) && !b.Rock.Solid(ax, ay) {
+			return nil, false
 		}
 	} else if mode != 0 {
 		return nil, false
