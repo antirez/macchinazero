@@ -1,5 +1,6 @@
 import {renderer, paintWeapon, names, Camera, shotPower, health, stickOffset} from './miniere-art.js?v=22';
-import {Live} from './miniere-live.js?v=2';
+import {Live} from './miniere-live.js?v=3';
+import {MatchChat} from './miniere-chat.js?v=1';
 import {hook,Swing} from './miniere-rope.js?v=2';
 
 const $=id=>document.getElementById(id);
@@ -10,11 +11,12 @@ let {ticket}=document.body.dataset;
 const camera=new Camera();
 let state, animation, nextCheck, synced=0, busy=false, pending, aim, charge, pressed=0;
 let disconnected=false;
-const live=new Live(csrf,()=>{if(!busy)schedule(0);});
+const live=new Live(csrf,()=>{if(!busy)schedule(0);},seq=>chat.hint(seq));
 const crews=['Gold','Blue'];
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
 const practice=()=>state?.Practice;
 const clock=()=>state.Now+(performance.now()-synced)/1000;
+const chat=new MatchChat(csrf,clock,live);
 const expired=()=>state?.Status==='play'&&!practice()&&clock()>=state.Deadline;
 const myTurn=()=>state?.Status==='play'&&!disconnected&&!expired()&&!state.Board.Reason&&!animation&&state.Actor===state.Seat&&clock()>=state.Ready;
 const canAct=()=>!charge&&!pending&&myTurn()&&!aim?.ride&&!aim?.exit&&(!busy||busy==='poll');
@@ -239,7 +241,7 @@ async function send(op,params={}) {
       throw Error(doc.querySelector('main .notice,main .error,main p')?.textContent.trim().slice(0,120)||'Could not complete the move.');
     }
     let data=await res.json();
-    if(data.Status==='unchanged')data={...state,Now:data.Now,Balance:data.Balance};
+    if(data.Status==='unchanged')data={...state,Now:data.Now,Balance:data.Balance,ChatSeq:data.ChatSeq};
     const resumed=disconnected;
     if(resumed){disconnected=false;message('');}
     if(data.Ticket)ticket=data.Ticket;
@@ -581,7 +583,7 @@ function display() {
     }));
   }
   if(!playing||state.Board.Reason)$('teams').close();
-  if(!playing)return;
+  if(!playing){chat.reset();return;}
   for(const button of document.querySelectorAll('.crew'))button.disabled=state.Size<=2;
   if($('teams').open)roster();
   const b=animation?.before||state.Board;
@@ -601,7 +603,7 @@ function display() {
       const loser=state.Size>2?crews[1-b.Winner]:b.Winner===state.You?'Opponent':'You';
       reason=loser+(reason==='Time out'?' timed out':' forfeited');
     }
-    $('reason').textContent=reason+(won?' · +'+won+' streetcred':' · '+b.Turn+' turns');
+    $('reason').textContent=reason+(won?' · +'+won+' streetcred':' · '+b.Turn+(b.Turn===1?' turn':' turns'));
     $('exit').textContent='Menu';
   } else $('exit').textContent=practice()?'End practice':'Leave';
   refresh(true);
@@ -619,6 +621,7 @@ function refresh(force=false){
   const stamp=[left,can,animation?.phase,b.Turn,seconds,ride?.attached,exit?.own,disconnected,lava].join('/');
   if(!force&&lastStamp===stamp)return;
   lastStamp=stamp;
+  chat.sync(state,!!animation,disconnected);
   const round=1+((animation?.before||b).Turn>>1);
   const timer=lava?Math.floor(lava/60)+':'+String(lava%60).padStart(2,'0'):'LAVA';
   $('round').textContent='R'+round+' · '+timer;
@@ -1014,6 +1017,7 @@ for(const dir of [-1,1]){
   button.onclick=e=>{if(!e.detail)move(dir);};
 }
 document.addEventListener('keydown',e=>{
+  if(e.isComposing||e.target.closest?.('#chat,#chatOpen')||performance.now()<chat.ignoreKeysUntil)return;
   if(state?.Status!=='play'||e.metaKey||e.ctrlKey||e.altKey||document.querySelector('dialog[open]'))return;
   const k=e.key;
   if(k==='Escape'){cancelInput();if(aim?.ride)startFire('key');else if(aim?.weapon===rope)choose(0);}
@@ -1193,7 +1197,8 @@ window.addEventListener('offline',interrupt);
 window.addEventListener('online',()=>{if(!busy)schedule(0);});
 document.addEventListener('visibilitychange',()=>{
   interruptGestures();
-  live.sync(state);
+  live.sync(state,state&&clock());
+  refresh(true);
   if(!document.hidden&&!busy&&state?.Status!=='waiting')schedule(0);
 });
 let previous=0;

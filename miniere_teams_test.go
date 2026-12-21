@@ -315,6 +315,9 @@ func TestMiniereLive(t *testing.T) {
 		}
 	}
 	read(0)
+	sender := *viewer
+	chatPage(t, &sender, v.ID, 0, "hello", "ok")
+	read(0, 1) // Only the cursor travels over the shared motion channel.
 	// A stale pose and a message on an unrelated channel are invisible.
 	must(t, actor.mineLive(url.Values{"id": {v.ID}, "rev": {"1"}, "pose": {pose}}, false))
 	c := actor.primary.Get()

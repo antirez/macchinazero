@@ -6,11 +6,12 @@
 <meta name="theme-color" content="#100e20">
 <title>Miniere · Macchina Zero</title>
 <link rel="icon" href="/static/miniere.svg">
-<link rel="stylesheet" href="/static/miniere.css?v=14">
+<link rel="stylesheet" href="/static/miniere.css?v=15">
 <link rel="modulepreload" href="/static/miniere-art.js?v=22">
 <link rel="modulepreload" href="/static/miniere-rope.js?v=2">
-<link rel="modulepreload" href="/static/miniere-live.js?v=2">
-<script type="module" src="/static/miniere.js?v=30"></script>
+<link rel="modulepreload" href="/static/miniere-live.js?v=3">
+<link rel="modulepreload" href="/static/miniere-chat.js?v=1">
+<script type="module" src="/static/miniere.js?v=31"></script>
 </head>
 <body data-csrf="{{.CSRF}}" data-ticket="{{.Ticket}}" data-price="{{.Price}}" data-prize="{{.Prize}}" data-air-turn="{{.AirTurn}}" data-sudden-death="{{.SuddenDeath}}">
 <main class="loading">
@@ -113,8 +114,32 @@
     </div>
   </section>
 </section>
+<aside id="chat" aria-label="Match chat" hidden>
+  <div class="chatHead">
+    <h2><svg aria-hidden="true" viewBox="0 0 24 22"><use href="#bubble"/></svg> Match chat</h2>
+    <button id="chatClose" aria-label="Close chat"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1h3v2h2v2h2v2h2v2h-2v2H8v2H6v2H3v-3h2v-2h2V8h1V7H7V6H5V4H3z"/></svg></button>
+    <div class="chatPolicy"><svg aria-hidden="true" viewBox="0 0 14 16"><path d="M1 0h12v2H1zm1 2h2v3h2v2H4V6H2zm8 0h2v4h-2v1H8V5h2zM6 7h2v2H6zM4 9h2v2H4v3H2v-4h2zm4 0h2v1h2v4h-2v-3H8zM1 14h12v2H1zM5 12h4v2H5z"/></svg>
+      <span id="chatPolicy">Deleted 2 min after the match</span> <b class="chatClock" hidden></b>
+    </div>
+  </div>
+  <div id="chatLog" role="log" aria-label="Messages from both teams"></div>
+  <p id="chatEmpty">Say hello to both teams!</p>
+  <p id="chatError" role="status" hidden></p>
+  <div id="chatPaused" hidden>
+    <svg aria-hidden="true" viewBox="0 0 16 18"><path fill-rule="evenodd" d="M5 0h6v2h2v5h2v10H1V7h2V2h2zm0 7h6V2H5zm2 3v4h2v-4H7z"/></svg><span></span>
+  </div>
+  <form id="chatForm" method="post" autocomplete="off">
+    <input id="chatText" type="text" aria-label="Message both teams" placeholder="Message both teams" maxlength="320" enterkeyhint="send">
+    <button type="submit" class="button gold" aria-label="Send message" disabled><svg aria-hidden="true" viewBox="0 0 18 16"><path d="M9 0h2v2h2v2h2v2h2v4h-2v2h-2v2h-2v2H9v-4h2v-2H1V6h10V4H9z"/></svg></button>
+  </form>
+</aside>
 <noscript>Miniere needs JavaScript to play.</noscript>
 </main>
+<button id="chatOpen" hidden aria-label="Open match chat" aria-expanded="false" aria-controls="chat">
+  <svg aria-hidden="true" viewBox="0 0 24 22"><g id="bubble"><path fill-rule="evenodd" d="M1 1h22v16H11v2H9v2H5v-4H1zM4 4v10h4v3h1v-2h2v-1h9V4z"/><path d="M6 8h3v3H6zm5 0h3v3h-3zm5 0h2v3h-2z"/></g></svg>
+  <span id="chatCount" hidden></span><b class="chatClock" hidden></b>
+</button>
+<div id="chatToast" role="status" hidden><b></b><span></span></div>
 <dialog id="teams">
   <h2>Teams</h2>
   <div id="roster"></div>
@@ -123,6 +148,7 @@
 </dialog>
 <dialog id="rules">
   <h2>How to play</h2>
+  <p><b>Match chat.</b> Both teams can chat between their turns. On phones, tap the speech bubble. Chat pauses while you play and keeps your draft in this tab. You can chat for two minutes after the match. The countdown shows when messages will be deleted.</p>
   <p>Knock out the four rival miners. Each crew has miners on both sides. Match your helmet color to the scoreboard and look for the arrow over the active miner.</p>
   <p><b>Sudden death.</b> The timer above the wind counts down ten minutes of shared turn time. When it reaches zero, finish your turn. Lava rises a little at the end of that turn and every turn after it. Get to high ground!</p>
   <p><b>Camera.</b> Scroll or pinch to zoom and drag to pan. Tracking resumes when you fire. Press 0 or tap Fit to keep the whole mine in view for the shot. Home or Auto resumes tracking immediately.</p>

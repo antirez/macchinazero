@@ -391,7 +391,8 @@ instances, since the multi-key scripts are not Redis Cluster scripts.
 The three queues each hold one open group. A waiting player's seat expires
 after eight seconds without a heartbeat. Starting the game, debiting all
 entries and saving the shuffled roster happen atomically. Game snapshots
-last 15 minutes after the last committed move, results 90 seconds. A revision
+last 15 minutes after the last committed move. Online results last two
+minutes and practice results last 90 seconds. A revision
 check protects turn changes and prize payments against retries. The public
 queue endpoint returns only the three occupancy counts.
 
@@ -401,9 +402,18 @@ including `test:` in a restricted test database). The reverse proxy must
 honor `X-Accel-Buffering: no` for `POST /miniere/watch`. Each stream uses
 one dedicated Redis connection for up to ten seconds before rechecking the
 session and seat. Up to 48 streams run outside the ordinary request pool.
-Only validated positions for the current turn or retreat are relayed.
+The stream relays validated movement, board revisions and chat sequence numbers.
 The normal turn endpoint remains authoritative and clients fall back to
 polling if streaming is unavailable.
+
+Both teams share one chat. `POST /miniere/chat` checks the current seat
+and turn in Redis for both reads and sends. The shooter stays locked
+through the retreat. Each player can send three messages in a burst,
+then one every three seconds. Each message holds up to 160 characters.
+The list `mz:miniere:1:chat:<match-id>` keeps the last 100 messages.
+It expires with the room, two minutes after a result or 15 minutes after
+the last move for an abandoned game. Reading and sending never extend
+these deadlines. Chat text stays out of Pub/Sub and the match history.
 
 Allow the application Redis user `+xadd` on `mz:miniere:1:matches` before
 enabling paid games. The app does not need stream read permissions. Integration

@@ -36,7 +36,7 @@ func (q *request) mineLive(f url.Values, watch bool) error {
 	if err != nil {
 		return err
 	}
-	if v.ID != id || v.Status != "play" || v.Practice || v.Board.Reason != "" {
+	if v.ID != id || v.Status != "play" || v.Practice || (v.Board.Reason != "" && (!watch || v.ChatUntil <= q.Now)) {
 		q.w.WriteHeader(http.StatusNoContent)
 		return nil
 	}
@@ -140,7 +140,16 @@ func (q *request) mineWatch(v *mineView) error {
 	h.Set("Content-Type", "application/x-ndjson")
 	h.Set("X-Accel-Buffering", "no")
 	ctl := http.NewResponseController(q.w)
-	if err = json.NewEncoder(q.w).Encode([]int{v.Rev}); err != nil || ctl.Flush() != nil {
+	// Recover any notification in the subscribe gap, even after the last
+	// board poll. Only sequence numbers travel on the motion channel.
+	hello, err := redis.Ints(q.do("HMGET", q.prefix+"miniere:1:game:"+v.ID, "rev", "chatSeq"))
+	if err != nil {
+		return err
+	}
+	if hello[1] == 0 {
+		hello = hello[:1]
+	}
+	if err = json.NewEncoder(q.w).Encode(hello); err != nil || ctl.Flush() != nil {
 		return nil
 	}
 	end := time.Now().Add(10 * time.Second)

@@ -1,15 +1,17 @@
 // The turn API remains authoritative. This channel only moves the miner and
 // sight between turns in saved state, and wakes the next board poll early.
 export class Live {
-  constructor(csrf,changed){
+  constructor(csrf,changed,chatHint){
     this.csrf=csrf;
     this.changed=changed;
+    this.chatHint=chatHint;
     this.next=0;
     this.until=0;
     this.frames=[];
   }
-  sync(state){
-    const id=state?.Status==='play'&&!state.Practice&&!state.Board.Reason&&!document.hidden?state.ID:null;
+  sync(state,now=state?.Now){
+    const id=state?.Status==='play'&&!state.Practice&&!document.hidden&&!(state.Out&(1<<state.Seat))&&
+      (!state.Board.Reason||state.ChatUntil>now)?state.ID:null;
     if(id!==this.id||state?.Rev!==this.state?.Rev){
       this.frames=[];
       this.last=null;
@@ -56,6 +58,7 @@ export class Live {
   accept(data){
     const [rev,seat,x,angle,weapon,target,power,mode,u,v,ax,ay]=data;
     const s=this.state;
+    if(data.length===2&&rev===s.Rev)this.chatHint(data[1]);
     if(rev>s.Rev){this.changed(rev);return;}
     if(data.length!==12||rev!==s.Rev||seat===s.Seat||seat!==(mode===2?s.LastSeat:s.Actor))return;
     if(mode===2&&!s.Retreat)return;
