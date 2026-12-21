@@ -212,12 +212,13 @@ func TestLanguageSurfaces(t *testing.T) {
 	check("/u/writer?show=comments", 200, "it", "Commenti di writer", "Page not found.")
 	check("/about", 200, "it", `href="/miniere/leaderboard"`, "Solo i fondatori della Home possono unire post di community diverse", "La classifica di Miniere", "Trivella e Meteore si sbloccano", "160 caratteri ciascuno",
 		"Hai 45 secondi per sparare", "un compagno online gioca al tuo posto", "tre dei tuoi turni di fila mentre sei offline")
-	check("/privacy", 200, "it", "24 dicembre 2026", "lo storico delle partite online", "gli ultimi 100 messaggi")
+	check("/privacy", 200, "it", "24 dicembre 2026", "Gli admin e i fondatori della Home possono esaminare i casi di tutte le community.", "lo storico delle partite online", "gli ultimi 100 messaggi")
 	game := check("/miniere", 200, "it", "Come si gioca", "Allenati con la CPU", "miniere.js?v=", "&amp;lang=it",
 		"un anello bianco evidenzia il tuo avatar", "Un anello blu indica dove puoi agganciarti", "Hai 45 secondi per sparare",
 		`aria-label="Teletrasporto"`, "Ogni squadra può usare il portale una sola volta per partita.",
 		`aria-label="Classifica"`, "Morte improvvisa.", "Attacchi aerei.", "Trascina di lato per camminare",
-		`aria-label="Apri la chat della partita"`, `placeholder="Scrivi a tutti"`, "Il conto alla rovescia indica quanto manca")
+		`aria-label="Apri la chat della partita"`, "Rompi il ghiaccio!", "Entrambe le squadre possono leggere i tuoi messaggi.",
+		`data-duel="Scrivi in chat" data-teams="Scrivi a tutti"`, "Il conto alla rovescia indica quanto manca")
 	check("/miniere/leaderboard", 200, "it", "Classifica di Miniere", "Come funziona l’Elo", "Qui compariranno i primi minatori")
 	_, err = db.do("ZADD", db.prefix+"miniere:1:elo", 1216, "writer")
 	must(t, err)

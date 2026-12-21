@@ -1,6 +1,6 @@
 import {renderer, paintWeapon, names, Camera, shotPower, health, stickOffset, teleport, landingAt} from './miniere-art.js?v=24';
 import {Live} from './miniere-live.js?v=5';
-import {MatchChat,portrait} from './miniere-chat.js?v=3';
+import {MatchChat,portrait} from './miniere-chat.js?v=4';
 import {hook,Swing} from './miniere-rope.js?v=3';
 
 const $=id=>document.getElementById(id);
