@@ -61,7 +61,7 @@ func (p *page) authorForm(path, rawID string) error {
 		if !r.CanAnonymize() {
 			return bad("You can remove your name after seven days.")
 		}
-		p.View, p.Title = "anonymize", "Remove your name?"
+		p.View, p.Title = "anonymize", p.lang.text("title.remove_name")
 	} else {
 		if !r.CanDelete() {
 			if r.CanAnonymize() {
@@ -119,6 +119,7 @@ func (q *request) changeItem(path string, f url.Values) error {
 	args := []any{path[1:], q.Now, q.viewer(), id, strings.Join(terms(it.Title), " "), f.Get("version")}
 	if path == "/edit" {
 		unchanged := false
+		var changedBody []any
 		if it.Story() {
 			title, err := storyTitle(f)
 			if err != nil {
@@ -137,8 +138,9 @@ func (q *request) changeItem(path string, f url.Values) error {
 					if handled, err := q.confirmStoryPrice(f, it, draft); handled {
 						return err
 					}
+					it.Text = text
 					opening, article, price := splitStory(text)
-					args = append(args, opening, price, article)
+					changedBody = []any{opening, price, article}
 					unchanged = false
 				}
 			}
@@ -148,12 +150,21 @@ func (q *request) changeItem(path string, f url.Values) error {
 			if err != nil {
 				return err
 			}
-			args = append(args, text)
+			args = append(args, text, "")
 			unchanged = text == it.Text
+			it.Text = text
 		}
 		// Avoid a write and guest cache eviction for unmodified forms.
 		if unchanged && f.Get("version") == num(it.Version) && q.Now-it.Time < editWindow {
 			return q.afterEdit(it)
+		}
+		if !it.Story() || changedBody != nil {
+			mentions, err := mentionCandidates(it.Text, it.Story())
+			if err != nil {
+				return err
+			}
+			args = append(args, mentions)
+			args = append(args, changedBody...)
 		}
 	} else if path == "/anonymize" {
 		if f.Get("confirm") != "anonymize" {

@@ -1,7 +1,53 @@
+-- A mention, a subscription and a direct reply can all refer to the
+-- same publication. Keep one receipt, including through edits and hides.
+local function setMentions(p,id,root,author,seq,names,restoring)
+    local call,item = redis.call,p..'i:'..id
+    local previous = call('HGET',item,'mentions')
+    if not previous and (not names or names == '') then return end
+    local unread = {}
+    if restoring then
+        for name in string.gmatch(call('HGET',item,'hidden_mentions') or '', '%S+') do unread[name] = true end
+        call('HDEL',item,'hidden_mentions')
+    end
+    local verified,keep = {},{}
+    for name in string.gmatch(names or '', '%S+') do
+        if call('HEXISTS',p..'u:'..name,'created') == 1 then
+            verified[#verified+1],keep[name] = name,true
+            if name ~= author and call('ZADD',p..'mentions:'..name,seq,id) == 1
+                and (not restoring or unread[name]) then
+                call('ZADD',p..'alerts:'..name,seq,id)
+            end
+        end
+    end
+    for name in string.gmatch(previous or '', '%S+') do
+        if not keep[name] then
+            call('ZREM',p..'mentions:'..name,id)
+            if not call('ZSCORE',p..'direct:'..name,id) and not call('ZSCORE',p..'notices:'..name..':'..root,id) then
+                call('ZREM',p..'alerts:'..name,id)
+            end
+        end
+    end
+    if #verified > 0 then call('HSET',item,'mentions',table.concat(verified,' '))
+    else call('HDEL',item,'mentions') end
+end
+
+local function removeMentions(p,id,hiding)
+    local call,item = redis.call,p..'i:'..id
+    local names = call('HGET',item,'mentions')
+    if not names then return end
+    local unread = {}
+    for name in string.gmatch(names,'%S+') do
+        call('ZREM',p..'mentions:'..name,id)
+        if call('ZREM',p..'alerts:'..name,id) == 1 and hiding then unread[#unread+1]=name end
+    end
+    if not hiding then call('HDEL',item,'mentions','hidden_mentions')
+    elseif #unread > 0 then call('HSET',item,'hidden_mentions',table.concat(unread,' ')) end
+end
+
 -- Reverse membership is ordered by name so a busy thread can resume in
 -- bounded batches even when readers subscribe or unsubscribe between them.
 -- A reader's per-story set contains only outstanding subscription receipts.
-local function subscriptionBatch(p,job)
+local function subscriptionBatch(p,job,queued)
     local call = redis.call
     local op,root,id,seq,after = unpack(job)
     if op == 'unsubscribe' then
@@ -9,18 +55,21 @@ local function subscriptionBatch(p,job)
         local ids = call('ZRANGEBYSCORE',key,'-inf',seq,'LIMIT',0,128)
         for _,cid in ipairs(ids) do
             call('ZREM',key,cid)
-            call('ZREM',p..'alerts:'..id,cid)
+            if not call('ZSCORE',p..'mentions:'..id,cid) then call('ZREM',p..'alerts:'..id,cid) end
         end
         return #ids == 128
     end
-    local names = call('ZRANGEBYLEX',p..'watchers:'..root,after,'+','LIMIT',0,64)
+    local names = call('ZRANGEBYLEX',p..'watchers:'..root,after,'+','LIMIT',0,65)
     local author = call('HGET',p..'i:'..id,'author')
-    for _,name in ipairs(names) do
+    local reads = p..'i:'..id..':early-reads'
+    for i=1,math.min(#names,64) do
+        local name = names[i]
         local key = p..'notices:'..name..':'..root
         local alerts = p..'alerts:'..name
         if op == 'publish' then
             local since = call('ZSCORE',p..'subscriptions:'..name,root)
-            if since and tonumber(since) < tonumber(seq) and author and author ~= name then
+            if since and tonumber(since) < tonumber(seq) and author and author ~= name
+                and (not queued or call('SISMEMBER',reads,name) == 0) then
                 call('ZADD',key,seq,id)
                 call('ZADD',alerts,seq,id)
             end
@@ -28,13 +77,16 @@ local function subscriptionBatch(p,job)
             if op == 'restore' then
                 call('ZADD',alerts,seq,id)
             else
-                call('ZREM',alerts,id)
+                if not call('ZSCORE',p..'mentions:'..name,id) then call('ZREM',alerts,id) end
                 if op ~= 'hide' then call('ZREM',key,id) end
             end
         end
     end
-    if #names < 64 then return false end
-    job[5] = '('..names[#names]
+    if #names <= 64 then
+        if queued and op == 'publish' then call('DEL',reads) end
+        return false
+    end
+    job[5] = '('..names[64]
     return true
 end
 
@@ -49,6 +101,9 @@ local function notifySubscribers(p,op,root,id,seq)
         delivered = true
         if not subscriptionBatch(p,job) then return end
     end
+    -- Only deferred publications need to track mentions read before delivery.
+    -- An empty member keeps the set alive until the last batch.
+    if op == 'publish' then call('SADD',p..'i:'..id..':early-reads','') end
     call('RPUSH',queue,cjson.encode(job))
 end
 
@@ -93,6 +148,7 @@ end
 -- Remove a reply from public feeds and inboxes together, whether it was hidden,
 -- erased by its author or removed with the surrounding discussion.
 local function removeReply(p,sub,parent,id,hiding)
+    removeMentions(p,id,hiding)
     local comments = p..feedKey('comments',sub)
     redis.call('ZREM',comments,id)
     local author,root = unpack(redis.call('HMGET',p..'i:'..id,'author','root'))

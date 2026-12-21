@@ -226,6 +226,7 @@ type item struct {
 	archive                     bool
 	TopAt                       int64
 	OffTop                      bool
+	mentions                    string
 	replacement                 string
 	editedText                  *string
 	article                     bool
@@ -352,6 +353,10 @@ func (s *store) insert(it *item, user, duplicate, voucher string, now int64) (st
 			return "", bad("Story text is too long.")
 		}
 	}
+	mentions, err := mentionCandidates(it.Text, it.Story())
+	if err != nil {
+		return "", err
+	}
 	body, err := json.Marshal(data)
 	if err != nil {
 		return "", err
@@ -363,7 +368,7 @@ func (s *store) insert(it *item, user, duplicate, voucher string, now int64) (st
 		return "", err
 	}
 	result, err := s.runPublish(it.URL, duplicate, "submit", now, user, id, it.Root, it.Parent, it.Sub,
-		duplicate, voucher, it.Author, strings.Join(terms(it.Title), " "), price, article, storyDomain(it.URL), it.reviewed)
+		duplicate, voucher, it.Author, strings.Join(terms(it.Title), " "), price, article, storyDomain(it.URL), it.reviewed, mentions)
 	if remaining, ok := strings.CutPrefix(result, "cooldown:"); ok && err == nil {
 		result, err = "", postCooldown(number(remaining))
 	}
@@ -658,6 +663,8 @@ func (it *item) readFields(fields []any) {
 			it.HideRevision = number(string(value))
 		case "version":
 			it.Version = number(string(value))
+		case "mentions":
+			it.mentions = string(value)
 		case "replacement":
 			it.replacement = string(value)
 		case "count":

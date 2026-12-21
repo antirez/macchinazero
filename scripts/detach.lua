@@ -31,7 +31,14 @@ local function detachItem(p,id,name,alias)
                 call('ZREM',p..'replies:'..name,unpack(batch))
                 if not story then
                     call('ZREM',p..'direct:'..name,unpack(batch))
-                    call('ZREM',p..'alerts:'..name,unpack(batch))
+                    -- A reply can also carry an independent mention. Leave
+                    -- that alert alone, including its current read state.
+                    local mentions = call('ZMSCORE',p..'mentions:'..name,unpack(batch))
+                    local clear = {}
+                    for i,cid in ipairs(batch) do
+                        if not mentions[i] then clear[#clear+1] = cid end
+                    end
+                    if #clear > 0 then call('ZREM',p..'alerts:'..name,unpack(clear)) end
                 end
             end
             offset = offset + #batch
@@ -64,6 +71,7 @@ end
 -- Used only when erasing the story itself, never for a byline removal.
 local function eraseStory(p,id,sub,terms,now)
     local call, item = redis.call, p..'i:'..id
+    removeMentions(p,id)
     unlistStory(p,sub,id,now)
     for word in string.gmatch(call('HGET',item,'terms') or terms,'%S+') do
         call('ZREM',p..'word:'..word,id)
