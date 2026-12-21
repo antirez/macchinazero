@@ -22,6 +22,7 @@ for _,cid in ipairs(batch) do
     -- after a second merge. Only top-level replies change direct parent.
     if not call('HGET',c,'bodyroot') then call('HSET',c,'bodyroot',id) end
     if call('HGET',c,'parent') == id then
+        notifySubscribers(p,'remove',id,cid)
         call('HSET',c,'parent',target)
         if call('ZREM',p..'responses:'..id,cid) == 1 and visible then
             call('ZADD',p..'responses:'..target,seq,cid)

@@ -7,10 +7,13 @@ import (
 )
 
 var (
-	storySubscription = script("story_subscription", "front")
-	inboxUpgrade      = script("inbox_upgrade")
-	activityUpgrade   = script("activity_upgrade", "front", "inbox")
-	conversations     = script("conversations")
+	storySubscription   = script("story_subscription", "front", "inbox")
+	subscriptionUpgrade = script("subscription_upgrade")
+	subscriptionEvents  = script("subscription_events", "inbox")
+	acknowledge         = script("acknowledge")
+	inboxUpgrade        = script("inbox_upgrade")
+	activityUpgrade     = script("activity_upgrade", "front", "inbox")
+	conversations       = script("conversations")
 )
 
 const (
@@ -23,8 +26,7 @@ const (
 	replyScanBatches       = 4
 )
 
-// The envelope opens unread comment replies first. Once caught up, show
-// the member's conversations. Story responses are always opt-in.
+// The envelope opens unread alerts first, then the member’s conversations.
 func (p *page) replies(n int64, args url.Values) error {
 	show := args.Get("show")
 	before := "+inf"
@@ -229,6 +231,9 @@ func (p *page) checkReplyDeadlines(sources map[int64]*item) error {
 func (p *page) UnreadIDs() []int64 {
 	var ids []int64
 	for _, it := range p.Items {
+		if it.Unread {
+			ids = append(ids, it.ID)
+		}
 		for _, reply := range it.Children {
 			if reply.Unread {
 				ids = append(ids, reply.ID)
