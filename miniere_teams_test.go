@@ -307,7 +307,7 @@ func TestMiniereTeamHandoff(t *testing.T) {
 			want := ((i % 2) ^ first) + 2*((i%n)/2)
 			if want == absent {
 				want = cover
-				if v.Relay != cover+1 || v.Deadline != ps[first].Now+30 {
+				if v.Relay != cover+1 || v.Deadline != ps[first].Now+mineTurnSeconds {
 					t.Fatal("substitute did not receive a full turn")
 				}
 				chatPage(t, ps[cover], v.ID, 0, "", "paused")

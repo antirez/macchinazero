@@ -111,7 +111,7 @@ func TestMiniereSettlement(t *testing.T) {
 	a, b := minePlayers(t)
 	waiting := mineAction(t, a, "join", "")
 	mineAction(t, b, "join", "")
-	round := mineRound{Board: miniere.New(42, false), Ready: a.Now, Deadline: a.Now + 30}
+	round := mineRound{Board: miniere.New(42, false), Ready: a.Now, Deadline: a.Now + mineTurnSeconds}
 	// Repeated confirmations from two tabs, then concurrent results. Only
 	// the result that wins the revision race may touch either ledger.
 	race := func(op string) {
@@ -231,6 +231,9 @@ func TestMiniereTimeout(t *testing.T) {
 	v := mineAction(t, a, "ready", waiting.ID)
 	first := v.Board.Side()
 	wrong := []*request{b, a}[first]
+	if v.Deadline-v.Ready != 45 {
+		t.Fatal("opening turn should last 45 seconds")
+	}
 	wrong.r.URL.Path = "/miniere"
 	refused(t, wrong.playMine(url.Values{"op": {"fire"}, "id": {v.ID}, "rev": {"0"}}))
 	// Both browsers keep polling, neither takes a shot.
@@ -243,7 +246,7 @@ func TestMiniereTimeout(t *testing.T) {
 	for i := 1; i <= 10; i++ {
 		pass()
 		if v.Board.Reason != "" || v.Out != 0 || v.Actor != first^(i%2) ||
-			v.Board.Turn != i || v.Rev != i || v.Deadline != a.Now+30 || v.Board.Played != int64(30*i) {
+			v.Board.Turn != i || v.Rev != i || v.Deadline != a.Now+mineTurnSeconds || v.Board.Played != int64(mineTurnSeconds*i) {
 			t.Fatalf("miss %d: turn %d, actor %d, reason %q", i, v.Board.Turn, v.Actor, v.Board.Reason)
 		}
 	}
@@ -347,15 +350,15 @@ func TestMiniereRejoinAfterMiss(t *testing.T) {
 	a, b := minePlayers(t)
 	id := mineAction(t, a, "join", "").ID
 	mineAction(t, b, "join", "")
-	round := mineRound{Board: miniere.New(42, true), Ready: a.Now, Deadline: a.Now + 30}
+	round := mineRound{Board: miniere.New(42, true), Ready: a.Now, Deadline: a.Now + mineTurnSeconds}
 	_, err := a.mineState("ready", id, &round, 0)
 	must(t, err)
 
 	// No requests for over two turns. Give the returning opponent a full
 	// turn instead of charging both players for time spent out of game.
-	b.Now += 70
+	b.Now += 2*mineTurnSeconds + 10
 	v := mineAction(t, b, "poll", id)
-	if v.Board.Turn != 1 || v.Board.Side() != 1 || v.Deadline != b.Now+30 || v.Board.Played != 30 {
+	if v.Board.Turn != 1 || v.Board.Side() != 1 || v.Deadline != b.Now+mineTurnSeconds || v.Board.Played != mineTurnSeconds {
 		t.Fatal("wrong turn after both browsers were suspended")
 	}
 	shoot := func(q *request, rev string) {
@@ -374,7 +377,7 @@ func TestMiniereRejoinAfterMiss(t *testing.T) {
 	a.Now = v.Ready
 	shoot(a, "0")
 	v = mineAction(t, a, "poll", id)
-	if v.Rev != 2 || v.Retreat != nil || v.Actor != 0 || v.Deadline != a.Now+30 {
+	if v.Rev != 2 || v.Retreat != nil || v.Actor != 0 || v.Deadline != a.Now+mineTurnSeconds {
 		t.Fatal("late shot or expired retreat affected the next turn")
 	}
 	shoot(a, "2")
@@ -397,7 +400,7 @@ func TestMiniereLateLeave(t *testing.T) {
 	for i := range 2 {
 		rival.Now = v.Deadline
 		v = mineAction(t, rival, "poll", id)
-		if v.Board.Turn != i+1 || v.Deadline != rival.Now+30 || v.Board.Reason != "" {
+		if v.Board.Turn != i+1 || v.Deadline != rival.Now+mineTurnSeconds || v.Board.Reason != "" {
 			t.Fatal("first miss did not give the other player a full turn")
 		}
 	}
@@ -431,7 +434,7 @@ func TestMiniereJump(t *testing.T) {
 	a, b := minePlayers(t)
 	id := mineAction(t, a, "join", "").ID
 	mineAction(t, b, "join", "")
-	round := mineRound{Board: miniere.New(42, true), Ready: a.Now, Deadline: a.Now + 30}
+	round := mineRound{Board: miniere.New(42, true), Ready: a.Now, Deadline: a.Now + mineTurnSeconds}
 	_, err := a.mineState("ready", id, &round, 0)
 	must(t, err)
 	v := mineAction(t, a, "poll", id)
@@ -474,12 +477,13 @@ func TestMiniereJump(t *testing.T) {
 	a.r.URL.Path = "/miniere"
 	refused(t, a.playMine(f))
 	shot := url.Values{"op": {"fire"}, "id": {id}, "rev": {"1"}, "x": {f.Get("x")}, "angle": {"65"}, "weapon": {"0"}, "power": {"66"}, "target": {"0"}}
+	a.Now = round.Ready + 44 // A jump still leaves the rest of the 45-second turn.
 	must(t, a.playMine(shot))
 	replay := mineAction(t, b, "poll", id)
-	if replay.Rev != 2 || replay.Board.Turn != 1 || replay.Board.Played != 8 || replay.Board.Jumped || replay.Last.Landing != len(v.Last.Route) || replay.Last.Route[replay.Last.Landing-1] != landing {
+	if replay.Rev != 2 || replay.Board.Turn != 1 || replay.Board.Played != 44 || replay.Board.Jumped || replay.Last.Landing != len(v.Last.Route) || replay.Last.Route[replay.Last.Landing-1] != landing {
 		t.Fatal("missing jump in rival replay")
 	}
-	if (replay.Ready-a.Now)*60 < int64(replay.Last.End) || replay.Deadline != replay.Ready+30 {
+	if (replay.Ready-a.Now)*60 < int64(replay.Last.End) || replay.Deadline != replay.Ready+mineTurnSeconds {
 		t.Fatal("replay eats into the next player's turn")
 	}
 	balance(t, a.store, "orso", 4091)
@@ -490,7 +494,7 @@ func TestMiniereRopeAndRetreat(t *testing.T) {
 	a, b := minePlayers(t)
 	id := mineAction(t, a, "join", "").ID
 	mineAction(t, b, "join", "")
-	round := mineRound{Board: miniere.New(42, true), Ready: a.Now, Deadline: a.Now + 30}
+	round := mineRound{Board: miniere.New(42, true), Ready: a.Now, Deadline: a.Now + mineTurnSeconds}
 	_, err := a.mineState("ready", id, &round, 0)
 	must(t, err)
 	a.r.URL.Path, b.r.URL.Path = "/miniere", "/miniere"
@@ -532,7 +536,7 @@ func TestMiniereRopeAndRetreat(t *testing.T) {
 	must(t, a.playMine(exit))
 	v = mineAction(t, b, "poll", id)
 	if v.Rev != 3 || v.Retreat != nil || v.Board.Miners[0].X != to || len(v.Last.Exit) == 0 ||
-		v.Board.Turn != 1 || v.Board.Side() != 1 || v.Deadline != v.Ready+30 {
+		v.Board.Turn != 1 || v.Board.Side() != 1 || v.Deadline != v.Ready+mineTurnSeconds {
 		t.Fatal("retreat must preserve the rival's full turn")
 	}
 	a.Now, b.Now = v.Ready, v.Ready
@@ -544,8 +548,8 @@ func TestMiniereLavaClock(t *testing.T) {
 	a, b := minePlayers(t)
 	id := mineAction(t, a, "join", "").ID
 	mineAction(t, b, "join", "")
-	round := mineRound{Board: miniere.New(42, true), Ready: a.Now, Deadline: a.Now + 30}
-	round.Board.Played = miniere.SuddenDeath - 31
+	round := mineRound{Board: miniere.New(42, true), Ready: a.Now, Deadline: a.Now + mineTurnSeconds}
+	round.Board.Played = miniere.SuddenDeath - mineTurnSeconds - 1
 	_, err := a.mineState("ready", id, &round, 0)
 	must(t, err)
 	a.Now = round.Deadline

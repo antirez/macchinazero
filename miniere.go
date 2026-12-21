@@ -15,10 +15,11 @@ import (
 )
 
 const (
-	minePrice     = 5
-	mineShare     = 4  // One point of each entry leaves circulation.
-	mineOffline   = 10 // Seconds without a game heartbeat before routing a new turn elsewhere.
-	mineMissLimit = 3
+	minePrice       = 5
+	mineShare       = 4 // One point of each entry leaves circulation.
+	mineTurnSeconds = 45
+	mineOffline     = 10 // Seconds without a game heartbeat before routing a new turn elsewhere.
+	mineMissLimit   = 3
 )
 
 var mines = script("miniere", "ledger", "mine_rating")
@@ -304,7 +305,7 @@ func (v *mineView) retreat(f url.Values) (bool, error) {
 	v.Ready = max(v.Now, v.Retreat.Handoff) + 1 + int64(len(s.Exit))/60
 	v.Retreat = nil
 	if !v.Practice {
-		v.Deadline = v.Ready + 30
+		v.Deadline = v.Ready + mineTurnSeconds
 	}
 	return true, nil
 }
@@ -321,7 +322,7 @@ func (v *mineView) rotate(side int) {
 func (v *mineView) passTurn() {
 	v.Last, v.Retreat = nil, nil
 	v.Board.Skip()
-	v.Ready, v.Deadline = v.Now, v.Now+30
+	v.Ready, v.Deadline = v.Now, v.Now+mineTurnSeconds
 }
 
 func (v *mineView) forfeit(seat int, reason string) {
@@ -451,7 +452,7 @@ func (v *mineView) act(op string, f url.Values) (bool, error) {
 			if side != b.Side() || b.Reason != "" {
 				v.Ready = v.Now + 1 + int64(shot.Landing)/60
 				if !practice {
-					v.Deadline = v.Ready + 30
+					v.Deadline = v.Ready + mineTurnSeconds
 				}
 			}
 			return true, nil
@@ -522,7 +523,7 @@ func (v *mineView) act(op string, f url.Values) (bool, error) {
 		}
 	}
 	if !practice {
-		v.Deadline = v.Ready + 30
+		v.Deadline = v.Ready + mineTurnSeconds
 	}
 	return true, nil
 }
@@ -580,7 +581,7 @@ func (q *request) playMine(f url.Values) error {
 		start := &mineRound{Board: miniere.New(binary.BigEndian.Uint32(seed[:]), op == "practice"), Ready: q.Now}
 		if op == "ready" {
 			size = view.Size
-			start.Deadline = q.Now + 30
+			start.Deadline = q.Now + mineTurnSeconds
 		}
 		view, err = q.mineMatch(op, id, start, 0, size)
 		if err != nil {
