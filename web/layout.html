@@ -38,7 +38,7 @@
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" sizes="any">
 {{template "install-head"}}
-<link rel="stylesheet" href="/static/site.css?v=163">
+<link rel="stylesheet" href="/static/site.css?v=164">
 {{$earlyControls := or .Followed (eq .View "thread" "feed" "submit")}}
 {{if $earlyControls}}<link rel="preload" href="/static/controls.js?v=6{{if eq lang "it"}}&amp;lang=it{{end}}" as="script">{{end}}
 {{range .Feeds}}<link rel="alternate" type="application/rss+xml" title="{{.Title}}" href="{{.URL}}">
@@ -63,8 +63,8 @@
 </head>
 <body data-timezone="{{.TimeZone}}" data-zone-offset="{{.ZoneOffset}}">
 {{if .MentionEditor}}
-<script src="/static/publish.js?v=2{{if eq lang "it"}}&amp;lang=it{{end}}"{{with .CommentDraftKey}} data-comments="{{.}}"{{end}} defer></script>
-<script src="/static/mentions.js?v=2" data-label="{{t "inline_help.mention"}}" data-community-label="{{t "inline_help.community"}}" data-communities="{{.MentionCommunities}}" defer></script>
+<script src="/static/mentions.js?v=3" data-label="{{t "inline_help.mention"}}" data-community-label="{{t "inline_help.community"}}" data-communities="{{.MentionCommunities}}" defer></script>
+<script src="/static/publish.js?v=3{{if eq lang "it"}}&amp;lang=it{{end}}"{{with .CommentDraftKey}} data-comments="{{.}}"{{end}} defer></script>
 {{end}}
 {{if .Offer}}
   {{template "save-key" .}}

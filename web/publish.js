@@ -90,112 +90,65 @@ function commentDrafts(account) {
     if (slots.has(form)) return;
     const field = form.elements.text;
     const key = prefix + form.elements.parent.value;
-    const summary = form.closest('details.composer')?.querySelector('summary');
-    const line = document.createElement('div');
-    line.className = 'reply-draft';
-    line.hidden = true;
-    const label = document.createElement('span');
-    label.setAttribute('role','status');
-    const actions = document.createElement('span');
-    line.append(label,actions);
-    form.append(line);
-    const marker = document.createElement('small');
-    marker.textContent = /*t:reply_draft*/'Draft';
-    summary?.append(marker);
-    let last = null, timer, offered = false, paused = false;
+    let last = null, lastText = '', timer;
 
-    function action(text,run) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'link';
-      button.textContent = text;
-      button.onclick = run;
-      actions.append(button);
-      return button;
-    }
-    function status(text) {
-      marker.hidden = !last;
-      line.hidden = !text;
-      label.textContent = text;
-      resume.hidden = discard.hidden = !offered;
-      toggle.hidden = offered || paused;
-    }
-    function pause(message) {
-      paused = true;
-      offered = false;
-      status(message);
-    }
-    function guarded(run) {
+    function restore() {
+      if (timer || form.inert) return;
       try {
-        if (logout !== localStorage.getItem('mz:logged-out')) return pause(/*t:signed_out_autosave_off*/'Signed out. Autosave off.');
-        if (last !== localStorage.getItem(key)) return pause(/*t:draft_changed_elsewhere_autosave_paused*/'Draft changed elsewhere. Autosave paused.');
-        run();
-      } catch { pause(/*t:local_unavailable*/'Could not save your draft on this device.'); }
-    }
-    function remove() {
-      if (last) localStorage.removeItem(key);
-      last = null;
-      offered = false;
-      status('');
-    }
-    function save() {
-      if (!timer) return;
-      clearTimeout(timer);
-      timer = null;
-      guarded(() => {
-        if (!field.value.trim()) return remove();
-        const raw = JSON.stringify({text:field.value,time:Date.now()});
-        localStorage.setItem(key,raw);
+        let raw = localStorage.getItem(key);
+        if (raw === last) return;
+        let draft;
+        try { draft = JSON.parse(raw); } catch {}
+        if (raw && !(draft?.time > Date.now()-7*86400000 && typeof draft.text === 'string')) {
+          localStorage.removeItem(key);
+          raw = null;
+        }
+        // A reader may already have typed while a long thread was streaming.
+        const text = raw ? draft.text : '';
         last = raw;
-        status(/*t:local_saved*/'Saved on this device');
-      });
+        if (field.value !== lastText && field.value !== text) {
+          // We saw a newer draft, but never loaded it into this editor.
+          // Only a new edit here can replace it.
+          lastText = null;
+          return;
+        }
+        lastText = text;
+        // The installed app checks defaultValue before offering a refresh.
+        // A restored draft in a closed reply is not a new edit.
+        field.defaultValue = field.value = lastText;
+        field.dispatchEvent(new Event('draftrestored',{bubbles:true}));
+      } catch { /* Storage may be unavailable. Keep editing in memory. */ }
     }
+
+    function write(text) {
+      clearTimeout(timer);
+      timer = null;
+      try {
+        if (logout !== localStorage.getItem('mz:logged-out')) return checkLogout();
+        // A pending save or publication must not erase a newer copy from another tab.
+        if (last !== localStorage.getItem(key)) return restore();
+        const raw = text.trim() ? JSON.stringify({text,time:Date.now()}) : null;
+        if (raw) localStorage.setItem(key,raw);
+        else if (lastText !== null) localStorage.removeItem(key);
+        else return;
+        last = raw;
+        lastText = raw ? text : '';
+        if (!raw) field.defaultValue = '';
+      } catch { /* Storage may be unavailable. Keep editing in memory. */ }
+    }
+    function flush() { if (timer) write(field.value); }
     function edit() {
-      if (paused || offered) return;
       clearTimeout(timer);
-      timer = setTimeout(save,650);
+      timer = setTimeout(flush,650);
     }
-    const resume = action(/*t:resume*/'Resume',() => guarded(() => {
-      if (field.value && !confirm(/*t:replace_the_current_form_with_the_saved*/'Replace the current form with the saved draft?')) return;
-      offered = false;
-      field.value = JSON.parse(last).text;
-      field.dispatchEvent(new Event('input',{bubbles:true}));
-      field.focus();
-      status(/*t:local_saved*/'Saved on this device');
-    }));
-    const discard = action(/*t:remove_draft*/'Discard',() => {
-      if (!confirm(/*t:discard_the_saved_draft_on_this_device*/'Discard the saved draft on this device?')) return;
-      guarded(remove);
-      if (field.value) edit();
-    });
-    const toggle = action(/*t:disable_autosave*/'Disable autosave',() => {
-      clearTimeout(timer);
-      timer = null;
-      guarded(() => {
-        remove();
-        paused = true;
-        status(/*t:autosave_off*/'Autosave off');
-      });
-    });
+    slots.set(form,{flush,restore});
     field.addEventListener('input',edit);
-    slots.set(form,save);
-    form.addEventListener('published',() => {
-      clearTimeout(timer);
-      timer = null;
-      // Do not remove a draft the reader never resumed.
-      if (!offered && last) guarded(remove);
-    });
-    try {
-      last = localStorage.getItem(key);
-      const draft = JSON.parse(last);
-      if (last && !(draft?.time > Date.now()-7*86400000 && typeof draft.text === 'string')) remove();
-      offered = !!last;
-      status(offered ? /*t:local_draft*/'Draft on this device' : '');
-    } catch { pause(/*t:local_unavailable*/'Could not save your draft on this device.'); }
-    if (field.value && !offered) edit();
+    form.addEventListener('published',() => write(''));
+    restore();
+    if (field.value !== lastText) edit();
   }
 
-  function flush() { for (const save of slots.values()) save(); }
+  function flush() { for (const slot of slots.values()) slot.flush(); }
   // Match the story editor. Logout in another tab removes the saved
   // copies, but the open forms and the back/forward cache can retain text.
   function checkLogout() {
@@ -203,29 +156,46 @@ function commentDrafts(account) {
     try {
       if (logout === localStorage.getItem('mz:logged-out')) return;
     } catch { return; }
-    for (const form of slots.keys()) form.elements.text.value = '';
+    for (const form of slots.keys()) {
+      const field = form.elements.text;
+      field.defaultValue = field.value = '';
+    }
     slots.clear();
     location.reload();
   }
+  function findDraft(key) {
+    const id = key.slice(prefix.length);
+    const top = document.querySelector('.thread-compose [data-composer]');
+    const form = top?.elements.parent.value === id ? top :
+      document.getElementById('c'+id)?.querySelector('details.composer [data-composer]');
+    if (form?.elements.parent.value !== id || form.elements.text.hasAttribute('data-draft')) return;
+    if (slots.has(form)) slots.get(form).restore();
+    else setup(form);
+  }
+  function loadDrafts() {
+    try {
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith(prefix)) findDraft(key);
+      }
+    } catch {} // Private browsing may disable persistence.
+  }
   window.addEventListener('storage',event => {
     if (event.key === 'mz:logged-out') checkLogout();
+    else if (event.key?.startsWith(prefix)) findDraft(event.key);
   });
-  window.addEventListener('pageshow',checkLogout);
+  window.addEventListener('pageshow',event => {
+    checkLogout();
+    if (event.persisted) {
+      for (const slot of slots.values()) slot.restore();
+      loadDrafts();
+    }
+  });
   window.addEventListener('pagehide',flush);
   document.addEventListener('visibilitychange',() => { if (document.hidden) flush(); });
   function watch(field) {
     if (field?.matches('[data-composer] textarea[name=text]:not([data-draft])')) setup(field.form);
   }
   document.addEventListener('focusin',event => watch(event.target));
-  watch(document.activeElement); // The reader can start typing while a long thread streams.
-  try {
-    const top = document.querySelector('.thread-compose [data-composer]');
-    for (const key of Object.keys(localStorage)) {
-      if (!key.startsWith(prefix)) continue;
-      const id = key.slice(prefix.length);
-      const form = top?.elements.parent.value === id ? top :
-        document.getElementById('c'+id)?.querySelector('details.composer [data-composer]');
-      if (form?.elements.parent.value === id && !form.elements.text.hasAttribute('data-draft')) setup(form);
-    }
-  } catch {} // Private browsing may disable persistence.
+  watch(document.activeElement);
+  loadDrafts();
 }

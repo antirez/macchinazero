@@ -704,8 +704,8 @@ automatically when the connection returns.
 
 Signed-in comment and reply boxes keep a local draft per account and
 parent for seven days, including text that may be posted anonymously.
-Resume or discard it in the same box. Disable autosave to remove this
-copy and continue writing without saving. Logout clears these drafts too.
+The text returns automatically in the same box without opening closed
+replies. Clearing the box removes its draft. Logout clears all local drafts.
 Imported duplicate-link text and pass redemption forms are excluded.
 A confirmed comment (201) clears only the matching draft.
 
