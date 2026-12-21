@@ -6,12 +6,12 @@
 <meta name="theme-color" content="#100e20">
 <title>Miniere · Macchina Zero</title>
 <link rel="icon" href="/static/miniere.svg">
-<link rel="stylesheet" href="/static/miniere.css?v=16">
+<link rel="stylesheet" href="/static/miniere.css?v=18">
 <link rel="modulepreload" href="/static/miniere-art.js?v=23">
 <link rel="modulepreload" href="/static/miniere-rope.js?v=3">
 <link rel="modulepreload" href="/static/miniere-live.js?v=3">
-<link rel="modulepreload" href="/static/miniere-chat.js?v=1">
-<script type="module" src="/static/miniere.js?v=33"></script>
+<link rel="modulepreload" href="/static/miniere-chat.js?v=2">
+<script type="module" src="/static/miniere.js?v=34"></script>
 </head>
 <body data-csrf="{{.CSRF}}" data-ticket="{{.Ticket}}" data-price="{{.Price}}" data-prize="{{.Prize}}" data-air-turn="{{.AirTurn}}" data-sudden-death="{{.SuddenDeath}}">
 <main class="loading">
@@ -28,9 +28,9 @@
 </header>
 <section class="cabinet" aria-label="Miniere">
   <div id="hud" hidden>
-    <button class="crew" disabled><span class="scoreLabel"><span id="gold"></span> <span id="points0"></span></span><meter id="hp0" max="400"></meter></button>
+    <button class="crew" disabled><span class="scoreLabel"><span class="faces"></span><span id="gold"></span><span id="points0"></span></span><meter id="hp0" max="400"></meter></button>
     <div class="wind"><span id="round"></span><strong id="wind"></strong></div>
-    <button class="crew blue" disabled><span class="scoreLabel"><span id="blue"></span> <span id="points1"></span></span><meter id="hp1" max="400"></meter></button>
+    <button class="crew blue" disabled><span class="scoreLabel"><span class="faces"></span><span id="blue"></span><span id="points1"></span></span><meter id="hp1" max="400"></meter></button>
   </div>
   <div class="scene">
     <canvas id="world" width="1920" height="1080" aria-label="Miniere. Click to aim, scroll to zoom, drag to pan. Hold Space to build power and release to shoot."></canvas>
@@ -149,7 +149,7 @@
 <dialog id="rules">
   <h2>How to play</h2>
   <p><b>Match chat.</b> Both teams can chat between their turns. On phones, tap the speech bubble. Chat pauses while you play and keeps your draft in this tab. You can chat for two minutes after the match. The countdown shows when messages will be deleted.</p>
-  <p>Knock out the four rival miners. Each crew has miners on both sides. Match your helmet color to the scoreboard and look for the arrow over the active miner.</p>
+  <p>Knock out the four rival miners. Both crews have miners on both sides of the map. In team matches, a white ring marks your avatar. Match the color of your health bar to your miners’ helmets. The arrows mark the player and miner taking the turn.</p>
   <p><b>Sudden death.</b> The timer above the wind counts down ten minutes of shared turn time. When it reaches zero, finish your turn. Lava rises a little at the end of that turn and every turn after it. Get to high ground!</p>
   <p><b>Camera.</b> Scroll or pinch to zoom and drag to pan. Tracking resumes when you fire. Press 0 or tap Fit to keep the whole mine in view for the shot. Home or Auto resumes tracking immediately.</p>
   <p><b>Buried dynamite.</b> Look for pairs of red sticks in the rock. Blast or drill near one to light its fuse. The second explosion can take out a whole ledge, so stand clear.</p>

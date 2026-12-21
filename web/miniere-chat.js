@@ -5,6 +5,14 @@ const panel=$('chat'),log=$('chatLog'),input=$('chatText'),form=$('chatForm');
 const toggle=$('chatOpen'),toast=$('chatToast'),count=$('chatCount');
 const compact=matchMedia('(max-width:970px),(max-height:610px),(pointer:coarse) and (max-width:1180px)');
 
+// Only the server's generated pixel art is SVG. Player names and chat
+// messages are always inserted as plain text.
+export function portrait(svg){
+  const t=document.createElement('template');
+  t.innerHTML=svg;
+  return t.content.firstElementChild;
+}
+
 export class MatchChat {
   constructor(csrf,clock,live){
     this.csrf=csrf;
@@ -208,13 +216,7 @@ export class MatchChat {
     }
   }
   append({Seq,Lines,Avatars}){
-    // Only the server's generated pixel art is SVG. Treat all player
-    // names and messages as literal text, never markup or Markdown.
-    if(Avatars)this.avatars=Avatars.map(svg=>{
-      const t=document.createElement('template');
-      t.innerHTML=svg;
-      return t.content.firstElementChild;
-    });
+    if(Avatars)this.avatars=Avatars.map(portrait);
     const follow=log.scrollHeight-log.scrollTop-log.clientHeight<40;
     let latest;
     for(const [seat,text] of Lines.slice(Math.max(0,this.seq+Lines.length-Seq))){

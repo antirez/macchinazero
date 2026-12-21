@@ -1,6 +1,6 @@
 import {renderer, paintWeapon, names, Camera, shotPower, health, stickOffset} from './miniere-art.js?v=23';
 import {Live} from './miniere-live.js?v=3';
-import {MatchChat} from './miniere-chat.js?v=1';
+import {MatchChat,portrait} from './miniere-chat.js?v=2';
 import {hook,Swing} from './miniere-rope.js?v=3';
 
 const $=id=>document.getElementById(id);
@@ -268,6 +268,7 @@ async function send(op,params={}) {
       // A teammate leaving in the background doesn't restart an action.
       const onlyDeparture=left&&!data.Board.Reason&&data.Board.Turn===prev.Board.Turn&&
          data.Board.Jumped===prev.Board.Jumped&&!!data.Retreat===!!prev.Retreat;
+      if(!wasPlaying)seatPlayers(data);
       if(!onlyDeparture&&(!wasPlaying||prev.Rev!==data.Rev)){
         cancelInput();
         if(!wasPlaying){camera.scale(1);message('');if(practice())tone(330,660,.19);}
@@ -447,6 +448,25 @@ function prepare(exitPath,starting=false){
   updateAim();
 }
 
+// The seat order stays fixed through handoffs, including substitutions.
+const strips=document.querySelectorAll('.faces');
+let faces=[];
+function seatPlayers(data){
+  for(const strip of strips)strip.replaceChildren();
+  faces=[];
+  if(data.Size<=2)return;
+  faces=data.Players.map((name,i)=>{
+    const face=document.createElement('span');
+    face.className=i===data.Seat?'face self':'face';
+    face.title=name+(i===data.Seat?' (you)':'');
+    face.setAttribute('aria-hidden','true');
+    if(data.Avatars?.[i])face.append(portrait(data.Avatars[i]));
+    else face.textContent=name[0];
+    strips[i%2].append(face);
+    return face;
+  });
+}
+
 // A committed shot advances the server's turn before the viewer has seen
 // the explosion and retreat. Keep the HUD and roster on the same player.
 function visibleSeat(){
@@ -454,18 +474,33 @@ function visibleSeat(){
   return state.Board.Reason?-1:state.Actor;
 }
 function score(b,values){
-  const seat=visibleSeat();
   for(let i=0;i<2;i++){
-    const team=state.Size>2;
-    const active=seat%2===i;
-    const name=team?(active?state.Players[seat]:crews[i]):state.Players[i];
     const hp=b.Miners.slice(i*4,i*4+4).reduce((sum,m,j)=>sum+(values?values[i*4+j]:m.HP),0);
-    const label=$(i?'blue':'gold');
-    label.textContent=name+(team&&active&&seat===state.Seat?' (you)':'');
-    label.title=team&&active?crews[i]+' · '+label.textContent:name;
     $('points'+i).textContent=hp;
     $('hp'+i).value=hp;
-    $('hp'+i).setAttribute('aria-label',(team?crews[i]:name)+' health');
+  }
+}
+
+function showPlayers(){
+  const seat=visibleSeat(),team=state.Size>2;
+  const turn=$('status').parentElement;
+  if(team&&seat>=0)turn.dataset.crew=crews[seat%2];
+  else delete turn.dataset.crew;
+  faces.forEach((face,i)=>{
+    face.classList.toggle('acting',i===seat);
+    face.classList.toggle('gone',!!(state.Out&(1<<i)));
+  });
+  for(let i=0;i<2;i++){
+    const crew=strips[i].closest('.crew');
+    const name=team?crews[i]:state.Players[i];
+    const active=team&&seat%2===i;
+    crew.disabled=!team;
+    crew.classList.toggle('ours',team&&state.You===i);
+    const label=$(i?'blue':'gold');
+    label.textContent=active?state.Players[seat]:name;
+    $('hp'+i).setAttribute('aria-label',name+' health');
+    if(team)crew.setAttribute('aria-label',name+(i===state.You?' (your team)':'')+', '+$('points'+i).textContent+' health'+(active?', '+state.Players[seat]+' playing':'')+'. View teams');
+    else crew.removeAttribute('aria-label');
   }
 }
 
@@ -553,7 +588,7 @@ function roster(){
     section.append(title);
     for(let j=i;j<state.Size;j+=2){
       const row=document.createElement('div');
-      row.textContent=state.Players[j]+(j===state.Seat?' (you)':'');
+      row.append(faces[j].cloneNode(true),state.Players[j]+(j===state.Seat?' (you)':''));
       if(state.Out&(1<<j))row.className='gone';
       else if(j===visibleSeat())row.className='acting';
       section.append(row);
@@ -587,10 +622,10 @@ function display() {
   }
   if(!playing||state.Board.Reason)$('teams').close();
   if(!playing){chat.reset();return;}
-  for(const button of document.querySelectorAll('.crew'))button.disabled=state.Size<=2;
-  if($('teams').open)roster();
   const b=animation?.before||state.Board;
   score(b,animation?.hp);
+  showPlayers();
+  if($('teams').open)roster();
   $('wind').textContent=b.Wind===0?'Calm':('Wind '+(b.Wind<0?'<< ':'')+Math.abs(b.Wind)+(b.Wind>0?' >>':''));
   if(!animation&&b.Reason){
     $('result').hidden=false;
@@ -632,9 +667,9 @@ function refresh(force=false){
   $('round').textContent='R'+round+' · '+timer;
   $('round').title='Round '+round+(lava?' · '+timer+' to sudden death':' · Sudden death');
   $('round').classList.toggle('danger',lava<=30);
-  const team=b.Active>>2;
   $('clock').textContent=animation||b.Reason?'':practice()?'Practice':left+'s';
-  $('status').textContent=animation?animation.phase:b.Reason?'Game over':charge?'Charging':can?'Your turn · '+names[b.Active]:state.Actor===state.Seat?'Get ready':state.Size>2?crews[team]+' · '+state.Players[state.Actor]:practice()?'CPU thinking…':'Rival’s turn';
+  const other=state.Actor%2===state.You?'Teammate':'Opponent';
+  $('status').textContent=animation?animation.phase:b.Reason?'Game over':charge?'Charging':can?'Your turn · '+names[b.Active]:state.Actor===state.Seat?'Get ready':state.Size>2?other+' · '+state.Players[state.Actor]:practice()?'CPU thinking…':'Rival’s turn';
   $('hint').textContent=animation||b.Reason?'':can?hints[aim.weapon]:lava<=30?'Head for high ground!':'';
   $('fire').disabled=!can&&!charge;
   $('fire').textContent=charge?'Release':adjustable(aim.weapon)?'Hold fire':'Fire!';

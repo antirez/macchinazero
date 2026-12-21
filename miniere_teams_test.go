@@ -234,6 +234,42 @@ func startMineTeam(t *testing.T, ps []*request) (mineView, []*request) {
 	return v, seats
 }
 
+func TestMiniereTeamPortraits(t *testing.T) {
+	for _, n := range []int{4, 8} {
+		ps := mineAccounts(t, n)
+		custom := defaultAvatar("custom")
+		_, err := ps[0].do("HSET", ps[0].prefix+"u:"+ps[0].User.Name, "avatar", custom)
+		must(t, err)
+		var id string
+		for _, p := range ps {
+			id = joinSize(t, p, n).ID
+		}
+		for _, p := range ps[:n-1] {
+			if len(mineAction(t, p, "ready", id).Avatars) != 0 {
+				t.Fatal("assigned portraits before team selection")
+			}
+		}
+		start := mineAction(t, ps[n-1], "ready", id)
+		for _, v := range []mineView{start, mineAction(t, ps[0], "poll", "")} {
+			if len(v.Avatars) != n || !slices.Equal(v.Players, start.Players) {
+				t.Fatal("missing portraits or shuffled again on reconnect")
+			}
+			for i, name := range v.Players {
+				var art string
+				if name == ps[0].User.Name {
+					art = custom
+				}
+				if v.Avatars[i] != avatar(name, art) {
+					t.Fatalf("wrong portrait at seat %d", i)
+				}
+			}
+		}
+		if len(mineAction(t, ps[0], "poll", id).Avatars) != 0 {
+			t.Fatal("sent portraits again on a board update")
+		}
+	}
+}
+
 func TestMiniereTeamRotation(t *testing.T) {
 	for _, n := range []int{4, 8} {
 		v, ps := mineTeam(t, n)

@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/binary"
 	"encoding/json"
+	"html/template"
 	random "math/rand/v2"
 	"net/url"
 	"slices"
@@ -56,7 +57,8 @@ type mineView struct {
 	ChatSeq                     int   `json:",omitempty"`
 	ChatUntil                   int64 `json:",omitempty"`
 	Status, ID, Ticket          string
-	Players                     []string // Alternating gold and blue, in turn order.
+	Players                     []string        // Alternating gold and blue, in turn order.
+	Avatars                     []template.HTML `json:",omitempty"`
 	You, Seat, Actor, Rev, Size int
 	Practice                    bool
 	Paired                      bool  `json:",omitempty"`
@@ -528,6 +530,27 @@ func (v *mineView) act(op string, f url.Values) (bool, error) {
 	return true, nil
 }
 
+// A team roster is fixed once shuffled. Fetch the four or eight drawings
+// in one pipeline when a tab enters the match, never on a turn or heartbeat.
+func (q *request) minePortraits(players []string) ([]template.HTML, error) {
+	c := q.primary.Get()
+	defer c.Close()
+	for _, name := range players {
+		if err := c.Send("HGET", q.prefix+"u:"+name, "avatar"); err != nil {
+			return nil, err
+		}
+	}
+	art, err := redis.Strings(c.Do(""))
+	if err != nil {
+		return nil, err
+	}
+	portraits := make([]template.HTML, len(players))
+	for i, name := range players {
+		portraits[i] = avatar(name, art[i])
+	}
+	return portraits, nil
+}
+
 func (q *request) playMine(f url.Values) error {
 	op, id := f.Get("op"), f.Get("id")
 	size := 2
@@ -617,6 +640,10 @@ func (q *request) playMine(f url.Values) error {
 	}
 	if view.Status == "play" && view.Actor == view.Seat {
 		view.Landings = view.Board.Landings()
+	}
+	if view.Status == "play" && view.Size > 2 && (op == "ready" || f.Get("rev") == "-1" || f.Get("id") != view.ID) {
+		// Portraits are cosmetic. A failed read must not undo a paid seat.
+		view.Avatars, _ = q.minePortraits(view.Players)
 	}
 	if op == "poll" && id == "" && view.Status == "play" && view.Board.Turn > 0 {
 		view.Original = miniere.OriginalTerrain(view.Board.Seed)
