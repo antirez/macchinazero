@@ -841,3 +841,62 @@ assert.equal(graveY(b,{X:0,Y:172}),180);
 		t.Fatalf("%v: %.800s", err, out)
 	}
 }
+
+func TestMiniereRopeChainPrediction(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("no JavaScript runtime")
+	}
+	var cases []any
+	for seed := range 12 {
+		b := miniere.New(uint32(seed), true)
+		for _, angle := range []int{30, 45, 70, 90, 106, 130, 140, 150} {
+			r := float64(angle) * math.Pi / 180
+			dx, dy := int(math.Floor(math.Cos(r)*1024+.5)), -int(math.Floor(math.Sin(r)*1024+.5))
+			keys := strings.Repeat("1", 20) + "999" + strings.Repeat("1", 20) + "999" + strings.Repeat("4", 10)
+			for _, second := range []int{angle, angle + 5, angle - 5} {
+				a := float64(second) * math.Pi / 180
+				d := miniere.Point{int(math.Floor(math.Cos(a)*1024 + .5)), -int(math.Floor(math.Sin(a)*1024 + .5))}
+				casts := []miniere.Point{d, {dx, dy}}
+				board := b
+				if shot, ok := board.SwingChain(b.Miners[b.Active].X, dx, dy, keys, casts); ok {
+					cases = append(cases, []any{b, angle, keys, shot, []int{second, angle}})
+				}
+			}
+		}
+	}
+	if len(cases) < 2 {
+		t.Fatal("too few valid chains")
+	}
+	data, err := json.Marshal(cases)
+	must(t, err)
+	const test = `
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const src=fs.readFileSync('web/miniere-rope.js').toString('base64');
+const {Swing,hook}=await import('data:text/javascript;base64,'+src);
+for(const [b,angle,keys,s,angles] of JSON.parse(fs.readFileSync(0,'utf8'))){
+  const {X,Y}=b.Miners[b.Active], h=hook(b,X,Y,angle);
+  const ride=new Swing(b,X,Y,h);
+  for(let i=0;i<s.Landing;i++){
+    const on=i<keys.length&&keys[i]!=='9';
+    if(ride.attached!==on){
+      const before=[ride.vx,ride.vy,ride.fx,ride.fy];
+      assert.equal(ride.toggle(on?angles[ride.casts.length]:angle),true);
+      assert.deepEqual([ride.vx,ride.vy,ride.fx,ride.fy],before);
+      if(on)assert.deepEqual(ride.hook.anchor,s.Rope.Spans[ride.casts.length].Anchor);
+    }
+    const k=on?+keys[i]:4;
+    const done=ride.step(k%3-1,Math.floor(k/3)-1);
+    assert.deepEqual([ride.x,ride.y],s.Route[i]);
+    assert.equal(done,i===s.Landing-1);
+  }
+  assert.equal(ride.keys,keys);
+  assert.equal(ride.casts.length,2);
+}`
+	cmd := exec.Command(node, "--input-type=module", "-e", test)
+	cmd.Stdin = bytes.NewReader(data)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+}

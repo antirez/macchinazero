@@ -22,14 +22,35 @@ export function hook(b,x,y,angle){
 
 const quantize=x=>Math.round(x*1000)/1000;
 export class Swing {
-  keys=''; tick=0; attached=true;
+  keys=''; tick=0; attached=true; casts=[];
   constructor(board,x,y,hook){
     this.board=board;
-    this.hook=hook;
+    this.initialHook=hook;
     this.x=this.fx=x;this.y=this.fy=y;
     this.vx=0;this.vy=-1.6;
-    const ax=x-hook.anchor[0],ay=y-4-hook.anchor[1];
+    this.attach(hook);
+  }
+  attach(hook){
+    this.hook=hook;this.attached=true;
+    const ax=this.fx-hook.anchor[0],ay=this.fy-4-hook.anchor[1];
     this.length=Math.max(7,Math.sqrt(ax*ax+ay*ay)-2);
+  }
+  get canRehook(){
+    return !this.sent&&!this.attached&&this.tick<360&&this.casts.length<16;
+  }
+  toggle(angle){
+    if(this.sent||this.tick>=360||!this.tick)return false;
+    if(this.attached){
+      if(this.keys.length!==this.tick)return false;
+      this.attached=false;
+      return true;
+    }
+    if(!this.canRehook||this.keys.length===this.tick)return false;
+    const h=hook(this.board,this.x,this.y,angle);
+    if(!h)return false;
+    this.attach(h);
+    this.casts.push([h.dx,h.dy]);
+    return true;
   }
   minerAt(x,y){
     const b=this.board;
@@ -48,7 +69,8 @@ export class Swing {
     let u=this.vx*.994,v=this.vy+.105;
     this.tick++;
     if(this.attached){
-      this.keys+=4+horizontal+3*vertical;
+      // Pad only intermediate falls, leaving the final fall implicit.
+      this.keys=this.keys.padEnd(this.tick-1,'9')+(4+horizontal+3*vertical);
       this.length=Math.max(7,Math.min(220,this.length+.72*vertical));
       u+=.087*horizontal;
       const dx=this.fx+u-this.hook.anchor[0],dy=this.fy+v-4-this.hook.anchor[1];
