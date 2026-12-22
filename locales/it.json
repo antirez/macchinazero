@@ -1998,7 +1998,7 @@
   "error.confirm_remove_name": "Conferma di voler rimuovere il tuo nome.",
   "error.remove_name_window": "Puoi rimuovere il tuo nome dopo sette giorni.",
   "error.invalid_request": "Richiesta non valida.",
-  "error.comment_settings_changed": "Le impostazioni dei commenti sono cambiate. Rivedi le condizioni di eliminazione dell’account.",
+  "error.comment_rules_changed_during_deletion": "Le regole sui commenti sono cambiate. Rivedi le condizioni di eliminazione dell’account.",
   "error.comment_rules_reload": "Ricarica la pagina per leggere le nuove regole sui commenti.",
   "error.comment_rules_accept": "Vai alla pagina iniziale e accetta le nuove regole sui commenti per continuare.",
   "error.comment_rules_join": "Leggi e accetta le regole sui commenti per iscriverti.",

@@ -1998,7 +1998,7 @@
   "error.confirm_remove_name": "Confirm that you want to remove your name.",
   "error.remove_name_window": "You can remove your name after seven days.",
   "error.invalid_request": "Invalid request.",
-  "error.comment_settings_changed": "Comment settings changed. Review account deletion again.",
+  "error.comment_rules_changed_during_deletion": "Comment rules changed. Review account deletion again.",
   "error.comment_rules_reload": "Reload the page to review the updated comment rules.",
   "error.comment_rules_accept": "Please open Home and accept the updated comment rules to continue.",
   "error.comment_rules_join": "Review and accept the comment rules to join.",

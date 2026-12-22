@@ -266,6 +266,12 @@ func TestItalianCommentPolicy(t *testing.T) {
 	check("/anonymize?id=3", "La rimozione è definitiva e gratuita.")
 	check("/privacy", "Prima di accettare.")
 	must(t, q.post("/account/comments", url.Values{"accept": {"v2"}}))
+	// A concurrent deletion may already have loaded the pre-acceptance account.
+	err := s.retireAccount(q.User, now, "")
+	refused(t, err)
+	if got := italian.problem(err.Error()); got != "Le regole sui commenti sono cambiate. Rivedi le condizioni di eliminazione dell’account." {
+		t.Errorf("stale account deletion warning: %q", got)
+	}
 	check("/account/delete", "Tutti i tuoi commenti resteranno pubblici")
 	check("/item/1/policy_test", "Rimuovi il mio nome")
 }
