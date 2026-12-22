@@ -120,8 +120,14 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("Cross-Origin-Opener-Policy", "same-origin")
 	h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
 	h.Set("Cache-Control", "private, no-store")
+	h.Set("Vary", "Accept-Encoding")
 	if a.secure {
 		h.Set("Strict-Transport-Security", "max-age=31536000")
+	}
+	if r.Method == "GET" && acceptsGzip(r) {
+		gz := newGzipResponseWriter(w)
+		w = gz
+		defer gz.Close()
 	}
 	if r.Method != "GET" && r.Method != "POST" && r.Method != "HEAD" {
 		h.Set("Allow", "GET, HEAD, POST")
