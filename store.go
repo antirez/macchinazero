@@ -344,6 +344,9 @@ func (s *store) insert(it *item, user, duplicate, voucher string, now int64) (st
 	}
 	result, err := s.runPublish(it.URL, duplicate, "submit", now, user, id, it.Root, it.Parent, it.Sub,
 		duplicate, voucher, it.Author, strings.Join(terms(it.Title), " "), price, article, storyDomain(it.URL), it.reviewed)
+	if remaining, ok := strings.CutPrefix(result, "cooldown:"); ok && err == nil {
+		result, err = "", postCooldown(number(remaining))
+	}
 	var refusal *problem
 	// Discard the provisional body on a refusal or duplicate redirect.
 	if errors.As(err, &refusal) || strings.HasPrefix(result, "duplicate:") {

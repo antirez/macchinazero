@@ -376,12 +376,133 @@ if (anonymousPost?.showModal && HTMLFormElement.prototype.requestSubmit) {
   });
 }
 
+// Warn before accidentally abandoning a rejected draft without storing a
+// copy of private text on disk or adding any work to typing.
+function warnUnsent(event) {
+  for (const form of document.querySelectorAll('form[data-unsent]')) {
+    const {text, title, url} = form.elements;
+    if (text.value || title?.value || url?.value) {
+      event.preventDefault();
+      event.returnValue = true;
+      return;
+    }
+  }
+}
+
+function keepDraft(form) {
+  form.dataset.unsent = '';
+  window.addEventListener('beforeunload',warnUnsent);
+}
+
+// Lock just the publication buttons. Balance and price updates can still
+// change their individual disabled states while the author keeps writing.
+function waitToPost(form, seconds, notice) {
+  keepDraft(form);
+  const end = Date.now() + seconds * 1000;
+  if (!notice) {
+    notice = document.createElement('p');
+    notice.className = 'post-wait';
+    $('.post-options',form).before(notice);
+  }
+  notice.setAttribute('role','timer');
+  const locks = [];
+  for (const button of form.querySelectorAll('button[name=byline]')) {
+    const lock = document.createElement('fieldset');
+    lock.className = 'post-lock';
+    lock.disabled = true;
+    button.before(lock);
+    lock.append(button);
+    locks.push(lock);
+  }
+  function tick() {
+    const left = Math.ceil((end - Date.now()) / 1000);
+    if (left <= 0) {
+      for (const lock of locks) lock.replaceWith(lock.firstElementChild);
+      notice.remove();
+      return;
+    }
+    const time = left >= 60 ? Math.floor(left/60) + ' min ' + left%60 + ' sec'
+      : left + (left === 1 ? ' second' : ' seconds');
+    notice.textContent = 'You can post again in ' + time + '.';
+    setTimeout(tick,1000);
+  }
+  tick();
+  notice.scrollIntoView({block:'nearest'});
+}
+
+// Native submissions from older tabs get a server-rendered retry form.
+document.addEventListener('DOMContentLoaded',() => {
+  const notice = $('[data-retry-after]');
+  if (notice) waitToPost(notice.closest('form'),Number(notice.dataset.retryAfter),notice);
+});
+
+// Submit the original form in place. Never retry a write automatically or
+// navigate away from the draft on a refusal or a lost response.
+async function sendPost(form, button, published) {
+  if (form.inert || button.matches(':disabled')) return;
+  const comment = !!form.elements.root;
+  const editing = !!form.elements.version;
+  const body = new URLSearchParams(new FormData(form));
+  if (button.name) body.set(button.name,button.value);
+  const options = $('.post-options',form);
+  let error = $('#writer-error, .post-error',form);
+  if (error) error.hidden = true;
+  form.inert = true;
+  let message = editing ? 'Could not confirm the save. Check the story before trying again.' :
+    'Could not confirm publication. Check ' + (comment ? 'the discussion' : 'New') + ' before trying again.';
+  try {
+    const result = await fetch(form.action,{method:'POST',body,redirect:'error',
+      headers:{'X-Fragment':comment ? 'comment' : 'story'}});
+    const seconds = Number(result.headers.get('Retry-After'));
+    if (result.status === 429 && seconds > 0) {
+      waitToPost(form,seconds);
+      return;
+    }
+    const path = result.headers.get('Location');
+    const saved = result.status === (editing ? 204 : 201);
+    // Duplicate links open the existing discussion. Keep the article draft.
+    if (path?.startsWith('/item/') && (saved || (!editing && !comment && result.status === 200))) {
+      delete form.dataset.unsent;
+      if (saved && published) {
+        try { published(); }
+        catch { alert('Published. Clear site data to remove the draft on this device.'); }
+      }
+      if (location.pathname + location.search === path.split('#')[0]) {
+        // A fragment change alone would leave the new comment out of the DOM.
+        history.replaceState(history.state,'',path);
+        location.reload();
+      } else if (published) location.replace(path);
+      else location.assign(path);
+      return;
+    }
+    if (result.status >= 400 && result.status < 500 && result.headers.get('Content-Type')?.startsWith('text/plain')) {
+      message = await result.text();
+    }
+  } catch { /* The write may already have reached the server. */ }
+  finally { form.inert = false; }
+  if (!published) keepDraft(form);
+  if (!error) {
+    error = document.createElement('p');
+    error.className = 'notice post-error';
+    error.setAttribute('role','alert');
+    options.before(error);
+  }
+  error.textContent = message;
+  error.hidden = false;
+  error.scrollIntoView({block:'nearest'});
+}
+
 // Server-rendered fragments keep scores, selected controls and balance in
 // sync without replacing an open composer, a selection or the scroll position.
 document.addEventListener('submit',async e => {
   const form = e.target;
-  if (!form.matches('[data-inline]') || !e.submitter) return;
+  if (e.defaultPrevented || !e.submitter) return;
   const button = e.submitter;
+  if (button.name === 'byline' || button.name === 'lookup') {
+    e.preventDefault();
+    return sendPost(form,button);
+  }
+  if (!form.matches('[data-inline]')) return;
   const down = button.value === 'down', report = button.value === 'report';
   const dialog = down ? $('#downvote') : report ? $('#report') : null;
   if ((down || report) && !dialog?.showModal) return;

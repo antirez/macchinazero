@@ -197,6 +197,34 @@
   </div>
 {{end}}
 
+{{define "post-retry"}}
+<form method="post" action="{{.ScopedURL .Path}}" class="stack" autocomplete="off">
+  {{template "csrf" .}}
+  {{if .Target.Story}}
+    <label>Title<input name="title" maxlength="140" required value="{{.Target.Title}}"></label>
+    <label>URL<input name="url" type="url" value="{{.Target.URL}}"{{if .Retry.Separate}} readonly{{end}}></label>
+    <input type="hidden" name="price" value="{{.Retry.Price}}">
+    {{if .Retry.Separate}}
+      <input type="hidden" name="reviewed" value="{{.Retry.Reviewed}}">
+      <input type="hidden" name="separate" value="{{.Retry.Separate}}">
+      <label class="confirm-separate"><input type="checkbox" name="confirm" value="separate" required checked> Start a separate discussion.</label>
+    {{end}}
+  {{else}}
+    <input type="hidden" name="root" value="{{.Target.Root}}">
+    <input type="hidden" name="parent" value="{{.Target.Parent}}">
+    <input type="hidden" name="comment_policy" value="1">
+  {{end}}
+  <label>{{if .Target.Story}}Story for {{scope .Sub}}{{else if eq .Target.Parent .Target.Root}}Comment on story #{{.Target.Root}}{{else}}Reply to comment #{{.Target.Parent}}{{end}}
+    <textarea name="text" rows="8"{{if not .Target.Story}} required maxlength="4000"{{end}}>
+{{.Draft}}</textarea>
+  </label>
+  <p class="post-wait" data-retry-after="{{.Retry.After}}">{{.Message}}</p>
+  <div class="inline post-options">
+    <button class="priced" name="byline" value="{{.Mode}}"><span>Post {{if eq .Mode "anonymous"}}anonymously{{else}}as {{.User.Name}}{{end}}</span> {{template "button-price" .Retry.Price}}</button>
+  </div>
+</form>
+{{end}}
+
 {{define "story-form"}}
 {{$editing := eq .View "edit"}}
 {{if eq .Path "/submit"}}

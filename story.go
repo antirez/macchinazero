@@ -79,15 +79,17 @@ func (s *store) loadArticle(it *item) error {
 	return err
 }
 
-func (q *request) storyRequest() bool {
+func (q *request) postRequest() bool {
 	path := q.r.URL.Path
-	return q.r.Method == "POST" && (path == "/submit" || path == "/edit") && q.r.Header.Get("X-Fragment") == "story"
+	fragment := q.r.Header.Get("X-Fragment")
+	return q.r.Method == "POST" && (path == "/comment" && fragment == "comment" ||
+		(path == "/submit" || path == "/edit") && fragment == "story")
 }
 
-// The expanded editor clears a draft only after the server confirms the
-// write. A normal form submission still redirects to the discussion.
-func (q *request) storySaved(it *item, status int) error {
-	if !q.storyRequest() {
+// In-place submissions navigate only after a confirmed write or duplicate.
+// Native forms still redirect to the discussion.
+func (q *request) postSaved(it *item, status int) error {
+	if !q.postRequest() {
 		return q.redirect(it.Permalink())
 	}
 	q.w.Header().Set("Location", it.Permalink())
@@ -159,7 +161,7 @@ func (q *request) confirmStoryPrice(f url.Values, it *item, draft content) (bool
 	if q.User.Balance < int64(cost) {
 		p.Message = fmt.Sprintf("You need %d streetcred for this length. Your draft is still here.", cost)
 	}
-	if q.storyRequest() {
+	if q.postRequest() {
 		return true, bad(p.Message)
 	}
 	return true, q.render(http.StatusOK, p)

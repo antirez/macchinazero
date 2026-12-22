@@ -414,7 +414,7 @@ func (q *request) submit(f url.Values, prepaid bool) error {
 	err = q.submitStory(sub, f, prepaid)
 	// Writing mode keeps its own draft and displays errors inline. Give
 	// ordinary forms the same chance to correct a link without losing text.
-	if prepaid || q.storyRequest() || (!f.Has("lookup") && f.Get("url") == "") {
+	if prepaid || q.postRequest() || (!f.Has("lookup") && f.Get("url") == "") {
 		return err
 	}
 	if refusal, ok := err.(*problem); ok && refusal.code == 400 {
@@ -484,7 +484,7 @@ func (q *request) findDiscussion(sub string, f url.Values) error {
 		return q.existingStory(result, content{Title: title, URL: link, Text: text}, false)
 	}
 	const message = "No one posted this link here in the last 24 hours. A new story costs 4 streetcred."
-	if q.storyRequest() {
+	if q.postRequest() {
 		return bad(message)
 	}
 	return q.returnDraft(sub, f, http.StatusOK, message)
@@ -515,6 +515,27 @@ func (q *request) comment(f url.Values, prepaid bool) error {
 	return q.publishItem(it, "", f, prepaid)
 }
 
+// A cooldown is a definitive refusal, so insert can discard the provisional
+// body. Carry the remaining Redis lifetime through to the HTTP response.
+type postCooldown int64
+
+func (wait postCooldown) Error() string {
+	if wait == 1 {
+		return "You can post again in 1 second."
+	}
+	return "You can post again in " + num(int64(wait)) + " seconds."
+}
+
+func (wait postCooldown) Unwrap() error {
+	return &problem{http.StatusTooManyRequests, wait.Error()}
+}
+
+type postRetry struct {
+	After              int64
+	Price              int
+	Reviewed, Separate string
+}
+
 // An invalid anonymous request must never fall back to publishing by name.
 // Only the legacy redemption routes accept an already paid, unexpired pass.
 func (q *request) publishItem(it *item, duplicate string, f url.Values, prepaid bool) error {
@@ -541,13 +562,33 @@ func (q *request) publishItem(it *item, duplicate string, f url.Values, prepaid 
 		return bad("The comment rules have changed. Copy your draft and reload to review them before posting.")
 	}
 	result, err := q.insert(it, q.viewer(), duplicate, pass, q.Now)
+	if wait, ok := err.(postCooldown); ok {
+		q.w.Header().Set("Retry-After", num(int64(wait)))
+		if !q.postRequest() {
+			// Native submissions (including tabs opened before the JS update)
+			// must retain the exact draft, destination and chosen byline.
+			retry := &postRetry{After: int64(wait), Price: 1}
+			if it.Story() {
+				retry.Price = storyPrice(it.Text)
+				retry.Reviewed, retry.Separate = it.reviewed, f.Get("separate")
+			}
+			if byline == "anonymous" {
+				retry.Price = 12
+			}
+			return q.render(http.StatusTooManyRequests, &page{
+				request: q, View: "post-retry", Path: q.r.URL.Path, Sub: it.Sub,
+				Title: "Your draft", Message: wait.Error(), Target: it, Mode: byline,
+				Draft: f.Get("text"), Retry: retry,
+			})
+		}
+	}
 	if err != nil {
 		return err
 	}
 	if strings.HasPrefix(result, "duplicate:") {
 		return q.existingStory(result, it.content, prepaid || byline == "anonymous")
 	}
-	return q.storySaved(it, http.StatusCreated)
+	return q.postSaved(it, http.StatusCreated)
 }
 
 func (q *request) unreadReplies() (int, error) {

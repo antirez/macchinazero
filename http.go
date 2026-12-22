@@ -261,7 +261,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		q.public.path = ""
 		q.Work = nil
-		if q.storyRequest() {
+		if q.postRequest() {
 			http.Error(w, p.message, p.code)
 			return
 		}

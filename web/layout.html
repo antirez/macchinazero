@@ -31,23 +31,23 @@
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" sizes="any">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="manifest" href="/static/site.webmanifest">
-<link rel="stylesheet" href="/static/site.css?v=148">
+<link rel="stylesheet" href="/static/site.css?v=149">
 {{$earlyControls := or .Followed (eq .View "thread" "feed" "submit")}}
-{{if $earlyControls}}<link rel="preload" href="/static/controls.js?v=6" as="script">{{end}}
+{{if $earlyControls}}<link rel="preload" href="/static/controls.js?v=7" as="script">{{end}}
 {{range .Feeds}}<link rel="alternate" type="application/rss+xml" title="{{.Title}}" href="{{.URL}}">
 {{end}}
 {{if not .Offer}}
 <script src="/static/landscape.js?v=2"></script>
 <script src="/static/sky.js?v=5"></script>
 {{end}}
-{{if not $earlyControls}}<script src="/static/controls.js?v=6" defer></script>{{end}}
+{{if not $earlyControls}}<script src="/static/controls.js?v=7" defer></script>{{end}}
 <script src="/static/app.js?v=62" defer></script>
 {{if or (eq .View "submit") (eq .View "edit")}}<script src="/static/story.js?v=5" defer></script>{{end}}
 {{$writing := .WritingMode}}
 {{if $writing}}<link rel="stylesheet" href="/static/writer.css?v=2">{{end}}
 {{if or $writing (eq .View "edit-comment") (eq .View "anonymous-comment")}}
 <script type="application/json" id="code-languages">{{codeLanguages}}</script>
-<script type="module" src="/static/preview.js?v=13"></script>
+<script type="module" src="/static/preview.js?v=14"></script>
 {{end}}
 {{if eq .View "account"}}
 <link rel="stylesheet" href="/static/avatar.css?v=3">
@@ -127,7 +127,7 @@
   {{end}}
 </header>
 <main id="main">
-{{if $earlyControls}}<script src="/static/controls.js?v=6"></script>{{end}}
+{{if $earlyControls}}<script src="/static/controls.js?v=7"></script>{{end}}
 {{if and .ShowWelcome .User}}<div class="fresh">{{template "welcome" .}}</div>{{end}}
 {{if eq .View "feed"}}{{template "feed" .}}
 {{else if eq .View "review" "moderate"}}{{template "review" .}}
@@ -172,6 +172,7 @@
   {{else if eq .View "unclaimed"}}{{template "unclaimed" .}}
   {{else if eq .View "communities"}}{{template "communities" .}}
   {{else if or (eq .View "submit") (eq .View "edit")}}{{template "story-form" .}}
+  {{else if eq .View "post-retry"}}{{template "post-retry" .}}
   {{else if eq .View "anonymous-comment"}}{{template "anonymous-comment" .}}
   {{else if or (eq .View "recover") (eq .View "link")}}{{template "recovery" .}}
   {{else if eq .View "edit-comment"}}{{template "edit-comment" .}}
@@ -252,7 +253,7 @@
   </form>
 </dialog>
 {{end}}
-{{if and .User (or (and (eq .View "feed") .Items) (eq .View "thread") (eq .View "submit"))}}
+{{if and .User (or (and (eq .View "feed") .Items) (eq .View "thread") (eq .View "submit" "post-retry"))}}
 <dialog id="anonymous-post" class="panel" aria-labelledby="anonymous-title">
   <h2 id="anonymous-title">Post anonymously?</h2>
   <p>This costs 12 streetcred in total. You’ll get a random name. Your public profile and spending total won’t change.</p>
