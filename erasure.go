@@ -40,8 +40,8 @@ func (q *request) deleteAccount(f url.Values) error {
 	if _, ok := q.check(f.Get("confirmation"), "delete-account", q.deletionOwner(), q.Now, 600); !ok {
 		return bad("This confirmation expired. Open Delete account again.")
 	}
-	if !q.User.accepts(strings.TrimSpace(f.Get("key"))) {
-		return bad("Incorrect access key.")
+	if err := q.requireCredential("/account/delete", f); err != nil {
+		return err
 	}
 	receipt := token()
 	if err := q.retireAccount(q.User, q.Now, digest(receipt)); err != nil {

@@ -222,8 +222,7 @@ func offeredKey(t *testing.T, q *request) (string, url.Values) {
 func TestRotateFailure(t *testing.T) {
 	s := testStore(t)
 	key := founder(t, s, "alice")
-	q := authorRequest(t, s, "alice", time.Now().Unix())
-	q.CSRF = token()
+	q := signedInMember(t, s, "alice", key)
 	must(t, q.post("/rotate", url.Values{"key": {key}}))
 	replacement, saved := offeredKey(t, q)
 	saved.Del("saved")

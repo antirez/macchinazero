@@ -36,6 +36,8 @@ type account struct {
 	Avatar                           string
 	AvatarLocked                     bool
 	keyHash                          string
+	passkeyVersion                   string
+	HasPasskeys, offerPasskey        bool
 	Name                             string
 	Balance, Held, Created, Accepted int64
 	BalanceSeq                       int64
@@ -71,8 +73,9 @@ func (s *store) lookup(name string) (*account, error) {
 	}
 	moderates, founds, creates := communityRoles(m)
 	return &account{Name: name, Serial: number(m["serial"]), Bio: m["bio"], Website: m["website"], ProfileLocked: m["profile_locked"] == "1", ProfileVersion: number(m["profile_version"]),
-		CommentChoice: m["comment_choice_v1"],
-		Avatar:        m["avatar"], AvatarLocked: m["avatar_locked"] == "1", keyHash: m["key"], Created: number(m["created"]),
+		CommentChoice:  m["comment_choice_v1"],
+		passkeyVersion: m["passkey_version"], HasPasskeys: number(m["passkeys"]) > 0, offerPasskey: m["passkey_offer"] == "1",
+		Avatar: m["avatar"], AvatarLocked: m["avatar_locked"] == "1", keyHash: m["key"], Created: number(m["created"]),
 		Balance: number(m["balance"]), Held: number(m["held"]), BalanceSeq: number(m["tx"]), Accepted: number(m["accepted"]),
 		Stories:   number(m["stories"]),
 		earnedDay: number(m["earned_day"]), earned: number(m["earned"]),
@@ -184,6 +187,9 @@ func (q *request) prepareSignup(f url.Values) error {
 
 func (q *request) post(path string, f url.Values) error {
 	name := q.viewer()
+	if path == "/passkeys/options" {
+		return q.passkeyOptions(f)
+	}
 	if path == "/recover" || strings.HasPrefix(path, "/telegram/") {
 		return q.telegramAction(path, f)
 	}
@@ -214,6 +220,12 @@ func (q *request) post(path string, f url.Values) error {
 		case "/recover/confirm":
 			return q.confirmKey("recover", f)
 		case "/login":
+			if f.Has("passkey") {
+				if err := q.passkeyLogin(f); err != nil {
+					return err
+				}
+				return q.redirect(localPath(f.Get("next")))
+			}
 			user := strings.ToLower(strings.TrimSpace(f.Get("name")))
 			if err := q.login(user, strings.TrimSpace(f.Get("key"))); err != nil {
 				return err
@@ -223,6 +235,12 @@ func (q *request) post(path string, f url.Values) error {
 		return &problem{401, "Sign in to continue."}
 	}
 	switch path {
+	case "/passkeys/add":
+		return q.beginPasskey(f)
+	case "/passkeys/register":
+		return q.registerPasskey(f)
+	case "/passkeys/manage":
+		return q.managePasskey(f)
 	case "/account/delete":
 		return q.deleteAccount(f)
 	case "/account/export":
@@ -253,18 +271,23 @@ func (q *request) post(path string, f url.Values) error {
 	case "/account/avatar":
 		return q.changeAvatar(f)
 	case "/rotate":
-		if !q.User.accepts(strings.TrimSpace(f.Get("key"))) {
-			return bad("Incorrect access key.")
+		if err := q.requireCredential(path, f); err != nil {
+			return err
 		}
-		key := "mz_" + q.sign("rotate-key", q.CSRF, q.User.keyHash)
-		return q.offerKey("rotate", name, key, q.User.generation())
+		proof := q.User.generation()
+		if f.Has("passkey") {
+			// Revocation must also invalidate a key already shown for confirmation.
+			proof += ":" + q.User.passkeyVersion
+		}
+		key := "mz_" + q.sign("rotate-key", q.CSRF, q.User.keyHash+"."+proof)
+		return q.offerKey("rotate", name, key, proof)
 	case "/rotate/confirm":
 		return q.confirmKey("rotate", f)
 	case "/logout":
 		op := "logout"
 		if f.Get("scope") == "all" {
-			if !q.User.accepts(strings.TrimSpace(f.Get("key"))) {
-				return bad("Incorrect access key.")
+			if err := q.requireCredential(path, f); err != nil {
+				return err
 			}
 			op = "logout-all"
 		}
@@ -717,8 +740,8 @@ func (q *request) transfer(f url.Values) error {
 	if !q.User.Founder {
 		return missing()
 	}
-	if !q.User.accepts(strings.TrimSpace(f.Get("key"))) {
-		return bad("Incorrect access key.")
+	if err := q.requireCredential("/send", f); err != nil {
+		return err
 	}
 	nonce := f.Get("nonce")
 	if _, ok := q.check(nonce, "transfer", name, q.Now, 900); !ok {

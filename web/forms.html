@@ -19,9 +19,10 @@
   </form>
   <a href="/login">{{t "access.already_a_member_log_in"}}</a>
 {{else}}
+  {{if .Message}}<p class="notice" role="alert">{{.Message}}</p>{{end}}
   <form method="post" action="/login" class="stack">
     {{template "csrf" .}}<input type="hidden" name="next" value="{{.Return}}">
-    <label>{{t "access.username"}}<input name="name" autocomplete="username" maxlength="16" required></label>
+    <label>{{t "access.username"}}<input name="name" autocomplete="username{{if .PasskeyLogin}} webauthn{{end}}" maxlength="16" required></label>
     <label>{{t "access.access_key"}}<input name="key" type="password" autocomplete="current-password" maxlength="64" required></label>
     <small>{{t "access.we_use_a"}} <a href="/privacy#sign-in">{{t "access.cookie"}}</a> {{t "access.to_keep_you_signed_in_across"}}</small>
     <button>{{t "access.log_in_and_stay_signed_in"}}</button>
@@ -49,7 +50,7 @@
     {{else}}<button>{{t "save_key.save_key"}} {{t "save_key.and_stay_signed_in"}}</button>{{end}}
   </form>
   {{if eq .Offer.Action "join"}}<small>{{t "save_key.confirm_within_15_minutes_to_create"}}</small>
-  {{else}}<small>{{t "save_key.continue_to_replace_your_current_key"}} {{if eq .Offer.Action "recover"}}{{t "save_key.your_telegram_code_must_still_be"}}{{else}}{{t "save_key.confirm_within_15_minutes"}}{{end}}</small>{{end}}
+  {{else}}<small>{{t "save_key.continue_to_replace_your_current_key"}} {{if eq .Offer.Action "recover"}}{{t "save_key.your_telegram_code_must_still_be"}} {{t "passkey.recovery"}}{{else}}{{t "save_key.confirm_within_15_minutes"}}{{end}}</small>{{end}}
 </main>
 {{end}}
 
@@ -186,8 +187,42 @@
   </form>
 {{end}}
 
+{{define "passkeys"}}
+  <details id="passkeys"{{if eq .Query "passkeys"}} open{{end}}>
+    <summary>{{t "passkey.title"}}{{if .Passkeys}} ({{len .Passkeys}}){{end}}{{if eq .Query "passkeys"}} <small role="status">{{t "notice.saved"}}</small>{{end}}</summary>
+    <p>{{t "passkey.intro"}}</p>
+    {{range .Passkeys}}
+    <details class="passkey-record">
+      <summary>{{.Label}}
+        <small><span>{{t "passkey.added"}} {{$.Day .Created}}</span> <span>{{if .Used}}{{t "passkey.used"}} {{$.Day .Used}}{{else}}{{t "passkey.unused"}}{{end}}</span></small>
+      </summary>
+      <form class="stack" method="post" action="/passkeys/manage">
+        {{template "csrf" $}}<input type="hidden" name="id" value="{{.ID}}">
+        <label>{{t "passkey.name"}}<input name="label" value="{{.Label}}" maxlength="48" autocomplete="off"></label>
+        <label>{{t "account_security.current_access_key"}}<input name="key" type="password" autocomplete="current-password" required></label>
+        <div class="inline">
+          <button name="op" value="rename" class="secondary">{{t "passkey.rename"}}</button>
+          <button name="op" value="remove" class="danger">{{t "passkey.remove"}}</button>
+        </div>
+        <small>{{t "passkey.removal"}}</small>
+      </form>
+    </details>
+    {{end}}
+    {{if .CanAddPasskey}}
+    <noscript><p>{{t "passkey.unsupported"}}</p></noscript>
+    <p data-passkey-unavailable hidden>{{t "passkey.unsupported"}}</p>
+    <form class="stack" method="post" action="/passkeys/add" data-passkey-supported hidden>
+      {{template "csrf" .}}
+      <label>{{t "account_security.current_access_key"}}<input name="key" type="password" autocomplete="current-password" required></label>
+      <button>{{t "passkey.add"}}</button>
+    </form>
+    {{else if .PasskeysEnabled}}<p>{{t "error.passkey_full"}}</p>{{end}}
+  </details>
+{{end}}
+
 {{define "account-security"}}
   <h2>{{t "account_security.security_and_data"}}</h2>
+  {{if or .PasskeysEnabled .Passkeys}}{{template "passkeys" .}}{{end}}
   {{if .User.Linked}}
     <details><summary>{{t "account_security.telegram_recovery_linked"}}</summary>
       <p>{{t "account_security.if_you_lose_your_key_send"}}</p>
@@ -507,7 +542,7 @@
       {{template "csrf" .}}
       <label>{{t "recovery.macchina_zero_username"}}<input name="name" autocomplete="username" maxlength="16" required></label>
       <label>{{t "recovery.recovery_code"}}<input name="code" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" minlength="22" maxlength="22" required></label>
-      <small>{{t "recovery.the_22_character_code_expires_in"}}</small>
+      <small>{{t "recovery.the_22_character_code_expires_in"}} {{t "passkey.recovery"}}</small>
       <button>{{t "recovery.replace_lost_key"}}</button>
     </form>
   {{end}}

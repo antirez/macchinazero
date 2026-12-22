@@ -56,10 +56,15 @@ func (q *request) confirmKey(action string, f url.Values) error {
 		_, err = q.run(accounts, "register", q.Now, name, keyHash, id, q.signupNetwork(), daily, rounds, q.retiredID(name))
 		next = "/"
 	case "rotate":
-		if q.viewer() != name || q.User.generation() != proof {
+		generation, version, viaPasskey := strings.Cut(proof, ":")
+		if q.viewer() != name || q.User.generation() != generation {
 			return bad("Your access key changed. Sign in again.")
 		}
-		_, err = q.run(accounts, "rotate", q.Now, name, q.User.keyHash, keyHash)
+		args := []any{"rotate", q.Now, name, q.User.keyHash, keyHash, digest(q.cookie("session"))}
+		if viaPasskey {
+			args = append(args, version)
+		}
+		_, err = q.run(accounts, args...)
 	case "recover":
 		_, err = q.run(recovery, "reset", name, proof, keyHash)
 	default:

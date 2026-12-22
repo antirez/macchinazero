@@ -38,7 +38,7 @@
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" sizes="any">
 {{template "install-head"}}
-<link rel="stylesheet" href="/static/site.css?v=165">
+<link rel="stylesheet" href="/static/site.css?v=166">
 {{$earlyControls := or .Followed (eq .View "thread" "feed" "submit")}}
 {{if $earlyControls}}<link rel="preload" href="/static/controls.js?v=8{{if eq lang "it"}}&amp;lang=it{{end}}" as="script">{{end}}
 {{range .Feeds}}<link rel="alternate" type="application/rss+xml" title="{{.Title}}" href="{{.URL}}">
@@ -48,7 +48,10 @@
 <script src="/static/sky.js?v=6"></script>
 {{end}}
 {{if not $earlyControls}}<script src="/static/controls.js?v=8{{if eq lang "it"}}&amp;lang=it{{end}}" defer></script>{{end}}
-<script src="/static/app.js?v=73{{if eq lang "it"}}&amp;lang=it{{end}}" defer></script>
+{{if and .PasskeysEnabled (or .OfferPasskey .PasskeyLogin (eq .View "account") .ConfirmPasskey)}}
+<script src="/static/passkeys.js?v=2{{if eq lang "it"}}&amp;lang=it{{end}}"{{if .ConfirmPasskey}} data-enrolled{{end}} defer></script>
+{{end}}
+<script src="/static/app.js?v=74{{if eq lang "it"}}&amp;lang=it{{end}}" defer></script>
 {{if or (eq .View "submit") (eq .View "edit")}}<script src="/static/story.js?v=7{{if eq lang "it"}}&amp;lang=it{{end}}" defer></script>{{end}}
 {{$writing := .WritingMode}}
 {{if $writing}}<link rel="stylesheet" href="/static/writer.css?v=2">{{end}}
@@ -140,6 +143,7 @@
 <main id="main">
 {{if $earlyControls}}<script src="/static/controls.js?v=8{{if eq lang "it"}}&amp;lang=it{{end}}"></script>{{end}}
 {{if and .ShowWelcome .User}}<div class="fresh">{{template "welcome" .}}</div>{{end}}
+{{if .OfferPasskey}}<div class="fresh" data-passkey-supported hidden><span>{{t "passkey.offer"}} <a href="/account#passkeys">{{t "passkey.add"}}</a></span></div>{{end}}
 {{if eq .View "feed"}}{{template "feed" .}}
 {{else if eq .View "review" "moderate"}}{{template "review" .}}
 {{else if eq .View "thread"}}{{template "thread" .}}

@@ -269,8 +269,8 @@ func (a *app) telegramReply(update telegramUpdate) (map[string]any, error) {
 func (q *request) telegramAction(path string, f url.Values) error {
 	name := q.viewer()
 	if path == "/telegram/unlink" && name != "" {
-		if !q.User.accepts(strings.TrimSpace(f.Get("key"))) {
-			return bad("Incorrect access key.")
+		if err := q.requireCredential(path, f); err != nil {
+			return err
 		}
 		if _, err := q.run(recovery, "unlink", name, q.User.keyHash); err != nil {
 			return err
@@ -305,8 +305,8 @@ func (q *request) telegramAction(path string, f url.Values) error {
 		}
 		return q.render(200, &page{request: q, View: "link", Title: q.lang.text("title.link_telegram"), Secret: nonce})
 	case "/telegram/confirm":
-		if !q.User.accepts(strings.TrimSpace(f.Get("key"))) {
-			return bad("Incorrect access key.")
+		if err := q.requireCredential(path, f); err != nil {
+			return err
 		}
 		if _, err := q.run(recovery, "confirm", name, q.sign("telegram-code", "pair", code), q.User.keyHash, binding); err != nil {
 			return err

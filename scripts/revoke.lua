@@ -1,3 +1,14 @@
+-- Recheck inside the write transaction. A request may have loaded its
+-- session before another tab signed out, or before a cookie handoff.
+local function activeSession(p,name,id)
+    local prefix = p..'session:'
+    local raw = redis.call('GET',prefix..id)
+    if raw and string.sub(raw,1,1) == '>' then
+        raw = redis.call('GET',prefix..string.sub(raw,2))
+    end
+    return raw and string.sub(raw,1,#name+1) == name..':'
+end
+
 -- A device occupies one index slot, including during a cookie handoff.
 -- Revoke its unacknowledged predecessor along with the active token.
 local function dropSession(p,id)
@@ -12,6 +23,15 @@ local function revokeSessions(p,name)
     local key = p..'sessions:'..name
     for _,id in ipairs(redis.call('ZRANGE',key,0,-1)) do dropSession(p,id) end
     redis.call('DEL',key)
+end
+
+local function revokePasskeys(p,name)
+    local keys = p..'passkeys:'..name
+    for _,id in ipairs(redis.call('HKEYS',keys)) do
+        redis.call('HDEL',p..'passkey-owners',id)
+    end
+    redis.call('DEL',keys)
+    redis.call('HDEL',p..'u:'..name,'passkeys','passkey_version')
 end
 
 -- Home keeps the original keys, including any vote open at upgrade.

@@ -15,12 +15,15 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/go-webauthn/webauthn/webauthn"
 )
 
 //go:embed web/* scripts/*.lua locales/*.json
 var files embed.FS
 
 type app struct {
+	passkeys   *webauthn.WebAuthn
 	operator   string
 	Controller string
 	Confirmed  bool
@@ -62,6 +65,12 @@ func newApp(db *store, origin string) (*app, error) {
 	if u.Scheme != "https" && !(u.Scheme == "http" && (ip.IsLoopback() || u.Hostname() == "localhost")) {
 		return nil, fmt.Errorf("HTTP is allowed only on loopback")
 	}
+	var passkeys *webauthn.WebAuthn
+	if ip == nil {
+		if passkeys, err = newPasskeyService(u.Hostname(), origin); err != nil {
+			return nil, err
+		}
+	}
 	en, err := englishSite()
 	if err != nil {
 		return nil, err
@@ -70,7 +79,7 @@ func newApp(db *store, origin string) (*app, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &app{store: db, started: time.Now(), origin: origin, host: u.Host, secure: u.Scheme == "https",
+	return &app{store: db, passkeys: passkeys, started: time.Now(), origin: origin, host: u.Host, secure: u.Scheme == "https",
 		en: en, it: it, Required: defaultBackers, Reports: defaultReports,
 		slots:       make(chan struct{}, requestLimit),
 		mineStreams: make(chan struct{}, 48),

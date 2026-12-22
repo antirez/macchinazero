@@ -61,7 +61,7 @@ if op == 'register' or op == 'founder' then
     call('ZADD',p..'members',serial,name)
     call('HSET',key,'created',now,'key',ARGV[5],'next',now+600,'serial',serial,'spent',0)
     if op == 'register' then
-        call('HSET',key,'comment_choice_v1','accepted-v2','comment_choice_at',now)
+        call('HSET',key,'comment_choice_v1','accepted-v2','comment_choice_at',now,'passkey_offer',1)
     end
     return 'ok'
 end
@@ -92,6 +92,10 @@ elseif op == 'links' then
     call('HSET',key,'headline',ARGV[5],'tab',ARGV[6])
 elseif op == 'rotate' then
     if field('key') ~= ARGV[5] then return '!Your access key changed. Sign in again.' end
+    if ARGV[7] and not activeSession(p,name,ARGV[7]) then return '!Your form has expired. Reload the page.' end
+    if ARGV[8] and field('passkey_version') ~= ARGV[8] then
+        return '!Passkey verification failed. Please try again.'
+    end
     cancelInvitation(p,name)
     call('HSET',key,'key',ARGV[6])
     revokeSessions(p,name)

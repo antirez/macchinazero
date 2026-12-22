@@ -968,6 +968,14 @@ footer .theme-picker>div {inset:auto auto 100% 0}
 .account-security details {border-bottom:1px solid var(--line)}
 .account-security summary {padding:12px 0}
 .account-settings details>p,.account-settings details .stack {margin-top:0}
+#passkeys {scroll-margin-top:16px}
+#passkeys .passkey-record {border:1px solid var(--line);margin-bottom:12px;padding:0 12px}
+.passkey-record summary {overflow-wrap:anywhere}
+.passkey-record summary small {display:flex;flex-wrap:wrap;column-gap:16px;margin-top:3px;color:var(--muted);font-weight:400}
+.passkey-record .inline {margin:0}
+.stack .use-passkey {display:flex;align-items:center;gap:8px;cursor:pointer}
+.use-passkey input {margin:0;width:17px;height:17px;flex:none;accent-color:var(--active)}
+.passkey-error {color:var(--voted);font-size:14px}
 .account-settings .account-end {margin:18px 0 0;justify-content:space-between}
 .account-end a {color:var(--voted)}
 .account-settings .ledger td:first-child {white-space:nowrap}

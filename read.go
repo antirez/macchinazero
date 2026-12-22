@@ -64,6 +64,9 @@ type page struct {
 	ClosedThreads            map[int64]bool
 	UnreadReplies            int
 	ShowWelcome              bool
+	OfferPasskey             bool
+	ConfirmPasskey           bool
+	Passkeys                 []passkeyRecord
 	Offer                    *keyOffer
 }
 
@@ -393,6 +396,14 @@ func (q *request) read(path string) error {
 	}
 	if q.User != nil && (p.View == "communities" || p.View == "unclaimed") {
 		p.Secret = q.issue("propose", q.CSRF, q.Now)
+	}
+	// Show the optional setup link once, including for members without a welcome gift.
+	if q.User != nil && q.User.offerPasskey && q.r.Method == "GET" && p.View == "feed" {
+		offered, err := redis.Bool(q.do("HDEL", q.prefix+"u:"+q.viewer(), "passkey_offer"))
+		if err != nil {
+			return err
+		}
+		p.OfferPasskey = offered && q.passkeys != nil && !q.User.HasPasskeys
 	}
 	// Show the gift after signup, never alongside the private access key.
 	if q.User != nil && q.User.WelcomePending && q.r.Method == "GET" && (p.View == "feed" || p.View == "thread" || p.View == "review") {

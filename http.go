@@ -269,7 +269,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		switch name {
-		case "app.js", "install.js", "publish.js", "mentions.js", "refresh.js", "controls.js", "story.js", "preview.js", "writer.js", "writer.css", "proof.js", "avatar.js", "portraits.js", "pixel.js", "sky.js", "landscape.js",
+		case "app.js", "passkeys.js", "install.js", "publish.js", "mentions.js", "refresh.js", "controls.js", "story.js", "preview.js", "writer.js", "writer.css", "proof.js", "avatar.js", "portraits.js", "pixel.js", "sky.js", "landscape.js",
 			"miniere.ttf", "miniere.js", "miniere-art.js", "miniere-rope.js", "miniere-live.js", "miniere-chat.js", "miniere.css", "miniere.svg",
 			"avatar.css", "site.css", "sky.svg", "logo.svg", "computer.svg", "reactions.svg", "coin.svg", "deleted.svg",
 			"favicon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png",
@@ -308,12 +308,19 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		q.public.path = ""
 		q.Work = nil
+		// A passkey provider can still offer a revoked credential. Keep the
+		// original destination and let the member sign in without retrying it.
+		if r.URL.Path == "/login" && p.message == passkeyFailure {
+			q.render(p.code, &page{request: q, View: "login", Path: "/login", Title: q.lang.text("title.log_in"),
+				Message: q.lang.text("passkey.login_failed"), Return: localPath(r.PostForm.Get("next"))})
+			return
+		}
 		if p.message == "Daily earning limit reached." {
 			p.message = q.lang.text("notice.daily_earning_limit", q.ZoneLabel())
 		} else {
 			p.message = q.lang.problem(p.message)
 		}
-		if q.publicationRequest() {
+		if q.publicationRequest() || r.URL.Path == "/passkeys/options" || r.URL.Path == "/passkeys/add" {
 			http.Error(w, p.message, p.code)
 			return
 		}
@@ -448,6 +455,9 @@ func allowedBeforeAcceptance(r *http.Request) bool {
 	case "/privacy", "/privacy/contact", "/privacy/requests", "/about", "/activity",
 		"/account/export", "/account/delete", "/account/deleted", "/delete", "/anonymize", "/logout":
 		return true
+	case "/passkeys/options":
+		target := r.PostForm.Get("target")
+		return r.Method == "POST" && (target == "/account/export" || target == "/account/delete" || target == "/logout")
 	case "/account/comments":
 		return r.Method == "POST"
 	case "/miniere/move", "/miniere/watch", "/miniere/chat", "/miniere/poll", "/miniere":
@@ -458,6 +468,17 @@ func allowedBeforeAcceptance(r *http.Request) bool {
 }
 
 func (q *request) render(code int, p *page) error {
+	if q.User != nil && q.User.HasPasskeys {
+		switch p.View {
+		case "account", "founders", "link", "comment-policy", "delete-account":
+			keys, err := q.loadPasskeys(q.User)
+			if err != nil {
+				return err
+			}
+			// Keep passkeys for a previous hostname removable by access key.
+			p.Passkeys, p.ConfirmPasskey = keys.records, keys.canConfirm()
+		}
+	}
 	if q.User != nil && (code == http.StatusOK || p.View == "submit") && p.Offer == nil {
 		if err := p.navigation(); err != nil {
 			return err

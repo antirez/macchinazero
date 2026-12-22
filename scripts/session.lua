@@ -1,6 +1,6 @@
 -- Keep only digests of session secrets. A monotonic sequence orders logins
 -- even when several devices sign in during the same second.
-local p, op, name, id, key, generation, ttl, csrf, renewAt, nextID = unpack(ARGV)
+local p, op, name, id, key, generation, ttl, csrf, renewAt = unpack(ARGV)
 local call = redis.call
 local sessions = p..'sessions:'..name
 local prefix = p..'session:'
@@ -34,6 +34,7 @@ if op == 'confirm' then
 end
 local record = name..':'..generation..':'..csrf..':'..renewAt
 if op == 'renew' then
+    local nextID = ARGV[10]
     -- Preserve login order and never allocate a ninth slot. Revocation
     -- between page rendering and this transaction must win.
     local current = call('GET',prefix..id)
@@ -59,9 +60,16 @@ if op == 'renew' then
     return 'ok'
 end
 if op ~= 'login' then return '!Unknown session operation.' end
+local fingerprint, previous, updated = ARGV[10], ARGV[11], ARGV[12]
+local keys = p..'passkeys:'..name
+-- A passkey removal between signature validation and sign-in must win.
+if fingerprint and call('HGET',keys,fingerprint) ~= previous then
+    return '!Passkey verification failed. Please try again.'
+end
 -- Allocate the sequence before writing any session. Redis script
 -- errors do not roll back commands that have already succeeded.
 local sequence = call('INCR',p..'session-seq')
+if fingerprint then call('HSET',keys,fingerprint,updated) end
 -- Active devices keep the index alive even when other cookies expire.
 -- Reclaim those slots before evicting an older, still active device.
 if call('ZCARD',sessions) >= 8 then

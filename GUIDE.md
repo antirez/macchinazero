@@ -179,7 +179,7 @@ site-wide privileges.
 
 The founder command creates a new account once. Store its printed access key in
 a password manager. There is no email recovery. The server never prints login
-keys. A signed-in user can replace a key using the current key. This revokes all
+keys. Replacing a key requires the current key or a passkey. This revokes all
 previous sessions. Log in at /login and check reported stories and comments at /review.
 
 Sign-in persists across browser restarts. A successful signed-in HTML page
@@ -303,6 +303,44 @@ checks the current key or unspent Telegram code at confirmation. Until then
 the old key still works. If login fails after confirmation, sign in with
 the saved replacement.
 
+## Passkeys
+
+Signup still gives every member an access key. Keep it safe. After joining,
+follow the optional setup link or open **Account → Security and data →
+Passkeys**. Confirm with your access key and choose where to save the passkey
+when the browser asks. The site assigns a name such as **Passkey 1**. Open
+that entry to rename it. Each account can have up to eight passkeys, including
+synced passkeys and compatible security keys.
+
+On `/login`, choose a passkey from the username field’s autofill suggestions.
+The username and access key form works without JavaScript and in browsers
+without passkey autofill. To confirm a sensitive action with the access key
+instead, uncheck **Confirm with a passkey**. Each confirmation applies only
+to that form submission. The first passkey requires the access key. Adding
+another, renaming or removing one requires either credential.
+
+Removing a passkey disables it for every device that shares it. Delete the
+saved copy separately in your password manager. If a device is lost, also
+use **Log out everywhere** to end existing sessions. Signing out or replacing
+the access key keeps passkeys. If you change the list of passkeys while a
+passkey-authorized key replacement is pending, start the replacement again.
+Telegram recovery and account closure revoke all passkeys.
+
+The hostname from `-origin` is the WebAuthn relying party ID. Set a stable
+HTTPS origin and preserve its exact scheme, hostname and port at the proxy.
+After moving to a different hostname, sign in with the access key and register
+a new passkey. Old entries remain removable in Account. For local testing,
+use `-origin http://localhost:8080`
+or `DEMO_HOST=localhost make demo` and open [localhost:8080](http://localhost:8080).
+Numeric IP origins use access keys only. A disposable demo forgets credentials
+on exit, so remove test passkeys from your provider afterward.
+
+The server requires user verification and discoverable credentials. Redis
+holds single-use challenges for up to five minutes, plus public credential
+records, names and usage dates. The server never receives a private key,
+device PIN or biometric sample. Keep the existing Redis signing secret
+when migrating data. It also derives the stable account handle for passkeys.
+
 ## Telegram recovery
 
 Set MZ_TELEGRAM_TOKEN_FILE to a private file containing the BotFather token.
@@ -318,16 +356,16 @@ stays off. Normal access keys work during Telegram outages.
    and press Start in a private chat. If Telegram sends just /start, use
    Copy command on the setup page and send the full private command in
    that chat. Only the latest link or command works, once.
-2. Enter the eight-digit code and current access key in the original browser
-   session. Each private chat can be linked to one account.
+2. In the original browser session, enter the eight-digit code and confirm
+   with your access key or a passkey. Each private chat can link to one account.
 3. For a lost key, send /recover to that bot, then open /recover on the site.
    Enter your site username and the code. Save and confirm the new key. All
-   earlier sessions and the old key stop working.
+   earlier sessions, passkeys and the old key stop working.
 4. To change chats, disconnect the current chat in Account using the current
-   access key. Then link the new one.
+   access key or a passkey. Then link the new one.
 
 Codes expire in five minutes and are consumed atomically with the change.
-Pairing allows five guesses in the original session with the current key.
+Pairing allows five guesses in the original session after credential verification.
 Recovery uses a random 22-character code with 132 bits of entropy. Failed
 guesses cannot invalidate it. Only the linked chat can request a replacement,
 at most once a minute. An unlinked chat cannot request a code with
@@ -379,10 +417,11 @@ hosting elsewhere.
 
 ### Export and permanent deletion
 
-The JSON export uses a dedicated POST and requires the current key. It
+The JSON export requires a dedicated POST with an access key or passkey. It
 contains profile and settings, account and reading counters, the last 1,000
 streetcred entries, subscriptions, bookmark, mention and unread IDs and the member's
-published contributions. It excludes credentials and recovery identifiers.
+published contributions. It includes passkey names and dates, and excludes
+credentials and recovery identifiers.
 
 Before upgrading an existing deployment, index all legacy account keys with
 `macchinazero -index-members`. Supply one Redis key per line from a privileged
@@ -397,7 +436,7 @@ stories per normalized domain. Both jobs run in batches before serving
 requests. They resume from `upgrade:profile-feeds` and `upgrade:domains`
 in Redis after an interruption.
 
-Deletion requires the current key and a ten-minute confirmation bound to
+Deletion requires an access key or passkey and a ten-minute confirmation bound to
 the member, key generation and session. A Redis script immediately retires
 the name, revokes access, closes pending proposals and queues cleanup.
 The worker uses bounded batches and a durable cursor. It redacts ledger
@@ -788,7 +827,7 @@ to the named operator’s privacy inbox or access to the host.
 Each community can have one open founder ballot at a time. The candidate
 receives a private header link to accept or decline. They can withdraw
 consent before the decision. The proposer can withdraw the proposal. Each
-action requires the member’s current access key. A sole founder’s
+action requires the member’s access key or a passkey. A sole founder’s
 nomination counts as approval and takes effect immediately on acceptance.
 In all other cases the proposer votes separately.
 
@@ -804,7 +843,7 @@ three founders both others must vote in favor. With four, two of the
 other three must approve.
 
 Choose **Step down** to resign immediately. Confirm with your username
-and access key. The last founder must appoint a successor first.
+and your access key or a passkey. The last founder must appoint a successor first.
 Role changes appear in the affected community’s moderation log.
 Home founder changes end previous sessions. Leaving Home’s founding
 team removes site-wide powers and the backup alert subscription.

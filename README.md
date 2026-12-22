@@ -18,7 +18,8 @@ make demo
 
 Open [127.0.0.1:8080](http://127.0.0.1:8080) and sign in as `operator` with
 the temporary access key printed in your terminal. Ctrl+C stops the demo
-and discards its private Redis database.
+and discards its private Redis database. To try [passkeys](GUIDE.md#passkeys),
+use `DEMO_HOST=localhost make demo` and open [localhost:8080](http://localhost:8080).
 
 For the Miniere game, run `make miniere` and open
 [the arcade](http://127.0.0.1:8080/miniere). Practice is free. For an online match,
