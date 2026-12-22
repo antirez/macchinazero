@@ -848,11 +848,13 @@ upgrading and keep all processes on the same inbox format.
 
 Report opens a reason picker on stories and comments. Only an explicit
 confirmation for the displayed version counts. Cancel sends nothing.
-Moderators see reason totals without reporter names. Each accepted report
-costs 1 streetcred. The limit of 10 reports per member per UTC day covers
+Moderators see reason totals without reporter names. A privacy report is free and goes
+straight to the human queue. It cancels pending automatic screening. A
+previous report may already have started screening. Other reports cost
+1 streetcred. The limit of 10 reports per member per UTC day covers
 stories and comments together.
 
-Reports from three different members put a story or comment in **Review reports**
+For other reasons, reports from three different members put a story or comment in **Review reports**
 at /review. A header bar links moderators to their communities’ pending
 items. Home founders can switch between **All communities**, Home and
 each community with pending items. **View in context** opens the original discussion.

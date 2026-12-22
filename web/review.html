@@ -19,7 +19,7 @@
 {{end}}
 
 {{define "review-queue"}}
-  <p>Items appear here after {{.Reports}} distinct report{{if ne .Reports 1}}s{{end}}. Reports alone never hide a story or comment.</p>
+  <p>Items appear here after one privacy report or {{.Reports}} distinct report{{if ne .Reports 1}}s{{end}}. Reports alone never hide a story or comment.</p>
   {{if and .User.Mod (gt (len .ReviewCounts) 8)}}
     <details>
       <summary>{{if .ScopedReview}}{{scope .Sub}}{{with index .ReviewCounts .Sub}} ({{.}}){{end}}{{else}}All communities{{end}} · Change community</summary>

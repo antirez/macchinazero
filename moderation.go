@@ -100,6 +100,11 @@ func (a *app) screen(ctx context.Context) error {
 	if err != nil || it.Status != "live" || it.Reports < a.Reports {
 		return err
 	}
+	// A privacy flag can arrive after this worker claimed an ordinary report.
+	private, err := redis.Bool(a.do("HEXISTS", a.prefix+"reasons:"+num(it.ID), "privacy"))
+	if err != nil || private {
+		return err
+	}
 	label, err := a.model.classify(ctx, it)
 	if err != nil {
 		label = "unavailable"

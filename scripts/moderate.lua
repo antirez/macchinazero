@@ -31,19 +31,26 @@ if op == 'report' then
     end
     local daily = p..'report-limit:'..user..':'..math.floor(now/86400)
     if tonumber(call('GET',daily) or 0) >= 10 then return '!Daily report limit reached.' end
-    if tonumber(call('HGET',account,'balance')) < 1 then return '!Reporting costs 1 streetcred.' end
-    -- Charge only the first accepted report of this version. Never affect
-    -- the author's balance or the public score.
-    change(p,now,user,-1,'report',id)
+    -- Derive the price here. A privacy flag needs one human review even
+    -- when the reporter has no balance. All reasons share the abuse limits.
+    local privacy = ARGV[8] == 'privacy'
+    if not privacy then
+        if tonumber(call('HGET',account,'balance')) < 1 then return '!Reporting costs 1 streetcred.' end
+        change(p,now,user,-1,'report',id)
+    end
     call('INCR',daily)
     call('EXPIRE',daily,86400)
     call('SADD',reports,user)
     call('SADD',onVersion,user)
     call('HINCRBY',reasons,ARGV[8] or 'other',1)
     local count = call('HINCRBY',item,'reports',1)
-    if count >= tonumber(ARGV[6]) and call('ZADD',queue,'NX',now,id) == 1 then
+    if (privacy or count >= tonumber(ARGV[6])) and call('ZADD',queue,'NX',now,id) == 1 then
         call('ZADD',queue..':'..sub,now,id)
-        if ARGV[7] == '1' then call('ZADD',p..'screen',now,id) end
+        if not privacy and ARGV[7] == '1' then call('ZADD',p..'screen',now,id) end
+    end
+    if privacy then
+        call('ZREM',p..'screen',id)
+        call('HDEL',item,'review')
     end
     return 'reported'
 end
