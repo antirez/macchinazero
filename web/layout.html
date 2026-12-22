@@ -128,6 +128,9 @@
 </header>
 <main id="main">
 {{if $earlyControls}}<script src="/static/controls.js?v=6"></script>{{end}}
+{{if and .User (eq .User.CommentChoice "") (gt .User.Comments 0) (eq .Path "/")}}
+<div class="fresh"><span>New comments stay in the discussion after account deletion. You can still delete earlier comments at any time. <a href="/account#comment-policy">Review your options</a></span></div>
+{{end}}
 {{if and .ShowWelcome .User}}<div class="fresh">{{template "welcome" .}}</div>{{end}}
 {{if eq .View "feed"}}{{template "feed" .}}
 {{else if eq .View "review" "moderate"}}{{template "review" .}}
@@ -174,7 +177,7 @@
   {{else if eq .View "anonymous-comment"}}{{template "anonymous-comment" .}}
   {{else if or (eq .View "recover") (eq .View "link")}}{{template "recovery" .}}
   {{else if eq .View "edit-comment"}}{{template "edit-comment" .}}
-  {{else if eq .View "delete"}}{{template "delete" .}}
+  {{else if eq .View "delete" "anonymize"}}{{template "delete" .}}
   {{else if eq .View "modlog"}}{{template "modlog" .}}
   {{else if eq .View "delete-account"}}{{template "delete-account" .}}
   {{else if eq .View "deleted"}}{{template "deleted" .}}

@@ -8,14 +8,13 @@ import (
 	"github.com/gomodule/redigo/redis"
 )
 
-type accountStats struct{ Posts, Saved, Following, SubscribedStories int64 }
+type accountStats struct{ Saved, Following, SubscribedStories int64 }
 
 func (p *page) accountCounts() error {
 	for _, v := range []struct {
 		cmd, key string
 		dst      *int64
 	}{
-		{"ZCARD", "by:", &p.Counts.Posts},
 		{"ZCARD", "saved:", &p.Counts.Saved},
 		{"SCARD", "following:", &p.Counts.Following},
 		{"ZCARD", "subscriptions:", &p.Counts.SubscribedStories},
@@ -32,6 +31,8 @@ func (p *page) accountCounts() error {
 // Export an explicit allowlist. In particular, never serialize a Redis
 // account hash, another member's text, login secrets or recovery digests.
 type accountExport struct {
+	EarlierCommentsV1                                      string
+	CommentChoiceAt                                        int64
 	Name, Bio, Website, Avatar                             string
 	Created, Balance, Held, ReadingSeconds, NextMiningTime int64
 	Spent, EarnedToday                                     int64
@@ -71,7 +72,8 @@ func (q *request) exportAccount(f url.Values) error {
 	if err = p.loadTransactions(ledgerLimit); err != nil {
 		return err
 	}
-	data := accountExport{Name: u.Name, Bio: u.Bio, Website: u.Website, Avatar: u.Avatar,
+	data := accountExport{EarlierCommentsV1: fields["comment_choice_v1"], CommentChoiceAt: number(fields["comment_choice_at"]),
+		Name: u.Name, Bio: u.Bio, Website: u.Website, Avatar: u.Avatar,
 		Created: u.Created, Balance: u.Balance, Held: u.Held, ReadingSeconds: number(fields["reading"]), NextMiningTime: number(fields["next"]),
 		Spent: u.Spent, SpentPartial: u.SpentPartial, EarnedToday: q.EarnedToday(),
 		TelegramLinked: u.Linked, Moderator: u.Reviewer(), Moderates: u.Moderates, Founds: u.Founds, Founder: u.Founder,

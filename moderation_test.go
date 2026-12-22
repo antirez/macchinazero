@@ -399,7 +399,7 @@ func TestComposerAndModeratorControls(t *testing.T) {
 		strings.Contains(unlocked, "<details class=\"composer\"") {
 		t.Fatal("top-level composer is closed or disabled")
 	}
-	must(t, q.post("/comment", url.Values{"byline": {"named"}, "root": {"1"}, "parent": {"1"}, "text": {"Hello"}}))
+	must(t, q.post("/comment", url.Values{"byline": {"named"}, "comment_policy": {"1"}, "root": {"1"}, "parent": {"1"}, "text": {"Hello"}}))
 	balance(t, s, "newcomer", 0)
 	q.User, err = s.lookup("editor")
 	must(t, err)
@@ -409,6 +409,9 @@ func TestComposerAndModeratorControls(t *testing.T) {
 	first := strings.Index(page, `<article class="comment"`)
 	if tabs < 0 || form <= tabs || first <= form {
 		t.Fatal("expected discussion tabs, top-level composer, then the first comment")
+	}
+	if strings.Count(page, `name="comment_policy" value="1"`) != 2 || strings.Count(page, `href="/privacy#comments"`) != 2 {
+		t.Fatal("both the top-level and inline composer must show the current retention notice")
 	}
 	if strings.Count(page, "<details data-hint") != 2 || strings.Count(page, "<summary>Formatting help</summary>") != 2 {
 		t.Fatal("the top-level composer and reply form each need collapsible formatting help")

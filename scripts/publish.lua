@@ -158,6 +158,9 @@ end
 if duplicate ~= '' then
     call('HSET', item, 'duplicate', duplicate)
 end
+-- Mark at publication. Absence means the earlier deletion promise still
+-- applies, even for an old comment edited or moved after the change.
+if not story and not anonymous then call('HSET',item,'archive',1) end
 call('HSET', item, 'root', root, 'parent', parent, 'author', author, 'sub', sub, 'time', now)
 if story then
     call('HSET', item, 'terms', ARGV[12])

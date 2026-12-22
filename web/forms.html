@@ -12,6 +12,7 @@
     {{end}}
     <p>To slow down bots, your browser solves a puzzle when you sign up. Allow a few seconds, or longer on a phone or when several people join from your network.</p>
     <small>You’ll stay signed in on this browser after signup. <a href="/privacy#sign-in">Privacy and cookies</a></small>
+    <small>You can delete named comments for 7 days, then remove your name for free. The text stays after account deletion. <a href="/privacy#comments">Comment rules</a></small>
     <button>Get access key</button>
     <output aria-live="polite"></output>
     <noscript>Signup requires JavaScript to solve the puzzle.</noscript>
@@ -77,6 +78,24 @@
     {{end}}
   </div>
   {{if not .User.AvatarLocked}}{{template "avatar-editor" .}}{{end}}
+  {{if and (ne .User.CommentChoice "new") (or .User.CommentChoice (gt .User.Comments 0))}}
+  <details id="comment-policy" {{if or (not .User.CommentChoice) (eq .Query "comments" "review")}}open{{end}}>
+    <summary>Earlier comments · {{if eq .User.CommentChoice "extend"}}New rules{{else}}Previous rules{{end}}</summary>
+    <form class="stack" method="post" action="/account/comments">
+      {{template "csrf" .}}<input type="hidden" name="previous" value="{{.User.CommentChoice}}">
+      {{if eq .Query "comments"}}<p role="status">Saved. You can change this choice while your account is open.</p>{{end}}
+      <h2>Which rules should apply to your earlier comments?</h2>
+      <p>This only affects comments still under your name from before the <a href="/privacy#comments">22 December 2026 change</a>. You can use the site either way.</p>
+      <p><strong>Previous rules (default)</strong> · Delete any time. Deleting your account erases these comments.</p>
+      <p><strong>New rules</strong> · Delete within 7 days of posting. After that you can remove your name for free. When you delete your account, the text stays public under a random name. It could still identify you.</p>
+      <div class="inline">
+        <button class="secondary" name="choice" value="keep">Use previous rules</button>
+        <button class="secondary" name="choice" value="extend">Apply new rules</button>
+      </div>
+      <small>You can change this setting until you delete your account. Removing a name is permanent. <a href="/privacy#contact">Request removal of personal data</a> at any time.</small>
+    </form>
+  </details>
+  {{end}}
   {{if .User.Reviewer}}
   <section class="account-moderation">
     <h2>Moderation</h2>
@@ -388,7 +407,9 @@
     <p>In comments and story text, use <code>[label](https://example.com)</code> to give a link a name. Plain HTTP and HTTPS addresses also become links.</p>
     <p>Stories and comments appear as soon as you post them. Members can post up to 4 stories and 60 comments per UTC day. Leave 10 minutes between stories and 30 seconds between comments.</p>
     <p>For 24 hours after posting, you can edit a story’s title and text or edit a comment as often as you like. You can also delete a story within those 24 hours if it has never received a comment. The submitted link stays fixed. The discussion address follows the title, and earlier addresses still work.</p>
-    <p>You can delete a comment posted under your username at any time. Your name and text disappear. If there are replies, a <strong>deleted comment</strong> placeholder keeps the original posting time and score. Voting stops. Deleting a post or comment doesn’t refund streetcred.</p>
+    <p>You can delete a new comment under your username for <strong>7 days</strong>. After that, choose <strong>Remove my name</strong> for free. The comment stays public under a random name. You lose author controls, reply alerts and future rewards for it. Deleting your account removes your name from new comments of any age.</p>
+    <p>Comments from before the <a href="/privacy#comments">22 December 2026 change</a> can still be deleted at any time and are erased on account deletion unless you apply the new rules in <a href="/account#comment-policy">Account</a>.</p>
+    <p>When you delete a comment, your name and text disappear. If there are replies, a <strong>deleted comment</strong> placeholder keeps the original posting time and score. Voting stops. Deleting a post or comment doesn’t refund streetcred.</p>
     <h3 id="anonymous">Posting anonymously</h3>
     <p>Choose <strong>Post anonymously</strong> for a story or <strong>Comment anonymously</strong> for a comment or reply. Both cost 12 streetcred. The usual posting limits apply.</p>
     <p>Each post gets a fresh random name starting with <code>anonymous-</code>. Your public spending total and post counts stay the same. Your private history shows the charge and the UTC date without a link to the post.</p>
@@ -399,7 +420,7 @@
     {{template "founding-rules" .Required}}
     <p>Streetcred held for a proposal counts toward your balance limits. Your balance shows what you can spend.</p>
     <h3>Reporting stories and comments</h3>
-    <p>Choose Report under a story or comment, pick a reason, then select Send report. Cancel sends nothing. Choose <strong>Sharing private information</strong> for a free report that alerts moderators immediately. For a personal data request, you can also <a href="/privacy#contact">contact the operator privately</a> for free, even without an account. You can send up to 10 per UTC day across stories and comments. Reports leave the score and visibility unchanged.</p>
+    <p>Choose Report under a story or comment, pick a reason, then select Send report. Cancel sends nothing. Choose <strong>Sharing private information</strong> for a free report that alerts moderators immediately. For a personal data request, you can also <a href="/privacy#contact">contact the operator privately</a> for free, even without an account. The limit of 10 reports per UTC day covers stories and comments. It doesn’t apply to the private contact form. Reports leave the score and visibility unchanged.</p>
     <p>Other reports cost 1 streetcred and alert the community’s moderators after {{.Reports}} distinct reports. They see the reasons and counts without reporters’ names. They can keep the post, hide or unhide a comment while keeping replies visible, remove a story and its discussion, or merge duplicate discussions.</p>
     <h3>Founders and admins</h3>
     <p>Home and each community have their own founders and admins. Both can moderate stories, comments and reports. Only Home founders can moderate everywhere. They get no extra votes elsewhere.</p>
@@ -496,6 +517,17 @@
 {{end}}
 
 {{define "delete"}}
+{{if eq .View "anonymize"}}
+<form method="post" action="/anonymize" class="stack">
+  {{template "csrf" .}}<input type="hidden" name="id" value="{{.Target.ID}}">
+  <input type="hidden" name="version" value="{{.Target.Version}}">
+  <div class="body">{{body .Target.Text}}</div>
+  <p><strong>This is permanent and free.</strong> A random name will replace yours. The text, date, score, reactions and replies will stay public, even if you delete your account.</p>
+  <p>The comment leaves your profile and your replies inbox. You’ll lose author controls, reply alerts and future streetcred rewards for it. Past charges and rewards stay the same.</p>
+  <p>The text or someone else’s reply could still identify you. <a href="/privacy#contact">Request removal of personal information</a> at any time.</p>
+  <div class="inline"><button name="confirm" value="anonymize">Remove my name</button><a href="{{.Target.Permalink}}">Cancel</a></div>
+</form>
+{{else}}
 <form method="post" action="/delete" class="stack">
   {{template "csrf" .}}<input type="hidden" name="id" value="{{.Target.ID}}">
   <input type="hidden" name="version" value="{{.Target.Version}}">
@@ -508,4 +540,5 @@
   {{end}}
   <div class="inline"><button name="confirm" value="yes">{{.Title}}</button><a href="{{.Target.Permalink}}">Cancel</a></div>
 </form>
+{{end}}
 {{end}}

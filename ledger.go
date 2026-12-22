@@ -94,14 +94,14 @@ func (p *page) decodeTransactions(rows []string) error {
 			return fmt.Errorf("invalid ledger entry")
 		}
 		t := transaction{Time: number(f[1]), Amount: number(f[2]), Balance: number(f[3]), Reason: transactionNames[f[4]]}
-		t.DayOnly = f[4] == "anonymous"
+		t.DayOnly = f[4] == "anonymous" || f[5] == "[anonymous]"
 		ref := f[5]
 		switch {
 		case f[4] == "pass" && p.Now <= t.Time/86400*86400+30*86400:
 			// Only past buyers need the old redemption page.
 			t.Label, t.Link = "Use an existing pass", "/anonymous"
 		case ref == "":
-		case ref == "[deleted]":
+		case ref == "[deleted]" || ref == "[anonymous]":
 			t.Label = ref
 		case f[4] == "sent" || f[4] == "received":
 			t.Label, t.Link = ref, "/u/"+ref

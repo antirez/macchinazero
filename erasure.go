@@ -13,18 +13,24 @@ import (
 )
 
 var (
-	retire      = script("retire", "ledger", "founding_team", "holds", "revoke")
-	erase       = script("erase", "authority", "ballots", "revoke")
-	eraseItem   = script("erase_item", "front", "inbox")
-	indexMember = script("member_index")
+	retire        = script("retire", "ledger", "founding_team", "holds", "revoke")
+	erase         = script("erase", "authority", "ballots", "revoke")
+	eraseItem     = script("erase_item", "front", "inbox", "detach")
+	replayComment = script("replay_comment", "front", "inbox", "detach")
+	indexMember   = script("member_index")
 )
 
-// Names are normalized before registration and cannot be reused. This is
-// the only long-lived identifier in the off-site reservation journal.
-func (s *store) retiredID(name string) string { return s.sign("retired", "", name) }
+// Domain-separated markers keep the signed recovery journal compatible with
+// existing backups. Individual byline removals never include an account ID.
+func (s *store) deletedCommentID(id, at int64) string {
+	return s.sign("delete-comment", num(id), num(at))
+}
+func (s *store) detachedID(id, at int64) string { return s.sign("detach", num(id), num(at)) }
+func (s *store) extendedID(name string) string  { return s.sign("earlier-comments-v1", "", name) }
+func (s *store) retiredID(name string) string   { return s.sign("retired", "", name) }
 
 func (q *request) deletionOwner() string {
-	return q.CSRF + "." + q.viewer() + "." + q.User.generation() + "." + num(q.User.Serial)
+	return q.CSRF + "." + q.viewer() + "." + q.User.generation() + "." + num(q.User.Serial) + "." + q.User.CommentChoice
 }
 
 func (q *request) deleteAccount(f url.Values) error {
@@ -50,7 +56,15 @@ func (q *request) deleteAccount(f url.Values) error {
 }
 
 func (s *store) retireAccount(u *account, now int64, receipt string) error {
-	_, err := s.run(retire, "retire", now, u.Name, u.keyHash, u.Serial, s.retiredID(u.Name), receipt)
+	return s.retireWithScope(u, now, receipt, u.CommentChoice == "extend")
+}
+
+func (s *store) retireWithScope(u *account, now int64, receipt string, extended bool) error {
+	scope, marker := "current", ""
+	if extended {
+		scope, marker = "all", s.extendedID(u.Name)
+	}
+	_, err := s.run(retire, "retire", now, u.Name, u.keyHash, u.Serial, s.retiredID(u.Name), receipt, u.CommentChoice, scope, marker)
 	return err
 }
 
@@ -117,7 +131,7 @@ func (s *store) eraseStep(now int64) (bool, error) {
 			return false, err
 		}
 	}
-	result, err = s.run(eraseItem, name, id, strings.Join(terms(it.Title), " "), now)
+	result, err = s.run(eraseItem, name, id, strings.Join(terms(it.Title), " "), now, anonymousAuthor())
 	if err != nil || result != "purge" {
 		return result == "done", err
 	}
@@ -203,9 +217,16 @@ func (s *store) replayRetirements(r io.Reader) error {
 			break
 		}
 	}
-	// Retirement can refund holds and redact transfers in other ledgers.
 	if err := s.upgrade(ledgerUpgrade); err != nil {
 		return err
+	}
+	// Replay deletions and byline removals before retirement, including an earlier comment
+	// detached individually before its author closed the account. Match the
+	// publication time too, in case an old backup reused a numeric ID.
+	if len(ids) > len(current) {
+		if err := s.restoreComments(ids[len(current):]); err != nil {
+			return err
+		}
 	}
 	now := time.Now().Unix()
 	for i, id := range ids {
@@ -220,7 +241,7 @@ func (s *store) replayRetirements(r io.Reader) error {
 			if err != nil {
 				return err
 			}
-			if err = s.retireAccount(u, now, ""); err != nil {
+			if err = s.retireWithScope(u, now, "", seen[s.extendedID(name)]); err != nil {
 				return err
 			}
 		} else if _, err = s.do("ZADD", s.prefix+"retired", i+1, id); err != nil {
@@ -243,6 +264,14 @@ func (s *store) replayRetirements(r io.Reader) error {
 			return err
 		}
 		if n == 0 {
+			// A replay may have queued more shard purges than one batch.
+			pending, err := redis.Bool(s.do("EXISTS", s.prefix+"purge"))
+			if err != nil {
+				return err
+			}
+			if pending {
+				continue
+			}
 			break
 		}
 		merging, err := redis.Int(s.do("ZCARD", s.prefix+"merges"))
@@ -251,6 +280,64 @@ func (s *store) replayRetirements(r io.Reader) error {
 		}
 		if merging == 0 {
 			return fmt.Errorf("%d unfinished deletions", n)
+		}
+	}
+	return nil
+}
+
+// Offline only. Check publication timestamps in batches so an account
+// closure and an individual removal can share the same opaque journal.
+func (s *store) restoreComments(markers []string) error {
+	wanted := make(map[string]bool, len(markers))
+	for _, m := range markers {
+		wanted[m] = true
+	}
+	last, err := redis.Int64(s.do("GET", s.prefix+"seq"))
+	if err == redis.ErrNil {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	c := s.primary.Get()
+	defer c.Close()
+	for base := int64(1); base <= last; base += 128 {
+		end := min(base+127, last)
+		for id := base; id <= end; id++ {
+			if err := c.Send("HGET", s.prefix+"i:"+num(id), "time"); err != nil {
+				return err
+			}
+		}
+		if err := c.Flush(); err != nil {
+			return err
+		}
+		type removal struct {
+			id     int64
+			action string
+		}
+		var matches []removal
+		for id := base; id <= end; id++ {
+			at, err := redis.Int64(c.Receive())
+			if err == redis.ErrNil {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			action := ""
+			if wanted[s.deletedCommentID(id, at)] {
+				action = "delete"
+			} else if wanted[s.detachedID(id, at)] {
+				action = "detach"
+			}
+			if action != "" {
+				matches = append(matches, removal{id, action})
+			}
+		}
+		for _, match := range matches {
+			if _, err := replayComment.Do(c, s.prefix, match.id, anonymousAuthor(), match.action); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

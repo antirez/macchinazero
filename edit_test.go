@@ -121,6 +121,7 @@ func TestAuthorCommentDeletion(t *testing.T) {
 	parent := &item{Root: 1, Parent: 1, content: content{Text: "Private original"}}
 	_, err = s.insert(parent, "commenter", "", "", now)
 	must(t, err)
+	earlierComment(t, s, parent)
 	refused(t, story.post("/delete", deletion))
 	refused(t, p.authorForm("/delete", "1"))
 	_, err = s.insert(&item{Root: 1, Parent: 2, content: content{Text: "Surviving child"}}, "poster", "", "", now)

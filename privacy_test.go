@@ -82,6 +82,7 @@ func TestAccountErasure(t *testing.T) {
 	root := post("alice", 0, 0, "Obscure original title", "Private story")
 	parent := post("bob", root.ID, root.ID, "", "Another member")
 	comment := post("alice", root.ID, parent.ID, "", "Private comment")
+	earlierComment(t, s, comment)
 	reply := post("carol", root.ID, comment.ID, "", "Keep this reply")
 	lone := post("alice", 0, 0, "No comments", "Also private")
 	run := func(sc *redis.Script, args ...any) { t.Helper(); _, err := s.run(sc, args...); must(t, err) }
@@ -290,6 +291,7 @@ func TestErasureAcrossShards(t *testing.T) {
 	comment := &item{Root: two.ID, Parent: two.ID, content: content{Text: "Original reply"}}
 	_, err = s.insert(comment, "second", "", "", now)
 	must(t, err)
+	earlierComment(t, s, comment)
 	_, err = s.run(moderate, "merge", now, "first", two.ID, "second", one.ID)
 	must(t, err)
 	user, err := s.lookup("second")
