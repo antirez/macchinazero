@@ -92,6 +92,7 @@ func TestDirectAnonymousReply(t *testing.T) {
 	if !reply.Anonymous() || reply.Parent != parent.ID || !reply.Unread || reply.Sub != story.Sub || reply.Text != form.Get("text") {
 		t.Fatal("wrong byline, thread or parent alert")
 	}
+	form.Set("comment_policy", "1")
 	form.Set("byline", "named")
 	post(400) // Both modes share a cooldown.
 	_, err = s.do("DEL", s.prefix+"cool:comment:elena")

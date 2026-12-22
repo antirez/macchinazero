@@ -81,6 +81,14 @@ func refused(t *testing.T, err error) {
 
 func founder(t testing.TB, s *store, name string) string {
 	t.Helper()
+	key := legacyFounder(t, s, name)
+	_, err := s.run(accounts, "accept-comments", time.Now().Unix(), name, digest(key))
+	must(t, err)
+	return key
+}
+
+func legacyFounder(t testing.TB, s *store, name string) string {
+	t.Helper()
 	key, err := s.createFounder(name)
 	must(t, err)
 	return key

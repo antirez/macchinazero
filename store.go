@@ -143,6 +143,8 @@ func script(name string, helpers ...string) *redis.Script {
 	switch name {
 	case "account", "founder_vote", "founder_upgrade", "community":
 		fmt.Fprintf(&src, "local founderLimit = %d\n", founderLimit)
+	case "moderate":
+		fmt.Fprintf(&src, "local commentDeleteWindow = %d\n", commentDeleteWindow)
 	case "story_subscription":
 		fmt.Fprintf(&src, "local subscriptionLimit = %d\n", storySubscriptionLimit)
 	}
@@ -216,6 +218,7 @@ type item struct {
 	Avatar                      string
 	Time, Seq, Version          int64
 	HideRevision                int64
+	archive                     bool
 	TopAt                       int64
 	OffTop                      bool
 	mentions                    string
@@ -609,6 +612,8 @@ func (it *item) readFields(fields []any) {
 			it.BodyRoot = number(string(value))
 		case "into":
 			it.Into = number(string(value))
+		case "archive":
+			it.archive = string(value) == "1"
 		case "author":
 			it.Author = string(value)
 		case "sub":
@@ -727,6 +732,12 @@ func (s *store) loadBodies(d *shard, items []*item) error {
 			run = run[1:]
 		} else {
 			data, err = redis.Bytes(c.Receive())
+		}
+		// After a byline removal an edited comment has only its latest
+		// text. This also covers a moderator restoring a hidden comment.
+		if err == redis.ErrNil && !it.Story() && it.Anonymous() && it.replacement != "" {
+			it.Text = it.replacement
+			continue
 		}
 		if err != nil {
 			return err

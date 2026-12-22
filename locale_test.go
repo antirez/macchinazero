@@ -200,7 +200,7 @@ func TestLanguageSurfaces(t *testing.T) {
 	check("/comments/rss", 200, "it", "Ultimi commenti", "writer su Save")
 	check("/sw.js", 200, "it", "Sei offline", "Riprova")
 	check("/static/site.webmanifest", 200, "it", `"lang":"it"`, "Recenti", "Risposte", "Seguiti", "Pubblica")
-	check("/static/controls.js?lang=it", 200, "it", "Espandi conversazione", "Segnala post")
+	check("/static/controls.js?lang=it", 200, "it", "Espandi conversazione", "Segnala post", "Invia segnalazione · Gratis", "Invia segnalazione · 1 streetcred")
 	check("/static/controls.js", 200, "en", "Expand branch", "Report story")
 	check("/static/preview.js?lang=it", 200, "it", "writer.js?v=", "&lang=it", "Anteprima in tempo reale")
 	check("/static/avatar.js?lang=it", 200, "it", "pixel.js?v=", "&lang=it", "Modifica avatar")
@@ -212,7 +212,7 @@ func TestLanguageSurfaces(t *testing.T) {
 	check("/u/writer?show=comments", 200, "it", "Commenti di writer", "Page not found.")
 	check("/about", 200, "it", `href="/miniere/leaderboard"`, "La classifica di Miniere", "Trivella e Meteore si sbloccano", "160 caratteri ciascuno",
 		"Hai 45 secondi per sparare", "un compagno online gioca al tuo posto", "tre dei tuoi turni di fila mentre sei offline")
-	check("/privacy", 200, "it", "21 dicembre 2026", "lo storico delle partite online", "gli ultimi 100 messaggi")
+	check("/privacy", 200, "it", "22 dicembre 2026", "lo storico delle partite online", "gli ultimi 100 messaggi")
 	game := check("/miniere", 200, "it", "Come si gioca", "Allenati con la CPU", "miniere.js?v=", "&amp;lang=it",
 		"un anello bianco evidenzia il tuo avatar", "Un anello blu indica dove puoi agganciarti", "Hai 45 secondi per sparare",
 		`aria-label="Classifica"`, "Morte improvvisa.", "Attacchi aerei.", "Trascina di lato per camminare",
@@ -244,6 +244,30 @@ func TestLanguageSurfaces(t *testing.T) {
 	if got := italian.problem("No translation yet"); got != "No translation yet" {
 		t.Fatal(got)
 	}
+}
+
+func TestItalianCommentPolicy(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Unix()
+	key := policyThread(t, s, now-commentDeleteWindow-480)
+	must(t, s.initLanguage(italian))
+	q := authorRequest(t, s, "writer", now)
+	must(t, q.login("writer", key))
+	session := q.w.(*httptest.ResponseRecorder).Result().Cookies()[0]
+	check := func(path, want string) {
+		t.Helper()
+		if !strings.Contains(getPage(t, q.app, path, 200, session).Body.String(), want) {
+			t.Errorf("%s: missing %q", path, want)
+		}
+	}
+	check("/", "Nuove regole sui commenti")
+	check("/item/1/policy_test", "Accetta e continua")
+	check("/account/delete", "Eliminiamo i commenti precedenti")
+	check("/anonymize?id=3", "La rimozione è definitiva e gratuita.")
+	check("/privacy", "Prima di accettare.")
+	must(t, q.post("/account/comments", url.Values{"accept": {"v2"}}))
+	check("/account/delete", "Tutti i tuoi commenti resteranno pubblici")
+	check("/item/1/policy_test", "Rimuovi il mio nome")
 }
 
 func TestItalianDuplicateDraft(t *testing.T) {

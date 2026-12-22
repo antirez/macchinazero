@@ -94,6 +94,8 @@
     <summary>{{t "composer_fields.formatting_help"}}</summary>
     <small>{{template "comment-help"}}</small>
   </details>
+  <input type="hidden" name="comment_policy" value="1">
+  <small>{{t "comment_policy.composer"}} <a href="/privacy#comments">{{t "comment_policy.retention"}}</a></small>
   <div class="inline post-options">
     {{if and $draft .Duplicate.Anonymous}}
       {{template "post-anonymously" .}}

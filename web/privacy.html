@@ -1,6 +1,6 @@
 {{define "privacy"}}
 <section class="guide">
-  <p>{{t "privacy.last_updated"}}</p>
+  <p>{{t "privacy.last_updated"}} · <a href="#comments">{{t "privacy.new_rules"}}</a></p>
   <p>{{if .Controller}}{{.Controller}} {{t "privacy.runs_this_site_and_is_responsible"}}{{else}}{{t "privacy.the_site_operator"}}{{if .HasContact}} ({{.OperatorName}}){{end}} {{t "privacy.manages_your_data"}}{{end}} {{if .HasContact}}{{t "privacy.you_can"}} <a href="#contact">{{t "privacy.contact_the_operator_privately"}}</a> {{t "privacy.without_signing_in"}}{{end}}</p>
 
   <h2>{{t "privacy.reading_and_participating"}}</h2>
@@ -16,7 +16,7 @@
   <p>{{t "privacy.miniere_chat"}}</p>
   <p>{{t "privacy.each_community_publishes_its_latest_500"}}</p>
   <p>{{t "privacy.only_the_founders_of_the_affected"}}</p>
-  <p>{{t "privacy.bookmarks_subscriptions_votes_reactions_reports_reply"}} <a href="/about#mining">{{t "privacy.how_mining_works"}}</a></p>
+  <p>{{t "privacy.bookmarks_subscriptions_votes_reactions_reports_reply"}} {{t "privacy.choose_report"}} <strong>{{t "action.report"}} → {{t "reason.privacy"}}</strong> {{t "privacy.alert_free"}}{{if .HasContact}} {{t "privacy.removal_help"}} <a href="#contact">{{t "privacy.contact_the_operator_privately"}}</a> {{t "privacy.without_signing_in"}}{{end}} {{t "privacy.reading_time"}} <a href="/about#mining">{{t "privacy.how_mining_works"}}</a></p>
   <p>{{t "privacy.when_you_post_anonymously_we_check"}}</p>
 
   <h2>{{t "privacy.optional_features"}}</h2>
@@ -35,10 +35,22 @@
   {{if .Confirmed}}<p>{{t "privacy.we_process_account_and_participation_data"}}</p>{{else}}<p>{{t "privacy.we_use_account_details_to_operate"}}</p>{{end}}
   <p>{{t "privacy.ranking_rate_limits_and_streetcred_apply"}}</p>
 
+  <h2 id="comments">{{t "privacy.comments_title"}}</h2>
+  <p>{{t "privacy.comment_change"}}</p>
+  <p><strong>{{t "privacy.comment_rules"}}</strong> {{t "privacy.edit_window"}} <strong>{{t "action.remove_name"}}</strong> {{t "privacy.removed_name"}}</p>
+  <p><strong>{{t "privacy.before_acceptance"}}</strong> {{t "privacy.pre_acceptance_options"}}</p>
+  <p>{{t "privacy.comment_kept"}}</p>
+  <p>{{if .HasContact}}{{t "privacy.you_can"}} <a href="#contact">{{t "privacy.request_removal"}}</a> {{t "privacy.request_instructions"}}{{else}}{{t "privacy.request_anytime"}}{{end}}</p>
+
   <h2 id="deletion">{{t "privacy.retention_and_deletion"}}</h2>
-  <p>{{t "privacy.account_records_and_published_contributions_generally"}}</p>
   <p><a href="/account/delete">{{t "privacy.delete_account"}}</a> {{t "privacy.revokes_sign_in_and_recovery_immediately"}}</p>
+  <p>{{t "privacy.account_records_and_published_contributions_generally"}}</p>
+  <p>{{t "privacy.retention_markers"}}</p>
   {{if .Mirrored}}<p>{{t "privacy.hetzner_hosts_the_service_encrypted_backups"}}</p>{{end}}
+
+  <h2>{{t "privacy.changes"}}</h2>
+  <p>{{t "privacy.updates"}}</p>
+  <p>{{t "privacy.consent"}}</p>
 
   <h2>{{t "privacy.your_rights"}}</h2>
   <p>{{t "privacy.in"}} <a href="/account">{{t "privacy.account"}}</a> {{t "privacy.you_can_edit_your_profile_and"}} <a href="https://www.garanteprivacy.it/" rel="noreferrer">{{t "privacy.italian_data_protection_authority"}}</a> {{t "privacy.or_your_local_supervisory_authority"}} <a href="https://www.edpb.europa.eu/sme/be-compliant/respect-individuals-rights_en" rel="noreferrer">{{t "privacy.more_about_these_rights"}}</a></p>

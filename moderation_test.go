@@ -399,7 +399,7 @@ func TestComposerAndModeratorControls(t *testing.T) {
 		strings.Contains(unlocked, "<details class=\"composer\"") {
 		t.Fatal("top-level composer is closed or disabled")
 	}
-	must(t, q.post("/comment", url.Values{"byline": {"named"}, "root": {"1"}, "parent": {"1"}, "text": {"Hello"}}))
+	must(t, q.post("/comment", url.Values{"byline": {"named"}, "comment_policy": {"1"}, "root": {"1"}, "parent": {"1"}, "text": {"Hello"}}))
 	balance(t, s, "newcomer", 0)
 	q.User, err = s.lookup("editor")
 	must(t, err)
@@ -409,6 +409,9 @@ func TestComposerAndModeratorControls(t *testing.T) {
 	first := strings.Index(page, `<article class="comment"`)
 	if tabs < 0 || form <= tabs || first <= form {
 		t.Fatal("expected discussion tabs, top-level composer, then the first comment")
+	}
+	if strings.Count(page, `name="comment_policy" value="1"`) != 2 || strings.Count(page, `href="/privacy#comments"`) != 2 {
+		t.Fatal("both the top-level and inline composer must show the current retention notice")
 	}
 	if strings.Count(page, "<details data-hint") != 2 || strings.Count(page, "<summary>Formatting help</summary>") != 2 {
 		t.Fatal("the top-level composer and reply form each need collapsible formatting help")
@@ -420,7 +423,8 @@ func TestComposerAndModeratorControls(t *testing.T) {
 	if !strings.Contains(page, `data-balance>`+num(q.User.Balance)+`</span> <img class="coin"`) ||
 		strings.Count(page, `Comment</span> <span class="price">1</span> <img class="coin"`) != 2 ||
 		strings.Count(page, `Comment anonymously</span> <span class="price">12</span> <img class="coin"`) != 2 ||
-		!strings.Contains(page, `Send report</span> <span class="price">1</span> <img class="coin"`) {
+		!strings.Contains(page, `<button value="report" class="priced" disabled>Send report</button>`) ||
+		!strings.Contains(page, "is free to report") || !strings.Contains(page, "Other reports cost 1 streetcred") {
 		t.Fatal("balance or reply price missing its streetcred icon")
 	}
 	controls := page[first:]
@@ -736,4 +740,61 @@ func TestReviewDetails(t *testing.T) {
 		t.Fatalf("lost community after exclusion: %s", got)
 	}
 	view(path, 200, `value="restore"`)
+}
+
+func TestFreePrivacyReport(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Unix()
+	for _, name := range []string{"alice", "bob", "carol"} {
+		founder(t, s, name)
+	}
+	_, err := s.insert(&item{content: content{Title: "Story"}}, "alice", "", "", now)
+	must(t, err)
+	_, err = s.insert(&item{Root: 1, Parent: 1, content: content{Text: "Comment"}}, "alice", "", "", now)
+	must(t, err)
+	_, err = s.do("HSET", s.prefix+"u:bob", "balance", 0)
+	must(t, err)
+	q := authorRequest(t, s, "bob", now)
+	q.Reports = 3
+	q.model = &moderator{}
+	for _, id := range []string{"1", "2"} {
+		f := url.Values{"action": {"report"}, "id": {id}, "reason": {"privacy"}, "cost": {"1"}, "confirm": {"report"}, "version": {"0"}}
+		must(t, q.vote(f))
+		must(t, q.vote(f))
+		it, err := s.get(number(id), "bob")
+		must(t, err)
+		if it.Reports != 1 || !it.Reported || it.Status != "live" || it.Score != 0 {
+			t.Fatal("wrong privacy flag state")
+		}
+	}
+	balance(t, s, "bob", 0)
+	for key, n := range map[string]int{"check": 2, "check:": 2, "screen": 0} {
+		got, err := redis.Int(s.do("ZCARD", s.prefix+key))
+		must(t, err)
+		if got != n {
+			t.Errorf("%s = %d, want %d", key, got, n)
+		}
+	}
+	// A privacy flag arriving after a regular report cancels automatic
+	// screening and must not accept a stale result from a worker.
+	_, err = s.run(moderate, "keep", now, "alice", 2, "")
+	must(t, err)
+	_, err = s.run(moderate, "report", now, "carol", 2, 1, true, "spam", 0)
+	must(t, err)
+	_, err = s.run(moderate, "report", now, "alice", 2, 3, true, "privacy", 0)
+	refused(t, err)
+	founder(t, s, "daria")
+	_, err = s.run(moderate, "report", now, "daria", 2, 3, true, "privacy", 0)
+	must(t, err)
+	_, err = s.run(labelReview, 2, 0, "spam")
+	must(t, err)
+	got, err := s.get(2, "")
+	must(t, err)
+	n, err := redis.Int(s.do("ZCARD", s.prefix+"screen"))
+	must(t, err)
+	if n != 0 || got.Review != "" || got.Reports != 2 {
+		t.Fatal("privacy report allowed automated review")
+	}
+	balance(t, s, "carol", 4095)
+	balance(t, s, "daria", 4096)
 }

@@ -109,7 +109,7 @@ func TestAuthorCommentDeletion(t *testing.T) {
 	s := testStore(t)
 	now := time.Now().Unix()
 	founder(t, s, "poster")
-	founder(t, s, "commenter")
+	legacyFounder(t, s, "commenter")
 	q := authorRequest(t, s, "commenter", now)
 	story := authorRequest(t, s, "poster", now)
 	_, err := s.insert(&item{content: content{Title: "A story"}}, "poster", "", "", now)
@@ -121,6 +121,7 @@ func TestAuthorCommentDeletion(t *testing.T) {
 	parent := &item{Root: 1, Parent: 1, content: content{Text: "Private original"}}
 	_, err = s.insert(parent, "commenter", "", "", now)
 	must(t, err)
+	earlierComment(t, s, parent)
 	refused(t, story.post("/delete", deletion))
 	refused(t, p.authorForm("/delete", "1"))
 	_, err = s.insert(&item{Root: 1, Parent: 2, content: content{Text: "Surviving child"}}, "poster", "", "", now)

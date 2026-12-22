@@ -48,7 +48,14 @@
   <p>{{t "delete_account.you_re_signed_in_as"}} <strong>{{.User.Name}}</strong>{{t "delete_account.deleting_your_account_is_permanent_nobody"}}</p>
   {{if .User.Mod}}<p class="notice">{{t "delete_account.to_leave_the_founder_role_and"}} <a href="/founders">{{t "delete_account.step_down_instead"}}</a>{{t "delete_account.if_you_re_the_only_founder"}}</p>{{end}}
   <ul>
-    <li>{{t "delete_account.your_profile"}}{{if .Counts.Posts}} {{t "delete_account.and"}} {{.Counts.Posts}} {{if eq .Counts.Posts 1}}{{t "delete_account.contribution"}}{{else}}{{t "delete_account.contributions"}}{{end}} {{t "delete_account.will_be_removed_other_people_s"}}{{else}} {{t "delete_account.profile_only"}}{{end}}</li>
+    <li>{{t "delete_account.profile_stories"}}</li>
+    {{if .User.CoversEarlier}}
+    <li><strong>{{t "delete_account.all_comments"}}</strong> {{t "delete_account.random_names"}}</li>
+    {{else}}
+    <li>{{t "delete_account.earlier_erased"}}</li>
+    {{end}}
+    <li>{{t "delete_account.review"}} <a href="/activity">{{t "delete_account.activity"}}</a> {{t "delete_account.before_deleting"}}</li>
+    <li>{{t "delete_account.identification"}} {{t "privacy.you_can"}} <a href="/privacy#{{if .HasContact}}contact{{else}}comments{{end}}">{{t "privacy.request_removal"}}</a> {{t "delete_account.after_leaving"}}</li>
     <li>{{t "delete_account.you_ll_lose"}} <span data-available>{{.User.Balance}}</span> {{template "coin"}}, {{.Counts.Saved}} {{t "delete_account.bookmarks"}} {{.Counts.Following}} {{t "delete_account.community_subscriptions_and"}} {{.Counts.SubscribedStories}} {{t "delete_account.post_subscriptions"}}<span data-holds{{if not .User.Held}} hidden{{end}}> {{t "delete_account.your_open_proposals_will_be_cancelled"}}</span></li>
     <li>{{t "delete_account.you_ll_be_signed_out_on"}}</li>
   </ul>

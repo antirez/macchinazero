@@ -7,6 +7,13 @@ import (
 )
 
 const editWindow = 24 * 60 * 60
+const commentDeleteWindow = 7 * editWindow
+
+func anonymousAuthor() string { return "ghost-" + digest(token())[:16] }
+
+func (r row) CanAnonymize() bool {
+	return r.ownsItem() && !r.Item.Story() && r.Now-r.Item.Time >= commentDeleteWindow
+}
 
 // These predicates control the links and forms. Redis repeats the checks
 // at commit time, including the case where a first reply just arrived.
@@ -20,7 +27,8 @@ func (r row) CanEdit() bool {
 
 func (r row) CanDelete() bool {
 	if !r.Item.Story() {
-		return r.ownsItem()
+		return r.ownsItem() && (r.Now-r.Item.Time < commentDeleteWindow ||
+			!r.Item.archive && !r.User.CoversEarlier())
 	}
 	return r.CanEdit() && !r.Item.HasComments
 }
@@ -47,8 +55,16 @@ func (p *page) authorForm(path, rawID string) error {
 			p.View, p.Title = "edit", p.lang.text("title.edit_story")
 			return p.loadPins(p.Target, false)
 		}
+	} else if path == "/anonymize" {
+		if !r.CanAnonymize() {
+			return bad("You can remove your name from a comment after seven days.")
+		}
+		p.View, p.Title = "anonymize", p.lang.text("title.remove_name")
 	} else {
 		if !r.CanDelete() {
+			if !p.Target.Story() {
+				return bad("After seven days you can remove your name. For privacy requests, contact the operator through Privacy.")
+			}
 			return bad("You can delete a story within 24 hours and only before its first comment.")
 		}
 		p.View, p.Title = "delete", p.lang.text("title.delete_comment")
@@ -148,8 +164,15 @@ func (q *request) changeItem(path string, f url.Values) error {
 			args = append(args, mentions, communityTags)
 			args = append(args, changedBody...)
 		}
+	} else if path == "/anonymize" {
+		if f.Get("confirm") != "anonymize" {
+			return bad("Confirm that you want to remove your name.")
+		}
+		args = append(args, anonymousAuthor(), q.detachedID(it.ID, it.Time))
 	} else if f.Get("confirm") != "yes" {
 		return bad("Confirm deletion first.")
+	} else if !it.Story() {
+		args = append(args, q.deletedCommentID(it.ID, it.Time))
 	}
 	result, err := q.run(moderate, args...)
 	if err != nil {
@@ -160,6 +183,9 @@ func (q *request) changeItem(path string, f url.Values) error {
 			it.Version++
 		}
 		return q.afterEdit(it)
+	}
+	if path == "/anonymize" {
+		return q.redirect(it.Link())
 	}
 	if err := q.purgeBody(id); err != nil {
 		return err

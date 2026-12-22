@@ -212,7 +212,11 @@ func offeredKey(t *testing.T, q *request) (string, url.Values) {
 		t.Fatal("expected an isolated key and confirmation")
 	}
 	q.w = httptest.NewRecorder()
-	return key, url.Values{"confirmation": {form[1]}, "saved": {"yes"}}
+	values := url.Values{"confirmation": {form[1]}, "saved": {"yes"}}
+	if strings.Contains(html, "Accept and join") {
+		values.Set("accept", "v2")
+	}
+	return key, values
 }
 
 func TestRotateFailure(t *testing.T) {

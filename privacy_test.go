@@ -67,7 +67,7 @@ func drainDeletion(t *testing.T, s *store, now int64) {
 func TestAccountErasure(t *testing.T) {
 	s := testStore(t)
 	now := time.Now().Unix()
-	key := founder(t, s, "alice")
+	key := legacyFounder(t, s, "alice")
 	founder(t, s, "bob")
 	founder(t, s, "carol")
 	q := authorRequest(t, s, "alice", now)
@@ -82,6 +82,7 @@ func TestAccountErasure(t *testing.T) {
 	root := post("alice", 0, 0, "Obscure original title", "Private story")
 	parent := post("bob", root.ID, root.ID, "", "Another member")
 	comment := post("alice", root.ID, parent.ID, "", "Private comment")
+	earlierComment(t, s, comment)
 	reply := post("carol", root.ID, comment.ID, "", "Keep this reply")
 	lone := post("alice", 0, 0, "No comments", "Also private")
 	run := func(sc *redis.Script, args ...any) { t.Helper(); _, err := s.run(sc, args...); must(t, err) }
@@ -281,7 +282,7 @@ func TestErasureAcrossShards(t *testing.T) {
 	defer s.close()
 	now := time.Now().Unix()
 	founder(t, s, "first")
-	founder(t, s, "second")
+	legacyFounder(t, s, "second")
 	one, two := &item{content: content{Title: "First"}}, &item{content: content{Title: "Second"}}
 	for _, it := range []*item{one, two} {
 		_, err = s.insert(it, "first", "", "", now)
@@ -290,6 +291,7 @@ func TestErasureAcrossShards(t *testing.T) {
 	comment := &item{Root: two.ID, Parent: two.ID, content: content{Text: "Original reply"}}
 	_, err = s.insert(comment, "second", "", "", now)
 	must(t, err)
+	earlierComment(t, s, comment)
 	_, err = s.run(moderate, "merge", now, "first", two.ID, "second", one.ID)
 	must(t, err)
 	user, err := s.lookup("second")

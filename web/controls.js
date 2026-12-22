@@ -431,8 +431,12 @@ document.addEventListener('submit',async e => {
       title.textContent = story ? $('.headline',item).textContent : '';
       const reason = $('select',dialog), send = $('button[value=report]',dialog);
       reason.value = '';
-      send.disabled = true;
-      reason.onchange = () => { send.disabled = !reason.value; };
+      reason.onchange = () => {
+        send.disabled = !reason.value;
+        send.textContent = !reason.value ? /*t:send_report*/'Send report' : reason.value === 'privacy'
+          ? /*t:send_report_free*/'Send report · Free' : /*t:send_report_paid*/'Send report · 1 streetcred';
+      };
+      reason.onchange();
       if (!await confirmAction(dialog,'report')) return;
       body.set('confirm','report');
       body.set('cost',dialog.querySelector('[name=cost]').value);
@@ -462,7 +466,7 @@ document.addEventListener('submit',async e => {
     if (updated) $(reportControl,row)?.replaceWith(updated);
     const undo = $('.score [value=undo]',row);
     if (button.value === 'up' || button.value === 'down') toast(/*t:vote_counts_in_60s*/'Vote counts in 60s · −'+data.dataset.paid+' streetcred',undo);
-    if (report) toast(/*t:report_sent_the_score_is_unchanged*/'Report sent. The score is unchanged.');
+    if (report) toast(body.get('reason') === 'privacy' ? /*t:privacy_report_sent*/'Privacy report sent for review.' : /*t:report_sent_the_score_is_unchanged*/'Report sent. The score is unchanged.');
     if (button.value === 'undo') toast(/*t:vote_undone*/'Vote undone');
     if (button.value === 'save') toast(data.dataset.result === 'saved' ? /*t:saved*/'Saved' : /*t:bookmark_removed*/'Bookmark removed');
   } catch { toast(/*t:connection_interrupted_reload_to_check_your_vote*/'Connection interrupted. Reload to check your vote.'); }

@@ -564,7 +564,7 @@ func TestCommentPublicationReceipt(t *testing.T) {
 		q.app.ServeHTTP(w, r)
 		return w
 	}
-	f := url.Values{"root": {"1"}, "parent": {"1"}, "text": {"Test comment"}}
+	f := url.Values{"root": {"1"}, "parent": {"1"}, "text": {"Test comment"}, "comment_policy": {"1"}}
 	if w := send("/comment", f, true); w.Code != 400 || w.Header().Get("Location") != "" || !strings.HasPrefix(w.Header().Get("Content-Type"), "text/plain") {
 		t.Fatal("expected an inline error and no receipt without a byline", w.Code)
 	}

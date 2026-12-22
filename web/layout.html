@@ -40,14 +40,14 @@
 {{template "install-head"}}
 <link rel="stylesheet" href="/static/site.css?v=165">
 {{$earlyControls := or .Followed (eq .View "thread" "feed" "submit")}}
-{{if $earlyControls}}<link rel="preload" href="/static/controls.js?v=7{{if eq lang "it"}}&amp;lang=it{{end}}" as="script">{{end}}
+{{if $earlyControls}}<link rel="preload" href="/static/controls.js?v=8{{if eq lang "it"}}&amp;lang=it{{end}}" as="script">{{end}}
 {{range .Feeds}}<link rel="alternate" type="application/rss+xml" title="{{.Title}}" href="{{.URL}}">
 {{end}}
 {{if not .Offer}}
 <script src="/static/landscape.js?v=2"></script>
 <script src="/static/sky.js?v=6"></script>
 {{end}}
-{{if not $earlyControls}}<script src="/static/controls.js?v=7{{if eq lang "it"}}&amp;lang=it{{end}}" defer></script>{{end}}
+{{if not $earlyControls}}<script src="/static/controls.js?v=8{{if eq lang "it"}}&amp;lang=it{{end}}" defer></script>{{end}}
 <script src="/static/app.js?v=73{{if eq lang "it"}}&amp;lang=it{{end}}" defer></script>
 {{if or (eq .View "submit") (eq .View "edit")}}<script src="/static/story.js?v=7{{if eq lang "it"}}&amp;lang=it{{end}}" defer></script>{{end}}
 {{$writing := .WritingMode}}
@@ -138,7 +138,7 @@
   {{end}}
 </header>
 <main id="main">
-{{if $earlyControls}}<script src="/static/controls.js?v=7{{if eq lang "it"}}&amp;lang=it{{end}}"></script>{{end}}
+{{if $earlyControls}}<script src="/static/controls.js?v=8{{if eq lang "it"}}&amp;lang=it{{end}}"></script>{{end}}
 {{if and .ShowWelcome .User}}<div class="fresh">{{template "welcome" .}}</div>{{end}}
 {{if eq .View "feed"}}{{template "feed" .}}
 {{else if eq .View "review" "moderate"}}{{template "review" .}}
@@ -148,7 +148,8 @@
 {{else if eq .View "pending"}}{{template "pending" .Proposal}}
 {{else}}<section class="panel{{if eq .View "edit-comment"}} editor{{else if eq .View "communities"}} communities{{end}}">
   <h1>{{.Title}}</h1>
-  {{if eq .View "vote-credit"}}
+  {{if eq .View "comment-policy"}}{{template "comment-policy" .}}
+  {{else if eq .View "vote-credit"}}
     <p class="notice"><span data-vote-help><strong>{{t "layout.not_enough_streetcred"}}</strong> {{t "layout.this_vote_costs"}} {{.Message}}.
       {{if .DailyLimitReached}}{{t "layout.you_ve_reached_today_s_earning" .ZoneLabel}}{{else}}{{t "layout.keep_reading_to_earn_streetcred_automatically"}}{{end}}
       <a href="/about#mining">{{t "layout.how_it_works"}}</a></span></p>
@@ -168,7 +169,7 @@
       <input type="hidden" name="version" value="{{.Target.Version}}">
       <input type="hidden" name="action" value="report">
       {{template "reason-picker" .}}
-      <div class="inline"><a href="{{.Return}}">{{t "layout.cancel"}}</a><button name="confirm" value="report" class="priced"><span>{{t "layout.send_report"}}</span> {{template "button-price" 1}}</button></div>
+      <div class="inline"><a href="{{.Return}}">{{t "layout.cancel"}}</a><button name="confirm" value="report" class="priced">{{t "layout.send_report"}}</button></div>
     </form>
   {{else if eq .View "downvote"}}
     <p><strong>{{if .Target.Story}}{{.Target.Title}}{{else}}{{preview .Target.Text}}{{end}}</strong></p>
@@ -185,7 +186,7 @@
   {{else if eq .View "anonymous-comment"}}{{template "anonymous-comment" .}}
   {{else if or (eq .View "recover") (eq .View "link")}}{{template "recovery" .}}
   {{else if eq .View "edit-comment"}}{{template "edit-comment" .}}
-  {{else if eq .View "delete"}}{{template "delete" .}}
+  {{else if eq .View "delete" "anonymize"}}{{template "delete" .}}
   {{else if eq .View "modlog"}}{{template "modlog" .}}
   {{else if eq .View "delete-account"}}{{template "delete-account" .}}
   {{else if eq .View "deleted"}}{{template "deleted" .}}
@@ -271,7 +272,7 @@
     {{template "reason-picker" .}}
     <div class="inline">
       <button value="cancel" formnovalidate autofocus>{{t "action_dialogs.cancel"}}</button>
-      <button value="report" class="priced" disabled><span>{{t "action_dialogs.send_report"}}</span> {{template "button-price" 1}}</button>
+      <button value="report" class="priced" disabled>{{t "action_dialogs.send_report"}}</button>
     </div>
   </form>
 </dialog>
@@ -291,7 +292,8 @@
 
 {{define "reason-picker"}}
   <input type="hidden" name="cost" value="1">
-  <p>{{t "reason_picker.reporting_costs"}} <strong>{{t "reason_picker.1_streetcred"}}</strong> {{t "reason_picker.and_leaves_the_score_unchanged_moderators"}} {{.Reports}} {{if eq .Reports 1}}{{t "reports.distinct.one"}}{{else}}{{t "reports.distinct.many"}}{{end}}.</p>
+  <p><strong>{{t "reason.privacy"}}</strong> {{t "reason_picker.pricing"}} {{.Reports}} {{if eq .Reports 1}}{{t "reports.distinct.one"}}{{else}}{{t "reports.distinct.many"}}{{end}}.</p>
+  {{if .HasContact}}<p><a href="/privacy#contact">{{t "privacy.contact_the_operator_privately2"}}</a> {{t "reason_picker.personal_data"}}</p>{{end}}
   <label>{{t "reason_picker.reason"}}
     <select name="reason" required>
       <option value="" selected disabled>{{t "reason_picker.choose_a_reason"}}</option>

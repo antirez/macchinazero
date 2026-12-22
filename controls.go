@@ -156,6 +156,9 @@ func (b *markup) authorActions(r row) {
 		}
 		b.put(`</a>`)
 	}
+	if r.CanAnonymize() {
+		b.put(`<a href="/anonymize?id=`, decimal(r.Item.ID), `">`, b.label("action.remove_name"), `</a>`)
+	}
 	if r.CanDelete() {
 		b.put(`<a href="/delete?id=`, decimal(r.Item.ID), `">`, b.label("action.delete"), `</a>`)
 	}

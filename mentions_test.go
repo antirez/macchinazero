@@ -91,6 +91,29 @@ func TestTitleOnlyEditPreservesMentions(t *testing.T) {
 	}
 }
 
+func TestRemoveNameKeepsIndependentMentions(t *testing.T) {
+	s := testStore(t)
+	now := time.Now().Unix()
+	policyThread(t, s, now-commentDeleteWindow-480)
+	writer := authorRequest(t, s, "writer", now)
+	// Comment 4 is a plain reply. Only the two later replies also tag the writer.
+	for _, text := range []string{"Seen by u/writer", "Unread for u/writer"} {
+		reply := &item{Root: 1, Parent: 3, content: content{Text: text}}
+		_, err := s.insert(reply, "other", "", "", now)
+		must(t, err)
+	}
+	must(t, writer.readReplies(url.Values{"id": {"5"}}))
+	writer.w = httptest.NewRecorder()
+	must(t, writer.post("/anonymize", url.Values{"id": {"3"}, "version": {"0"}, "confirm": {"anonymize"}}))
+	for key, want := range map[string]string{"direct": "", "replies": "", "mentions": "5 6", "alerts": "6"} {
+		ids, err := redis.Strings(s.do("ZRANGE", s.prefix+key+":writer", 0, -1))
+		must(t, err)
+		if strings.Join(ids, " ") != want {
+			t.Errorf("%s after name removal = %v, want %q", key, ids, want)
+		}
+	}
+}
+
 func TestMentionsInbox(t *testing.T) {
 	s := testStore(t)
 	now := time.Now().Unix()

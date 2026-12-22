@@ -60,6 +60,9 @@ if op == 'register' or op == 'founder' then
     local serial = call('INCR',p..'member-seq')
     call('ZADD',p..'members',serial,name)
     call('HSET',key,'created',now,'key',ARGV[5],'next',now+600,'serial',serial,'spent',0)
+    if op == 'register' then
+        call('HSET',key,'comment_choice_v1','accepted-v2','comment_choice_at',now)
+    end
     return 'ok'
 end
 
@@ -80,7 +83,12 @@ local function readingReward()
     return 0
 end
 local founder = field('founder') == '1'
-if op == 'links' then
+if op == 'accept-comments' then
+    if field('key') ~= ARGV[5] then return '!Your access key changed. Sign in again.' end
+    if field('comment_choice_v1') ~= 'accepted-v2' then
+        call('HSET',key,'comment_choice_v1','accepted-v2','comment_choice_at',now)
+    end
+elseif op == 'links' then
     call('HSET',key,'headline',ARGV[5],'tab',ARGV[6])
 elseif op == 'rotate' then
     if field('key') ~= ARGV[5] then return '!Your access key changed. Sign in again.' end
