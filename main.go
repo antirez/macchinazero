@@ -33,6 +33,7 @@ type app struct {
 	en, it      *siteResources
 	slots       chan struct{}
 	mineStreams chan struct{}
+	watchCtx    context.Context
 	mineLobby   mineLobby
 	threads     requestGate
 	cards       requestGate
@@ -73,6 +74,7 @@ func newApp(db *store, origin string) (*app, error) {
 		en: en, it: it, Required: defaultBackers, Reports: defaultReports,
 		slots:       make(chan struct{}, requestLimit),
 		mineStreams: make(chan struct{}, 48),
+		watchCtx:    context.Background(),
 		threads:     newRequestGate(12, 24),
 		cards:       newRequestGate(4, 8),
 		drafts:      newRequestGate(4, 8)}, nil
@@ -219,6 +221,9 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	// Only the live motion streams need to end early. Let HTTP drain moves,
+	// chat messages and all other in-flight requests normally.
+	a.watchCtx = ctx
 	listener, err := listen(*addr)
 	if err != nil {
 		log.Fatal(err)

@@ -1,5 +1,5 @@
 import {renderer, paintWeapon, names, Camera, shotPower, health, stickOffset} from './miniere-art.js?v=23';
-import {Live} from './miniere-live.js?v=3';
+import {Live} from './miniere-live.js?v=4';
 import {MatchChat,portrait} from './miniere-chat.js?v=4';
 import {hook,Swing} from './miniere-rope.js?v=3';
 

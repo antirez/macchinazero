@@ -136,8 +136,14 @@ func (q *request) mineWatch(v *mineView) error {
 		q.w.WriteHeader(http.StatusServiceUnavailable)
 		return nil
 	}
-	stop := context.AfterFunc(q.r.Context(), func() { c.Close() })
+	// A watch normally blocks in Redis for up to ten seconds. Wake it on
+	// shutdown so the systemd socket can hand new requests to the next
+	// process immediately. This connection owns no game state.
+	closeWatch := func() { c.Close() }
+	stop := context.AfterFunc(q.r.Context(), closeWatch)
 	defer stop()
+	stopDrain := context.AfterFunc(q.watchCtx, closeWatch)
+	defer stopDrain()
 	h := q.w.Header()
 	h.Set("Content-Type", "application/x-ndjson")
 	h.Set("X-Accel-Buffering", "no")
