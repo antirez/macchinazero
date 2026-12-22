@@ -87,6 +87,8 @@ func TestFirstMinedCredit(t *testing.T) {
 	f := url.Values{"confirmation": {confirm[1]}}
 	refused(t, q.post("/join/confirm", f))
 	f.Set("saved", "yes")
+	refused(t, q.post("/join/confirm", f))
+	f.Set("accept", "v2")
 	guest := q.CSRF
 	q.CSRF = token()
 	refused(t, q.post("/join/confirm", f))

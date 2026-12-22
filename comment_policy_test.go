@@ -18,11 +18,9 @@ func earlierComment(t *testing.T, s *store, it *item) {
 
 func policyThread(t *testing.T, s *store, now int64) string {
 	t.Helper()
-	key := founder(t, s, "writer")
+	key := legacyFounder(t, s, "writer")
 	founder(t, s, "reader")
 	founder(t, s, "other")
-	_, err := s.do("HDEL", s.prefix+"u:writer", "comment_choice_v1")
-	must(t, err)
 	for i, it := range []*item{
 		{content: content{Title: "Policy test"}},
 		{Root: 1, Parent: 1, content: content{Text: "Earlier"}},
@@ -121,24 +119,19 @@ func TestCommentPolicyBoundary(t *testing.T) {
 }
 
 func TestCommentPolicyRetirement(t *testing.T) {
-	for _, choice := range []string{"skip", "keep", "extend", "withdraw", "pending"} {
+	for _, choice := range []string{"skip", "keep", "extend", "accepted", "pending"} {
 		t.Run(choice, func(t *testing.T) {
 			s := testStore(t)
 			now := time.Now().Unix()
 			policyThread(t, s, now-480)
 			q := authorRequest(t, s, "writer", now)
-			if choice != "skip" && choice != "pending" {
-				value := choice
-				if choice == "withdraw" {
-					value = "extend"
-				}
-				f := url.Values{"choice": {value}, "previous": {""}}
-				must(t, q.post("/account/comments", f))
-				refused(t, q.post("/account/comments", f))
+			switch choice {
+			case "keep", "extend":
+				_, err := s.do("HSET", s.prefix+"u:writer", "comment_choice_v1", choice)
+				must(t, err)
+			case "accepted":
+				must(t, q.post("/account/comments", url.Values{"accept": {"v2"}}))
 				refused(t, s.retireAccount(q.User, now, ""))
-				if choice == "withdraw" {
-					must(t, q.post("/account/comments", url.Values{"choice": {"keep"}, "previous": {"extend"}}))
-				}
 			}
 			u, err := s.lookup("writer")
 			must(t, err)
@@ -156,7 +149,7 @@ func TestCommentPolicyRetirement(t *testing.T) {
 					if got.Parent != 3 || got.Text != "Surviving child" {
 						t.Fatal("lost reply")
 					}
-				} else if choice == "pending" || id == 2 && choice != "extend" {
+				} else if choice == "pending" || id == 2 && choice != "extend" && choice != "accepted" {
 					if got.Status != "deleted" || got.Author != "" {
 						t.Fatal("earlier promise broken")
 					}
@@ -214,7 +207,7 @@ func TestRestoreDeletedCommentBeforeClosure(t *testing.T) {
 	}
 	q := authorRequest(t, live, "writer", now)
 	must(t, q.post("/delete", url.Values{"id": {"3"}, "confirm": {"yes"}, "version": {"0"}}))
-	must(t, q.post("/account/comments", url.Values{"choice": {"extend"}, "previous": {""}}))
+	must(t, q.post("/account/comments", url.Values{"accept": {"v2"}}))
 	user, err := live.lookup("writer")
 	must(t, err)
 	must(t, live.retireAccount(user, now, ""))
@@ -252,28 +245,67 @@ func TestCommentPolicyRoutes(t *testing.T) {
 	must(t, q.login("writer", key))
 	session := q.w.(*httptest.ResponseRecorder).Result().Cookies()[0]
 	page := func(path string) string { return getPage(t, q.app, path, 200, session).Body.String() }
-	if !strings.Contains(page("/"), "Review your options") || !strings.Contains(page("/account"), "Use previous rules") {
-		t.Fatal("missing initial notice")
+	sid, err := s.session(session.Value)
+	must(t, err)
+	post := func(path string, f url.Values, status int) string {
+		t.Helper()
+		w := httptest.NewRecorder()
+		if !f.Has("csrf") {
+			f.Set("csrf", sid.csrf)
+		}
+		r := httptest.NewRequest("POST", q.origin+path, strings.NewReader(f.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.Header.Set("Origin", q.origin)
+		r.AddCookie(session)
+		q.app.ServeHTTP(w, r)
+		if w.Code != status {
+			t.Fatalf("POST %s got %d, want %d", path, w.Code, status)
+		}
+		return w.Header().Get("Location")
 	}
-	body := page("/item/1/policy_test")
-	if !strings.Contains(body, "/delete?id=2") || strings.Contains(body, "/delete?id=3") || !strings.Contains(body, "/anonymize?id=3") {
-		t.Fatal("wrong age or attribution controls")
+	const thread = "/item/1/policy_test"
+	for _, path := range []string{"/", "/account", thread, "/submit", "/miniere"} {
+		body := page(path)
+		if strings.Count(body, "Accept and continue") != 1 || strings.Contains(body, "Use previous rules") || !strings.Contains(body, "including those you’ve already posted") {
+			t.Fatalf("missing single acceptance on %s", path)
+		}
 	}
-	if !strings.Contains(page("/anonymize?id=3"), "This is permanent and free.") {
-		t.Fatal("missing confirmation")
+	for _, path := range []string{"/privacy", "/account/delete", "/activity", "/delete?id=2", "/anonymize?id=3"} {
+		if strings.Contains(page(path), "Accept and continue") {
+			t.Fatalf("blocked %s", path)
+		}
 	}
+	post("/account/links", url.Values{"headline": {"external"}, "tab": {"new"}}, 403)
+	post("/account/comments", url.Values{"choice": {"keep"}, "previous": {""}}, 400)
+	post("/account/comments", url.Values{"accept": {"v2"}, "csrf": {"bad"}}, 403)
+	post("/account/comments", url.Values{"accept": {"v2", "v2"}}, 400)
 	confirm := q.issue("delete-account", q.deletionOwner(), now)
-	must(t, q.post("/account/comments", url.Values{"choice": {"extend"}, "previous": {""}}))
-	var err error
+	for _, prior := range []string{"keep", "extend", "new"} {
+		_, err = s.do("HSET", s.prefix+"u:writer", "comment_choice_v1", prior)
+		must(t, err)
+		if !strings.Contains(page("/"), "Accept and continue") {
+			t.Fatalf("old value %q bypassed acceptance", prior)
+		}
+	}
+	next := thread + "?order=new"
+	if got := post("/account/comments", url.Values{"accept": {"v2"}, "next": {next}}, 303); got != next {
+		t.Fatalf("lost original destination: %s", got)
+	}
 	q.User, err = s.lookup("writer")
 	must(t, err)
 	refused(t, q.deleteAccount(url.Values{"decision": {"delete"}, "key": {key}, "confirmation": {confirm}}))
-	if strings.Contains(page("/"), "Review your options") || strings.Contains(page("/item/1/policy_test"), "/delete?id=2") {
-		t.Fatal("choice not applied")
+	body := page(thread)
+	if strings.Contains(page("/"), "Accept and continue") || strings.Contains(page("/account"), "Use previous rules") ||
+		strings.Contains(body, "/delete?id=2") || !strings.Contains(body, "/anonymize?id=2") || !strings.Contains(body, "/anonymize?id=3") {
+		t.Fatal("acceptance did not cover all comments")
+	}
+	post("/account/comments", url.Values{"choice": {"keep"}, "previous": {"accepted-v2"}}, 400)
+	if got := post("/account/comments", url.Values{"accept": {"v2"}, "next": {"//example.org"}}, 303); got != "/" {
+		t.Fatal("unsafe return address")
 	}
 	refused(t, q.post("/delete", url.Values{"id": {"2"}, "version": {"0"}, "confirm": {"yes"}}))
-	must(t, q.post("/account/comments", url.Values{"choice": {"keep"}, "previous": {"extend"}}))
-	must(t, q.post("/delete", url.Values{"id": {"2"}, "version": {"0"}, "confirm": {"yes"}}))
+	_, err = s.run(moderate, "delete", now, "writer", 2, "", 0)
+	refused(t, err)
 }
 
 func TestCommentPolicyEditedAccountClosure(t *testing.T) {

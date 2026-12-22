@@ -56,7 +56,7 @@ func (q *request) deleteAccount(f url.Values) error {
 }
 
 func (s *store) retireAccount(u *account, now int64, receipt string) error {
-	return s.retireWithScope(u, now, receipt, u.CommentChoice == "extend")
+	return s.retireWithScope(u, now, receipt, u.CoversEarlier())
 }
 
 func (s *store) retireWithScope(u *account, now int64, receipt string, extended bool) error {

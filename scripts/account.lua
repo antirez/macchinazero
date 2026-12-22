@@ -60,7 +60,10 @@ if op == 'register' or op == 'founder' then
     end
     local serial = call('INCR',p..'member-seq')
     call('ZADD',p..'members',serial,name)
-    call('HSET',key,'created',now,'key',ARGV[5],'next',now+600,'serial',serial,'spent',0,'comment_choice_v1','new')
+    call('HSET',key,'created',now,'key',ARGV[5],'next',now+600,'serial',serial,'spent',0)
+    if op == 'register' then
+        call('HSET',key,'comment_choice_v1','accepted-v2','comment_choice_at',now)
+    end
     return 'ok'
 end
 
@@ -78,13 +81,11 @@ local function readingReward()
     return 0
 end
 local founder = field('founder') == '1'
-if op == 'comment-policy' then
-    local choice, previous = ARGV[5], field('comment_choice_v1') or ''
-    if choice ~= 'keep' and choice ~= 'extend' then return '!Choose a comment policy.' end
-    if previous == 'new' or previous ~= ARGV[6] or field('key') ~= ARGV[7] then
-        return '!This account changed. Reload your account settings.'
+if op == 'accept-comments' then
+    if field('key') ~= ARGV[5] then return '!Your access key changed. Sign in again.' end
+    if field('comment_choice_v1') ~= 'accepted-v2' then
+        call('HSET',key,'comment_choice_v1','accepted-v2','comment_choice_at',now)
     end
-    call('HSET',key,'comment_choice_v1',choice,'comment_choice_at',now)
 elseif op == 'links' then
     call('HSET',key,'headline',ARGV[5],'tab',ARGV[6])
 elseif op == 'rotate' then

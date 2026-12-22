@@ -332,8 +332,7 @@ the member, key generation and session. A Redis script immediately retires
 the name, revokes access, closes pending proposals and queues cleanup.
 The worker uses bounded batches and a durable cursor. It redacts ledger
 counterparties, founders, vote and moderation associations. It erases
-signed stories and earlier comments unless the member opted in to
-retaining those comments. It detaches covered public comments even if
+signed stories. After acceptance it detaches all public comments, even if
 less than seven days old. Previously queued jobs retain the old behavior.
 Other members keep their replies in a read-only discussion. A random receipt
 opens `/account/deleted` for 30 days without identifying the former member.
@@ -616,10 +615,13 @@ text and replies remain. Author controls, future rewards, profile and inbox
 links go away. This cannot anonymize details in the text itself. Anyone
 can request removal of personal data via the private form on **Privacy**.
 
-Earlier signed comments have no flag. Their authors retain unlimited
-deletion unless they choose the new rules in **Account**. This choice
-can be reversed until account closure. Removing an individual name is
-permanent. The versioned account preference never rewrites older items.
+Members must accept the updated rules once to continue using their
+account. Signup records acceptance at key confirmation. For existing
+members the same rules then cover earlier comments without rewriting
+items. Before acceptance, older comments without the archive flag retain
+their previous deletion rights unless the member already extended the rules
+to them. Privacy requests, export and account closure remain available.
+The retirement journal records the applicable scope for restores.
 
 Deleted comments disappear from the thread unless a reply needs a
 placeholder. It shows a shared ghost avatar, the label `deleted comment`,

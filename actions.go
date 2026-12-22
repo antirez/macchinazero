@@ -48,6 +48,15 @@ type account struct {
 	Welcome, WelcomePending          bool
 }
 
+func (u *account) needsCommentRules() bool {
+	return u != nil && u.CommentChoice != "accepted-v2"
+}
+
+// Existing v1 extensions still govern a closure before the member returns.
+func (u *account) CoversEarlier() bool {
+	return u.CommentChoice == "accepted-v2" || u.CommentChoice == "extend"
+}
+
 func (s *store) lookup(name string) (*account, error) {
 	if !username.MatchString(name) {
 		return nil, missing()
@@ -203,13 +212,13 @@ func (q *request) post(path string, f url.Values) error {
 	case "/account/profile":
 		return q.changeProfile(f)
 	case "/account/comments":
-		if len(f["choice"]) != 1 || len(f["previous"]) != 1 {
-			return bad("Choose how to handle your earlier comments.")
+		if len(f["accept"]) != 1 || f.Get("accept") != "v2" || f.Has("choice") || f.Has("previous") {
+			return bad("Reload the page to review the updated comment rules.")
 		}
-		if _, err := q.run(accounts, "comment-policy", q.Now, name, f.Get("choice"), f.Get("previous"), q.User.keyHash); err != nil {
+		if _, err := q.run(accounts, "accept-comments", q.Now, name, q.User.keyHash); err != nil {
 			return err
 		}
-		return q.redirect("/account?saved=comments#comment-policy")
+		return q.redirect(localPath(f.Get("next")))
 	case "/account/links":
 		headline, tab := f.Get("headline"), f.Get("tab")
 		if (headline != "external" && headline != "comments") || (tab != "same" && tab != "new") {

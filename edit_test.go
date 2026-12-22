@@ -109,7 +109,7 @@ func TestAuthorCommentDeletion(t *testing.T) {
 	s := testStore(t)
 	now := time.Now().Unix()
 	founder(t, s, "poster")
-	founder(t, s, "commenter")
+	legacyFounder(t, s, "commenter")
 	q := authorRequest(t, s, "commenter", now)
 	story := authorRequest(t, s, "poster", now)
 	_, err := s.insert(&item{content: content{Title: "A story"}}, "poster", "", "", now)

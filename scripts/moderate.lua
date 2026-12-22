@@ -81,9 +81,11 @@ if op == 'edit' or deleting or op == 'anonymize' then
         call('ZADD',journal,'NX',call('ZCARD',journal)+1,fingerprint)
         return 'detached'
     end
-    if deleting and root ~= id and expired and
-        (field('archive') == '1' or call('HGET',account,'comment_choice_v1') == 'extend') then
-        return '!After seven days you can remove your name. For privacy requests, contact the operator through Privacy.'
+    if deleting and root ~= id and expired then
+        local policy = call('HGET',account,'comment_choice_v1')
+        if field('archive') == '1' or policy == 'accepted-v2' or policy == 'extend' then
+            return '!After seven days you can remove your name. For privacy requests, contact the operator through Privacy.'
+        end
     end
     if op == 'edit' then
         local body = ARGV[10] -- Present only for a changed story body, including a clear.

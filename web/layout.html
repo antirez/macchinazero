@@ -128,9 +128,6 @@
 </header>
 <main id="main">
 {{if $earlyControls}}<script src="/static/controls.js?v=6"></script>{{end}}
-{{if and .User (eq .User.CommentChoice "") (gt .User.Comments 0) (eq .Path "/")}}
-<div class="fresh"><span>New comments stay in the discussion after account deletion. You can still delete earlier comments at any time. <a href="/account#comment-policy">Review your options</a></span></div>
-{{end}}
 {{if and .ShowWelcome .User}}<div class="fresh">{{template "welcome" .}}</div>{{end}}
 {{if eq .View "feed"}}{{template "feed" .}}
 {{else if eq .View "review" "moderate"}}{{template "review" .}}
@@ -140,7 +137,8 @@
 {{else if eq .View "pending"}}{{template "pending" .Proposal}}
 {{else}}<section class="panel{{if eq .View "edit-comment"}} editor{{else if eq .View "communities"}} communities{{end}}">
   <h1>{{.Title}}</h1>
-  {{if eq .View "vote-credit"}}
+  {{if eq .View "comment-policy"}}{{template "comment-policy" .}}
+  {{else if eq .View "vote-credit"}}
     <p class="notice"><span data-vote-help><strong>Not enough streetcred.</strong> This vote costs {{.Message}}.
       {{if .DailyLimitReached}}You’ve reached today’s earning limit. Try again after midnight UTC.{{else}}Keep reading to earn streetcred automatically.{{end}}
       <a href="/about#mining">How it works</a></span></p>

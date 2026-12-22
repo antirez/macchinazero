@@ -28,7 +28,7 @@ func (r row) CanEdit() bool {
 func (r row) CanDelete() bool {
 	if !r.Item.Story() {
 		return r.ownsItem() && (r.Now-r.Item.Time < commentDeleteWindow ||
-			!r.Item.archive && r.User.CommentChoice != "extend")
+			!r.Item.archive && !r.User.CoversEarlier())
 	}
 	return r.CanEdit() && !r.Item.HasComments
 }

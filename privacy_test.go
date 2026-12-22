@@ -67,7 +67,7 @@ func drainDeletion(t *testing.T, s *store, now int64) {
 func TestAccountErasure(t *testing.T) {
 	s := testStore(t)
 	now := time.Now().Unix()
-	key := founder(t, s, "alice")
+	key := legacyFounder(t, s, "alice")
 	founder(t, s, "bob")
 	founder(t, s, "carol")
 	q := authorRequest(t, s, "alice", now)
@@ -282,7 +282,7 @@ func TestErasureAcrossShards(t *testing.T) {
 	defer s.close()
 	now := time.Now().Unix()
 	founder(t, s, "first")
-	founder(t, s, "second")
+	legacyFounder(t, s, "second")
 	one, two := &item{content: content{Title: "First"}}, &item{content: content{Title: "Second"}}
 	for _, it := range []*item{one, two} {
 		_, err = s.insert(it, "first", "", "", now)
