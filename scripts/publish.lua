@@ -115,8 +115,7 @@ else
     -- A stale reply form may arrive while a retired author's work is
     -- queued for cleanup. Never re-create that member's inbox.
     for _,target in ipairs({root,parent}) do
-        local by = get(p..'i:'..target,'author')
-        if not by or not (string.match(by,'^ghost%-') or get(p..'u:'..by,'created')) then
+        if not visibleAuthor(p,p..'i:'..target) then
             return '!The parent is unavailable.'
         end
     end
@@ -145,8 +144,12 @@ else
         local kind = story and 'story:' or 'comment:'
         local daily = p..kind..user..':'..siteDay
         if tonumber(call('GET', daily) or 0) >= limit then return '!Daily posting limit reached. Try again tomorrow.' end
-        if not call('SET', p..'cool:'..kind..user, 1, 'NX', 'EX', story and 600 or 30) then
-            return '!Give others a moment before posting again.'
+        local cooldown, seconds = p..'cool:'..kind..user, story and 600 or 30
+        if not call('SET',cooldown,1,'NX','EX',seconds) then
+            -- TTL rounds to the nearest second. Allow for the fractional
+            -- remainder without ever extending the actual posting window.
+            local wait = math.min(seconds,call('TTL',cooldown)+1)
+            return 'cooldown:'..math.max(1,wait)
         end
         call('INCR', daily)
         call('EXPIRE', daily, dailyTTL)

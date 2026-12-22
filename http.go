@@ -315,7 +315,9 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				Message: q.lang.text("passkey.login_failed"), Return: localPath(r.PostForm.Get("next"))})
 			return
 		}
-		if p.message == "Daily earning limit reached." {
+		if wait, ok := err.(postCooldown); ok {
+			p.message = wait.message(q.lang)
+		} else if p.message == "Daily earning limit reached." {
 			p.message = q.lang.text("notice.daily_earning_limit", q.ZoneLabel())
 		} else {
 			p.message = q.lang.problem(p.message)
@@ -416,7 +418,7 @@ func (q *request) handle() error {
 			return &problem{403, "Your form has expired. Reload the page."}
 		}
 		if q.User.needsCommentRules() && !allowedBeforeAcceptance(r) {
-			return &problem{403, "Please open Home and accept the updated comment rules to continue."}
+			return &problem{403, "Please open Home and accept the posting rules to continue."}
 		}
 		// A slow body must not extend an undo window or a signed ticket.
 		q.Now = time.Now().Unix()
@@ -437,7 +439,7 @@ func (q *request) handle() error {
 	}
 	if q.User.needsCommentRules() && !allowedBeforeAcceptance(r) {
 		return q.render(http.StatusOK, &page{request: q, View: "comment-policy",
-			Title: q.lang.text("title.updated_comment_rules"), Path: "/account/comments", Return: localPath(r.URL.RequestURI())})
+			Title: q.lang.text("title.posting_rules"), Path: "/account/comments", Return: localPath(r.URL.RequestURI())})
 	}
 	if path == "/miniere" {
 		return q.minePage()

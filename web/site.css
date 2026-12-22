@@ -603,6 +603,9 @@ details.composer>summary {color:inherit;gap:5px}
 .composer .post-options {margin-bottom:6px}
 .post-options button {min-height:42px}
 .post-options button:disabled {cursor:not-allowed}
+.post-options .post-lock {display:contents}
+.post-wait {margin:0;color:var(--active);font-variant-numeric:tabular-nums}
+.writing .post-wait {margin-inline:var(--side)}
 @container (max-width:360px) {
   .comment-controls .post-options {column-gap:8px}
   .comment-controls .post-options [name=byline] {padding-inline:8px}

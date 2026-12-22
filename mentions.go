@@ -12,7 +12,7 @@ import (
 // Avoid loading the editor on feeds containing only headlines.
 func (p *page) MentionEditor() bool {
 	switch p.View {
-	case "submit", "edit", "edit-comment", "anonymous-comment":
+	case "submit", "edit", "edit-comment", "anonymous-comment", "post-retry":
 		return true
 	case "thread":
 		return p.User != nil

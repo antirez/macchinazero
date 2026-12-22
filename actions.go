@@ -253,7 +253,7 @@ func (q *request) post(path string, f url.Values) error {
 		return q.setLanguage(locale(f.Get("language")))
 	case "/account/comments":
 		if len(f["accept"]) != 1 || f.Get("accept") != "v2" || f.Has("choice") || f.Has("previous") {
-			return bad("Reload the page to review the updated comment rules.")
+			return bad("Reload the page to review the posting rules.")
 		}
 		if _, err := q.run(accounts, "accept-comments", q.Now, name, q.User.keyHash); err != nil {
 			return err
@@ -562,6 +562,29 @@ func (q *request) comment(f url.Values, prepaid bool) error {
 	return q.publishItem(it, "", f, prepaid)
 }
 
+// A cooldown is a definitive refusal, so insert can discard the provisional
+// body. Carry the remaining Redis lifetime through to the HTTP response.
+type postCooldown int64
+
+func (wait postCooldown) message(lang locale) string {
+	if wait == 1 {
+		return lang.text("retry.one_second")
+	}
+	return lang.text("retry.seconds", wait)
+}
+
+func (wait postCooldown) Error() string { return wait.message(english) }
+
+func (wait postCooldown) Unwrap() error {
+	return &problem{http.StatusTooManyRequests, wait.Error()}
+}
+
+type postRetry struct {
+	After              int64
+	Price              int
+	Reviewed, Separate string
+}
+
 // An invalid anonymous request must never fall back to publishing by name.
 // Only the legacy redemption routes accept an already paid, unexpired pass.
 func (q *request) publishItem(it *item, duplicate string, f url.Values, prepaid bool) error {
@@ -596,6 +619,26 @@ func (q *request) publishItem(it *item, duplicate string, f url.Values, prepaid 
 		}
 	}
 	result, err := q.insertOnce(it, q.viewer(), duplicate, pass, q.Now, receipt)
+	if wait, ok := err.(postCooldown); ok {
+		q.w.Header().Set("Retry-After", num(int64(wait)))
+		if !q.publicationRequest() {
+			// Native submissions (including tabs opened before the JS update)
+			// must retain the exact draft, destination and chosen byline.
+			retry := &postRetry{After: int64(wait), Price: 1}
+			if it.Story() {
+				retry.Price = storyPrice(it.Text)
+				retry.Reviewed, retry.Separate = it.reviewed, f.Get("separate")
+			}
+			if byline == "anonymous" {
+				retry.Price = 12
+			}
+			return q.render(http.StatusTooManyRequests, &page{
+				request: q, View: "post-retry", Path: q.r.URL.Path, Sub: it.Sub,
+				Title: q.lang.text("retry.draft"), Message: wait.message(q.lang), Target: it, Mode: byline,
+				Draft: f.Get("text"), Retry: retry,
+			})
+		}
+	}
 	if err != nil {
 		return err
 	}

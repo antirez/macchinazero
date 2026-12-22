@@ -144,7 +144,7 @@ func script(name string, helpers ...string) *redis.Script {
 	case "account", "founder_vote", "founder_upgrade", "community":
 		fmt.Fprintf(&src, "local founderLimit = %d\n", founderLimit)
 	case "moderate":
-		fmt.Fprintf(&src, "local commentDeleteWindow = %d\n", commentDeleteWindow)
+		fmt.Fprintf(&src, "local deleteWindow = %d\n", deleteWindow)
 	case "story_subscription":
 		fmt.Fprintf(&src, "local subscriptionLimit = %d\n", storySubscriptionLimit)
 	}
@@ -369,6 +369,9 @@ func (s *store) insertOnce(it *item, user, duplicate, voucher string, now int64,
 	}
 	result, err := s.runPublish(it.URL, duplicate, "submit", now, user, id, it.Root, it.Parent, it.Sub,
 		duplicate, voucher, it.Author, strings.Join(terms(it.Title), " "), price, article, storyDomain(it.URL), it.reviewed, mentions, communityTags, receipt)
+	if remaining, ok := strings.CutPrefix(result, "cooldown:"); ok && err == nil {
+		result, err = "", postCooldown(number(remaining))
+	}
 	var refusal *problem
 	// No new item was committed on refusal, duplicate redirect or retry.
 	if errors.As(err, &refusal) || strings.HasPrefix(result, "duplicate:") || strings.HasPrefix(result, "published:") {
@@ -425,8 +428,8 @@ func (s *store) items(ids []int64, viewer string) ([]*item, error) {
 func (s *store) checkContext(items []*item) error {
 	type byline struct{ name, sub string }
 	type profile struct {
-		avatar      string
-		mod, absent bool
+		avatar, scope string
+		mod, absent   bool
 	}
 	var authors []byline
 	profiles := make(map[byline]profile)
@@ -482,12 +485,26 @@ func (s *store) checkContext(items []*item) error {
 		profiles[b] = profile{avatar: art, absent: fields[3] == nil,
 			mod: role == "1" && founder == "1" || fields[4] != nil}
 	}
+	// A revoked member can have live posts while cleanup is running.
+	// Only check the job for missing authors, after draining the pipeline.
+	for _, b := range authors {
+		pr := profiles[b]
+		if pr.absent {
+			scope, err := redis.String(c.Do("HGET", s.prefix+"erase:"+b.name, "comments"))
+			if err != nil && err != redis.ErrNil {
+				return err
+			}
+			pr.scope = scope
+			profiles[b] = pr
+		}
+	}
 	for _, it := range items {
 		author := profiles[byline{it.Author, it.Sub}]
 		it.Mod, it.Avatar = author.mod, author.avatar
-		// Hide personal content as soon as the account is revoked, even while
-		// a cleanup worker is waiting for a body shard to return.
-		if author.absent && it.Status == "live" {
+		retain := author.scope == "posts" || author.scope == "stories" && (it.Story() || it.archive)
+		if retain && it.Status == "live" {
+			it.Author = s.retiredAuthor(it.ID, it.Time)
+		} else if author.absent && it.Status == "live" {
 			it.Author, it.Status = "", "deleted"
 			if it.Story() && it.HasComments {
 				it.Status, it.Title = "discussion", "Discussion of a deleted story"

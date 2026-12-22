@@ -259,6 +259,34 @@
   </div>
 {{end}}
 
+{{define "post-retry"}}
+<form method="post" action="{{.ScopedURL .Path}}" class="stack post-retry" autocomplete="off">
+  {{template "csrf" .}}
+  {{if .Target.Story}}
+    <label>{{t "story_form.title"}}<input name="title" maxlength="140" required value="{{.Target.Title}}"></label>
+    <label>URL<input name="url" type="url" value="{{.Target.URL}}"{{if .Retry.Separate}} readonly{{end}}></label>
+    <input type="hidden" name="price" value="{{.Retry.Price}}">
+    {{if .Retry.Separate}}
+      <input type="hidden" name="reviewed" value="{{.Retry.Reviewed}}">
+      <input type="hidden" name="separate" value="{{.Retry.Separate}}">
+      <label class="confirm-separate"><input type="checkbox" name="confirm" value="separate" required checked> {{t "retry.separate"}}</label>
+    {{end}}
+  {{else}}
+    <input type="hidden" name="root" value="{{.Target.Root}}">
+    <input type="hidden" name="parent" value="{{.Target.Parent}}">
+    <input type="hidden" name="comment_policy" value="1">
+  {{end}}
+  <label>{{if .Target.Story}}{{t "retry.story" (scope .Sub)}}{{else if eq .Target.Parent .Target.Root}}{{t "retry.comment" .Target.Root}}{{else}}{{t "retry.reply" .Target.Parent}}{{end}}
+    <textarea name="text" rows="8"{{if not .Target.Story}} required maxlength="4000"{{end}}>
+{{.Draft}}</textarea>
+  </label>
+  <p class="post-wait" data-retry-after="{{.Retry.After}}">{{.Message}}</p>
+  <div class="inline post-options">
+    <button class="priced" name="byline" value="{{.Mode}}"><span>{{if eq .Mode "anonymous"}}{{t "about.post_anonymously"}}{{else}}{{t "story_form.post_as"}} {{.User.Name}}{{end}}</span> {{template "button-price" .Retry.Price}}</button>
+  </div>
+</form>
+{{end}}
+
 {{define "story-form"}}
 {{$editing := eq .View "edit"}}
 {{if eq .Path "/submit"}}
@@ -471,7 +499,8 @@
     <p>{{t "about.in_comments_and_story_text_use"}} <code>{{t "example.link"}}</code> {{t "about.to_give_a_link_a_name"}}</p>
     <p>{{t "about.stories_and_comments_appear_as_soon" .TimeZone}}</p>
     <p>{{t "about.for_24_hours_after_posting_you"}}</p>
-    <p>{{t "about.delete_window"}} <strong>{{t "about.seven_days"}}</strong> {{t "about.after_window"}} <strong>{{t "action.remove_name"}}</strong> {{t "about.after_removal"}} <a href="/privacy#comments">{{t "about.comment_rules"}}</a>{{t "about.accepted_closure"}}</p>
+    <p>{{t "about.delete_window"}} <strong>{{t "comment_policy.seven_days"}}</strong>. {{t "about.story_deletion"}}</p>
+    <p>{{t "about.after_window"}} <strong>{{t "action.remove_name"}}</strong> {{t "about.after_removal"}} <a href="/privacy#comments">{{t "comment_policy.rules"}}</a></p>
     <p>{{t "about.you_can_delete_a_comment_posted"}} <strong>{{t "about.deleted_comment"}}</strong> {{t "about.placeholder_keeps_the_original_posting_time"}}</p>
     <h3 id="anonymous">{{t "about.posting_anonymously"}}</h3>
     <p>{{t "about.choose"}} <strong>{{t "about.post_anonymously"}}</strong> {{t "about.for_a_story_or"}} <strong>{{t "about.comment_anonymously"}}</strong> {{t "about.for_a_comment_or_reply_both"}}</p>
@@ -585,9 +614,14 @@
 <form method="post" action="/anonymize" class="stack">
   {{template "csrf" .}}<input type="hidden" name="id" value="{{.Target.ID}}">
   <input type="hidden" name="version" value="{{.Target.Version}}">
-  <div class="body">{{.Target.BodyHTML}}</div>
-  <p><strong>{{t "anonymize.permanent"}}</strong> {{t "anonymize.public"}}</p>
-  <p>{{t "anonymize.controls"}}</p>
+  {{if .Target.Story}}
+    <strong>{{.Target.Title}}</strong>
+    {{with .Target.URL}}<p class="body">{{.}}</p>{{end}}
+  {{else}}
+    <div class="body">{{.Target.BodyHTML}}</div>
+  {{end}}
+  <p><strong>{{t "anonymize.permanent"}}</strong> {{if .Target.Story}}{{t "anonymize.story_public"}}{{else}}{{t "anonymize.public"}}{{end}}</p>
+  <p>{{if .Target.Story}}{{t "anonymize.story_leaves"}}{{else}}{{t "anonymize.comment_leaves"}}{{end}} {{t "anonymize.controls"}}</p>
   <p>{{t "anonymize.identification"}} <a href="/privacy#{{if .HasContact}}contact{{else}}comments{{end}}">{{t "anonymize.request"}}</a> {{t "comment_policy.any_time"}}</p>
   <div class="inline"><button name="confirm" value="anonymize">{{t "action.remove_name"}}</button><a href="{{.Target.Permalink}}">{{t "delete.cancel"}}</a></div>
 </form>

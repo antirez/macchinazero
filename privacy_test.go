@@ -125,6 +125,9 @@ func TestAccountErasure(t *testing.T) {
 	f.Set("key", key)
 	f.Set("confirmation", q.issue("delete-account", q.deletionOwner(), now-601))
 	refused(t, q.deleteAccount(f))
+	// A tab opened before this release promised to erase the story.
+	f.Set("confirmation", q.issue("delete-account", strings.TrimPrefix(q.deletionOwner(), "retain-stories."), now))
+	refused(t, q.deleteAccount(f))
 	f.Set("confirmation", q.issue("delete-account", q.deletionOwner(), now))
 	q.w = httptest.NewRecorder()
 	q.mirror = true
@@ -141,9 +144,10 @@ func TestAccountErasure(t *testing.T) {
 	getPage(t, q.app, "/account", 303, session)
 	getPage(t, q.app, "/u/alice", 404, nil)
 	getPage(t, q.app, "/card/u/alice.png", 404, nil)
-	getPage(t, q.app, "/card"+root.Link()+".png", 404, nil)
-	if strings.Contains(getPage(t, q.app, "/", 200, nil).Body.String(), "Obscure") {
-		t.Fatal("cache retained the story")
+	getPage(t, q.app, "/card"+root.Link()+".png", 200, nil)
+	home := getPage(t, q.app, "/", 200, nil).Body.String()
+	if !strings.Contains(home, "Obscure") || strings.Contains(home, "/u/alice") {
+		t.Fatal("cached feed lost the story or retained the author")
 	}
 	_, err = s.createFounder("alice")
 	refused(t, err)
@@ -158,35 +162,32 @@ func TestAccountErasure(t *testing.T) {
 	_, err = s.eraseStep(now)
 	must(t, err)
 	drainDeletion(t, s, now)
-	for _, it := range []*item{root, lone, comment} {
-		checkBodyGone(t, s, it)
+	checkBodyGone(t, s, comment)
+	for _, original := range []*item{root, lone} {
+		got, err := s.get(original.ID, "")
+		must(t, err)
+		if got.Status != "live" || !got.Anonymous() || got.content != original.content {
+			t.Fatal("missing story before comment acceptance")
+		}
 	}
-	getPage(t, q.app, lone.Link(), 404, nil)
-	getPage(t, q.app, lone.Permalink(), 404, nil)
-	if w := getPage(t, q.app, root.Permalink(), 302, nil); w.Header().Get("Location") != root.Link() {
-		t.Fatal("erased story title survived in the discussion URL")
-	}
-	html := getPage(t, q.app, root.Link(), 200, nil).Body.String()
-	head, _, _ := strings.Cut(html, "</head>")
-	if !strings.Contains(head, `name="robots" content="noindex"`) || strings.Contains(head, "og:") || strings.Contains(head, "ld+json") {
-		t.Fatal("deleted story still advertises a public preview")
-	}
-	for _, want := range []string{"Discussion of a deleted story", "this comment was deleted", "Another member", "Keep this reply"} {
+	getPage(t, q.app, lone.Permalink(), 200, nil)
+	html := getPage(t, q.app, root.Permalink(), 200, nil).Body.String()
+	for _, want := range []string{"Obscure original title", "Private story", "this comment was deleted", "Another member", "Keep this reply"} {
 		if !strings.Contains(html, want) {
 			t.Fatal("lost thread", want)
 		}
 	}
-	for _, gone := range []string{"Private", "alice", "Obscure", "data-composer"} {
+	for _, gone := range []string{"Private comment", "alice", "Private edit"} {
 		if strings.Contains(html, gone) {
-			t.Fatal("closed discussion leaked", gone)
+			t.Fatal("discussion leaked", gone)
 		}
 	}
 	readRSS(t, q.app, root.Link()+"/rss", 2)
-	readRSS(t, q.app, "/rss", 0)
+	readRSS(t, q.app, "/rss", 2)
 	if strings.Contains(getPage(t, q.app, "/s/design", 200, nil).Body.String(), "/u/alice") {
 		t.Fatal("founder still linked")
 	}
-	for _, k := range []string{"u:alice", "sessions:alice", "alerts:alice", "direct:alice", "direct:bob", "transactions:alice", "voting:alice", "saved:alice", "backup:chat:alice", "tg:owner:chat", "tg:recover:alice", "pins", "word:obscure", "founders:music", "erasing", "erase:alice", "due", "by:alice", "by-stories:alice", "by-comments:alice", "activity:alice", "answers:2", "answers:3", "i:2:votes", "i:4:reactions"} {
+	for _, k := range []string{"u:alice", "sessions:alice", "alerts:alice", "direct:alice", "direct:bob", "transactions:alice", "voting:alice", "saved:alice", "backup:chat:alice", "tg:owner:chat", "tg:recover:alice", "founders:music", "erasing", "erase:alice", "due", "by:alice", "by-stories:alice", "by-comments:alice", "activity:alice", "answers:2", "answers:3", "i:2:votes", "i:4:reactions"} {
 		exists, err := redis.Bool(s.do("EXISTS", s.prefix+k))
 		must(t, err)
 		if exists {
@@ -207,7 +208,7 @@ func TestAccountErasure(t *testing.T) {
 	if !strings.Contains(status(), "Deletion in progress") {
 		t.Fatal("confirmed before durable receipts")
 	}
-	_, err = s.do("SET", s.prefix+"retired-synced", 1)
+	_, err = s.do("SET", s.prefix+"retired-synced", 2)
 	must(t, err)
 	if !strings.Contains(status(), "Account deleted") {
 		t.Fatal("did not confirm after durable receipts")

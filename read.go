@@ -44,6 +44,7 @@ type page struct {
 	*request
 	View, Title, Message     string
 	Draft                    string
+	Retry                    *postRetry
 	Path, Next, Prev, Return string
 	Secret, Sub, Mode, Query string
 	Items                    []*item

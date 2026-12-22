@@ -38,7 +38,7 @@
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" sizes="any">
 {{template "install-head"}}
-<link rel="stylesheet" href="/static/site.css?v=166">
+<link rel="stylesheet" href="/static/site.css?v=167">
 {{$earlyControls := or .Followed (eq .View "thread" "feed" "submit")}}
 {{if $earlyControls}}<link rel="preload" href="/static/controls.js?v=8{{if eq lang "it"}}&amp;lang=it{{end}}" as="script">{{end}}
 {{range .Feeds}}<link rel="alternate" type="application/rss+xml" title="{{.Title}}" href="{{.URL}}">
@@ -67,7 +67,7 @@
 <body data-timezone="{{.TimeZone}}" data-zone-offset="{{.ZoneOffset}}">
 {{if .MentionEditor}}
 <script src="/static/mentions.js?v=3" data-label="{{t "inline_help.mention"}}" data-community-label="{{t "inline_help.community"}}" data-communities="{{.MentionCommunities}}" defer></script>
-<script src="/static/publish.js?v=3{{if eq lang "it"}}&amp;lang=it{{end}}"{{with .CommentDraftKey}} data-comments="{{.}}"{{end}} defer></script>
+<script src="/static/publish.js?v=4{{if eq lang "it"}}&amp;lang=it{{end}}"{{with .CommentDraftKey}} data-comments="{{.}}"{{end}} defer></script>
 {{end}}
 {{if .Offer}}
   {{template "save-key" .}}
@@ -187,6 +187,7 @@
   {{else if eq .View "unclaimed"}}{{template "unclaimed" .}}
   {{else if eq .View "communities"}}{{template "communities" .}}
   {{else if or (eq .View "submit") (eq .View "edit")}}{{template "story-form" .}}
+  {{else if eq .View "post-retry"}}{{template "post-retry" .}}
   {{else if eq .View "anonymous-comment"}}{{template "anonymous-comment" .}}
   {{else if or (eq .View "recover") (eq .View "link")}}{{template "recovery" .}}
   {{else if eq .View "edit-comment"}}{{template "edit-comment" .}}
@@ -281,7 +282,7 @@
   </form>
 </dialog>
 {{end}}
-{{if and .User (or (and (eq .View "feed") .Items) (eq .View "thread") (eq .View "submit"))}}
+{{if and .User (or (and (eq .View "feed") .Items) (eq .View "thread") (eq .View "submit" "post-retry"))}}
 <dialog id="anonymous-post" class="panel" aria-labelledby="anonymous-title">
   <h2 id="anonymous-title">{{t "action_dialogs.post_anonymously"}}</h2>
   <p>{{t "action_dialogs.this_costs_12_streetcred_in_total"}}</p>

@@ -93,7 +93,7 @@ local function settle(tag)
         call('HSET',account,'active',now)
     end
     local author = get(item,'author')
-    if direction ~= 'up' or string.match(author,'^ghost%-') then return end
+    if direction ~= 'up' or string.match(author,'^ghost%-') or not get(p..'u:'..author,'created') then return end
     local pair = p..'pair:'..voter..':'..author..':'..siteDay
     if tonumber(call('GET',pair) or 0) >= 2 then return end
     -- A capped author still gets the score. Do not consume a payment

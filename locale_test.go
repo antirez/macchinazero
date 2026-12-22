@@ -249,7 +249,7 @@ func TestLanguageSurfaces(t *testing.T) {
 func TestItalianCommentPolicy(t *testing.T) {
 	s := testStore(t)
 	now := time.Now().Unix()
-	key := policyThread(t, s, now-commentDeleteWindow-480)
+	key := policyThread(t, s, now-deleteWindow-480)
 	must(t, s.initLanguage(italian))
 	q := authorRequest(t, s, "writer", now)
 	must(t, q.login("writer", key))
@@ -260,16 +260,16 @@ func TestItalianCommentPolicy(t *testing.T) {
 			t.Errorf("%s: missing %q", path, want)
 		}
 	}
-	check("/", "Nuove regole sui commenti")
+	check("/", "Regole di pubblicazione")
 	check("/item/1/policy_test", "Accetta e continua")
 	check("/account/delete", "Eliminiamo i commenti precedenti")
 	check("/anonymize?id=3", "La rimozione è definitiva e gratuita.")
-	check("/privacy", "Prima di accettare.")
+	check("/privacy", "Se non hai ancora accettato le regole dei 7 giorni")
 	must(t, q.post("/account/comments", url.Values{"accept": {"v2"}}))
 	// A concurrent deletion may already have loaded the pre-acceptance account.
 	err := s.retireAccount(q.User, now, "")
 	refused(t, err)
-	if got := italian.problem(err.Error()); got != "Le regole sui commenti sono cambiate. Rivedi le condizioni di eliminazione dell’account." {
+	if got := italian.problem(err.Error()); got != "Le regole di pubblicazione sono cambiate. Rivedi le condizioni di eliminazione dell’account." {
 		t.Errorf("stale account deletion warning: %q", got)
 	}
 	check("/account/delete", "Tutti i tuoi commenti resteranno pubblici")

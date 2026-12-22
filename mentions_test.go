@@ -94,7 +94,7 @@ func TestTitleOnlyEditPreservesMentions(t *testing.T) {
 func TestRemoveNameKeepsIndependentMentions(t *testing.T) {
 	s := testStore(t)
 	now := time.Now().Unix()
-	policyThread(t, s, now-commentDeleteWindow-480)
+	policyThread(t, s, now-deleteWindow-480)
 	writer := authorRequest(t, s, "writer", now)
 	// Comment 4 is a plain reply. Only the two later replies also tag the writer.
 	for _, text := range []string{"Seen by u/writer", "Unread for u/writer"} {
@@ -110,6 +110,19 @@ func TestRemoveNameKeepsIndependentMentions(t *testing.T) {
 		must(t, err)
 		if strings.Join(ids, " ") != want {
 			t.Errorf("%s after name removal = %v, want %q", key, ids, want)
+		}
+	}
+
+	// A top-level comment can mention the story's author independently.
+	_, err := s.insert(&item{Root: 1, Parent: 1, content: content{Text: "For u/reader"}}, "other", "", "", now)
+	must(t, err)
+	reader := authorRequest(t, s, "reader", now)
+	must(t, reader.post("/anonymize", url.Values{"id": {"1"}, "version": {"0"}, "confirm": {"anonymize"}}))
+	for index, want := range map[string]string{"replies:reader": "", "mentions:reader": "7", "alerts:reader": "7", "responses:1": "2 7"} {
+		ids, err := redis.Strings(s.do("ZRANGE", s.prefix+index, 0, -1))
+		must(t, err)
+		if strings.Join(ids, " ") != want {
+			t.Errorf("%s after story name removal = %v, want %q", index, ids, want)
 		}
 	}
 }
@@ -282,10 +295,26 @@ func TestMentionRetirement(t *testing.T) {
 	must(t, err)
 	must(t, s.retireAccount(writer, now, ""))
 	drainDeletion(t, s, now)
-	n, err := redis.Int(s.do("EXISTS", s.prefix+"mentions:other", s.prefix+"alerts:other"))
+	got, err = s.get(story.ID, "")
 	must(t, err)
-	if n != 0 {
-		t.Fatal("erased story still present in the inbox")
+	if !got.Anonymous() || got.mentions != "other" || got.Text != story.Text {
+		t.Fatal("retained story lost its content or linked to a retired profile")
+	}
+	// Earlier account closures erased stories. Only that story's mention
+	// should disappear when a pre-retention job finishes.
+	founder(t, s, "legacy")
+	_, err = s.insert(&item{content: content{Title: "Earlier", Text: "u/other"}}, "legacy", "", "", now)
+	must(t, err)
+	legacy, err := s.lookup("legacy")
+	must(t, err)
+	must(t, s.retireWithScope(legacy, now, "", "all"))
+	drainDeletion(t, s, now)
+	for _, k := range []string{"mentions:other", "alerts:other"} {
+		ids, err := redis.Strings(s.do("ZRANGE", s.prefix+k, 0, -1))
+		must(t, err)
+		if len(ids) != 1 || ids[0] != num(story.ID) {
+			t.Errorf("%s should contain only the retained story, got %v", k, ids)
+		}
 	}
 }
 

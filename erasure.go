@@ -13,15 +13,27 @@ import (
 )
 
 var (
-	retire        = calendarScript("retire", 1, "ledger", "founding_team", "holds", "revoke")
-	erase         = calendarScript("erase", 0, "authority", "ballots", "revoke")
-	eraseItem     = script("erase_item", "front", "inbox", "detach")
-	replayComment = script("replay_comment", "front", "inbox", "detach")
-	indexMember   = script("member_index")
+	retire      = calendarScript("retire", 1, "ledger", "founding_team", "holds", "revoke")
+	erase       = calendarScript("erase", 0, "authority", "ballots", "revoke")
+	eraseItem   = script("erase_item", "front", "inbox", "detach")
+	replayItem  = script("replay_item", "front", "inbox", "detach")
+	indexMember = script("member_index")
 )
 
 // Domain-separated markers keep the signed recovery journal compatible with
 // existing backups. Individual byline removals never include an account ID.
+func (s *store) deletedStoryID(id, at int64) string {
+	return s.sign("delete-story", num(id), num(at))
+}
+func (s *store) postsID(name string) string   { return s.sign("retain-posts-v1", "", name) }
+func (s *store) storiesID(name string) string { return s.sign("retain-stories-v1", "", name) }
+
+// Stable even during the interval between revocation and cleanup. The
+// alias depends only on the publication, never on the former username.
+func (s *store) retiredAuthor(id, at int64) string {
+	return "ghost-" + digest(s.sign("retired-byline", num(id), num(at)))[:16]
+}
+
 func (s *store) deletedCommentID(id, at int64) string {
 	return s.sign("delete-comment", num(id), num(at))
 }
@@ -30,7 +42,8 @@ func (s *store) extendedID(name string) string  { return s.sign("earlier-comment
 func (s *store) retiredID(name string) string   { return s.sign("retired", "", name) }
 
 func (q *request) deletionOwner() string {
-	return q.CSRF + "." + q.viewer() + "." + q.User.generation() + "." + num(q.User.Serial) + "." + q.User.CommentChoice
+	// A confirmation opened before story retention described a different outcome.
+	return "retain-stories." + q.CSRF + "." + q.viewer() + "." + q.User.generation() + "." + num(q.User.Serial) + "." + q.User.CommentChoice
 }
 
 func (q *request) deleteAccount(f url.Values) error {
@@ -56,13 +69,27 @@ func (q *request) deleteAccount(f url.Values) error {
 }
 
 func (s *store) retireAccount(u *account, now int64, receipt string) error {
-	return s.retireWithScope(u, now, receipt, u.CoversEarlier())
+	// New closures keep every live story. The existing comment policy
+	// determines whether earlier comments are kept as well.
+	scope := "stories"
+	if u.CoversEarlier() {
+		scope = "posts"
+	}
+	return s.retireWithScope(u, now, receipt, scope)
 }
 
-func (s *store) retireWithScope(u *account, now int64, receipt string, extended bool) error {
-	scope, marker := "current", ""
-	if extended {
-		scope, marker = "all", s.extendedID(u.Name)
+func (s *store) retireWithScope(u *account, now int64, receipt, scope string) error {
+	var marker string
+	switch scope {
+	case "posts":
+		marker = s.postsID(u.Name)
+	case "stories":
+		marker = s.storiesID(u.Name)
+	case "all": // Pre-story-retention journal.
+		marker = s.extendedID(u.Name)
+	case "current":
+	default:
+		return errors.New("unknown retirement scope")
 	}
 	_, err := s.run(retire, "retire", now, u.Name, u.keyHash, u.Serial, s.retiredID(u.Name), receipt, u.CommentChoice, scope, marker)
 	return err
@@ -100,8 +127,8 @@ func (q *request) deletionStatus() error {
 	return q.render(200, p)
 }
 
-// Work is ordered and resumable. Only acknowledge the item after the
-// original body has also gone from its own shard. ARDEL/HDEL are idempotent.
+// Work is ordered and resumable. An item that needs purging is only
+// acknowledged after its original body has gone from the shard.
 func (s *store) eraseStep(now int64) (bool, error) {
 	names, err := redis.Strings(s.do("ZRANGE", s.prefix+"erasing", 0, 0))
 	if err != nil || len(names) == 0 {
@@ -119,22 +146,15 @@ func (s *store) eraseStep(now int64) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	items, err := s.metadata([]int64{id}, "")
+	it, err := s.erasureItem(id)
 	if err != nil {
 		return false, err
 	}
-	it := items[0]
-	d, key, slot := s.location(it)
-	// Old stories don't store search terms until the first edit.
-	if it.Story() && it.Status == "live" {
-		if err := s.loadBodies(d, items); err != nil {
-			return false, err
-		}
-	}
-	result, err = s.run(eraseItem, name, id, strings.Join(terms(it.Title), " "), now, anonymousAuthor())
+	result, err = s.run(eraseItem, name, id, strings.Join(terms(it.Title), " "), now, s.retiredAuthor(id, it.Time))
 	if err != nil || result != "purge" {
 		return result == "done", err
 	}
+	d, key, slot := s.location(it)
 	c := d.pool.Get()
 	_, err = c.Do(d.del, key, slot)
 	c.Close()
@@ -143,6 +163,24 @@ func (s *store) eraseStep(now int64) (bool, error) {
 	}
 	_, err = s.do("ZREM", s.prefix+"erase-items:"+name, id)
 	return true, err
+}
+
+// Read the original title when necessary to remove a story from search.
+// The profile can already be gone, so do not apply viewer visibility here.
+func (s *store) erasureItem(id int64) (*item, error) {
+	items, err := s.metadata([]int64{id}, "")
+	if err != nil {
+		return nil, err
+	}
+	it := items[0]
+	if it.Story() && it.Status == "live" {
+		if it.replacement != "" {
+			it.Title = it.replacement
+		} else {
+			err = s.loadBodies(s.bodyShard(it), items)
+		}
+	}
+	return it, err
 }
 
 // Keep key enumeration out of the web server's Redis privileges. An
@@ -220,11 +258,11 @@ func (s *store) replayRetirements(r io.Reader) error {
 	if err := s.upgrade(ledgerUpgrade); err != nil {
 		return err
 	}
-	// Replay deletions and byline removals before retirement, including an earlier comment
+	// Replay deletions and byline removals before retirement, including a post
 	// detached individually before its author closed the account. Match the
 	// publication time too, in case an old backup reused a numeric ID.
 	if len(ids) > len(current) {
-		if err := s.restoreComments(ids[len(current):]); err != nil {
+		if err := s.restoreItems(ids[len(current):]); err != nil {
 			return err
 		}
 	}
@@ -241,7 +279,15 @@ func (s *store) replayRetirements(r io.Reader) error {
 			if err != nil {
 				return err
 			}
-			if err = s.retireWithScope(u, now, "", seen[s.extendedID(name)]); err != nil {
+			scope := "current"
+			if seen[s.postsID(name)] {
+				scope = "posts"
+			} else if seen[s.storiesID(name)] {
+				scope = "stories"
+			} else if seen[s.extendedID(name)] {
+				scope = "all"
+			}
+			if err = s.retireWithScope(u, now, "", scope); err != nil {
 				return err
 			}
 		} else if _, err = s.do("ZADD", s.prefix+"retired", i+1, id); err != nil {
@@ -287,7 +333,7 @@ func (s *store) replayRetirements(r io.Reader) error {
 
 // Offline only. Check publication timestamps in batches so an account
 // closure and an individual removal can share the same opaque journal.
-func (s *store) restoreComments(markers []string) error {
+func (s *store) restoreItems(markers []string) error {
 	wanted := make(map[string]bool, len(markers))
 	for _, m := range markers {
 		wanted[m] = true
@@ -325,7 +371,9 @@ func (s *store) restoreComments(markers []string) error {
 				return err
 			}
 			action := ""
-			if wanted[s.deletedCommentID(id, at)] {
+			if wanted[s.deletedStoryID(id, at)] {
+				action = "delete-story"
+			} else if wanted[s.deletedCommentID(id, at)] {
 				action = "delete"
 			} else if wanted[s.detachedID(id, at)] {
 				action = "detach"
@@ -335,7 +383,15 @@ func (s *store) restoreComments(markers []string) error {
 			}
 		}
 		for _, match := range matches {
-			if _, err := replayComment.Do(c, s.prefix, match.id, anonymousAuthor(), match.action); err != nil {
+			var words string
+			if match.action == "delete-story" {
+				it, err := s.erasureItem(match.id)
+				if err != nil {
+					return err
+				}
+				words = strings.Join(terms(it.Title), " ")
+			}
+			if _, err := replayItem.Do(c, s.prefix, match.id, anonymousAuthor(), match.action, words, time.Now().Unix()); err != nil {
 				return err
 			}
 		}

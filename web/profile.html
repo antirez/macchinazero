@@ -48,7 +48,7 @@
   <p>{{t "delete_account.you_re_signed_in_as"}} <strong>{{.User.Name}}</strong>{{t "delete_account.deleting_your_account_is_permanent_nobody"}}</p>
   {{if .User.Mod}}<p class="notice">{{t "delete_account.to_leave_the_founder_role_and"}} <a href="/founders">{{t "delete_account.step_down_instead"}}</a>{{t "delete_account.if_you_re_the_only_founder"}}</p>{{end}}
   <ul>
-    <li>{{t "delete_account.profile_stories"}}</li>
+    <li>{{t "delete_account.profile"}} <strong>{{t "delete_account.stories"}}</strong> {{t "delete_account.story_names"}}</li>
     {{if .User.CoversEarlier}}
     <li><strong>{{t "delete_account.all_comments"}}</strong> {{t "delete_account.random_names"}}</li>
     {{else}}

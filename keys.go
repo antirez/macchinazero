@@ -43,7 +43,7 @@ func (q *request) confirmKey(action string, f url.Values) error {
 	switch action {
 	case "join":
 		if len(f["accept"]) != 1 || f.Get("accept") != "v2" {
-			return bad("Review and accept the comment rules to join.")
+			return bad("Review and accept the posting rules to join.")
 		}
 		if reservedUsername(name) {
 			return bad("That username is reserved.")

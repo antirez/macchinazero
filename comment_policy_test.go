@@ -38,7 +38,7 @@ func policyThread(t *testing.T, s *store, now int64) string {
 
 func TestCommentPolicyBoundary(t *testing.T) {
 	s := testStore(t)
-	now := time.Now().Unix() - commentDeleteWindow - 240
+	now := time.Now().Unix() - deleteWindow - 240
 	key := policyThread(t, s, now)
 	q := authorRequest(t, s, "writer", now+240)
 	stale := url.Values{"root": {"1"}, "parent": {"1"}, "byline": {"named"}, "text": {"Stale client"}}
@@ -50,7 +50,7 @@ func TestCommentPolicyBoundary(t *testing.T) {
 	must(t, err)
 	_, err = s.run(votes, "settle", q.Now+61)
 	must(t, err)
-	q.Now += commentDeleteWindow - 1
+	q.Now += deleteWindow - 1
 	form := url.Values{"id": {"3"}, "version": {"1"}, "confirm": {"anonymize"}}
 	p := &page{request: q}
 	refused(t, p.authorForm("/anonymize", "3"))
@@ -62,7 +62,7 @@ func TestCommentPolicyBoundary(t *testing.T) {
 	must(t, p.authorForm("/delete", "2"))
 	must(t, p.authorForm("/anonymize", "3"))
 	refused(t, authorRequest(t, s, "other", q.Now).post("/anonymize", form))
-	refused(t, authorRequest(t, s, "reader", q.Now).post("/anonymize", url.Values{"id": {"1"}, "version": {"0"}, "confirm": {"anonymize"}}))
+	refused(t, authorRequest(t, s, "other", q.Now).post("/anonymize", url.Values{"id": {"1"}, "version": {"0"}, "confirm": {"anonymize"}}))
 	form.Set("version", "0")
 	refused(t, q.post("/anonymize", form))
 	form.Set("version", "1")
@@ -171,7 +171,7 @@ func TestRestoreCommentPolicy(t *testing.T) {
 			t.Skip("offline restore only")
 		}
 		now := time.Now().Unix()
-		policyThread(t, s, now-commentDeleteWindow-480)
+		policyThread(t, s, now-deleteWindow-480)
 		// The snapshot has the opposite choice from the final request.
 		marker := s.extendedID("writer")
 		var journal []string
@@ -181,7 +181,7 @@ func TestRestoreCommentPolicy(t *testing.T) {
 			_, err := s.do("HSET", s.prefix+"u:writer", "comment_choice_v1", "extend")
 			must(t, err)
 		}
-		journal = append(journal, s.retiredID("writer"), s.detachedID(4, now-commentDeleteWindow-120))
+		journal = append(journal, s.retiredID("writer"), s.detachedID(4, now-deleteWindow-120))
 		for range 2 {
 			must(t, s.replayRetirements(strings.NewReader(s.sign("retirement-site", "", "")+"\n"+strings.Join(journal, "\n")+"\n")))
 		}
@@ -239,7 +239,7 @@ func TestRestoreDeletedCommentBeforeClosure(t *testing.T) {
 func TestCommentPolicyRoutes(t *testing.T) {
 	s := testStore(t)
 	now := time.Now().Unix()
-	start := now - commentDeleteWindow - 480
+	start := now - deleteWindow - 480
 	key := policyThread(t, s, start)
 	q := authorRequest(t, s, "writer", now)
 	must(t, q.login("writer", key))
