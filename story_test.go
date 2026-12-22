@@ -157,14 +157,18 @@ func TestAnonymousArticleAndRemoval(t *testing.T) {
 	must(t, err)
 	checkNoArticle(t, s, 1)
 	founder(t, s, "author")
-	it = &item{content: content{Title: "Remove me", Text: text}}
+	it = &item{content: content{Title: "Public article", Text: text}}
 	_, err = s.insert(it, "author", "", "", now)
 	must(t, err)
 	u, err = s.lookup("author")
 	must(t, err)
 	must(t, s.retireAccount(u, now, ""))
 	drainDeletion(t, s, now)
-	checkNoArticle(t, s, it.ID)
+	got, err := s.get(it.ID, "")
+	must(t, err)
+	if got.Status != "live" || !got.Anonymous() || got.Title != it.Title || got.Text != text {
+		t.Fatal("account closure lost a long article")
+	}
 }
 
 func TestDuplicateLinkSubmission(t *testing.T) {

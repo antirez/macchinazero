@@ -68,6 +68,8 @@ func TestAuthorStoryChanges(t *testing.T) {
 	form.Set("version", "1")
 	q.Now++
 	refused(t, q.post("/edit", form))
+	must(t, (&page{request: q}).authorForm("/delete", "1"))
+	q.Now = now + deleteWindow
 	refused(t, q.post("/delete", form))
 	got, err := s.get(1, "moderator")
 	must(t, err)
@@ -76,7 +78,7 @@ func TestAuthorStoryChanges(t *testing.T) {
 		t.Fatal("an edit changed the URL, votes or publication details")
 	}
 	r := row{&page{request: q}, got}
-	if r.CanEdit() || r.CanDelete() {
+	if r.CanEdit() || r.CanDelete() || !r.CanAnonymize() {
 		t.Fatal("expired story controls")
 	}
 	index := func(key string, want int) {
@@ -101,7 +103,7 @@ func TestAuthorStoryChanges(t *testing.T) {
 		index(key, 0)
 	}
 	balance(t, s, "writer", 38)
-	_, err = s.insert(&item{content: post.content}, "moderator", duplicate, "", now+editWindow)
+	_, err = s.insert(&item{content: post.content}, "moderator", duplicate, "", now+deleteWindow)
 	must(t, err)
 }
 

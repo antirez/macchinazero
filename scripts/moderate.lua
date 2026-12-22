@@ -65,25 +65,25 @@ end
 local deleting = op == 'delete'
 if op == 'edit' or deleting or op == 'anonymize' then
     if author ~= user or not call('HGET',account,'created') then return '!Item unavailable.' end
-    if (op == 'edit' or (deleting and root == id)) and now >= tonumber(field('time')) + 86400 then
+    if op == 'edit' and now >= tonumber(field('time')) + 86400 then
         return '!The 24-hour window has closed.'
     end
     if (field('version') or '0') ~= ARGV[7] then return '!This item changed. Reload before continuing.' end
-    local expired = now >= tonumber(field('time')) + commentDeleteWindow
+    local expired = now >= tonumber(field('time')) + deleteWindow
     if op == 'anonymize' then
-        if root == id or not expired then return '!You can remove your name after seven days.' end
+        if not expired then return '!You can remove your name after seven days.' end
         local alias, fingerprint = ARGV[8], ARGV[9]
         if not alias or not string.match(alias,'^ghost%-[0-9a-f]+$') or not fingerprint then
             return '!Invalid request.'
         end
-        detachComment(p,id,user,alias)
+        detachItem(p,id,user,alias)
         local journal = p..'retired'
         call('ZADD',journal,'NX',call('ZCARD',journal)+1,fingerprint)
         return 'detached'
     end
-    if deleting and root ~= id and expired then
+    if deleting and expired then
         local policy = call('HGET',account,'comment_choice_v1')
-        if field('archive') == '1' or policy == 'accepted-v2' or policy == 'extend' then
+        if root == id or field('archive') == '1' or policy == 'accepted-v2' or policy == 'extend' then
             return '!After seven days you can remove your name. For privacy requests, contact the operator through Privacy.'
         end
     end
@@ -135,7 +135,7 @@ if op == 'edit' or deleting or op == 'anonymize' then
     end
     -- Keep tombstones and all descendants, even when the last visible
     -- comment has disappeared. Publication and this check are serialized.
-    if root == id and call('ZCARD',p..'thread:'..id) > 0 then
+    if root == id and (field('count') or call('ZCARD',p..'thread:'..id) > 0) then
         return '!A story with comments cannot be deleted.'
     end
 elseif not moderates(account,sub) then
@@ -258,9 +258,9 @@ if op == 'merge' then
     call('ZADD',p..'merges',now,id)
 else
     call('HSET',item,'status',deleting and 'deleted' or 'removed')
-    if deleting and root ~= id and ARGV[8] then
-        -- Otherwise a snapshot taken before this deletion could retain
-        -- the deleted text as a public comment on account closure.
+    if deleting and ARGV[8] then
+        -- A restore from before deletion must not republish this item
+        -- anonymously if the member later closes their account.
         local journal = p..'retired'
         call('ZADD',journal,'NX',call('ZCARD',journal)+1,ARGV[8])
     end

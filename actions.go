@@ -213,7 +213,7 @@ func (q *request) post(path string, f url.Values) error {
 		return q.changeProfile(f)
 	case "/account/comments":
 		if len(f["accept"]) != 1 || f.Get("accept") != "v2" || f.Has("choice") || f.Has("previous") {
-			return bad("Reload the page to review the updated comment rules.")
+			return bad("Reload the page to review the posting rules.")
 		}
 		if _, err := q.run(accounts, "accept-comments", q.Now, name, q.User.keyHash); err != nil {
 			return err

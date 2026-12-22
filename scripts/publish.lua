@@ -106,8 +106,7 @@ else
     -- A stale reply form may arrive while a retired author's work is
     -- queued for cleanup. Never re-create that member's inbox.
     for _,target in ipairs({root,parent}) do
-        local by = get(p..'i:'..target,'author')
-        if not by or not (string.match(by,'^ghost%-') or get(p..'u:'..by,'created')) then
+        if not visibleAuthor(p,p..'i:'..target) then
             return '!The parent is unavailable.'
         end
     end

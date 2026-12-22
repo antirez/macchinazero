@@ -331,16 +331,16 @@ Deletion requires the current key and a ten-minute confirmation bound to
 the member, key generation and session. A Redis script immediately retires
 the name, revokes access, closes pending proposals and queues cleanup.
 The worker uses bounded batches and a durable cursor. It redacts ledger
-counterparties, founders, vote and moderation associations. It erases
-signed stories. After acceptance it detaches all public comments, even if
-less than seven days old. Previously queued jobs retain the old behavior.
-Other members keep their replies in a read-only discussion. A random receipt
+counterparties, founders, vote and moderation associations. New closures
+retain all live stories and the comments covered by the seven-day rules,
+including posts less than seven days old. Each gets a separate random
+byline. Older jobs retain their recorded scope. A random receipt
 opens `/account/deleted` for 30 days without identifying the former member.
 
 For deployments with backups, mirror the ordered `retired` sorted set
 independently of snapshots and authenticate it. Its entries are permanent
 domain-separated HMACs for name reservations, the scope of each retirement
-and individual comment removals. Receivers never need the signing secret.
+and individual story and comment removals. Receivers never need the signing secret.
 MZ_ERASURE_MIRROR=1 makes confirmation wait for the highest contiguous
 sequence acknowledged by both receivers, stored in `retired-synced`.
 Without a mirror the local development setup only checks cleanup.
@@ -353,8 +353,8 @@ pipe the verified payload to a trusted current build with
 marker per line in sequence order. Only the offline process needs SCAN.
 It rejects stale or divergent history, replays individual removals, reserves
 names newer than the backup and finishes interrupted erasures. Always use
-a version that supports comment recovery. Older builds ignore the additional
-markers and can incorrectly restore bylines or erase retained comments. Require a successful
+a version that supports story recovery. Older builds ignore the additional
+markers and can restore bylines or erase retained posts. Require a successful
 exit and SAVE before rebuilding persistence. Test recovery from an older
 snapshot before enabling deletion in production.
 
@@ -613,23 +613,20 @@ For 24 hours after publication, authors can edit the title and text of
 a story, or the text of a comment. A story keeps its submitted URL and community.
 A link may have an empty body. Text-only stories require some text.
 There is no edit quota. Unchanged text leaves the guest cache intact.
-Story deletion has the same deadline and requires an empty
-thread, including hidden or deleted comments.
-
-New signed comments carry an archive flag set at publication. The author
-can delete for seven days, then use **Remove my name** for free. Each
-detached comment gets a separate random byline. Existing scores, reactions,
+Authors can delete comments for seven days and stories for seven days
+only before the first comment. A hidden or deleted comment still counts.
+After seven days **Remove my name** detaches a story or comment for free.
+Each gets a separate random byline. Existing links, scores, reactions,
 text and replies remain. Author controls, future rewards, profile and inbox
 links go away. This cannot anonymize details in the text itself. Anyone
 can request removal of personal data via the private form on **Privacy**.
 
-Members must accept the updated rules once to continue using their
-account. Signup records acceptance at key confirmation. For existing
-members the same rules then cover earlier comments without rewriting
-items. Before acceptance, older comments without the archive flag retain
-their previous deletion rights unless the member already extended the rules
-to them. Privacy requests, export and account closure remain available.
-The retirement journal records the applicable scope for restores.
+The existing seven-day agreement covers earlier comments. There is no
+additional acceptance step for stories. Before acceptance, older comments
+without the archive flag retain their previous deletion rights unless the
+member already extended the rules to them. Privacy requests, export and
+account closure remain available. The retirement journal records the
+applicable scope for restores.
 
 Deleted comments disappear from the thread unless a reply needs a
 placeholder. It shows a shared ghost avatar, the label `deleted comment`,

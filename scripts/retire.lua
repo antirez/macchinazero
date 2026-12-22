@@ -7,11 +7,11 @@ if call('HGET',user,'key') ~= key or (call('HGET',user,'serial') or '0') ~= seri
     return '!Your account changed. Sign in again.'
 end
 local choice = call('HGET',user,'comment_choice_v1') or ''
-if choice ~= ARGV[9] then return '!Comment rules changed. Review account deletion again.' end
+if choice ~= ARGV[9] then return '!Posting rules changed. Review account deletion again.' end
 -- Journal the scope at retirement, since a restored snapshot may contain
 -- an older preference. Replay supplies the scope from the verified journal.
 local scope = ARGV[10]
-if scope == 'all' and ARGV[11] ~= '' then
+if ARGV[11] ~= '' then
     call('ZADD',p..'retired','NX',call('ZCARD',p..'retired')+1,ARGV[11])
 end
 local id = call('ZCARD',p..'retired')+1

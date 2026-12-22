@@ -7,25 +7,23 @@ if not call('ZSCORE',p..'erase-items:'..name,id) then return 'done' end
 if get('author') ~= name then return 'purge' end
 if get('incoming') or get('status') == 'merging' then return 'wait' end
 local root = get('root')
--- Jobs already pending before the cutoff have no scope. Complete their
--- original deletion request. Never republish a hidden or deleted comment.
+-- The job records the rules at request time. Older jobs retained
+-- 'all' or 'current' comments only. Jobs without a scope erase both.
 local scope = call('HGET',p..'erase:'..name,'comments')
 local state = call('HGET',p..'i:'..root,'status')
-if root ~= id and get('status') == 'live' and (state == 'live' or state == 'discussion') and
-    (scope == 'all' or (scope == 'current' and get('archive') == '1')) then
-    detachComment(p,id,name,ARGV[6])
-    -- Do not acknowledge the job until the superseded text is gone.
-    if get('replacement') then return 'purge' end
+local retain = scope == 'posts' or
+    (root == id and scope == 'stories') or
+    (root ~= id and (scope == 'all' or
+        ((scope == 'current' or scope == 'stories') and get('archive') == '1')))
+if retain and get('status') == 'live' and (state == 'live' or state == 'discussion') then
+    detachItem(p,id,name,ARGV[6])
+    -- Only a replaced comment has no further use for its original shard.
+    if root ~= id and get('replacement') then return 'purge' end
     call('ZREM',p..'erase-items:'..name,id)
     return 'done'
 end
 if root == id then
-    call('DEL',item..':article')
-    call('HDEL',item,'article')
-    unlistStory(p,get('sub'),id,now)
-    for word in string.gmatch(get('terms') or terms,'%S+') do call('ZREM',p..'word:'..word,id) end
-    local link = get('duplicate')
-    if link and call('GET',p..'url:'..link) == id then call('DEL',p..'url:'..link) end
+    eraseStory(p,id,get('sub'),terms,now)
     -- Never reopen a moderator-removed story. Preserve merged redirects.
     if get('status') == 'live' then
         local keep = call('ZCARD',p..'thread:'..id) > 0

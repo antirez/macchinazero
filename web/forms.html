@@ -12,7 +12,7 @@
     {{end}}
     <p>To slow down bots, your browser solves a puzzle when you sign up. Allow a few seconds, or longer on a phone or when several people join from your network.</p>
     <small>You’ll stay signed in on this browser after signup. <a href="/privacy#sign-in">Privacy and cookies</a></small>
-    <small>You can delete named comments for 7 days, then remove your name for free. The text stays after account deletion. <a href="/privacy#comments">Comment rules</a></small>
+    <small>Your stories and comments stay public under random names if you close your account. <a href="/privacy#comments">Posting rules</a></small>
     <button>Get access key</button>
     <output aria-live="polite"></output>
     <noscript>Signup requires JavaScript to solve the puzzle.</noscript>
@@ -44,7 +44,7 @@
     <label><input type="checkbox" name="saved" value="yes" required> I’ve saved my access key</label>
     <p><small>A cookie keeps you signed in across visits. Log out on shared devices.</small></p>
     {{if eq .Offer.Action "join"}}
-    <p>By joining, you accept the comment rules. You can delete comments for 7 days. After that you can remove your name for free. When you close your account, comments stay public under random names.</p>
+    <p>By joining, you accept these rules. You can delete comments for 7 days. You can delete stories for 7 days only before the first comment. After that you can remove your name for free. Closing your account leaves your stories and comments public under separate random names.</p>
     <button name="accept" value="v2">Accept and join</button>
     {{else}}<button>Save key and stay signed in</button>{{end}}
   </form>
@@ -58,9 +58,9 @@
 {{define "comment-policy"}}
   <form method="post" action="/account/comments">
     {{template "csrf" .}}<input type="hidden" name="next" value="{{.Return}}">
-    <p>To continue using your account, accept the updated rules for <strong>all your comments, including those you’ve already posted</strong>.</p>
-    <p>You can delete a comment for <strong>7 days from posting</strong>. After that, you can permanently remove your name for free. The text stays public under a random name.</p>
-    <p>When you close your account, your comments stay public under separate random names, even during the first 7 days. The text itself could still identify you.</p>
+    <p>To continue using your account, accept the 7-day rules for <strong>all your stories and comments, including those you’ve already posted</strong>.</p>
+    <p>You can delete comments for <strong>7 days from posting</strong>. You can delete stories for 7 days only before the first comment. After 7 days, you can permanently remove your name from either for free.</p>
+    <p>Closing your account keeps your stories and comments public under separate random names, even during the first 7 days. Links, text and replies may still identify you.</p>
     <p><a href="/privacy#comments">Read the updated privacy notice</a></p>
     <button name="accept" value="v2">Accept and continue</button>
   </form>
@@ -405,8 +405,9 @@
     <p>In a community, Top, New, Comments and Submit stay in that community. Select the Macchina Zero logo to return to Home. From Home and other site-wide pages, Submit posts to Home. You can’t move a story after posting.</p>
     <p>In comments and story text, use <code>[label](https://example.com)</code> to give a link a name. Plain HTTP and HTTPS addresses also become links.</p>
     <p>Stories and comments appear as soon as you post them. Members can post up to 4 stories and 60 comments per UTC day. Leave 10 minutes between stories and 30 seconds between comments.</p>
-    <p>For 24 hours after posting, you can edit a story’s title and text or edit a comment as often as you like. You can also delete a story within those 24 hours if it has never received a comment. The submitted link stays fixed. The discussion address follows the title, and earlier addresses still work.</p>
-    <p>You can delete a comment under your username for <strong>7 days</strong> from posting. After that, choose <strong>Remove my name</strong> for free. The comment stays public under a random name. You lose author controls, reply alerts and future rewards for it. Once you accept the <a href="/privacy#comments">comment rules</a>, closing your account removes your name from all your comments, including earlier ones. The text stays public.</p>
+    <p>For 24 hours after posting, you can edit a story’s title and text or edit a comment as often as you like. The submitted link stays fixed. The discussion address follows the title, and earlier addresses still work.</p>
+    <p>You can delete your comments for <strong>7 days from posting</strong>. You can delete a story during those 7 days only if it has never received a comment. A hidden or deleted comment still counts.</p>
+    <p>After 7 days, choose <strong>Remove my name</strong> on any of your stories or comments for free. The post stays public under a random name. You lose author controls, reply alerts and future rewards for it. Closing your account keeps your stories and comments online under separate random names, even during their first 7 days. <a href="/privacy#comments">Posting rules</a></p>
     <p>When you delete a comment, your name and text disappear. If there are replies, a <strong>deleted comment</strong> placeholder keeps the original posting time and score. Voting stops. Deleting a post or comment doesn’t refund streetcred.</p>
     <h3 id="anonymous">Posting anonymously</h3>
     <p>Choose <strong>Post anonymously</strong> for a story or <strong>Comment anonymously</strong> for a comment or reply. Both cost 12 streetcred. The usual posting limits apply.</p>
@@ -519,9 +520,14 @@
 <form method="post" action="/anonymize" class="stack">
   {{template "csrf" .}}<input type="hidden" name="id" value="{{.Target.ID}}">
   <input type="hidden" name="version" value="{{.Target.Version}}">
-  <div class="body">{{body .Target.Text}}</div>
-  <p><strong>This is permanent and free.</strong> A random name will replace yours. The text, date, score, reactions and replies will stay public, even if you delete your account.</p>
-  <p>The comment leaves your profile and your replies inbox. You’ll lose author controls, reply alerts and future streetcred rewards for it. Past charges and rewards stay the same.</p>
+  {{if .Target.Story}}
+    <strong>{{.Target.Title}}</strong>
+    {{with .Target.URL}}<p class="body">{{.}}</p>{{end}}
+  {{else}}
+    <div class="body">{{body .Target.Text}}</div>
+  {{end}}
+  <p><strong>This is permanent and free.</strong> A random name will replace yours. {{if .Target.Story}}The story, its score and the entire discussion will stay public.{{else}}The text, date, score, reactions and replies will stay public.{{end}}</p>
+  <p>The {{if .Target.Story}}story{{else}}comment{{end}} leaves your profile and your replies inbox. You’ll lose author controls, reply alerts and future streetcred rewards for it. Past charges and rewards stay the same.</p>
   <p>The text or someone else’s reply could still identify you. <a href="/privacy#contact">Request removal of personal information</a> at any time.</p>
   <div class="inline"><button name="confirm" value="anonymize">Remove my name</button><a href="{{.Target.Permalink}}">Cancel</a></div>
 </form>
@@ -531,7 +537,7 @@
   <input type="hidden" name="version" value="{{.Target.Version}}">
   {{if .Target.Story}}
     <strong>{{.Target.Title}}</strong>
-    <p>You can only delete a story before its first comment. This can’t be undone.</p>
+    <p>You can delete a story during its first 7 days and only before its first comment. This can’t be undone.</p>
   {{else}}
     <div class="body">{{body .Target.Text}}</div>
     <p>Your name and comment will disappear. If there are replies, the posting time and score will stay visible under <strong>deleted comment</strong>. This can’t be undone.</p>
