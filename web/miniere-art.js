@@ -373,14 +373,14 @@ function miner(x,y,team,t,dir,zoom,angle,weapon,active,walk=0) {
 }
 // The detailed miner sprite is 25 pixels tall, eight simulation units.
 export const names=['Ada','Tito','Nina','Rame','Vega','Ivo','Zeta','Blu'];
-function crewMember(i,x,y,hp,t,angle,weapon,active,walk,zoom,aiming,power,anchor){
-  const dir=angle>90?-1:1,team=i>>2;
+function crewMember(i,x,y,hp,t,angle,weapon,active,walk,zoom,aiming,power,anchor,facing){
+  const dir=facing??(angle>90?-1:1),team=i>>2;
   const [a,,,h]=colors[team];
   if(anchor){
     // Lean from the harness. Keep the line clear of the nameplate.
     const tilt=Math.atan2(anchor[0]-x,y-4-anchor[1]);
     c.save();c.translate(x,y-4);c.rotate(.55*tilt);
-    miner(0,4,team,t,tilt<0?-1:1,.32,0,8,false);
+    miner(0,4,team,t,facing??(tilt<0?-1:1),.32,0,8,false);
     c.rotate(.45*tilt);
     box(-1,-2,2,2,ink);box(-1,-2,2,1,'#ffcb71');
     c.restore();
@@ -1197,7 +1197,7 @@ export function renderer(canvas) {
       box(target-6,height-1,13,2,'#fff6b8');
     }
     const anchor=anim?.anchor||(ride?.attached?ride.hook.anchor:null);
-    if(aiming&&move.weapon===8)lifeline(move.hook?.anchor,0,0,true);
+    if((aiming||!anim&&interactive&&ride?.canCast)&&move.weapon===8)lifeline(move.hook?.anchor,0,0,true);
     if(anchor)lifeline(anchor,ride?.x??anim.position[0],ride?.y??anim.position[1],false);
     // Paint memorials first so they never obscure a live miner.
     for(const [i,m] of b.Miners.entries()){
@@ -1237,10 +1237,11 @@ export function renderer(canvas) {
       }
       const weapon=ride||exit||anchor?8:aim?(s?s.Weapon:move.weapon):0;
       if(active&&exit)angle=move.dir<0?160:20;
+      if(active&&ride)angle=move.angle;
       const step=anim?anim.step:ride?-1:move.striding||exit?.path?move.walk:0;
       const zoom=Math.min(scale,(y*2-19)/23);
       const sight=active&&(aiming||liningUp&&drop!==3&&drop!==7);
-      crewMember(i,x,y,hp,t,angle,weapon,active&&(!s||frame<0)&&!b.Reason,active?step:0,zoom,sight,liningUp?anim.power:power,active&&anchor);
+      crewMember(i,x,y,hp,t,angle,weapon,active&&(!s||frame<0)&&!b.Reason,active?step:0,zoom,sight,liningUp?anim.power:power,active&&anchor,active&&ride?ride.dir??move.dir:undefined);
       if(sight&&liningUp)reticle(x,y,angle,scale);
       if(active&&exit?.own){
         const left=Math.max(0,Math.ceil((exit.end-performance.now())/250));

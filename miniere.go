@@ -445,7 +445,13 @@ func (v *mineView) act(op string, f url.Values) (bool, error) {
 			if ex != nil || eu != nil || ev != nil {
 				return false, bad("Invalid rope aim.")
 			}
-			shot, ok := b.Swing(x, dx, dy, f.Get("keys"))
+			var casts []miniere.Point
+			if raw := f.Get("casts"); raw != "" {
+				if len(raw) > 512 || json.Unmarshal([]byte(raw), &casts) != nil {
+					return false, bad("Invalid rope casts.")
+				}
+			}
+			shot, ok := b.SwingChain(x, dx, dy, f.Get("keys"), casts)
 			if !ok {
 				return false, bad("No safe rope route. Try another angle.")
 			}

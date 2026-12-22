@@ -43,7 +43,10 @@ Walk with **← →** and aim with **↑ ↓** or click. **Enter** jumps forward
 You can jump or use the rope once per turn. Press **R** or **9**, aim
 up at a rock face or overhang, and press **Space** to hook on.
 Swing with **← →** and reel with **↑ ↓**. Press **Space** again to let go.
-The rope releases automatically after six seconds. You can fire after landing.
+Press **Space** again while falling to re-hook in the direction of travel.
+The throwing elevation stays fixed; it mirrors automatically as the miner
+reverses. All swings share a
+six-second limit; you can fire after landing.
 Pick a weapon with **1–8** or **F1–F8**.
 Select the grenade again with **5** or its icon to cycle the fuse through
 2, 3 and 1 seconds. Blast or drill into red dynamite bundles in the rock
@@ -57,6 +60,25 @@ Scroll or pinch to zoom, drag to pan, or press **0** (Fit) for the whole mine.
 Firing resumes tracking from a zoomed view. Fit stays wide for the shot.
 Press **Home** (Auto) to resume tracking at any time.
 With reduced motion enabled, the camera defaults to the whole mine.
+
+### Browser-only rope lab
+
+To test the rope predictor and renderer without Go or Redis, run this from
+the repository root (Python 3 is sufficient as a static file server):
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1
+```
+
+Open [the rope lab](http://127.0.0.1:8000/scripts/miniere-rope-lab.html).
+It imports `web/miniere-rope.js` and `web/miniere-art.js` directly and
+provides a simple overhead slab, position/velocity readouts, pause and
+single-step controls, and the predicted request payload. Press Space to
+hook, hold the right and up arrows to gain momentum, release with Space
+and press Space again while airborne. Set the angle before the first throw;
+it mirrors as the miner changes direction. Reset after landing. The lab tests
+only browser prediction and rendering, not the HTTP handler or multiplayer
+state.
 
 Run `make test` to check the code or `make build` to build the server.
 Node.js is optional and enables the avatar and proof-of-work JavaScript tests.

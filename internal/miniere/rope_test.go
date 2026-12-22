@@ -68,3 +68,29 @@ func TestRetreatRange(t *testing.T) {
 		t.Fatal("retreat moved the wrong miner")
 	}
 }
+
+func TestRopeChain(t *testing.T) {
+	b := firingRange()
+	for x := range b.Rock {
+		b.Rock[x] = column{42, 54, 140, Height}
+	}
+	keys := strings.Repeat("1", 18) + "999" + strings.Repeat("1", 18) + "99" + strings.Repeat("4", 12)
+	for _, casts := range [][]Point{nil, {{0, -1024}}, {{0, 0}, {0, -1024}}, {{0, -1024}, {0, -1024}, {0, -1024}}} {
+		if _, ok := b.SwingChain(60, 0, -1024, keys, casts); ok || b.Jumped {
+			t.Fatal("invalid chain consumed movement", casts)
+		}
+	}
+	s, ok := b.SwingChain(60, 0, -1024, keys, []Point{{0, -1024}, {0, -1024}})
+	if !ok || !b.Jumped || len(s.Rope.Spans) != 3 {
+		t.Fatal("valid chain rejected", s)
+	}
+	for i, want := range [][2]int{{0, 18}, {21, 39}, {41, 53}} {
+		r := s.Rope.Spans[i]
+		if r.Start != s.Takeoff+want[0] || r.Release != s.Takeoff+want[1] {
+			t.Fatal("wrong rope span", r)
+		}
+	}
+	if _, ok := b.SwingChain(60, 0, -1024, "4", nil); ok {
+		t.Fatal("chain must consume one movement")
+	}
+}

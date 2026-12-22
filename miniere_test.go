@@ -841,3 +841,88 @@ assert.equal(graveY(b,{X:0,Y:172}),180);
 		t.Fatalf("%v: %.800s", err, out)
 	}
 }
+
+func TestMiniereRopeChainPrediction(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("no JavaScript runtime")
+	}
+	var cases []any
+	for seed := range 12 {
+		b := miniere.New(uint32(seed), true)
+		for _, angle := range []int{30, 45, 70, 90, 106, 130, 140, 150} {
+			r := float64(angle) * math.Pi / 180
+			dx, dy := int(math.Floor(math.Cos(r)*1024+.5)), -int(math.Floor(math.Sin(r)*1024+.5))
+			keys := strings.Repeat("1", 20) + "999" + strings.Repeat("1", 20) + "999" + strings.Repeat("4", 10)
+			for _, second := range []int{angle, angle + 5, angle - 5} {
+				a := float64(second) * math.Pi / 180
+				d := miniere.Point{int(math.Floor(math.Cos(a)*1024 + .5)), -int(math.Floor(math.Sin(a)*1024 + .5))}
+				casts := []miniere.Point{d, {dx, dy}}
+				board := b
+				if shot, ok := board.SwingChain(b.Miners[b.Active].X, dx, dy, keys, casts); ok {
+					cases = append(cases, []any{b, angle, keys, shot, []int{second, angle}})
+				}
+			}
+		}
+	}
+	if len(cases) < 2 {
+		t.Fatal("too few valid chains")
+	}
+	data, err := json.Marshal(cases)
+	must(t, err)
+	const test = `
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const src=fs.readFileSync('web/miniere-rope.js').toString('base64');
+const {Swing,hook}=await import('data:text/javascript;base64,'+src);
+// The lab fixture gives us room to reverse and re-hook without a wall.
+const b={Rock:Array.from({length:480},()=>[15,35,185,240]),Miners:[{X:160,Y:185,HP:100}],Active:0,Lava:216};
+const r=new Swing(b,160,185,hook(b,160,185,60),60,1);
+const firstAnchor=r.hook.anchor;
+for(let i=0;i<35;i++)assert.equal(r.step(1,-1),false);
+assert.equal(r.angle,60);
+while(r.dir===1&&r.tick<200)assert.equal(r.step(-1,0),false);
+assert.equal(r.angle,120);
+assert.deepEqual(r.hook.anchor,firstAnchor); // Never move the active anchor.
+assert.equal(r.toggle(),true);
+for(let i=0;i<4;i++)assert.equal(r.step(0,-1),false);
+assert.equal(r.angle,120); // Reeling/aim inputs cannot alter the fall angle.
+const velocity=[r.vx,r.vy];
+assert.equal(r.toggle(),true);
+assert.deepEqual(r.casts,[[-512,-887]]);
+assert.deepEqual([r.vx,r.vy],velocity);
+assert(r.hook.anchor[0]<r.x);
+while(r.dir<0&&r.tick<200)assert.equal(r.step(1,-1),false);
+assert.equal(r.angle,60);
+const vertical=new Swing(b,160,185,hook(b,160,185,90),90,-1);
+assert.equal(vertical.angle,90);
+assert.equal(vertical.dir,-1);
+vertical.vx=0;
+assert.equal(vertical.step(0,0),false);
+assert.equal(vertical.dir,-1);
+assert.equal(vertical.angle,90);
+for(const [b,angle,keys,s,angles] of JSON.parse(fs.readFileSync(0,'utf8'))){
+  const {X,Y}=b.Miners[b.Active], h=hook(b,X,Y,angle);
+  const ride=new Swing(b,X,Y,h);
+  for(let i=0;i<s.Landing;i++){
+    const on=i<keys.length&&keys[i]!=='9';
+    if(ride.attached!==on){
+      const before=[ride.vx,ride.vy,ride.fx,ride.fy];
+      assert.equal(ride.toggle(on?angles[ride.casts.length]:angle),true);
+      assert.deepEqual([ride.vx,ride.vy,ride.fx,ride.fy],before);
+      if(on)assert.deepEqual(ride.hook.anchor,s.Rope.Spans[ride.casts.length].Anchor);
+    }
+    const k=on?+keys[i]:4;
+    const done=ride.step(k%3-1,Math.floor(k/3)-1);
+    assert.deepEqual([ride.x,ride.y],s.Route[i]);
+    assert.equal(done,i===s.Landing-1);
+  }
+  assert.equal(ride.keys,keys);
+  assert.equal(ride.casts.length,2);
+}`
+	cmd := exec.Command(node, "--input-type=module", "-e", test)
+	cmd.Stdin = bytes.NewReader(data)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+}
