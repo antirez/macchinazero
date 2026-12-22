@@ -398,11 +398,10 @@ if ($('[data-clear-device]')) {
 
 // A successful logout redirects to the guest front page. Wait for it before
 // removing drafts, since "log out everywhere" can fail its access-key check.
-for (const form of document.querySelectorAll('form[action="/logout"]')) {
-  form.addEventListener('submit',() => {
-    try { sessionStorage.setItem('mz:logout','yes'); } catch {}
-  });
-}
+document.addEventListener('submit',e => {
+  if (e.defaultPrevented || !e.target.matches('form[action="/logout"]')) return;
+  try { sessionStorage.setItem('mz:logout','yes'); } catch {}
+});
 try {
   const logout = sessionStorage.getItem('mz:logout') === 'yes' && location.pathname === '/' && !$('[data-balance]');
   sessionStorage.removeItem('mz:logout');

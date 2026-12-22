@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"net/url"
-	"strings"
 
 	"github.com/gomodule/redigo/redis"
 )
@@ -31,6 +30,7 @@ func (p *page) accountCounts() error {
 // Export an explicit allowlist. In particular, never serialize a Redis
 // account hash, another member's text, login secrets or recovery digests.
 type accountExport struct {
+	Passkeys                                               []passkeyInfo `json:",omitempty"`
 	EarlierCommentsV1                                      string
 	CommentChoiceAt                                        int64
 	Name, Bio, Website, Avatar                             string
@@ -54,8 +54,8 @@ type exportedPost struct {
 
 func (q *request) exportAccount(f url.Values) error {
 	u := q.User
-	if !u.accepts(strings.TrimSpace(f.Get("key"))) {
-		return bad("Incorrect access key.")
+	if err := q.requireCredential("/account/export", f); err != nil {
+		return err
 	}
 	key := q.prefix + "u:" + u.Name
 	fields, err := redis.StringMap(q.do("HGETALL", key))
@@ -78,6 +78,15 @@ func (q *request) exportAccount(f url.Values) error {
 		Spent: u.Spent, SpentPartial: u.SpentPartial, EarnedToday: q.EarnedToday(),
 		TelegramLinked: u.Linked, Moderator: u.Reviewer(), Moderates: u.Moderates, Founds: u.Founds, Founder: u.Founder,
 		StoryTitles: u.Headline, NewTab: u.NewTab, Following: p.Followed, Streetcred: p.Transactions}
+	if u.HasPasskeys {
+		keys, err := q.loadPasskeys(u)
+		if err != nil {
+			return err
+		}
+		for _, k := range keys.records {
+			data.Passkeys = append(data.Passkeys, k.passkeyInfo)
+		}
+	}
 	if data.StoryTitles == "" {
 		data.StoryTitles = "external"
 	}

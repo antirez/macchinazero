@@ -20,10 +20,18 @@ type loginSession struct {
 }
 
 func (q *request) startSession(user *account) error {
+	return q.commitSession(user, nil)
+}
+
+func (q *request) commitSession(user *account, use *passkeyUse) error {
 	sid := token()
 	csrf := q.sign("form", sid, "")
-	if _, err := q.run(sessions, "login", user.Name, digest(sid), user.keyHash,
-		user.generation(), sessionTTL, csrf, q.Now+sessionRenewal); err != nil {
+	args := []any{"login", user.Name, digest(sid), user.keyHash,
+		user.generation(), sessionTTL, csrf, q.Now + sessionRenewal}
+	if use != nil {
+		args = append(args, use.id, use.previous, use.updated)
+	}
+	if _, err := q.run(sessions, args...); err != nil {
 		return err
 	}
 	q.setCookie("session", sid, sessionTTL)

@@ -1,4 +1,4 @@
--- Called after verifying the access key and the signed confirmation. The
+-- Called after verifying the credential and the signed confirmation. The
 -- account, its authority and its queued work change together. Permanent
 -- name reservations use HMACs. Only unfinished jobs need the actual name.
 local user = p..'u:'..name
@@ -34,6 +34,7 @@ end
 local invite = call('GET',p..'tg:invite:'..name)
 if invite then call('DEL',p..'tg:start:'..invite) end
 revokeSessions(p,name)
+revokePasskeys(p,name)
 for _,root in ipairs(call('ZRANGE',p..'subscriptions:'..name,0,-1)) do
     call('ZREM',p..'watchers:'..root,name)
     call('DEL',p..'notices:'..name..':'..root)

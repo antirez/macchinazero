@@ -28,8 +28,12 @@ while [ ! -S "$REDIS_URL" ]; do
     sleep .05
 done
 addr="127.0.0.1:${PORT:-8080}"
+origin="http://$addr"
+if [ "${DEMO_HOST:-}" = localhost ]; then
+    origin="http://localhost:${PORT:-8080}"
+fi
 if [ "${1:-}" = miniere ]; then
-    printf 'Open http://%s/miniere for free practice. For an online match use 2, 4 or 8 browser profiles.\n' "$addr"
+    printf 'Open %s/miniere for free practice. For an online match use 2, 4 or 8 browser profiles.\n' "$origin"
     for player in orso talpa gatto lupo volpe gufo lepre riccio; do
         printf '%s  ' "$player"
         "$dir/mz" -demo -founder "$player"
@@ -38,4 +42,4 @@ else
     printf 'Disposable demo. Sign in as operator with this temporary access key\n'
     "$dir/mz" -demo -founder operator
 fi
-"$dir/mz" -demo -listen "$addr" -origin "http://$addr"
+"$dir/mz" -demo -listen "$addr" -origin "$origin"

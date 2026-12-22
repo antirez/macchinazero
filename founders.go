@@ -176,8 +176,8 @@ func (q *request) founderAction(f url.Values) error {
 	if !q.validRoleScope(f) || !username.MatchString(name) || number(f.Get("serial")) <= 0 || !f.Has("round") {
 		return bad("Invalid founder action.")
 	}
-	if !q.User.accepts(strings.TrimSpace(f.Get("key"))) {
-		return bad("Incorrect access key.")
+	if err := q.requireCredential("/founders", f); err != nil {
+		return err
 	}
 	if op == "resign" && strings.TrimSpace(f.Get("confirm")) != q.viewer() {
 		return bad("Type your username to confirm that you want to step down.")
@@ -194,8 +194,8 @@ func (q *request) founderAction(f url.Values) error {
 		return err
 	}
 	if sub == "" && (result == "resigned" || (result == "elected" && op == "accept")) {
-		// All former sessions were revoked. This POST proved possession
-		// of the access key, so issue a fresh session on this device only.
+		// All former sessions were revoked. This POST verified
+		// the member’s credential, so issue a fresh session on this device only.
 		if err := q.startSession(q.User); err != nil {
 			return err
 		}

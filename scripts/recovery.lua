@@ -94,6 +94,7 @@ else
     cancelInvitation(p,who)
     call('HSET',user,'key',value)
     revokeSessions(p,who)
+    revokePasskeys(p,who)
 end
 call('DEL',challenge)
 return 'ok'
