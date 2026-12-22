@@ -6,11 +6,19 @@ local key, serial, fingerprint, receipt = ARGV[5], ARGV[6], ARGV[7], ARGV[8]
 if call('HGET',user,'key') ~= key or (call('HGET',user,'serial') or '0') ~= serial then
     return '!Your account changed. Sign in again.'
 end
+local choice = call('HGET',user,'comment_choice_v1') or ''
+if choice ~= ARGV[9] then return '!Comment rules changed. Review account deletion again.' end
+-- Journal the scope at retirement, since a restored snapshot may contain
+-- an older preference. Replay supplies the scope from the verified journal.
+local scope = ARGV[10]
+if scope == 'all' and ARGV[11] ~= '' then
+    call('ZADD',p..'retired','NX',call('ZCARD',p..'retired')+1,ARGV[11])
+end
 local id = call('ZCARD',p..'retired')+1
 if call('ZADD',p..'retired','NX',id,fingerprint) ~= 1 then return '!Already retired.' end
 local job = p..'erase:'..name
 call('ZADD',p..'erasing',id,name)
-call('HSET',job,'last',call('GET',p..'seq') or 0,'receipt',receipt)
+call('HSET',job,'last',call('GET',p..'seq') or 0,'receipt',receipt,'comments',scope)
 if receipt ~= '' then call('SET',p..'receipt:'..receipt,'pending','EX',2592000) end
 
 -- All proposals together have a hard cap of 100. No other member can

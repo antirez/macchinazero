@@ -7,6 +7,18 @@ if not call('ZSCORE',p..'erase-items:'..name,id) then return 'done' end
 if get('author') ~= name then return 'purge' end
 if get('incoming') or get('status') == 'merging' then return 'wait' end
 local root = get('root')
+-- Jobs already pending before the cutoff have no scope. Complete their
+-- original deletion request. Never republish a hidden or deleted comment.
+local scope = call('HGET',p..'erase:'..name,'comments')
+local state = call('HGET',p..'i:'..root,'status')
+if root ~= id and get('status') == 'live' and (state == 'live' or state == 'discussion') and
+    (scope == 'all' or (scope == 'current' and get('archive') == '1')) then
+    detachComment(p,id,name,ARGV[6])
+    -- Do not acknowledge the job until the superseded text is gone.
+    if get('replacement') then return 'purge' end
+    call('ZREM',p..'erase-items:'..name,id)
+    return 'done'
+end
 if root == id then
     call('DEL',item..':article')
     call('HDEL',item,'article')

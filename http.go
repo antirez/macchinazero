@@ -356,6 +356,9 @@ func (q *request) handle() error {
 		if q.CSRF == "" || !hmac.Equal([]byte(q.CSRF), []byte(r.PostForm.Get("csrf"))) {
 			return &problem{403, "Your form has expired. Reload the page."}
 		}
+		if q.User.needsCommentRules() && !allowedBeforeAcceptance(r) {
+			return &problem{403, "Please open Home and accept the updated comment rules to continue."}
+		}
 		// A slow body must not extend an undo window or a signed ticket.
 		q.Now = time.Now().Unix()
 		if background(r) && q.User != nil && !q.allowReader(q.viewer(), path, q.Now) {
@@ -373,6 +376,10 @@ func (q *request) handle() error {
 		}
 		return q.post(path, r.PostForm)
 	}
+	if q.User.needsCommentRules() && !allowedBeforeAcceptance(r) {
+		return q.render(http.StatusOK, &page{request: q, View: "comment-policy",
+			Title: "Updated comment rules", Path: "/account/comments", Return: localPath(r.URL.RequestURI())})
+	}
 	if path == "/miniere" {
 		return q.minePage()
 	}
@@ -380,6 +387,22 @@ func (q *request) handle() error {
 		return q.mineLeaderboard()
 	}
 	return q.read(path)
+}
+
+// Keep access to the rules, privacy requests and account closure independent
+// of acceptance. A page left open before the change cannot bypass the gate.
+func allowedBeforeAcceptance(r *http.Request) bool {
+	switch r.URL.Path {
+	case "/privacy", "/privacy/contact", "/privacy/requests", "/about", "/activity",
+		"/account/export", "/account/delete", "/account/deleted", "/delete", "/anonymize", "/logout":
+		return true
+	case "/account/comments":
+		return r.Method == "POST"
+	case "/miniere/move", "/miniere/watch", "/miniere/chat", "/miniere/poll", "/miniere":
+		// Let existing matches finish, without allowing new ones.
+		return r.Method == "POST" && r.PostForm.Get("op") != "join" && r.PostForm.Get("op") != "practice"
+	}
+	return false
 }
 
 func (q *request) render(code int, p *page) error {

@@ -331,14 +331,16 @@ Deletion requires the current key and a ten-minute confirmation bound to
 the member, key generation and session. A Redis script immediately retires
 the name, revokes access, closes pending proposals and queues cleanup.
 The worker uses bounded batches and a durable cursor. It redacts ledger
-counterparties, founders, vote and moderation associations, unlists
-contributions and deletes original bodies on their own shards. Other
-members keep their replies in a read-only discussion. A random receipt
+counterparties, founders, vote and moderation associations. It erases
+signed stories. After acceptance it detaches all public comments, even if
+less than seven days old. Previously queued jobs retain the old behavior.
+Other members keep their replies in a read-only discussion. A random receipt
 opens `/account/deleted` for 30 days without identifying the former member.
 
 For deployments with backups, mirror the ordered `retired` sorted set
 independently of snapshots and authenticate it. Its entries are permanent
-HMACs for name reservation. Do not copy the signing secret to receivers.
+domain-separated HMACs for name reservations, the scope of each retirement
+and individual comment removals. Receivers never need the signing secret.
 MZ_ERASURE_MIRROR=1 makes confirmation wait for the highest contiguous
 sequence acknowledged by both receivers, stored in `retired-synced`.
 Without a mirror the local development setup only checks cleanup.
@@ -348,9 +350,11 @@ Load the snapshot into an isolated Redis with a private Unix socket, no
 TCP listener, no web traffic and no bot. Set REDIS_URL to that socket and
 pipe the verified payload to a trusted current build with
 `-replay-retirements`. The first line is the site HMAC, followed by one
-reservation HMAC per line in sequence order. Only the offline process
-needs SCAN. It rejects stale or divergent history, reserves names newer
-than the backup and finishes interrupted erasures. Require a successful
+marker per line in sequence order. Only the offline process needs SCAN.
+It rejects stale or divergent history, replays individual removals, reserves
+names newer than the backup and finishes interrupted erasures. Always use
+a version that supports comment recovery. Older builds ignore the additional
+markers and can incorrectly restore bylines or erase retained comments. Require a successful
 exit and SAVE before rebuilding persistence. Test recovery from an older
 snapshot before enabling deletion in production.
 
@@ -395,6 +399,14 @@ last 15 minutes after the last committed move. Online results last two
 minutes and practice results last 90 seconds. A revision
 check protects turn changes and prize payments against retries. The public
 queue endpoint returns only the three occupancy counts.
+
+For compatible binary updates, restart only the web service. Keep the
+systemd socket, Redis and the signing secret in place. SIGTERM ends the
+disposable movement streams promptly while ordinary requests finish.
+The browser reconnects and reads the current turn revision and chat cursor.
+Seats, deadlines, queues and entry charges stay in Redis. No lobby pause
+is needed. Changes to the match format must still read in-flight rooms
+and accept requests from already-open tabs.
 
 Existing game requests update each seat's last contact time in the room.
 At handoff, a player silent for at least ten seconds can be replaced for
@@ -602,7 +614,23 @@ a story, or the text of a comment. A story keeps its submitted URL and community
 A link may have an empty body. Text-only stories require some text.
 There is no edit quota. Unchanged text leaves the guest cache intact.
 Story deletion has the same deadline and requires an empty
-thread, including hidden or deleted comments. Comment deletion has no deadline.
+thread, including hidden or deleted comments.
+
+New signed comments carry an archive flag set at publication. The author
+can delete for seven days, then use **Remove my name** for free. Each
+detached comment gets a separate random byline. Existing scores, reactions,
+text and replies remain. Author controls, future rewards, profile and inbox
+links go away. This cannot anonymize details in the text itself. Anyone
+can request removal of personal data via the private form on **Privacy**.
+
+Members must accept the updated rules once to continue using their
+account. Signup records acceptance at key confirmation. For existing
+members the same rules then cover earlier comments without rewriting
+items. Before acceptance, older comments without the archive flag retain
+their previous deletion rights unless the member already extended the rules
+to them. Privacy requests, export and account closure remain available.
+The retirement journal records the applicable scope for restores.
+
 Deleted comments disappear from the thread unless a reply needs a
 placeholder. It shows a shared ghost avatar, the label `deleted comment`,
 the original posting time and the settled score with voting disabled.
@@ -848,11 +876,13 @@ upgrading and keep all processes on the same inbox format.
 
 Report opens a reason picker on stories and comments. Only an explicit
 confirmation for the displayed version counts. Cancel sends nothing.
-Moderators see reason totals without reporter names. Each accepted report
-costs 1 streetcred. The limit of 10 reports per member per UTC day covers
+Moderators see reason totals without reporter names. A privacy report is free and goes
+straight to the human queue. It cancels pending automatic screening. A
+previous report may already have started screening. Other reports cost
+1 streetcred. The limit of 10 reports per member per UTC day covers
 stories and comments together.
 
-Reports from three different members put a story or comment in **Review reports**
+For other reasons, reports from three different members put a story or comment in **Review reports**
 at /review. A header bar links moderators to their communities’ pending
 items. Home founders can switch between **All communities**, Home and
 each community with pending items. **View in context** opens the original discussion.

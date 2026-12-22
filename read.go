@@ -118,7 +118,7 @@ func (q *request) read(path string) error {
 				return err
 			}
 		}
-	case "/edit", "/delete":
+	case "/edit", "/delete", "/anonymize":
 		if q.User == nil {
 			return q.loginRedirect()
 		}

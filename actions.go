@@ -19,7 +19,7 @@ var (
 	accounts      = script("account", "ledger", "earnings", "revoke")
 	sessions      = script("session", "revoke")
 	publish       = script("publish", "front", "ledger", "inbox", "visible")
-	moderate      = script("moderate", "front", "ledger", "inbox", "authority", "modlog")
+	moderate      = script("moderate", "front", "ledger", "inbox", "authority", "modlog", "detach")
 	mergeBatch    = script("merge", "front")
 	votes         = script("vote", "front", "ledger", "earnings", "visible", "cast_vote")
 	username      = regexp.MustCompile("^[a-z0-9][a-z0-9_]{2,15}$")
@@ -27,6 +27,7 @@ var (
 )
 
 type account struct {
+	CommentChoice                    string
 	earnedDay, earned                int64
 	Serial                           int64
 	Bio, Website                     string
@@ -47,6 +48,15 @@ type account struct {
 	Welcome, WelcomePending          bool
 }
 
+func (u *account) needsCommentRules() bool {
+	return u != nil && u.CommentChoice != "accepted-v2"
+}
+
+// Existing v1 extensions still govern a closure before the member returns.
+func (u *account) CoversEarlier() bool {
+	return u.CommentChoice == "accepted-v2" || u.CommentChoice == "extend"
+}
+
 func (s *store) lookup(name string) (*account, error) {
 	if !username.MatchString(name) {
 		return nil, missing()
@@ -60,7 +70,8 @@ func (s *store) lookup(name string) (*account, error) {
 	}
 	moderates, founds := communityRoles(m)
 	return &account{Name: name, Serial: number(m["serial"]), Bio: m["bio"], Website: m["website"], ProfileLocked: m["profile_locked"] == "1", ProfileVersion: number(m["profile_version"]),
-		Avatar: m["avatar"], AvatarLocked: m["avatar_locked"] == "1", keyHash: m["key"], Created: number(m["created"]),
+		CommentChoice: m["comment_choice_v1"],
+		Avatar:        m["avatar"], AvatarLocked: m["avatar_locked"] == "1", keyHash: m["key"], Created: number(m["created"]),
 		Balance: number(m["balance"]), Held: number(m["held"]), Accepted: number(m["accepted"]),
 		Stories:   number(m["stories"]),
 		earnedDay: number(m["earned_day"]), earned: number(m["earned"]),
@@ -200,6 +211,14 @@ func (q *request) post(path string, f url.Values) error {
 		return q.exportAccount(f)
 	case "/account/profile":
 		return q.changeProfile(f)
+	case "/account/comments":
+		if len(f["accept"]) != 1 || f.Get("accept") != "v2" || f.Has("choice") || f.Has("previous") {
+			return bad("Reload the page to review the updated comment rules.")
+		}
+		if _, err := q.run(accounts, "accept-comments", q.Now, name, q.User.keyHash); err != nil {
+			return err
+		}
+		return q.redirect(localPath(f.Get("next")))
 	case "/account/links":
 		headline, tab := f.Get("headline"), f.Get("tab")
 		if (headline != "external" && headline != "comments") || (tab != "same" && tab != "new") {
@@ -262,7 +281,7 @@ func (q *request) post(path string, f url.Values) error {
 		return q.submit(f, false)
 	case "/comment":
 		return q.comment(f, false)
-	case "/edit", "/delete", "/edit/preview":
+	case "/edit", "/delete", "/anonymize", "/edit/preview":
 		return q.changeItem(path, f)
 	case "/replies/read":
 		return q.readReplies(f)
@@ -517,7 +536,9 @@ func (q *request) publishItem(it *item, duplicate string, f url.Values, prepaid 
 		}
 	}
 	if prepaid || byline == "anonymous" {
-		it.Author = "ghost-" + digest(token())[:10]
+		it.Author = anonymousAuthor()
+	} else if !it.Story() && f.Get("comment_policy") != "1" {
+		return bad("The comment rules have changed. Copy your draft and reload to review them before posting.")
 	}
 	result, err := q.insert(it, q.viewer(), duplicate, pass, q.Now)
 	if err != nil {

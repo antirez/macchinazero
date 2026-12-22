@@ -48,7 +48,14 @@
   <p>You’re signed in as <strong>{{.User.Name}}</strong>. Deleting your account is permanent. Nobody can register this username again.</p>
   {{if .User.Mod}}<p class="notice">To leave the founder role and keep your account, <a href="/founders">step down instead</a>. If you’re the only founder, appoint a successor first so someone can still administer the site.</p>{{end}}
   <ul>
-    <li>Your profile{{if .Counts.Posts}} and {{.Counts.Posts}} published {{if eq .Counts.Posts 1}}contribution{{else}}contributions{{end}}{{end}} will be removed. Other people’s replies stay in the thread.</li>
+    <li>We’ll erase your profile and stories posted under your username. Other people’s replies stay in the thread.</li>
+    {{if .User.CoversEarlier}}
+    <li><strong>All your comments will stay public</strong> under a different random name for each comment, even during the first 7 days.</li>
+    {{else}}
+    <li>Comments posted with the 7-day notice stay public under separate random names, even during the first 7 days. We erase earlier comments still under your username, including edits.</li>
+    {{end}}
+    <li>Review <a href="/activity">your posts</a> before deleting your account.</li>
+    <li>Text and replies may still identify you. You can <a href="/privacy#contact">request removal of personal information</a> even after leaving.</li>
     <li>You’ll lose {{.User.Balance}} {{template "coin"}}, {{.Counts.Saved}} bookmarks, {{.Counts.Following}} community subscriptions and {{.Counts.SubscribedStories}} post subscriptions.{{if .User.Held}} Your open proposals will be cancelled and other backers refunded. Your backing will be withdrawn.{{end}}</li>
     <li>You’ll be signed out on every device. Your access key and any linked recovery chat will stop working.</li>
   </ul>

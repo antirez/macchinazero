@@ -33,14 +33,14 @@
 <link rel="manifest" href="/static/site.webmanifest">
 <link rel="stylesheet" href="/static/site.css?v=148">
 {{$earlyControls := or .Followed (eq .View "thread" "feed" "submit")}}
-{{if $earlyControls}}<link rel="preload" href="/static/controls.js?v=5" as="script">{{end}}
+{{if $earlyControls}}<link rel="preload" href="/static/controls.js?v=6" as="script">{{end}}
 {{range .Feeds}}<link rel="alternate" type="application/rss+xml" title="{{.Title}}" href="{{.URL}}">
 {{end}}
 {{if not .Offer}}
 <script src="/static/landscape.js?v=2"></script>
 <script src="/static/sky.js?v=5"></script>
 {{end}}
-{{if not $earlyControls}}<script src="/static/controls.js?v=5" defer></script>{{end}}
+{{if not $earlyControls}}<script src="/static/controls.js?v=6" defer></script>{{end}}
 <script src="/static/app.js?v=62" defer></script>
 {{if or (eq .View "submit") (eq .View "edit")}}<script src="/static/story.js?v=5" defer></script>{{end}}
 {{$writing := .WritingMode}}
@@ -127,7 +127,7 @@
   {{end}}
 </header>
 <main id="main">
-{{if $earlyControls}}<script src="/static/controls.js?v=5"></script>{{end}}
+{{if $earlyControls}}<script src="/static/controls.js?v=6"></script>{{end}}
 {{if and .ShowWelcome .User}}<div class="fresh">{{template "welcome" .}}</div>{{end}}
 {{if eq .View "feed"}}{{template "feed" .}}
 {{else if eq .View "review" "moderate"}}{{template "review" .}}
@@ -137,7 +137,8 @@
 {{else if eq .View "pending"}}{{template "pending" .Proposal}}
 {{else}}<section class="panel{{if eq .View "edit-comment"}} editor{{else if eq .View "communities"}} communities{{end}}">
   <h1>{{.Title}}</h1>
-  {{if eq .View "vote-credit"}}
+  {{if eq .View "comment-policy"}}{{template "comment-policy" .}}
+  {{else if eq .View "vote-credit"}}
     <p class="notice"><span data-vote-help><strong>Not enough streetcred.</strong> This vote costs {{.Message}}.
       {{if .DailyLimitReached}}You’ve reached today’s earning limit. Try again after midnight UTC.{{else}}Keep reading to earn streetcred automatically.{{end}}
       <a href="/about#mining">How it works</a></span></p>
@@ -157,7 +158,7 @@
       <input type="hidden" name="version" value="{{.Target.Version}}">
       <input type="hidden" name="action" value="report">
       {{template "reason-picker" .}}
-      <div class="inline"><a href="{{.Return}}">Cancel</a><button name="confirm" value="report" class="priced"><span>Send report</span> {{template "button-price" 1}}</button></div>
+      <div class="inline"><a href="{{.Return}}">Cancel</a><button name="confirm" value="report" class="priced">Send report</button></div>
     </form>
   {{else if eq .View "downvote"}}
     <p><strong>{{if .Target.Story}}{{.Target.Title}}{{else}}{{preview .Target.Text}}{{end}}</strong></p>
@@ -174,7 +175,7 @@
   {{else if eq .View "anonymous-comment"}}{{template "anonymous-comment" .}}
   {{else if or (eq .View "recover") (eq .View "link")}}{{template "recovery" .}}
   {{else if eq .View "edit-comment"}}{{template "edit-comment" .}}
-  {{else if eq .View "delete"}}{{template "delete" .}}
+  {{else if eq .View "delete" "anonymize"}}{{template "delete" .}}
   {{else if eq .View "modlog"}}{{template "modlog" .}}
   {{else if eq .View "delete-account"}}{{template "delete-account" .}}
   {{else if eq .View "deleted"}}{{template "deleted" .}}
@@ -246,7 +247,7 @@
     {{template "reason-picker" .}}
     <div class="inline">
       <button value="cancel" formnovalidate autofocus>Cancel</button>
-      <button value="report" class="priced" disabled><span>Send report</span> {{template "button-price" 1}}</button>
+      <button value="report" class="priced" disabled>Send report</button>
     </div>
   </form>
 </dialog>
@@ -266,7 +267,8 @@
 
 {{define "reason-picker"}}
   <input type="hidden" name="cost" value="1">
-  <p>Reporting costs <strong>1 streetcred</strong> and leaves the score unchanged. Moderators are alerted after {{.Reports}} distinct report{{if ne .Reports 1}}s{{end}}.</p>
+  <p><strong>Sharing private information</strong> is free to report and goes straight to the moderators. Other reports cost 1 streetcred and trigger an alert after {{.Reports}} distinct report{{if ne .Reports 1}}s{{end}}.</p>
+  <p><a href="/privacy#contact">Contact the operator privately</a> to request removal of your personal data.</p>
   <label>Reason
     <select name="reason" required>
       <option value="" selected disabled>Choose a reason…</option>

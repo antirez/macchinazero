@@ -31,19 +31,26 @@ if op == 'report' then
     end
     local daily = p..'report-limit:'..user..':'..math.floor(now/86400)
     if tonumber(call('GET',daily) or 0) >= 10 then return '!Daily report limit reached.' end
-    if tonumber(call('HGET',account,'balance')) < 1 then return '!Reporting costs 1 streetcred.' end
-    -- Charge only the first accepted report of this version. Never affect
-    -- the author's balance or the public score.
-    change(p,now,user,-1,'report',id)
+    -- Derive the price here. A privacy flag needs one human review even
+    -- when the reporter has no balance. All reasons share the abuse limits.
+    local privacy = ARGV[8] == 'privacy'
+    if not privacy then
+        if tonumber(call('HGET',account,'balance')) < 1 then return '!Reporting costs 1 streetcred.' end
+        change(p,now,user,-1,'report',id)
+    end
     call('INCR',daily)
     call('EXPIRE',daily,86400)
     call('SADD',reports,user)
     call('SADD',onVersion,user)
     call('HINCRBY',reasons,ARGV[8] or 'other',1)
     local count = call('HINCRBY',item,'reports',1)
-    if count >= tonumber(ARGV[6]) and call('ZADD',queue,'NX',now,id) == 1 then
+    if (privacy or count >= tonumber(ARGV[6])) and call('ZADD',queue,'NX',now,id) == 1 then
         call('ZADD',queue..':'..sub,now,id)
-        if ARGV[7] == '1' then call('ZADD',p..'screen',now,id) end
+        if not privacy and ARGV[7] == '1' then call('ZADD',p..'screen',now,id) end
+    end
+    if privacy then
+        call('ZREM',p..'screen',id)
+        call('HDEL',item,'review')
     end
     return 'reported'
 end
@@ -56,12 +63,30 @@ local function unindex()
 end
 
 local deleting = op == 'delete'
-if op == 'edit' or deleting then
+if op == 'edit' or deleting or op == 'anonymize' then
     if author ~= user or not call('HGET',account,'created') then return '!Item unavailable.' end
-    if (op == 'edit' or root == id) and now >= tonumber(field('time')) + 86400 then
+    if (op == 'edit' or (deleting and root == id)) and now >= tonumber(field('time')) + 86400 then
         return '!The 24-hour window has closed.'
     end
     if (field('version') or '0') ~= ARGV[7] then return '!This item changed. Reload before continuing.' end
+    local expired = now >= tonumber(field('time')) + commentDeleteWindow
+    if op == 'anonymize' then
+        if root == id or not expired then return '!You can remove your name after seven days.' end
+        local alias, fingerprint = ARGV[8], ARGV[9]
+        if not alias or not string.match(alias,'^ghost%-[0-9a-f]+$') or not fingerprint then
+            return '!Invalid request.'
+        end
+        detachComment(p,id,user,alias)
+        local journal = p..'retired'
+        call('ZADD',journal,'NX',call('ZCARD',journal)+1,fingerprint)
+        return 'detached'
+    end
+    if deleting and root ~= id and expired then
+        local policy = call('HGET',account,'comment_choice_v1')
+        if field('archive') == '1' or policy == 'accepted-v2' or policy == 'extend' then
+            return '!After seven days you can remove your name. For privacy requests, contact the operator through Privacy.'
+        end
+    end
     if op == 'edit' then
         local body = ARGV[10] -- Present only for a changed story body, including a clear.
         -- Two long versions can have the same opening. Go compares full
@@ -233,6 +258,12 @@ if op == 'merge' then
     call('ZADD',p..'merges',now,id)
 else
     call('HSET',item,'status',deleting and 'deleted' or 'removed')
+    if deleting and root ~= id and ARGV[8] then
+        -- Otherwise a snapshot taken before this deletion could retain
+        -- the deleted text as a public comment on account closure.
+        local journal = p..'retired'
+        call('ZADD',journal,'NX',call('ZCARD',journal)+1,ARGV[8])
+    end
     if root == id or deleting then
         call('HDEL',item,'replacement','story_text','terms')
         call('ZADD',p..'purge',now,id)
