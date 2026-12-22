@@ -1,8 +1,10 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -387,6 +389,51 @@ func TestMiniereNoMidTurnSwitch(t *testing.T) {
 	v = mineAction(t, ps[next], "poll", v.ID)
 	if v.Actor != first+2 || v.Relay != 0 || v.Board.Turn != 2 {
 		t.Fatal("without a connected teammate, keep the scheduled player")
+	}
+}
+
+func TestMiniereRelease(t *testing.T) {
+	v, players := mineTeam(t, 4)
+	viewer := players[1-v.Actor]
+	// Listen through a real HTTP connection so a blocked Pub/Sub read
+	// would hold Shutdown open for the entire ten-second watch.
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	viewer.watchCtx = ctx
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := *viewer
+		q.w, q.r = w, r
+		if err := q.mineLive(url.Values{"id": {v.ID}}, true); err != nil {
+			t.Error(err)
+		}
+	}))
+	defer server.Close()
+	client := &http.Client{Timeout: 4 * time.Second}
+	res, err := client.Get(server.URL)
+	must(t, err)
+	defer res.Body.Close()
+	dec := json.NewDecoder(res.Body)
+	var hello []int
+	must(t, dec.Decode(&hello))
+	if !slices.Equal(hello, []int{v.Rev}) {
+		t.Fatalf("unexpected hello %v", hello)
+	}
+	stop()
+	deadline, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	must(t, server.Config.Shutdown(deadline))
+	if err := dec.Decode(&hello); err != io.EOF {
+		t.Fatalf("expected clean end of stream, got %v", err)
+	}
+
+	// A fresh web process reads the same room and picks up chat sent in
+	// the gap. A reconnect uses the existing seat, never another buy-in.
+	chatPage(t, viewer, v.ID, 0, "still here", "ok")
+	after := authorRequest(t, viewer.store, viewer.User.Name, viewer.Now)
+	got := mineAction(t, after, "poll", v.ID)
+	if got.Status != "play" || got.ID != v.ID || got.Rev != v.Rev || got.Deadline != v.Deadline ||
+		got.Actor != v.Actor || got.Seat != 1-v.Actor || got.ChatSeq != 1 || got.Balance != 4091 {
+		t.Fatal("restart changed the game or lost the chat cursor")
 	}
 }
 

@@ -36,7 +36,9 @@ export class Live {
       while(this.stream===controller&&id===this.id){
         const {value,done}=await reader.read();
         if(done){
-          if(performance.now()-start>8000)delay=50;
+          // A deploy ends a healthy stream early. Reopen it without
+          // resetting input or the board. Errors keep the longer backoff.
+          if(this.connected)delay=performance.now()-start>8000?50:150;
           break;
         }
         buffer+=decoder.decode(value,{stream:true});

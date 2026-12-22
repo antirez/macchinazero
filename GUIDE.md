@@ -400,6 +400,14 @@ minutes and practice results last 90 seconds. A revision
 check protects turn changes and prize payments against retries. The public
 queue endpoint returns only the three occupancy counts.
 
+For compatible binary updates, restart only the web service. Keep the
+systemd socket, Redis and the signing secret in place. SIGTERM ends the
+disposable movement streams promptly while ordinary requests finish.
+The browser reconnects and reads the current turn revision and chat cursor.
+Seats, deadlines, queues and entry charges stay in Redis. No lobby pause
+is needed. Changes to the match format must still read in-flight rooms
+and accept requests from already-open tabs.
+
 Existing game requests update each seat's last contact time in the room.
 At handoff, a player silent for at least ten seconds can be replaced for
 that turn by the next connected teammate. The normal rotation is preserved.
