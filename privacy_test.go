@@ -52,6 +52,62 @@ func TestPublicProfile(t *testing.T) {
 	}
 }
 
+func TestDeletedProfileVisibility(t *testing.T) {
+	s, now, key := moderatorFixture(t)
+	ownerKey := founder(t, s, "owner")
+	_, err := s.do("HSET", s.prefix+"u:elena", "mod:", "admin")
+	must(t, err)
+	login := func(name, password string) *http.Cookie {
+		t.Helper()
+		q := authorRequest(t, s, name, now)
+		must(t, q.login(name, password))
+		return q.w.(*httptest.ResponseRecorder).Result().Cookies()[0]
+	}
+	owner, admin, local := login("owner", ownerKey), login("elena", key), login("alice", key)
+	_, err = s.run(accounts, "register", now, "reader", digest(key), token(), "reader", "reader", 192)
+	must(t, err)
+	reader := login("reader", key)
+	q := authorRequest(t, s, "david", now)
+	getPage(t, q.app, "/u/david", 200, admin)
+	must(t, s.retireAccount(q.User, now, ""))
+	check := func(path string, cookie *http.Cookie, deleted bool) {
+		t.Helper()
+		w := getPage(t, q.app, path, http.StatusNotFound, cookie)
+		body := w.Body.String()
+		if w.Header().Get("Cache-Control") != "private, no-store" || !strings.Contains(body, `name="robots" content="noindex"`) {
+			t.Fatal("profile error must remain private and unindexed")
+		}
+		const badge = `<span class="mod-badge">PRIVATE</span>`
+		const audience = "Only Home admins and founders see this notice."
+		if strings.Contains(body, badge) != deleted || strings.Contains(body, audience) != deleted {
+			t.Fatal("private moderation label must appear only on the Home admin and founder view")
+		}
+		if deleted {
+			for _, text := range []string{"<h1>Deleted user</h1>", "The account for david was deleted.", "No deletion date was recorded.", "Everyone else sees “Page not found.”"} {
+				if !strings.Contains(body, text) {
+					t.Fatalf("missing %q in Home moderation notice", text)
+				}
+			}
+		} else if !strings.Contains(body, "Page not found.") || strings.Contains(body, "Deleted user") || strings.Contains(body, "was deleted.") {
+			t.Fatal("expected an ordinary 404")
+		}
+	}
+	check("/u/david", admin, true)
+	drainDeletion(t, s, now)
+	for _, c := range []*http.Cookie{owner, admin} {
+		check("/u/david", c, true)
+		check("/u/david?show=comments", c, true)
+		check("/u/neverregistered", c, false)
+	}
+	for _, c := range []*http.Cookie{nil, reader, local} {
+		check("/u/david", c, false)
+	}
+	getPage(t, q.app, "/card/u/david.png", 404, admin)
+	_, err = s.do("HDEL", s.prefix+"u:elena", "mod:")
+	must(t, err)
+	check("/u/david", admin, false)
+}
+
 func drainDeletion(t *testing.T, s *store, now int64) {
 	t.Helper()
 	for range 500 {

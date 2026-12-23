@@ -41,6 +41,13 @@ func (s *store) detachedID(id, at int64) string { return s.sign("detach", num(id
 func (s *store) extendedID(name string) string  { return s.sign("earlier-comments-v1", "", name) }
 func (s *store) retiredID(name string) string   { return s.sign("retired", "", name) }
 
+// Only membership is meaningful here. The score is a restore sequence,
+// and the journal contains no deletion timestamp.
+func (s *store) retiredUsername(name string) (bool, error) {
+	score, err := s.do("ZSCORE", s.prefix+"retired", s.retiredID(name))
+	return score != nil, err
+}
+
 func (q *request) deletionOwner() string {
 	// A confirmation opened before story retention described a different outcome.
 	return "retain-stories." + q.CSRF + "." + q.viewer() + "." + q.User.generation() + "." + num(q.User.Serial) + "." + q.User.CommentChoice

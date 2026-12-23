@@ -362,7 +362,19 @@ func (q *request) read(path string) error {
 			name := strings.TrimPrefix(path, "/u/")
 			user, err := q.lookup(name)
 			if err != nil {
-				return err
+				if e, ok := err.(*problem); !ok || e.code != http.StatusNotFound || !q.User.HomeModerator() || !username.MatchString(name) {
+					return err
+				}
+				retired, lookupErr := q.retiredUsername(name)
+				if lookupErr != nil {
+					return lookupErr
+				}
+				if !retired {
+					return err
+				}
+				p.View, p.Title = "deleted-profile", "Deleted user"
+				p.Message = "The account for " + name + " was deleted. No deletion date was recorded."
+				return q.render(http.StatusNotFound, p)
 			}
 			p.Profile, p.Title, key = user, name, "by:"+name
 			switch args.Get("show") {

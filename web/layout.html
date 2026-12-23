@@ -148,7 +148,11 @@
       {{if .DailyLimitReached}}You’ve reached today’s earning limit. Try again after midnight UTC.{{else}}Keep reading to earn streetcred automatically.{{end}}
       <a href="/about#mining">How it works</a></span></p>
     <p><a href="{{.Return}}" data-back>Go back</a></p>
-  {{else if eq .View "error"}}<p class="notice">{{.Message}}</p><p><a href="/" data-back>Go back</a></p>
+  {{else if eq .View "error" "deleted-profile"}}
+    {{if eq .View "deleted-profile"}}
+      <p><span class="mod-badge">PRIVATE</span> <small>Only Home admins and founders see this notice. Everyone else sees “Page not found.”</small></p>
+    {{end}}
+    <p class="notice">{{.Message}}</p><p><a href="/" data-back>Go back</a></p>
   {{else if eq .View "message"}}<p>{{.Message}}</p>
     <a href="{{if $base}}{{$base}}{{else}}/{{end}}">Back to Top</a>
   {{else if eq .View "privacy"}}{{template "privacy" .}}
