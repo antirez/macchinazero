@@ -40,11 +40,20 @@ func TestCommentFormatting(t *testing.T) {
 }
 
 func TestQuoteSpacing(t *testing.T) {
+	const spaced = `<q class="spaced">`
 	for _, tc := range []struct{ text, html string }{
-		{"> Primo\n\nCome è fatta.\n\n> Secondo\n\nRisposta", "<q>Primo</q>\nCome è fatta.\n\n<q>Secondo</q>\nRisposta"},
-		{"Prima\n> Uno\n> Due", "Prima<q>Uno</q><q>Due</q>"},
-		{"> Uno\r\n\r\n> Due", "<q>Uno</q>\n<q>Due</q>"},
+		{"> Primo\n\nCome è fatta.\n\n> Secondo\n\nRisposta", spaced + "Primo</q>Come è fatta.\n\n" + spaced + "Secondo</q>Risposta"},
+		{"Prima\n> Uno\n> Due", "Prima<q>Uno\nDue</q>"},
+		{"> Uno\r\n\r\n> Due", spaced + "Uno</q><q>Due</q>"},
 		{"Prima\n\n\n> Dopo", "Prima\n\n\n<q>Dopo</q>"},
+		{"> Uno\nDue\nTre", "<q>Uno\nDue\nTre</q>"},
+		{"> Uno\r\n**Due**\r\n> Tre\r\n \t\r\nRisposta", spaced + "Uno\n<strong>Due</strong>\nTre</q>Risposta"},
+		{"> Uno\n>\n> Due\nTre\n\n\nRisposta", spaced + "Uno\n\nDue\nTre</q>\nRisposta"},
+		{"> Uno\nDue\n- Tre", "<q>Uno\nDue</q><ul><li>Tre</li></ul>"},
+		{"> Uno\nDue\n    Tre", "<q>Uno\nDue</q><pre><code>Tre</code></pre>"},
+		{"> Uno\n" + fence + "\n> Due\n" + fence, "<q>Uno</q><pre><code>&gt; Due</code></pre>"},
+		{"> Uno\nDue\n\n- Tre", spaced + "Uno\nDue</q><ul><li>Tre</li></ul>"},
+		{"> Uno\nDue\n\nRisposta\nSegue", spaced + "Uno\nDue</q>Risposta\nSegue"},
 	} {
 		if got := string(body(tc.text)); got != tc.html {
 			t.Errorf("comment %q => %q, want %q", tc.text, got, tc.html)
@@ -52,6 +61,13 @@ func TestQuoteSpacing(t *testing.T) {
 		if got := string(storyBody(tc.text)); got != tc.html {
 			t.Errorf("story %q => %q, want %q", tc.text, got, tc.html)
 		}
+	}
+	if got := excerpt(storyPlain("Before\n> First\nSecond\n\nReply")); got != "Before First Second Reply" {
+		t.Errorf("quote ran into its surroundings in story metadata: %q", got)
+	}
+	if got := storyBody("> One\nTwo\n## Section\n> Three\n1. Four\n> Five\n---"); got !=
+		"<q>One\nTwo</q><h2>Section</h2><q>Three</q><ol><li>Four</li></ol><q>Five</q><hr>" {
+		t.Errorf("quote swallowed story markup: %q", got)
 	}
 }
 
