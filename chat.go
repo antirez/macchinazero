@@ -1,0 +1,234 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"html/template"
+	"log"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strings"
+	"sync/atomic"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/gomodule/redigo/redis"
+)
+
+// Production uses a private, memory-only Redis. Site snapshots need only
+// contain the public story IDs, never the chat transcript.
+type chatRoom struct {
+	pool   *redis.Pool
+	active atomic.Bool
+}
+
+func (a *app) ChatEnabled() bool { return a.room != nil }
+
+var (
+	chatAccessScript = script("chat_access")
+	chatScript       = script("chat")
+	chatID           = regexp.MustCompile(`^[0-9]{1,15}-[0-9]{1,9}$`)
+)
+
+type chatStory struct {
+	Time       int64
+	Title, URL string
+}
+
+type chatLine struct {
+	ID, Name string
+	Text     string        `json:",omitempty"`
+	HTML     template.HTML `json:",omitempty"`
+	Change   bool          `json:",omitempty"`
+	Counts   [6]int
+	Mine     string `json:",omitempty"`
+}
+
+type chatUpdate struct {
+	Now                     int64
+	Active                  int
+	Cursor, First, Revision string
+	More                    bool
+	Lines                   []chatLine
+	Avatars                 map[string]template.HTML
+	News                    *[]chatStory `json:",omitempty"`
+}
+
+// Don't add a Redis query to ordinary page views. The existing header poll
+// can use the same activity bit across requests, even after an app restart.
+func (a *app) maintainChat(ctx context.Context) {
+	tick := time.NewTicker(5 * time.Second)
+	defer tick.Stop()
+	for {
+		c := a.room.pool.Get()
+		active, err := redis.Bool(chatScript.Do(c, a.prefix+"chat:", "trim"))
+		c.Close()
+		a.room.active.Store(active)
+		if err != nil {
+			log.Printf("Home chat unavailable (%T)", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
+}
+
+// Resolve the current title and visibility, including edits and moderation.
+// Pass the revision back so quiet polls don't fetch story bodies.
+func (q *request) chatAccess(rev string) (*chatUpdate, error) {
+	if q.User == nil {
+		return nil, &problem{http.StatusUnauthorized, "Sign in to join Home chat."}
+	}
+	c := q.primary.Get()
+	result, err := redis.Values(chatAccessScript.Do(c, q.prefix, q.User.Name, rev))
+	c.Close()
+	if err != nil {
+		return nil, err
+	}
+	if len(result) == 0 {
+		return nil, &problem{http.StatusForbidden, "Chat is unavailable. See your moderation notices."}
+	}
+	page := new(chatUpdate)
+	rest, err := redis.Scan(result, &page.Revision)
+	if err != nil {
+		return nil, err
+	}
+	if len(rest) == 0 {
+		return page, nil
+	}
+	news := []chatStory{}
+	page.News = &news
+	entries, err := redis.Int64s(rest[0], nil)
+	if err != nil {
+		return nil, err
+	}
+	for len(entries) >= 2 {
+		n := min(len(entries)/2, 32)
+		ids := make([]int64, n)
+		for i := range ids {
+			ids[i] = entries[i*2]
+		}
+		stories, err := q.items(ids, "")
+		if err != nil {
+			return nil, err
+		}
+		for i, it := range stories {
+			if it.Status == "live" && it.Sub == "" && it.Story() && !it.OffTop {
+				news = append(news, chatStory{entries[2*i+1] * 1000, it.Title, it.Permalink()})
+			}
+		}
+		entries = entries[n*2:]
+	}
+	return page, nil
+}
+
+func (q *request) chatSync(f url.Values) error {
+	op, cursor, id, value := f.Get("op"), f.Get("cursor"), f.Get("id"), ""
+	if cursor != "" && !chatID.MatchString(cursor) {
+		return bad("Invalid chat cursor.")
+	}
+	switch op {
+	case "read":
+	case "older":
+		if cursor == "" {
+			return bad("Missing history cursor.")
+		}
+	case "send":
+		value = strings.TrimSpace(strings.ReplaceAll(f.Get("text"), "\r\n", "\n"))
+		if value == "" || !utf8.ValidString(value) || utf8.RuneCountInString(value) > 1600 || strings.IndexFunc(value, func(r rune) bool { return r != '\n' && r != '\t' && unicode.IsControl(r) }) >= 0 {
+			return bad("Write a message of up to 1,600 characters.")
+		}
+	case "react", "remove":
+		if !chatID.MatchString(id) {
+			return bad("Invalid message.")
+		}
+		if op == "remove" && !q.User.HomeModerator() {
+			return &problem{http.StatusForbidden, "Only Home moderators can remove a message."}
+		}
+		value = f.Get("kind")
+		switch value {
+		case "", "love", "fun", "insightful", "thanks", "wtf", "sad":
+		default:
+			return bad("Unknown reaction.")
+		}
+	default:
+		return bad("Unknown chat action.")
+	}
+	page, err := q.chatAccess(f.Get("revision"))
+	if err != nil {
+		return err
+	}
+	c := q.room.pool.Get()
+	result, err := redis.Values(chatScript.Do(c, q.prefix+"chat:", op, q.User.Name, cursor, id, value))
+	c.Close()
+	if err != nil {
+		return err
+	}
+	var status string
+	result, err = redis.Scan(result, &status)
+	if err != nil {
+		return err
+	}
+	switch status {
+	case "gone":
+		return &problem{http.StatusGone, "This message has expired or been removed."}
+	case "slow":
+		return &problem{http.StatusTooManyRequests, "Please wait a few seconds and try again."}
+	}
+	if op == "send" {
+		q.room.active.Store(true)
+	}
+	var rows []any
+	if _, err = redis.Scan(result, &page.Now, &page.Active, &page.Cursor, &page.First, &page.More, &rows); err != nil {
+		return err
+	}
+	page.Avatars = make(map[string]template.HTML)
+	for _, raw := range rows {
+		row, err := redis.Values(raw, nil)
+		if err != nil {
+			return err
+		}
+		var line chatLine
+		v := &line.Counts
+		if _, err = redis.Scan(row, &line.ID, &line.Change, &line.Name, &line.Text, &line.Mine, &v[0], &v[1], &v[2], &v[3], &v[4], &v[5]); err != nil {
+			return err
+		}
+		if line.Name != "" {
+			if line.Change {
+				line.Text = ""
+			} else {
+				line.HTML = body(line.Text)
+				page.Avatars[line.Name] = ""
+			}
+		}
+		page.Lines = append(page.Lines, line)
+	}
+	if len(page.Avatars) > 0 {
+		c := q.primary.Get()
+		defer c.Close()
+		names := make([]string, 0, len(page.Avatars))
+		for name := range page.Avatars {
+			if err := c.Send("HGET", q.prefix+"u:"+name, "avatar"); err != nil {
+				return err
+			}
+			names = append(names, name)
+		}
+		if err := c.Flush(); err != nil {
+			return err
+		}
+		for _, name := range names {
+			pixels, err := redis.String(c.Receive())
+			if err != nil && err != redis.ErrNil {
+				return err
+			}
+			page.Avatars[name] = avatar(name, pixels)
+		}
+	}
+	q.w.Header().Set("Content-Type", "application/json")
+	q.w.Header().Set("Cache-Control", "no-store")
+	return json.NewEncoder(q.w).Encode(page)
+}

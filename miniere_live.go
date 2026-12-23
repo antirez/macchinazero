@@ -200,6 +200,9 @@ func (a *app) mineCounts(now int64) []int {
 }
 
 func (a *app) mineOccupancy(w http.ResponseWriter, now int64) {
+	if a.room != nil && a.room.active.Load() {
+		w.Header().Set("X-Chat-Active", "1")
+	}
 	counts := a.mineCounts(now)
 	if len(counts) != 3 {
 		w.WriteHeader(http.StatusServiceUnavailable)

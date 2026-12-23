@@ -15,6 +15,7 @@ local function invalidateThread(p, root)
 end
 
 local function invalidateStories(p, sub)
+    if sub == '' then invalidateFeed(p,'chat') end
     invalidateFeed(p,feedKey('top',sub))
     invalidateFeed(p,feedKey('new',sub))
 end
@@ -136,6 +137,15 @@ local function recordFront(p, feed, changed, now)
                 -- The initial page predates tracking. Keep its original dates.
                 call('HSET',item,marker,now or call('HGET',item,'time'))
                 call('ZADD',p..marker,call('INCR',p..'rss:seq'),id)
+                if now and feed == 'top' then
+                    -- Only IDs on the site database. Startup seeding has no now.
+                    local key = p..'chat:news'
+                    local old = call('ZRANGEBYSCORE',key,'-inf',now-3600,'LIMIT',0,32)
+                    if #old > 0 then call('ZREM',key,unpack(old)) end
+                    call('ZADD',key,now,id)
+                    call('EXPIRE',key,3600)
+                    invalidateFeed(p,'chat')
+                end
                 added = true
             end
         end

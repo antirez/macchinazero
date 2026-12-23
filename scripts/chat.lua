@@ -1,0 +1,85 @@
+-- Volatile chat database. The stream orders inserts, reaction changes and
+-- removals. Only the expiring message hash contains text, author or reactions.
+local p,op,who,cursor,id,value = unpack(ARGV)
+local call = redis.call
+local clock = call('TIME')
+local now = clock[1]*1000 + math.floor(clock[2]/1000)
+local first = tostring(now-3600000+1)..'-0'
+local stream, readers = p..'events', p..'readers'
+local function trim()
+    call('XTRIM',stream,'MINID',first)
+    call('ZREMRANGEBYSCORE',readers,'-inf',now-45000)
+end
+if op == 'trim' then trim(); return call('EXISTS',p..'active') end
+local function append(kind,target)
+    local seq = call('XADD',stream,'*',kind,target)
+    call('EXPIRE',stream,3600)
+    return seq
+end
+local function allowed(kind,burst,interval)
+    local key = p..kind..':'..who
+    local nextAt = math.max(now,tonumber(call('GET',key) or 0))
+    if nextAt > now+(burst-1)*interval then return false end
+    call('SET',key,nextAt+interval,'PX',burst*interval)
+    return true
+end
+if op == 'send' then
+    if not allowed('say',4,2500) then return {'slow'} end
+    local msg = p..append('msg','')
+    call('HSET',msg,'author',who,'text',value)
+    call('PEXPIREAT',msg,now+3600000)
+    call('SET',p..'active',1,'EX',300)
+elseif op == 'react' or op == 'remove' then
+    local msg = p..id
+    if not call('HGET',msg,'author') then return {'gone'} end
+    if op == 'remove' then
+        call('DEL',msg)
+    else
+        if not allowed('react',8,750) then return {'slow'} end
+        local field = 'by:'..who
+        local old = call('HGET',msg,field)
+        if old then call('HINCRBY',msg,old,-1) end
+        if value == '' then
+            call('HDEL',msg,field)
+        else
+            call('HSET',msg,field,value)
+            call('HINCRBY',msg,value,1)
+        end
+    end
+    append('change',id)
+end
+-- A reader counts once across tabs and devices. History downloads need no pulse.
+if op ~= 'older' then
+    local seen = tonumber(call('ZSCORE',readers,who) or 0)
+    if seen < now-10000 then
+        call('ZREMRANGEBYSCORE',readers,'-inf',now-45000)
+        call('ZADD',readers,now,who)
+        call('EXPIRE',readers,45)
+    end
+end
+local backwards = op == 'older' or cursor == ''
+local events
+local limit = 48
+if backwards then
+    events = call('XREVRANGE',stream,cursor == '' and '+' or '('..cursor,first,'COUNT',limit+1)
+else
+    local start = tonumber(string.match(cursor,'^%d+')) <= now-3600000 and first or '('..cursor
+    events = call('XRANGE',stream,start,'+','COUNT',limit+1)
+end
+local rows, seen = {},{}
+for i=1,math.min(#events,limit) do
+    local e = events[i]
+    local changed = e[2][1]=='change'
+    local mid = changed and e[2][2] or e[1]
+    if not seen[mid] and not (backwards and changed) then
+        seen[mid] = true
+        local data = call('HMGET',p..mid,'author','text','by:'..who,'love','fun','insightful','thanks','wtf','sad')
+        -- Missing payloads are tombstones for clients already displaying it.
+        if data[1] or changed then
+            rows[#rows+1] = {mid,changed and 1 or 0,unpack(data)}
+        end
+    end
+end
+local last = events[math.min(#events,limit)]
+return {'ok',now,call('ZCARD',readers),last and last[1] or cursor,
+        events[1] and events[1][1] or '0-0',#events>limit and 1 or 0,rows}

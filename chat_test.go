@@ -1,0 +1,203 @@
+package main
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gomodule/redigo/redis"
+)
+
+func roomRequest(t *testing.T, q *request, fields ...string) chatUpdate {
+	t.Helper()
+	f := url.Values{}
+	for i := 0; i < len(fields); i += 2 {
+		f.Set(fields[i], fields[i+1])
+	}
+	rec := httptest.NewRecorder()
+	q.w = rec
+	must(t, q.chatSync(f))
+	var v chatUpdate
+	must(t, json.Unmarshal(rec.Body.Bytes(), &v))
+	return v
+}
+
+func TestHomeChat(t *testing.T) {
+	s, now, key := moderatorFixture(t)
+	volatile := testStore(t)
+	room := &chatRoom{pool: volatile.primary}
+	a, b, mod := authorRequest(t, s, "alice", now), authorRequest(t, s, "david", now), authorRequest(t, s, "operator", now)
+	a.room, b.room, mod.room = room, room, room
+	must(t, a.login("alice", key))
+	cookie := a.w.(*httptest.ResponseRecorder).Result().Cookies()[0]
+	getPage(t, a.app, "/chat", 303, nil)
+	html := getPage(t, a.app, "/chat", 200, cookie).Body.String()
+	if !strings.Contains(html, `id="chat" data-csrf=`) || strings.Contains(html, "data-moderator") {
+		t.Fatal("wrong room or permissions")
+	}
+	if strings.Contains(getPage(t, a.app, "/s/music", 200, cookie).Body.String(), `href="/chat"`) {
+		t.Fatal("chat in a community")
+	}
+	req := httptest.NewRequest("POST", a.origin+"/chat/sync", strings.NewReader("op=send&text=hello&csrf=wrong"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Origin", a.origin)
+	req.AddCookie(cookie)
+	rec := httptest.NewRecorder()
+	a.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatal("CSRF", rec.Code)
+	}
+	v := roomRequest(t, a, "op", "read")
+	if v.Active != 1 || v.First != "0-0" {
+		t.Fatal(v)
+	}
+	v = roomRequest(t, a, "op", "send", "text", "Hello **there** <i>unsafe</i>", "cursor", v.First)
+	if len(v.Lines) != 1 || v.Active != 1 || !room.active.Load() {
+		t.Fatal(v)
+	}
+	l := v.Lines[0]
+	if l.Name != "alice" || !strings.Contains(string(l.HTML), "<strong>there</strong>") || strings.Contains(string(l.HTML), "<i>") || v.Avatars["alice"] == "" {
+		t.Fatal(l)
+	}
+	if exists, err := redis.Bool(s.do("EXISTS", s.prefix+"chat:events", s.prefix+"chat:"+l.ID)); err != nil || exists {
+		t.Fatal("chat persisted on the primary", err)
+	}
+	read := roomRequest(t, b, "op", "read")
+	if read.Active != 2 || len(read.Lines) != 1 || read.Lines[0].ID != l.ID {
+		t.Fatal(read)
+	}
+	msg := s.prefix + "chat:" + l.ID
+	deadline, err := redis.Int64(volatile.do("PEXPIRETIME", msg))
+	must(t, err)
+	if deadline != number(strings.Split(l.ID, "-")[0])+3600000 {
+		t.Fatal("message expiry", deadline)
+	}
+	for i, k := range []string{"love", "thanks", ""} {
+		x := roomRequest(t, b, "op", "react", "cursor", read.First, "id", l.ID, "kind", k)
+		if len(x.Lines) != 1 || x.Lines[0].Mine != k || !x.Lines[0].Change {
+			t.Fatal(x)
+		}
+		if i == 1 && x.Lines[0].Counts != [6]int{0, 0, 0, 1, 0, 0} {
+			t.Fatal(x)
+		}
+		if i == 2 && x.Lines[0].Counts != [6]int{} {
+			t.Fatal(x)
+		}
+		read.First = x.Cursor
+	}
+	if next, _ := redis.Int64(volatile.do("PEXPIRETIME", msg)); next != deadline {
+		t.Fatal("reaction extended lifetime")
+	}
+	balance(t, s, "david", b.User.Balance)
+	for _, f := range []url.Values{
+		{"op": {"react"}, "id": {l.ID}, "kind": {"author"}},
+		{"op": {"remove"}, "id": {l.ID}},
+		{"op": {"older"}, "cursor": {"-"}},
+		{"op": {"send"}, "text": {strings.Repeat("ø", 1601)}},
+		{"op": {"send"}, "text": {"  "}},
+		{"op": {"edit"}, "id": {l.ID}},
+	} {
+		refused(t, a.chatSync(f))
+	}
+	_, err = s.do("HSET", s.prefix+"u:david", "blocked:music", now+600)
+	must(t, err)
+	roomRequest(t, b, "op", "read")
+	_, err = s.do("HSET", s.prefix+"u:david", "blocked:", now+600)
+	must(t, err)
+	for _, op := range []string{"read", "send", "react", "older"} {
+		refused(t, b.chatSync(url.Values{"op": {op}, "text": {"hello"}, "cursor": {l.ID}, "id": {l.ID}, "kind": {"thanks"}}))
+	}
+	roomRequest(t, mod, "op", "remove", "id", l.ID)
+	gone := roomRequest(t, a, "op", "read", "cursor", v.Cursor)
+	if len(gone.Lines) != 1 || gone.Lines[0].Name != "" || gone.Lines[0].ID != l.ID {
+		t.Fatal(gone)
+	}
+	if len(roomRequest(t, a, "op", "read").Lines) != 0 {
+		t.Fatal("removed message returned")
+	}
+	for range 3 {
+		roomRequest(t, a, "op", "send", "text", "hello")
+	}
+	refused(t, a.chatSync(url.Values{"op": {"send"}, "text": {"too fast"}}))
+}
+
+func TestHomeChatHistory(t *testing.T) {
+	s := testStore(t)
+	founder(t, s, "reader")
+	q := authorRequest(t, s, "reader", time.Now().Unix())
+	q.room = &chatRoom{pool: s.primary}
+	p := s.prefix + "chat:"
+	now := time.Now().UnixMilli()
+	write := func(cmd string, args ...any) { _, err := s.do(cmd, args...); must(t, err) }
+	for i := -1; i < 110; i++ {
+		id := num(now-100000+int64(i)) + "-0"
+		if i < 0 {
+			id = num(now-3600010) + "-0"
+		}
+		write("XADD", p+"events", id, "msg", "")
+		write("HSET", p+id, "author", "reader", "text", strconv.Itoa(i))
+	}
+	v := roomRequest(t, q, "op", "read")
+	seen := make(map[string]bool)
+	cursor := v.First
+	for {
+		if len(v.Lines) > 48 {
+			t.Fatal("oversized page")
+		}
+		for _, l := range v.Lines {
+			if seen[l.Text] || l.Text == "-1" {
+				t.Fatal("repeated or expired", l)
+			}
+			seen[l.Text] = true
+		}
+		if !v.More {
+			break
+		}
+		v = roomRequest(t, q, "op", "older", "cursor", v.Cursor)
+	}
+	if len(seen) != 110 {
+		t.Fatal("incomplete", len(seen))
+	}
+	last := roomRequest(t, q, "op", "send", "text", "catch up", "cursor", cursor)
+	if len(last.Lines) != 1 || last.Lines[0].Text != "catch up" {
+		t.Fatal(last)
+	}
+	write("PEXPIREAT", p+last.Cursor, now-1)
+	refused(t, q.chatSync(url.Values{"op": {"react"}, "id": {last.Cursor}, "kind": {"love"}}))
+	c := s.primary.Get()
+	defer c.Close()
+	_, err := chatScript.Do(c, p, "trim")
+	must(t, err)
+	if n, _ := redis.Int(c.Do("XLEN", p+"events")); n != 111 {
+		t.Fatal("stream trim", n)
+	}
+}
+
+func TestHomeChatAnnouncements(t *testing.T) {
+	s, now, _ := moderatorFixture(t)
+	q := authorRequest(t, s, "operator", now)
+	q.room = &chatRoom{pool: s.primary}
+	story := &item{content: content{Title: "Home discussion"}}
+	_, err := s.insert(story, "operator", "", "", now)
+	must(t, err)
+	other := &item{Sub: "music", content: content{Title: "Community discussion"}}
+	_, err = s.insert(other, "operator", "", "", now)
+	must(t, err)
+	v := roomRequest(t, q, "op", "read")
+	if v.News == nil || len(*v.News) != 1 || (*v.News)[0].URL != story.Permalink() {
+		t.Fatal("wrong news", v.News)
+	}
+	if roomRequest(t, q, "op", "read", "revision", v.Revision).News != nil {
+		t.Fatal("unchanged news reloaded")
+	}
+	_, err = s.do("HSET", s.prefix+"i:"+num(story.ID), "status", "removed")
+	must(t, err)
+	if len(*roomRequest(t, q, "op", "read").News) != 0 {
+		t.Fatal("removed story")
+	}
+}

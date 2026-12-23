@@ -37,6 +37,7 @@ type app struct {
 	mineStreams chan struct{}
 	watchCtx    context.Context
 	mineLobby   mineLobby
+	room        *chatRoom
 	threads     requestGate
 	cards       requestGate
 	drafts      requestGate
@@ -179,6 +180,12 @@ func main() {
 		log.Fatal("invalid privacy operator")
 	}
 	a.mirror = os.Getenv("MZ_ERASURE_MIRROR") == "1"
+	if endpoint := os.Getenv("MZ_CHAT_REDIS"); endpoint != "" {
+		a.room = &chatRoom{pool: pool(endpoint)}
+		defer a.room.pool.Close()
+	} else if *demo {
+		a.room = &chatRoom{pool: db.primary}
+	}
 	a.proxy = *proxy
 	a.Required = *required
 	a.Reports = *reports
@@ -269,6 +276,9 @@ func main() {
 		if state == "done" {
 			break
 		}
+	}
+	if a.room != nil {
+		go a.maintainChat(ctx)
 	}
 	go a.maintain(ctx)
 	srv := &http.Server{Handler: a, MaxHeaderBytes: 16 << 10,

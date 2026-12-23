@@ -227,7 +227,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" && strings.HasPrefix(r.URL.Path, "/static/") {
 		name := strings.TrimPrefix(r.URL.Path, "/static/")
 		switch name {
-		case "app.js", "controls.js", "story.js", "preview.js", "writer.js", "writer.css", "proof.js", "avatar.js", "portraits.js", "pixel.js", "sky.js", "landscape.js",
+		case "chat.css", "chat.js", "app.js", "controls.js", "story.js", "preview.js", "writer.js", "writer.css", "proof.js", "avatar.js", "portraits.js", "pixel.js", "sky.js", "landscape.js",
 			"miniere.ttf", "miniere.js", "miniere-art.js", "miniere-rope.js", "miniere-live.js", "miniere-chat.js", "miniere.css", "miniere.svg",
 			"avatar.css", "site.css", "sky.svg", "logo.svg", "computer.svg", "reactions.svg", "coin.svg", "deleted.svg",
 			"site.webmanifest", "favicon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png",
@@ -261,7 +261,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		q.public.path = ""
 		q.Work = nil
-		if q.postRequest() {
+		if q.postRequest() || r.URL.Path == "/chat/sync" {
 			http.Error(w, p.message, p.code)
 			return
 		}
@@ -368,6 +368,9 @@ func (q *request) handle() error {
 		if path == "/miniere/move" || path == "/miniere/watch" {
 			return q.mineLive(r.PostForm, path == "/miniere/watch")
 		}
+		if path == "/chat/sync" && q.room != nil {
+			return q.chatSync(r.PostForm)
+		}
 		if path == "/miniere/chat" {
 			return q.mineChat(r.PostForm)
 		}
@@ -379,6 +382,15 @@ func (q *request) handle() error {
 	if q.User.needsCommentRules() && !allowedBeforeAcceptance(r) {
 		return q.render(http.StatusOK, &page{request: q, View: "comment-policy",
 			Title: "Posting rules", Path: "/account/comments", Return: localPath(r.URL.RequestURI())})
+	}
+	if path == "/chat" && q.room != nil {
+		if q.User == nil {
+			return q.loginRedirect()
+		}
+		if _, err := q.chatAccess("-"); err != nil {
+			return err
+		}
+		return q.render(http.StatusOK, &page{request: q, View: "chat", Path: path, Title: "Home chat"})
 	}
 	if path == "/miniere" {
 		return q.minePage()

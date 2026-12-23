@@ -212,6 +212,7 @@ if op == 'pin' or op == 'unpin' or op == 'exclude' or op == 'restore' then
     logDecision(p,sub,now,user,op,id,op == 'pin' and current or 0)
     recordFront(p,feed,id,now)
     invalidateFeed(p,feed)
+    if feed == 'top' then invalidateFeed(p,'chat') end
     return op
 end
 
