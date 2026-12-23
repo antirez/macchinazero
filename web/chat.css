@@ -69,9 +69,11 @@ header{flex:none}
 #log .line.tapped {background:var(--slate)}
 #log .line.tapped .add,#log .add[aria-expanded=true],#log .add:focus-visible {opacity:1;pointer-events:auto}
 #log .add:hover{color:var(--active)}
-.counts{display:inline-flex;gap:5px;vertical-align:middle;align-items:center;margin-left:10px;line-height:1;flex-wrap:wrap}
+.counts{display:inline-flex;gap:6px 5px;vertical-align:text-bottom;align-items:center;margin-left:10px;line-height:1;flex-wrap:wrap}
 .counts:empty{display:none}
-#log .counts button{gap:4px;background:var(--react);padding:1px 6px;font:600 12px/16px var(--mono);color:var(--hint);border:1px solid var(--rule);border-radius:4px}
+#log .counts button{position:relative;gap:4px;background:var(--react);padding:0 6px;font:600 12px/16px var(--mono);color:var(--hint);border:1px solid var(--rule);border-radius:4px}
+/* Extend the hit area to 24px without changing the line box. */
+#log .counts button::after{content:"";position:absolute;inset:-4px -1px}
 #log .counts button[aria-pressed=true]{border-color:var(--accent);color:var(--active)}
 #log .counts button:hover{box-shadow:0 0 0 1px var(--accent)}
 #log .counts svg{height:16px;width:16px}
@@ -126,8 +128,8 @@ header{flex:none}
   #self span,#self:after,.keys,#send span{display:none}
   .footnote{gap:5px;font-size:11px}
   #chat #format{font-size:11px}
-  .counts{gap:4px}
-  #log .counts button{min-height:23px}
+  .counts{column-gap:4px}
+  #log .counts button{padding-inline:4px}
   #log .line .wording .counts{margin-left:6px}
 }
 @media(max-width:374px){.room-top .room-title{gap:7px}.room-top .room-settings{gap:6px;padding:0 8px}.room-settings button,.lifetime{font-size:11px}.footnote .privacy,#chat #format{font-size:10px}}
