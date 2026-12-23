@@ -224,9 +224,10 @@ header{flex:none}
 #source-preview button {font:600 13px var(--mono);color:var(--accent);padding:4px;cursor:pointer;background:none;border:0;margin-left:auto}
 #log .nick[role=button] {cursor:pointer}
 #log .nick[role=button]:hover b {text-decoration:underline;text-underline-offset:3px}
-#chat #log .mention {color:var(--nick);-webkit-tap-highlight-color:transparent;font:600 .94em/1.3 var(--mono)}
-#log button.mention {gap:2px;vertical-align:baseline;line-height:inherit}
-#log button.mention svg {width:15px;height:15px;shape-rendering:auto}
+#chat #log .mention {color:var(--nick);-webkit-tap-highlight-color:transparent;font:600 .94em/18px var(--mono)}
+/* Let the nickname set the baseline. Inline-flex takes it from the SVG. */
+#log button.mention {display:inline-block;white-space:nowrap;vertical-align:baseline}
+#log button.mention svg {width:1em;height:1em;margin-right:2px;vertical-align:calc(.5cap - .5em);shape-rendering:auto}
 #log button.mention:is(:hover,:focus-visible) {text-decoration:underline;text-underline-offset:3px}
 #log .line.addressed {
   background:color-mix(in srgb,var(--me) 8%,var(--paper));
