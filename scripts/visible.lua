@@ -5,6 +5,7 @@ local function visibleAuthor(p,k)
     local author = call('HGET',k,'author')
     if not author then return false end
     if string.match(author,'^ghost%-') or call('HGET',p..'u:'..author,'created') then return true end
+    if call('HEXISTS',k,'drawing') == 1 then return false end
     local scope = call('HGET',p..'erase:'..author,'comments')
     return scope == 'posts' or (scope == 'stories' and
         (p..'i:'..call('HGET',k,'root') == k or call('HGET',k,'archive') == '1'))

@@ -274,7 +274,7 @@ func TestCardPrivacy(t *testing.T) {
 	const path = "/card/u/writer.png"
 	original := getPage(t, q.app, path, 200, nil).Body.Bytes()
 	art := "z" + strings.Repeat("25ae", 64)
-	_, err = s.run(avatarChange, "save", "writer", "writer", art, "")
+	_, err = s.run(avatarChange, "publish", "writer", "writer", art, "0", "", defaultAvatar("writer"))
 	must(t, err)
 	if bytes.Equal(original, getPage(t, q.app, path, 200, nil).Body.Bytes()) {
 		t.Fatal("missing avatar")

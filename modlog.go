@@ -15,8 +15,10 @@ type moderationEntry struct {
 func (p *page) moderationLog(n int64) error {
 	p.Sub = p.r.URL.Query().Get("sub")
 	p.View, p.Title = "modlog", "Home moderation log"
-	if err := p.checkCommunity(p.Sub); err != nil {
-		return err
+	if p.Sub != paradeSub {
+		if err := p.checkCommunity(p.Sub); err != nil {
+			return err
+		}
 	}
 	if p.Sub != "" {
 		p.Title = "Moderation log for " + communityLabel(p.Sub)

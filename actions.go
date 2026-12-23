@@ -18,8 +18,8 @@ var (
 	communities   = script("community", "ledger", "founding_team", "holds")
 	accounts      = script("account", "ledger", "earnings", "revoke")
 	sessions      = script("session", "revoke")
-	publish       = script("publish", "front", "ledger", "inbox", "visible")
-	moderate      = script("moderate", "front", "ledger", "inbox", "authority", "modlog", "detach")
+	publish       = script("publish", "front", "publication", "ledger", "inbox", "visible")
+	moderate      = script("moderate", "front", "remove_drawing", "ledger", "inbox", "authority", "modlog", "detach")
 	mergeBatch    = script("merge", "front")
 	votes         = script("vote", "front", "ledger", "earnings", "visible", "cast_vote")
 	username      = regexp.MustCompile("^[a-z0-9][a-z0-9_]{2,15}$")
@@ -35,6 +35,7 @@ type account struct {
 	ProfileLocked                    bool
 	ProfileVersion                   int64
 	Avatar                           string
+	AvatarVersion                    int64
 	AvatarLocked                     bool
 	keyHash                          string
 	Name                             string
@@ -72,7 +73,7 @@ func (s *store) lookup(name string) (*account, error) {
 	moderates, founds := communityRoles(m)
 	return &account{Name: name, Serial: number(m["serial"]), Bio: m["bio"], Website: m["website"], ProfileLocked: m["profile_locked"] == "1", ProfileVersion: number(m["profile_version"]),
 		CommentChoice: m["comment_choice_v1"], CardNotice: m["card_notice"],
-		Avatar: m["avatar"], AvatarLocked: m["avatar_locked"] == "1", keyHash: m["key"], Created: number(m["created"]),
+		Avatar: m["avatar"], AvatarVersion: number(m["avatar_version"]), AvatarLocked: m["avatar_locked"] == "1", keyHash: m["key"], Created: number(m["created"]),
 		Balance: number(m["balance"]), Held: number(m["held"]), Accepted: number(m["accepted"]),
 		Stories:   number(m["stories"]),
 		earnedDay: number(m["earned_day"]), earned: number(m["earned"]),

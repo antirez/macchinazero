@@ -52,7 +52,7 @@ func TestAvatarChanges(t *testing.T) {
 	if strings.Contains(get("/"), want) {
 		t.Fatal("unexpected initial drawing")
 	}
-	form := url.Values{"action": {"save"}, "name": {"operator"}, "art": {"data:image/jpeg;base64,broken"}}
+	form := url.Values{"action": {"publish"}, "version": {"0"}, "name": {"operator"}, "art": {"data:image/jpeg;base64,broken"}}
 	refused(t, q.post(path, form))
 	form.Set("art", art)
 	must(t, q.post(path, form))
@@ -70,13 +70,13 @@ func TestAvatarChanges(t *testing.T) {
 		t.Fatal("user modified someone else's profile")
 	}
 	refused(t, q.post(path, form)) // stale tab
-	form.Set("previous", art)
+	form.Set("version", "1")
 	form.Set("art", defaultAvatar("alice"))
 	must(t, q.post(path, form))
-	if strings.Contains(get("/u/alice"), want) {
+	if strings.Contains(strings.SplitN(get("/u/alice"), "<h1>", 2)[0], want) {
 		t.Fatal("profile retained the previous drawing")
 	}
-	form.Set("previous", "")
+	form.Set("version", "2")
 	form.Set("art", art)
 	must(t, q.post(path, form))
 	lock := url.Values{"action": {"lock"}, "previous": {art}, "name": {"alice"}}
@@ -95,6 +95,8 @@ func TestAvatarChanges(t *testing.T) {
 	lock.Set("action", "unlock")
 	lock.Set("previous", "")
 	must(t, mod.post(path, lock))
+	refused(t, q.post(path, form)) // unlocking must not revive the stale editor
+	form.Set("version", "5")
 	must(t, q.post(path, form))
 	balance(t, s, "alice", 38)
 }

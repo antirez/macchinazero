@@ -27,6 +27,9 @@ func (p *page) Feeds() []alternate {
 	case "thread":
 		return []alternate{{"Comments on " + p.Title, p.origin + p.Story.Link() + "/rss"}}
 	case "feed":
+		if p.InParade() {
+			return nil
+		}
 		if p.Sub != "" {
 			base := p.origin + "/s/" + p.Sub
 			return []alternate{

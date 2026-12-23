@@ -1032,3 +1032,16 @@ footer .theme-picker>div {inset:auto auto 100% 0}
 .card-label input {width:16px;height:16px;order:-1;accent-color:var(--active);margin:0 2px 0 0}
 .case-duration {width:100%}
 .case-issue:has([value="yellow"]:checked) .case-duration,.case-duration:has([name="length"] option:checked:not([value="custom"])) .case-custom {display:none}
+
+.drawing-story {display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;align-self:center;column-gap:16px;overflow-wrap:anywhere}
+.drawing-story .snapshot {grid-row:1/3;align-self:center}
+.drawing-story .meta {grid-column:2;align-self:center}
+.drawing-story:has(> .snapshot + .meta) .meta,.drawing-story:has(> .visually-hidden) .meta {grid-row:1/3}
+.drawing-story :is(h1,h2) {align-self:end}
+.snapshot .avatar {width:96px;height:96px;border-radius:6px}
+.lead .snapshot .avatar {width:144px;height:144px}
+@media (max-width:640px) {
+  .drawing-story {column-gap:9px}
+  .snapshot .avatar {width:64px;height:64px}
+  .lead .snapshot .avatar {width:96px;height:96px}
+}

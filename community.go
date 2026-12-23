@@ -214,6 +214,10 @@ func (p *page) communityBanner(sub *proposal) {
 
 // Discussions and role pages share the banner of an open community.
 func (p *page) communityHeader(sub string) error {
+	if sub == paradeSub {
+		p.Sub = sub
+		return nil
+	}
 	if sub == "" {
 		return nil
 	}

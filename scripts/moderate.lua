@@ -72,6 +72,13 @@ if op == 'edit' or deleting or op == 'anonymize' then
         return '!The 24-hour window has closed.'
     end
     if (field('version') or '0') ~= ARGV[7] then return '!This item changed. Reload before continuing.' end
+    if field('drawing') then
+        if not deleting or not ARGV[8] then return '!Published drawings cannot be edited.' end
+        local journal = p..'retired'
+        call('ZADD',journal,'NX',call('ZCARD',journal)+1,ARGV[8])
+        removeDrawing(p,id,now)
+        return 'deleted'
+    end
     local expired = now >= tonumber(field('time')) + deleteWindow
     if op == 'anonymize' then
         if not expired then return '!You can remove your name after seven days.' end
@@ -220,6 +227,9 @@ if op == 'merge' then
     local target = p..'i:'..ARGV[7]
     if root ~= id or ARGV[7] == id or call('HGET',target,'root') ~= ARGV[7]
        or call('HGET',target,'status') ~= 'live' then return '!Choose a different live story.' end
+    if field('drawing') or call('HEXISTS',target,'drawing') == 1 then
+        return '!Avatar discussions cannot be merged.'
+    end
     destination = call('HGET',target,'sub')
     if destination ~= sub and not siteAdmin(account) then
         return '!Choose a story in the same community.'
@@ -268,7 +278,7 @@ else
         call('ZADD',journal,'NX',call('ZCARD',journal)+1,ARGV[8])
     end
     if root == id or deleting then
-        call('HDEL',item,'replacement','story_text','terms')
+        call('HDEL',item,'replacement','story_text','terms','drawing','caption','imported')
         call('ZADD',p..'purge',now,id)
     end
     local link = field('duplicate')

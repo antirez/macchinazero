@@ -67,6 +67,8 @@ func guestIndex(path string) string {
 	switch path {
 	case "/":
 		return "top"
+	case "/parade":
+		return "top:" + paradeSub
 	case "/new", "/comments":
 		return path[1:]
 	}

@@ -75,6 +75,7 @@
         {{if and $.Story .Story}}<span>{{.Count}} comment{{if ne .Count 1}}s{{end}}</span>{{end}}
       </div>
       {{if .Story}}
+        {{if .Drawing}}<div class="snapshot">{{avatar .Author .Drawing}}</div>{{end}}
         <h2>{{.Title}}</h2>
         {{with .URL}}<div class="review-url" dir="ltr">{{.}}</div>{{end}}
         {{if .Text}}<div class="body">{{if and $.Story (eq .ID $.Story.ID)}}{{storyBody .Text}}{{else}}{{preview .Text}}{{end}}</div>{{end}}
@@ -91,7 +92,7 @@
   {{if .Target}}<p>Move comments from the first story to the destination below.</p>{{end}}
   <article class="review-item">
     {{template "review-content" (row . .Story)}}
-    {{if and (not .Story.Anonymous) (ne .Story.Author .User.Name)}}<p><a href="/cards?sub={{.Story.Sub}}&amp;item={{.Story.ID}}">Moderate user →</a></p>{{end}}
+    {{if and (not .InParade) (not .Story.Anonymous) (ne .Story.Author .User.Name)}}<p><a href="/cards?sub={{.Story.Sub}}&amp;item={{.Story.ID}}">Moderate user →</a></p>{{end}}
     {{if .Story.Story}}
       {{if .Story.Reports}}<div class="check">{{template "report-summary" .Story}}</div>{{end}}
     {{else}}
@@ -167,7 +168,7 @@
       </div>
     {{end}}
   </form>
-  <form method="get" action="/review" class="review-section">
+  {{if not .Story.Drawing}}<form method="get" action="/review" class="review-section">
     <input type="hidden" name="id" value="{{.Story.ID}}">
     {{if .ScopedReview}}<input type="hidden" name="sub" value="{{.Story.Sub}}">{{end}}
     <h2>Merge into another story</h2>
@@ -176,7 +177,7 @@
       <label>Destination story link or ID<input name="target" maxlength="512" required{{if .Message}} aria-invalid="true" aria-describedby="merge-error" autofocus{{end}}></label>
       <button>Preview merge</button>
     </div>
-  </form>
+  </form>{{end}}
   <form method="post" action="/review" class="review-section">
     {{template "csrf" .}}<input type="hidden" name="id" value="{{.Story.ID}}">
     <h2>Remove story</h2>

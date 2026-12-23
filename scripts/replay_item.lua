@@ -7,6 +7,10 @@ local story = root == id
 if action ~= 'detach' and (action == 'delete-story') ~= story then
     return redis.error_reply('Journal item type mismatch')
 end
+if action == 'delete-story' and call('HEXISTS',item,'drawing') == 1 then
+    removeDrawing(p,id,tonumber(ARGV[6]))
+    return 'ok'
+end
 if action == 'delete-story' and call('ZCARD',p..'thread:'..id) > 0 then
     return redis.error_reply('Journal deletion conflicts with a discussion')
 end

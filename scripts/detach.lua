@@ -71,5 +71,5 @@ local function eraseStory(p,id,sub,terms,now)
     local link = call('HGET',item,'duplicate')
     if link and call('GET',p..'url:'..link) == id then call('DEL',p..'url:'..link) end
     call('DEL',item..':article')
-    call('HDEL',item,'article','story_text','terms','duplicate')
+    call('HDEL',item,'article','story_text','terms','duplicate','drawing','caption','imported')
 end

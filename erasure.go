@@ -16,7 +16,7 @@ var (
 	retire      = script("retire", "ledger", "founding_team", "holds", "revoke")
 	erase       = script("erase", "card_store", "authority", "ballots", "revoke")
 	eraseItem   = script("erase_item", "front", "inbox", "detach")
-	replayItem  = script("replay_item", "front", "inbox", "detach")
+	replayItem  = script("replay_item", "front", "remove_drawing", "inbox", "detach")
 	indexMember = script("member_index")
 )
 
@@ -180,7 +180,7 @@ func (s *store) erasureItem(id int64) (*item, error) {
 		return nil, err
 	}
 	it := items[0]
-	if it.Story() && it.Status == "live" {
+	if it.Story() && it.Status == "live" && it.Drawing == "" {
 		if it.replacement != "" {
 			it.Title = it.replacement
 		} else {

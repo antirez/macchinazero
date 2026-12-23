@@ -31,7 +31,7 @@
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" sizes="any">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="manifest" href="/static/site.webmanifest">
-<link rel="stylesheet" href="/static/site.css?v=151">
+<link rel="stylesheet" href="/static/site.css?v=153">
 {{$earlyControls := or .Followed (eq .View "thread" "feed" "submit")}}
 {{if $earlyControls}}<link rel="preload" href="/static/controls.js?v=7" as="script">{{end}}
 {{range .Feeds}}<link rel="alternate" type="application/rss+xml" title="{{.Title}}" href="{{.URL}}">
@@ -50,8 +50,8 @@
 <script type="module" src="/static/preview.js?v=14"></script>
 {{end}}
 {{if eq .View "account"}}
-<link rel="stylesheet" href="/static/avatar.css?v=3">
-{{if not .User.AvatarLocked}}<script type="module" src="/static/avatar.js?v=2"></script>{{end}}
+<link rel="stylesheet" href="/static/avatar.css?v=5">
+{{if not .User.AvatarLocked}}<script type="module" src="/static/avatar.js?v=5"></script>{{end}}
 {{end}}
 </head>
 <body>
@@ -68,7 +68,7 @@
 <div id="toast" role="status" hidden></div>
 {{template "action-dialogs" .}}
 <div class="shell">
-{{$base := ""}}{{with .CurrentSub}}{{$base = print "/s/" .}}{{end}}
+{{$base := ""}}{{if .InParade}}{{$base = "/parade"}}{{else}}{{with .CurrentSub}}{{$base = print "/s/" .}}{{end}}{{end}}
 {{$community := and $base (eq .Path $base)}}
 {{if or .Directory .Followed}}{{template "folder-art" .}}{{end}}
 {{$home := and (eq .View "feed") (eq .Path "/")}}
@@ -100,7 +100,8 @@
     <div class="tools">
       <a class="arcade" href="/miniere" aria-label="Play Miniere" title="Play Miniere"><img src="/static/miniere.svg" alt="" width="24" height="22"></a>
       <a class="search" href="/search" aria-label="Search stories" title="Search stories">{{icon "search"}}</a>
-      <a class="submit" title="Submit to {{scope .CurrentSub}}" href="{{.ScopedURL "/submit"}}">{{icon "plus"}} <span>Submit</span></a>
+      {{if .InParade}}<a class="submit" title="Edit your avatar" href="/account#avatar">{{icon "plus"}} <span>Avatar</span></a>
+      {{else}}<a class="submit" title="Submit to {{scope .CurrentSub}}" href="{{.ScopedURL "/submit"}}">{{icon "plus"}} <span>Submit</span></a>{{end}}
       {{if .User}}
         {{$inbox := "Replies"}}
         {{if eq .UnreadReplies 1}}{{$inbox = "1 unread reply"}}
@@ -216,18 +217,19 @@
 <footer id="footer">
   <div>
     <a href="/about">Site guide</a>
+    <a href="/parade">Avatar Parade</a>
     <a href="/privacy">Privacy</a>
     {{if and .User (not .CurrentSub)}}<a href="/admins">Admins</a>{{end}}
     <a href="{{.ScopedURL "/modlog"}}">Moderation log</a>
     {{if and .CurrentSub (.User.FounderOf .CurrentSub)}}<a href="{{.ScopedURL "/founders"}}">{{scope .CurrentSub}} founders</a>{{end}}
     {{if .User.CanModerate ""}}<a href="/server">Server info</a>{{end}}
   </div>
-  <div class="rss-links">
+  {{if not .InParade}}<div class="rss-links">
     <span class="rss">{{template "rss-icon"}} RSS</span>
     <a href="{{$base}}/rss" aria-label="New stories RSS">New</a>
     <a href="{{$base}}/top/rss" aria-label="Top stories RSS">Top</a>
     <a href="{{$base}}/comments/rss" aria-label="Comments RSS">Comments</a>
-  </div>
+  </div>{{end}}
   <div class="footer-controls">
     {{template "theme-picker" "footer"}}
     <a href="#">Back to top ↑</a>

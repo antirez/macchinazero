@@ -57,6 +57,9 @@ type row struct {
 
 // Labels follow the community wordmark. Links still use /s/name.
 func communityLabel(sub string) string {
+	if sub == paradeSub {
+		return "Avatar Parade"
+	}
 	if sub == "" {
 		return "Home"
 	}
@@ -73,6 +76,8 @@ func (p *page) CurrentSub() string {
 	}
 	return p.Sub
 }
+
+func (p *page) InParade() bool { return p.CurrentSub() == paradeSub }
 
 func (p *page) ScopedURL(path string) string {
 	sub := p.CurrentSub()

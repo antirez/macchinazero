@@ -229,6 +229,9 @@ func (p *page) moderationPreview(args url.Values) error {
 	if target == id || !dest.Story() || dest.Status != "live" {
 		return bad("Choose a different live story.")
 	}
+	if p.Story.Drawing != "" || dest.Drawing != "" {
+		return bad("Avatar discussions cannot be merged.")
+	}
 	if !p.User.Mod && dest.Sub != p.Story.Sub {
 		return bad("Choose a story in the same community.")
 	}
@@ -316,6 +319,9 @@ func (q *request) decide(f url.Values) error {
 	if op == "remove" && it.Story() {
 		if err := q.purgeBody(id); err != nil {
 			return err
+		}
+		if it.Sub == paradeSub {
+			return q.redirect("/parade")
 		}
 		if it.Sub != "" {
 			return q.redirect("/s/" + it.Sub)

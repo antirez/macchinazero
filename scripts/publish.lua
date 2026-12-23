@@ -6,40 +6,6 @@ local item = p..'i:'..id
 local account = p..'u:'..user
 local linkWindow = 86400
 local function get(key, field) return call('HGET', key, field) end
-local function index(name, rank) call('ZADD', p..name, rank, id) end
-
-local function publish(root, parent, sub, author)
-    -- Only committed posts get a sequence number for "Since last visit".
-    local seq = call('INCR', p..'published')
-    call('HSET', item, 'status', 'live', 'time', now, 'seq', seq)
-    if id == root then
-        local link = get(item,'duplicate')
-        if link then call('SET',p..'url:'..link,id,'EX',linkWindow) end
-        local top = feedKey('top',sub)
-        index(feedKey('new',sub),seq)
-        indexDomain(p,id,seq,ARGV[15])
-        updateDirectory(p,sub,now-directoryLifetime)
-        index(top,now)
-        recordFront(p,top,id,now)
-        invalidateStories(p,sub)
-        invalidateFeed(p,'sitemap')
-        for word in string.gmatch(get(item,'terms') or '', '%S+') do
-            index('word:'..word, seq)
-            call('ZREMRANGEBYRANK',p..'word:'..word,0,-501)
-        end
-        call('HDEL',item,'terms')
-    else
-        index('thread:'..root,seq)
-        indexComment(p,id,root,parent,sub,author,seq,true)
-    end
-    if not string.match(author, '^ghost%-') then
-        index('by:'..author, seq)
-        index((id == root and 'by-stories:' or 'by-comments:')..author, seq)
-        call('HINCRBY', p..'u:'..author, 'accepted', 1)
-        if id == root then call('HINCRBY',p..'u:'..author,'stories',1) end
-    end
-    return 'live'
-end
 
 -- A lookup from the low-balance form can never create a story, even
 -- if the account received more streetcred while the form was open.
@@ -165,13 +131,24 @@ end
 -- Mark at publication. Absence means the earlier deletion promise still
 -- applies, even for an old comment edited or moved after the change.
 if not story and not anonymous then call('HSET',item,'archive',1) end
-call('HSET', item, 'root', root, 'parent', parent, 'author', author, 'sub', sub, 'time', now)
 if story then
-    call('HSET', item, 'terms', ARGV[12])
+    if duplicate ~= '' then call('SET',p..'url:'..duplicate,id,'EX',linkWindow) end
     if ARGV[14] ~= '' then
         call('SET',item..':article',ARGV[14])
         call('HSET',item,'article',1)
         if not anonymous then call('HSET',item,'story_paid',price) end
     end
 end
-return publish(root, parent, sub, author)
+local seq = publishItem(p,id,root,parent,sub,author,now)
+if story then
+    indexDomain(p,id,seq,ARGV[15])
+    for word in string.gmatch(ARGV[12], '%S+') do
+        local key = p..'word:'..word
+        call('ZADD',key,seq,id)
+        call('ZREMRANGEBYRANK',key,0,-501)
+    end
+else
+    call('ZADD',p..'thread:'..root,seq,id)
+    indexComment(p,id,root,parent,sub,author,seq,true)
+end
+return 'live'
