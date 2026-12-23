@@ -57,6 +57,9 @@ nav a:hover {color:white;text-decoration:none}
 .tabs>a[aria-current],.community-menu .selected {color:var(--sun)}
 .tabs>a[aria-current]:after,.community-menu .selected:after {content:"";position:absolute;inset:auto 0 0;height:3px;background:var(--sun)}
 .tools {gap:20px;min-width:0}
+.chat-link {justify-content:center;min-width:24px}
+.chat-link[aria-current]::after {position:absolute;height:3px;bottom:0;left:-4px;right:-4px;content:"";background:var(--sun)}
+.chat-link.active::before {content:"";position:absolute;top:calc(50% - 13px);right:0;border-radius:50%;background:#6cf4b4;box-shadow:0 0 0 2px var(--night);width:8px;height:8px}
 .arcade {position:relative}
 .arcade.waiting::after {
   content:""; position:absolute; top:calc(50% - 14px); left:calc(50% + 6px);
@@ -349,6 +352,8 @@ label input,label select,label textarea {margin-top:5px}
 }
 @media(max-width:420px) {
   nav .tools {gap:10px}
+  nav .tools:has(.chat-link) {gap:8px}
+  nav .tools:has(.chat-link) .login>span {max-width:clamp(35px,100vw - 297px,100px)}
   nav .tools:has(#inbox) .submit span {display:none}
   nav .tools:has(#inbox) .submit {padding:0 6px}
 }
@@ -595,6 +600,13 @@ details.composer>summary {color:inherit;gap:5px}
 .comment[data-own]:target {scroll-margin-top:40vh}
 .comment[data-own]:target::before {content:"";position:absolute;left:0;width:1px;height:60vh;pointer-events:none}
 .link {color:var(--active)}
+@media(min-width:851px) and (max-width:980px) {
+  nav:has(.chat-link) .tools {gap:12px}
+  nav:has(.chat-link) .tabs {--tab-gap:16px}
+}
+@media(min-width:691px) and (max-width:780px) {
+  nav:has(.chat-link) .submit span {display:none}
+}
 @media(max-width:850px) {
   .shell {margin:0 auto;width:100%;box-shadow:none}
   .tabs {--tab-gap:17px}

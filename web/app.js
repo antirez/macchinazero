@@ -433,6 +433,13 @@ if(arcade&&'IntersectionObserver' in window){
     timer=setTimeout(checkGames,15000);
     try{
       const res=await fetch('/miniere/queues',{credentials:'omit'});
+      const chat=$('.chat-link');
+      if(chat&&res.ok){
+        const active=res.headers.get('X-Chat-Active')==='1';
+        chat.classList.toggle('active',active);
+        chat.title=active?'Home chat · active':'Home chat';
+        chat.setAttribute('aria-label',chat.title);
+      }
       const open=res.ok&&(await res.json()).some(Boolean);
       arcade.classList.toggle('waiting',open);
       arcade.title=open?'Miniere · Players waiting':'Play Miniere';

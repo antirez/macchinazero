@@ -1,0 +1,362 @@
+// A single in-flight sync keeps history, reactions and sends in cursor order.
+// No transcript or draft is written to client storage.
+const $ = id => document.getElementById(id);
+const room = $('chat'), log = $('log'), draft = $('draft'), picker = $('picker');
+const reactions = ['love','fun','insightful','thanks','wtf','sad'];
+const rows = new Map();
+let cursor = '', older = '', revision = '', offset = 0;
+let news = true, selected, timer, stopped = false, busy = false;
+try { news = localStorage.getItem('chat-news') !== 'off'; } catch {}
+$('ann').setAttribute('aria-checked',news);
+
+function child(parent, tag, cls) {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  parent.append(el);
+  return el;
+}
+const edge = child(log,'div','edge');
+function timeStr(t, seconds=false) {
+  return new Date(t).toTimeString().slice(0,seconds ? 8 : 5);
+}
+function atEnd() { return log.scrollHeight-log.scrollTop-log.clientHeight<24; }
+function follow() { log.scrollTop=log.scrollHeight; $('bottom').hidden=true; }
+function keep(fn) {
+  const end = atEnd(), top = log.getBoundingClientRect().top;
+  let anchor;
+  if (!end) {
+    for (const el of log.children) {
+      if (el!==edge && !el.hidden && el.getBoundingClientRect().bottom>=top) {anchor=el;break;}
+    }
+  }
+  const y = anchor?.getBoundingClientRect().top;
+  fn();
+  if (end) follow();
+  else if (anchor?.isConnected && !anchor.hidden) log.scrollTop+=anchor.getBoundingClientRect().top-y;
+  $('bottom').hidden=atEnd();
+}
+function error(text) {
+  $('chat-error').textContent=text;
+  $('chat-error').hidden=!text;
+}
+
+function icon(btn,kind) {
+  btn.innerHTML='<svg aria-hidden="true"><use href="/static/reactions.svg#'+kind+'"/></svg>';
+}
+function counts(row,line) {
+  const group=row.el.querySelector('.counts');
+  group.replaceChildren();
+  row.mine=line.Mine;
+  line.Counts.forEach((n,i)=>{
+    if (!n) return;
+    const kind=reactions[i], btn=child(group,'button');
+    icon(btn,kind);
+    btn.append(String(n));
+    btn.setAttribute('aria-pressed',line.Mine===kind);
+    btn.setAttribute('aria-label',kind+' '+n);
+    btn.title=kind+' · Free reaction';
+    btn.onclick=()=>react(row,kind);
+  });
+}
+function react(row,kind) {
+  closePicker();
+  enqueue({op:'react',id:row.id,kind:row.mine===kind?'':kind});
+}
+function closePicker() {
+  selected?.el.querySelector('.add').setAttribute('aria-expanded','false');
+  selected=null;
+  picker.hidden=true;
+}
+function choose(row,btn) {
+  if (selected===row) {closePicker();return;}
+  closePicker();
+  selected=row;
+  btn.setAttribute('aria-expanded','true');
+  picker.replaceChildren();
+  for (const kind of reactions) {
+    const b=child(picker,'button');
+    icon(b,kind);
+    b.title=kind+' · Free';
+    b.setAttribute('aria-label',kind);
+    b.onclick=()=>react(row,kind);
+  }
+  if (room.hasAttribute('data-moderator')) {
+    const b=child(picker,'button','remove');
+    b.textContent='Remove';
+    b.onclick=()=>{
+      if (confirm('Remove this message from Home chat for everyone?')) {
+        closePicker();
+        enqueue({op:'remove',id:row.id});
+      }
+    };
+  }
+  const rect=btn.getBoundingClientRect();
+  picker.hidden=false;
+  picker.style.left=Math.max(4,rect.right-picker.offsetWidth)+'px';
+  picker.style.top=(rect.top>picker.offsetHeight+6 ? rect.top-picker.offsetHeight-3 : rect.bottom+3)+'px';
+  picker.firstElementChild.focus({preventScroll:true});
+}
+
+function remove(row) {
+  if (selected===row) closePicker();
+  rows.delete(row.id);
+  row.el.remove();
+}
+function insert(id,ts,name,text) {
+  const el=document.createElement('div');
+  el.className='line';
+  const time=child(el,'time');
+  time.textContent=timeStr(ts);
+  time.title=timeStr(ts,true);
+  const word=child(el,'div','wording'),nick=child(word,'span','nick');
+  const row={el,id,ts,name,text};
+  rows.set(id,row);
+  // Most traffic is appended. Backfill and news can arrive out of order.
+  const seq=name ? Number(id.split('-')[1]) : 0;
+  let prev=log.lastElementChild;
+  const first=edge.nextElementSibling;
+  if (first && (first.ts>ts || first.ts===ts && first.seq>seq)) prev=edge;
+  while (prev!==edge && (prev.ts>ts || prev.ts===ts && prev.seq>seq)) prev=prev.previousElementSibling;
+  el.dataset.key=id; el.ts=ts; el.seq=seq; prev.after(el);
+  return {row,word,nick};
+}
+function message(line,avatars) {
+  const id=line.ID, known=rows.get(id);
+  if (!line.Name) {if (known) remove(known);return;}
+  if (known) {counts(known,line);return;}
+  if (line.Change) return; // A reaction to history we haven't loaded yet.
+  const {row,word,nick}=insert(id,Number(id.split('-')[0]),line.Name,line.Text);
+  let hash=0;
+  for (const ch of line.Name) hash=(hash*31+ch.charCodeAt(0))>>>0;
+  nick.style.color='var(--c'+(hash%9)+')';
+  // Only the site's avatar and Markdown renderers supply markup.
+  nick.innerHTML=avatars[line.Name];
+  child(nick,'b').textContent=line.Name;
+  const msg=child(word,'span','message');
+  msg.innerHTML=line.HTML;
+  for (const link of msg.querySelectorAll('a')) {
+    link.target='_blank';
+    link.rel='noopener noreferrer';
+  }
+  child(word,'span','counts');
+  counts(row,line);
+  const btn=child(row.el,'button','add');
+  btn.title='React for free';
+  btn.setAttribute('aria-label','React for free to '+line.Name);
+  btn.setAttribute('aria-expanded','false');
+  btn.innerHTML='<svg aria-hidden="true"><use href="#add"/></svg>';
+  btn.onclick=()=>choose(row,btn);
+}
+function announcements(stories) {
+  const present=new Set();
+  for (const s of stories) {
+    const id=s.URL;
+    present.add(id);
+    const existing=rows.get(id);
+    if (existing?.text===s.Title) continue;
+    if (existing) remove(existing);
+    const {row,word,nick}=insert(id,s.Time,'',s.Title);
+    row.el.classList.add('notice-line');
+    nick.innerHTML='<svg width="16" height="16" aria-hidden="true"><use href="#news"/></svg>On Home';
+    const link=child(word,'a');
+    link.textContent=s.Title;
+    link.href=s.URL;
+    link.target='_blank';
+    link.rel='noopener noreferrer';
+    link.title='Open discussion in a new tab';
+    child(link,'span','external').textContent='↗';
+  }
+  for (const row of rows.values()) {
+    if (!row.name && !present.has(row.id)) remove(row);
+  }
+}
+function expire() {
+  const cutoff=Date.now()+offset-3600000;
+  if (!edge.nextElementSibling || edge.nextElementSibling.ts>cutoff) return;
+  while (edge.nextElementSibling?.ts<=cutoff) {
+    const first=edge.nextElementSibling;
+    remove(rows.get(first.dataset.key));
+  }
+  updateLabels();
+}
+function updateLabels() {
+  const floor=older ? Number(older.split('-')[0]) : 0;
+  for (const row of rows.values()) if (!row.name) row.el.hidden=!news || row.ts<floor;
+  edge.textContent=older ? 'Scroll up for earlier messages' :
+    edge.nextElementSibling ? 'Start of the last hour' : 'No messages in the last hour';
+}
+function apply(page,op) {
+  offset=page.Now-Date.now();
+  $('active').textContent=page.Active+' active';
+  if (op==='older') older=page.More?page.Cursor:'';
+  else if (!cursor) {
+    cursor=page.First;
+    older=page.More?page.Cursor:'';
+  } else cursor=page.Cursor;
+  revision=page.Revision;
+  if (page.News) announcements(page.News);
+  for (const line of page.Lines||[]) message(line,page.Avatars);
+  expire();
+  if (page.News || page.Lines || op==='older') updateLabels();
+}
+
+async function request(fields) {
+  const res=await fetch('/chat/sync',{
+    method:'POST',body:new URLSearchParams({csrf:room.dataset.csrf,revision,...fields}),
+    signal:AbortSignal.timeout(10000)
+  });
+  if (!res.ok) {
+    if (res.status===401 || res.status===403) {
+      stopped=true;
+      closePicker();
+      rows.clear();
+      log.replaceChildren(edge);
+      $('active').textContent='Disconnected';
+      $('send').disabled=$('save').disabled=true;
+    }
+    const message=await res.text();
+    throw new Error(message.length<240 ? message.trim() : 'Chat unavailable. Reload to reconnect.');
+  }
+  return res.json();
+}
+const actions=[];
+function enqueue(action) {
+  if (stopped || actions.length>=8) return;
+  actions.push(action);
+  sync();
+}
+function schedule(delay=2000) {
+  clearTimeout(timer);
+  if (!stopped && !document.hidden) timer=setTimeout(sync,delay);
+}
+async function sync() {
+  if (busy || stopped || (document.hidden&&!actions.length)) return;
+  busy=true;
+  const action=actions.shift();
+  const back=!action && older && log.scrollTop<80;
+  const data=action||{op:back?'older':'read'};
+  let delay=2000;
+  try {
+    const catchingUp=!!cursor && !back;
+    const page=await request({...data,cursor:back?older:cursor});
+    keep(()=>apply(page,data.op));
+    if (action || $('chat-error').dataset.offline) error('');
+    delete $('chat-error').dataset.offline;
+    if (data.op==='send') {
+      if (draft.value===data.text) {draft.value='';resize();}
+      follow();
+    }
+    if (catchingUp && page.More || older && log.scrollHeight<=log.clientHeight+30) delay=80;
+    if (!saving && !stopped) $('save').disabled=false;
+  } catch (e) {
+    if (!action) $('chat-error').dataset.offline='1';
+    error(e.message);
+    delay=5000;
+  } finally {
+    if (data.op==='send' && !stopped) $('send').disabled=false;
+    busy=false;
+    if (actions.length && !stopped) sync();
+    else schedule(delay);
+  }
+}
+function resize() {draft.style.height='auto';draft.style.height=Math.min(132,draft.scrollHeight)+'px';}
+function submit() {
+  if ($('send').disabled || !draft.value.trim() || actions.length>=8) return;
+  $('send').disabled=true;
+  enqueue({op:'send',text:draft.value});
+  draft.focus({preventScroll:true});
+}
+
+// Get a fresh snapshot so Save also covers the part not scrolled into view.
+// Never trust the local clock or export messages the server has removed.
+let saving=false;
+async function save() {
+  const button=$('save'), includeNews=news;
+  saving=button.disabled=true;
+  const lines=[];
+  try {
+    let page=await request({op:'read',revision:''});
+    if (includeNews) for (const story of page.News||[]) {
+      lines.push({ts:story.Time,prefix:'*** Home: ',text:story.Title+' · '+location.origin+story.URL});
+    }
+    for (;;) {
+      for (const l of page.Lines||[]) {
+        if (l.Name) lines.push({ts:Number(l.ID.split('-')[0]),prefix:'<'+l.Name+'> ',text:l.Text});
+      }
+      if (!page.More) break;
+      page=await request({op:'older',cursor:page.Cursor,revision:page.Revision});
+    }
+    if (stopped) return;
+    const out=[];
+    for (const l of lines.reverse().sort((a,b)=>a.ts-b.ts)) {
+      if (l.ts<=page.Now-3600000) continue;
+      for (const line of l.text.replace(/[\u0000-\u0009\u000b-\u001f\u007f\u0085\u2028\u2029]/g,' ').split('\n')) {
+        out.push('['+timeStr(l.ts,true)+'] '+l.prefix+line);
+      }
+    }
+    const a=child(document.body,'a');
+    a.href=URL.createObjectURL(new Blob([out.join('\n')+'\n'],{type:'text/plain;charset=utf-8'}));
+    a.download='macchinazero-home-'+new Date().toISOString().slice(0,16).replace(/:/g,'')+'.txt';
+    a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+  } catch (e) {error(e.message);}
+  finally {saving=false;button.disabled=stopped;}
+}
+$('bottom').onclick=follow;
+$('ann').onclick=()=>keep(()=>{
+  news=!news;
+  $('ann').setAttribute('aria-checked',news);
+  try {localStorage.setItem('chat-news',news?'on':'off');} catch {}
+  updateLabels();
+});
+$('format').onclick=()=>{
+  $('help').hidden=!$('help').hidden;
+  $('format').setAttribute('aria-expanded',!$('help').hidden);
+};
+$('send').onclick=submit;
+$('save').onclick=save;
+draft.onkeydown=e=>{
+  if (e.isComposing) return;
+  if (e.key==='Enter'&&!e.shiftKey) {e.preventDefault();submit();}
+  if (e.key==='Tab'&&!e.shiftKey&&draft.selectionStart===draft.selectionEnd) {
+    const before=draft.value.slice(0,draft.selectionStart),prefix=before.match(/(?:^|\s)(@?[A-Za-z0-9_]+)$/)?.[1];
+    if (!prefix) return;
+    const start=draft.selectionStart-prefix.length;
+    const names=new Set();
+    for (const r of rows.values()) {
+      if (r.name && r.name.startsWith(prefix.replace(/^@/,'').toLowerCase())) names.add(r.name);
+    }
+    if (names.size===1) {
+      e.preventDefault();
+      draft.setRangeText((prefix.startsWith('@')?'@':'')+[...names][0]+(start===0?': ':' '),start,draft.selectionStart,'end');
+      resize();
+    }
+  }
+};
+draft.oninput=()=>keep(resize);
+document.addEventListener('keydown',e=>{
+  if (e.key==='Escape') {
+    closePicker();
+    draft.focus({preventScroll:true});
+    $('help').hidden=true;
+    $('format').setAttribute('aria-expanded','false');
+  }
+});
+document.addEventListener('pointerdown',e=>{if (!e.target.closest('#picker,.add')) closePicker();});
+function clearTap() {log.querySelector('.tapped')?.classList.remove('tapped');}
+document.addEventListener('click',e=>{
+  const line=e.target.closest('#log .line:not(.notice-line)');
+  const reveal=line && !line.classList.contains('tapped') && !e.target.closest('button,a') &&
+    (e.pointerType==='touch' || matchMedia('(hover:none)').matches) && getSelection().isCollapsed;
+  clearTap();
+  if (reveal) line.classList.add('tapped');
+});
+log.addEventListener('scroll',()=>{
+  $('bottom').hidden=atEnd();
+  closePicker();clearTap();
+  if (older && log.scrollTop<80) schedule(30);
+},{passive:true});
+document.addEventListener('visibilitychange',()=>{expire();schedule(0);});
+window.addEventListener('pageshow',e=>{if(e.persisted) {expire();schedule(0);}});
+window.addEventListener('online',()=>schedule(0));
+setInterval(expire,1000);
+sync();

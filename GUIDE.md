@@ -511,6 +511,47 @@ recover. A trailing `+` marks a lower bound on profiles with incomplete
 history. The upgrade never changes balances or attributes anonymous posts
 to members.
 
+## Home chat
+
+Set `MZ_CHAT_REDIS` to a separate, private Redis socket to enable
+`/chat` and the Home speech bubble. The site and Miniere do not depend
+on the chat instance. Only `-demo` falls back to the main database.
+Use a dedicated memory-only instance with no TCP listener, no replication,
+no snapshots or AOF, no slow log and no backups. For example, with a
+private runtime directory readable by the site service group:
+
+```
+port 0
+unixsocket /run/mzchat/redis.sock
+unixsocketperm 660
+dir /run/mzchat
+save ""
+appendonly no
+maxmemory 256mb
+maxmemory-policy noeviction
+slowlog-log-slower-than -1
+slowlog-max-len 0
+user default reset on nopass ~mz:chat:* -@all +ping +time +eval +evalsha +exists +expire +pexpireat +set +get +del +hget +hmget +hincrby +hset +hdel +zcard +zremrangebyscore +zscore +zadd +xrange +xrevrange +xadd +xtrim
+```
+
+The main database stores only the recent public story IDs in `chat:news`.
+The first Home Top appearance is recorded along with the RSS marker.
+Seeding and community feeds are excluded. The client sends the last news
+revision so the titles are resolved only when the index or stories change.
+
+Signed-in readers poll `POST /chat/sync` every two seconds while visible.
+Each operation checks the session, CSRF token and Home ban. One request
+returns at most 48 stream events. The initial page and older pages read
+backward, reconnects resume after the newest observed event. The room
+counts one visit per account over a 45-second window. The existing game
+lobby check carries the five-minute activity indicator.
+
+Each entry in `mz:chat:events` references a message hash with an absolute
+one-hour deadline. Reactions share that deadline. Removal deletes the
+hash immediately and appends a notification. Stream reads enforce the
+cutoff even between trims. A chat Redis restart empties the room. A site
+process update preserves the room and pending games.
+
 ## Reading and syndication
 
 Search accepts a single title word. Focus the empty field to choose a filter,
