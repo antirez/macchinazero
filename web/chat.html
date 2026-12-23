@@ -4,6 +4,7 @@
 <symbol id="arrow" viewBox="0 0 16 16"><path d="M1 7h9V5H8V3H6V1h3v2h2v2h2v2h2v2h-2v2h-2v2H9v2H6v-2h2v-2h2V9H1z"/></symbol>
 <symbol id="download" viewBox="0 0 16 16"><path d="M7 0h2v7h2V5h2v3h-2v2H9v2H7v-2H5V8H3V5h2v2h2zM1 11h2v2h10v-2h2v4H1z"/></symbol>
 <symbol id="news" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M1 2h14v12H1zM3 4v3h10V4zm0 5v3h4V9zm6 0v1h4V9zm0 2v1h4v-1z"/></symbol>
+<symbol id="reply-line" viewBox="0 0 64 64"><path d="M38 11h6a15 15 0 0 1 0 30H20v13L4 38l16-16v13h24a9 9 0 0 0 0-18h-6z"/></symbol>
 <symbol id="add" viewBox="0 0 18 18"><path fill-rule="evenodd" d="M5 2h5v1H5zM3 3h2v1H3zM2 4h1v2H2zM1 6h1v6H1zM2 12h1v2H2zM3 14h2v1H3zM5 15h7v1H5zM12 14h2v1h-2zM14 12h1v2h-1zM15 8h1v4h-1zM5 7h2v2H5zM10 7h2v2h-2zM5 10h1v1h5v-1h1v2H5zM13 0h2v2h2v2h-2v2h-2V4h-2V2h2z"/></symbol>
 </svg>
 <section id="chat" data-csrf="{{.CSRF}}"{{if .User.HomeModerator}} data-moderator{{end}}>
@@ -16,13 +17,16 @@
 </div>
 <div class="viewport">
 <div id="log" role="log" aria-label="Conversation" aria-live="polite" tabindex="0"></div>
+<button id="return-line" hidden>↓ Back to reply</button>
 <button id="bottom" hidden>↓ Back to live</button></div>
 <div class="writing">
+<div id="speakers" role="listbox" aria-label="Recent speakers" hidden></div>
 <div id="chat-error" role="status" hidden></div>
-<div class="entry"><span id="self">{{avatar .User.Name .User.Avatar}}<span>{{.User.Name}}</span></span><textarea rows="1" maxlength="1600" id="draft" placeholder="Message #home…" aria-label="Message Home"></textarea><button type="button" id="send" aria-label="Send"><span>Send</span><svg><use href="#arrow"/></svg></button></div>
-<div class="footnote"><button id="format" aria-expanded="false">Formatting help</button><span class="keys">Enter to send · Shift + Enter for a new line</span><span class="privacy">Anyone here can save a copy.</span></div>
+<div class="entry"><span id="self">{{avatar .User.Name .User.Avatar}}<span>{{.User.Name}}</span></span><textarea rows="1" maxlength="1600" id="draft" aria-autocomplete="list" aria-controls="speakers" placeholder="Message #home…" aria-label="Message Home"></textarea><button type="button" id="send" aria-label="Send"><span>Send</span><svg><use href="#arrow"/></svg></button></div>
+<div class="footnote"><button id="format" aria-expanded="false">Formatting help</button><span class="keys">@ to reply · Enter to send · Shift + Enter for a new line</span><span class="privacy">Anyone here can save a copy.</span></div>
 <div id="help" hidden><strong>**bold**</strong> · <em>_italic_</em> · <code>`code`</code> · [label](https://example.com) · &gt; quote · * list · ``` code block</div>
 </div>
 </section>
+<div id="source-preview" hidden></div>
 <div id="picker" hidden role="group" aria-label="React for free"></div>
 {{end}}

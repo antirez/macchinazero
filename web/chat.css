@@ -51,7 +51,9 @@ header{flex:none}
 .message .c-string{color:var(--c5)}
 .message .c-comment{color:var(--hint)}
 
-#log .add{margin-top:4px;width:28px;height:28px;align-self:start;color:var(--stamp);opacity:0;pointer-events:none}
+/* Keep the action on the last line even if the last word fills it. */
+#log .react-anchor{display:inline;position:relative}
+#log .add{position:absolute;left:5px;top:50%;transform:translateY(-50%);width:28px;height:28px;color:var(--stamp);opacity:0;pointer-events:none}
 #log .add svg{width:18px;height:18px}
 
 @media (hover:hover) {
@@ -59,7 +61,7 @@ header{flex:none}
   #log .line:hover .add {opacity:1;pointer-events:auto}
 }
 #log .line.tapped {background:var(--slate)}
-#log .line.tapped .add,#log .add:focus-visible {opacity:1;pointer-events:auto}
+#log .line.tapped .add,#log .add[aria-expanded=true],#log .add:focus-visible {opacity:1;pointer-events:auto}
 #log .add:hover{color:var(--active)}
 .counts{display:inline-flex;gap:5px;vertical-align:middle;align-items:center;margin-left:10px;line-height:1;flex-wrap:wrap}
 .counts:empty{display:none}
@@ -76,11 +78,11 @@ header{flex:none}
 .notice-line .wording a{color:var(--accent);font-weight:550}
 .notice-line .external{font:16px var(--mono);margin-left:7px}
 .notice-line{background:color-mix(in srgb,var(--gold) 5%,var(--paper))}
-#chat #bottom{position:absolute;bottom:10px;right:24px;padding:9px 13px;font:600 13px var(--mono);box-shadow:2px 2px var(--ink);color:var(--paper);background:var(--active);z-index:3}
+#chat #bottom,#chat #return-line{position:absolute;bottom:10px;right:24px;padding:9px 13px;font:600 13px var(--mono);box-shadow:2px 2px var(--ink);color:var(--paper);background:var(--active);z-index:3}
 .writing{flex:none;position:relative;background:var(--slate);border-top:1px solid var(--rule);padding:13px 20px 10px}
 .entry{background:var(--paper);border:1px solid var(--border);gap:10px;padding:5px 6px 5px 12px;min-height:50px}
 .entry:focus-within{border-color:var(--active);box-shadow:inset 0 0 0 1px var(--active)}
-#self{font:700 14px var(--mono);gap:8px;color:var(--c4)}
+#self{font:700 14px var(--mono);gap:8px}
 #self .avatar{width:25px;height:25px}
 #self:after{content:'>';color:var(--stamp)}
 #draft{background:none;resize:none;flex:1;font:15px/22px system-ui;min-width:0;min-height:24px;max-height:132px;padding:0;outline:none;border:none;color:var(--msg);box-shadow:none}
@@ -125,10 +127,10 @@ header{flex:none}
 @media(max-width:374px){.room-top .room-title{gap:7px}.room-top .room-settings{gap:6px;padding:0 8px}.room-settings button,.lifetime{font-size:11px}.footnote .privacy,#chat #format{font-size:10px}}
 
 @media(max-height:650px) and (min-width:771px){.mast{display:none}}
-/* Inline IRC: only the time and the add-reaction button have their own tracks. */
+/* Only the timestamp has a separate column. */
 #log .line {
   --indent:29px;
-  grid-template-columns:42px minmax(0,1fr) 28px;
+  grid-template-columns:42px minmax(0,1fr);
   gap:0 12px;
   align-items:start;
   padding:0 18px 0 20px;
@@ -154,18 +156,19 @@ header{flex:none}
 }
 #log .notice-line .nick svg {position:absolute;left:2px;top:10px;width:16px}
 #self span {text-box:trim-both cap alphabetic}
-#log .line .add {grid-area:1/3;align-self:start;margin-top:4px}
+#log .line:not(.notice-line) .wording {padding-right:33px}
+#log .message:has(> :is(pre,q,ol,ul):last-child) + .counts:empty + .react-anchor {
+  position:absolute;right:33px;bottom:22px;
+}
 #log .wording .message:has(pre:last-child) pre:last-child {margin:5px 0}
 #log .wording .message:has(pre:last-child)+.counts {margin-left:0}
-#log .wording .counts {max-width:100%}
-#log .line.notice-line .wording {grid-column:2/-1}
+#log .wording .counts {max-width:calc(100% - 10px)}
 #log .notice-line .nick {letter-spacing:.035em}
 @media (max-width:770px) {
-  #log .line {--indent:26px;grid-template-columns:34px minmax(0,1fr) 26px;gap:0 7px;padding:0 10px}
+  #log .line {--indent:26px;grid-template-columns:34px minmax(0,1fr);gap:0 7px;padding:0 10px}
   #log .line .nick {font-size:13px;margin-right:6px}
   #log .line time{font-size:11px}
   #log .nick .avatar{width:20px;height:20px}
-  #log .line .add{margin-top:5px}
   #log .line .message pre{font-size:12px;padding:6px 8px;white-space:pre-wrap}
 }
 @media (max-width:360px) {
@@ -185,4 +188,49 @@ header{flex:none}
 @media(max-width:770px) {
   .shell {height:100dvh}
   .room-title .presence {margin-left:auto}
+}
+
+/* Recent speakers and exact-line replies */
+#speakers,#source-preview {
+  background:var(--paper);color:var(--msg);border:1px solid var(--border);
+  box-shadow:3px 3px 0 #11102038;z-index:4;
+}
+#speakers {
+  position:absolute;bottom:calc(100% - 4px);left:20px;
+  width:min(530px,100% - 40px);max-height:min(242px,38dvh);
+  overflow:auto;overscroll-behavior:contain;
+}
+#speakers [role=option],#source-preview {
+  display:flex;align-items:center;gap:10px;font-size:14px;min-height:44px;padding:6px 12px;
+}
+#speakers [role=option] {cursor:pointer}
+#speakers [aria-selected=true] {
+  background:color-mix(in srgb,var(--nick) 9%,var(--paper));box-shadow:inset 3px 0 var(--nick);
+}
+@media (hover:hover) {
+  #speakers [role=option]:hover {background:var(--slate)}
+}
+:is(#speakers,#source-preview) .avatar {width:23px;height:23px;flex:none}
+:is(#speakers,#source-preview) b {color:var(--nick);font:700 14px var(--mono)}
+:is(#speakers,#source-preview) span {flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is(#speakers,#source-preview) time {font:12px var(--mono);color:var(--stamp)}
+#source-preview {position:fixed;width:min(510px,100vw - 12px);border-left:3px solid var(--nick,var(--accent))}
+#source-preview button {font:600 13px var(--mono);color:var(--accent);padding:4px;cursor:pointer;background:none;border:0;margin-left:auto}
+#log .nick[role=button] {cursor:pointer}
+#log .nick[role=button]:hover b {text-decoration:underline;text-underline-offset:3px}
+#chat #log .mention {color:var(--nick);-webkit-tap-highlight-color:transparent;font:600 .94em/1.3 var(--mono)}
+#log button.mention {gap:2px;vertical-align:baseline;line-height:inherit}
+#log button.mention svg {width:15px;height:15px;shape-rendering:auto}
+#log button.mention:is(:hover,:focus-visible) {text-decoration:underline;text-underline-offset:3px}
+#log .for-me {background:color-mix(in srgb,var(--nick) 10%,var(--paper))}
+#log .line.source-line {background:color-mix(in srgb,var(--nick) 10%,var(--paper))}
+#line-join {position:absolute;left:6px;width:8px;border:2px solid currentColor;border-right:0;pointer-events:none}
+#return-line:not([hidden]) + #bottom {display:none}
+@media(max-width:770px) {
+  #line-join {left:2px;width:5px}
+  #speakers {left:10px;width:calc(100% - 20px)}
+  #speakers [role=option],#source-preview {gap:7px;padding:6px 9px}
+  :is(#speakers,#source-preview) b {font-size:13px}
+  #source-preview {flex-wrap:wrap}
+  #source-preview span {order:1;flex-basis:100%}
 }

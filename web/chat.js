@@ -1,3 +1,5 @@
+import {mentions} from './chat-mentions.js?v=1';
+
 // A single in-flight sync keeps history, reactions and sends in cursor order.
 // No transcript or draft is written to client storage.
 const $ = id => document.getElementById(id);
@@ -6,6 +8,9 @@ const reactions = ['love','fun','insightful','thanks','wtf','sad'];
 const rows = new Map();
 let cursor = '', older = '', revision = '', offset = 0;
 let news = true, selected, timer, stopped = false, busy = false;
+const replies=mentions({rows,clock:()=>Date.now()+offset,resize:()=>keep(resize),
+  load:()=>{if (replies.needHistory(older)) schedule(0);}
+});
 try { news = localStorage.getItem('chat-news') !== 'off'; } catch {}
 $('ann').setAttribute('aria-checked',news);
 
@@ -99,6 +104,7 @@ function choose(row,btn) {
 
 function remove(row) {
   if (selected===row) closePicker();
+  replies.forget(row.id);
   rows.delete(row.id);
   row.el.remove();
 }
@@ -126,9 +132,6 @@ function message(line,avatars) {
   if (known) {counts(known,line);return;}
   if (line.Change) return; // A reaction to history we haven't loaded yet.
   const {row,word,nick}=insert(id,Number(id.split('-')[0]),line.Name,line.Text);
-  let hash=0;
-  for (const ch of line.Name) hash=(hash*31+ch.charCodeAt(0))>>>0;
-  nick.style.color='var(--c'+(hash%9)+')';
   // Only the site's avatar and Markdown renderers supply markup.
   nick.innerHTML=avatars[line.Name];
   child(nick,'b').textContent=line.Name;
@@ -138,9 +141,10 @@ function message(line,avatars) {
     link.target='_blank';
     link.rel='noopener noreferrer';
   }
+  replies.decorate(row,nick,msg,line.Refs);
   child(word,'span','counts');
   counts(row,line);
-  const btn=child(row.el,'button','add');
+  const btn=child(child(word,'span','react-anchor'),'button','add');
   btn.title='React for free';
   btn.setAttribute('aria-label','React for free to '+line.Name);
   btn.setAttribute('aria-expanded','false');
@@ -171,6 +175,7 @@ function announcements(stories) {
   }
 }
 function expire() {
+  replies.expire();
   const cutoff=Date.now()+offset-3600000;
   if (!edge.nextElementSibling || edge.nextElementSibling.ts>cutoff) return;
   while (edge.nextElementSibling?.ts<=cutoff) {
@@ -209,6 +214,8 @@ async function request(fields) {
     if (res.status===401 || res.status===403) {
       stopped=true;
       closePicker();
+      replies.reset();
+      for (const id of rows.keys()) replies.forget(id);
       rows.clear();
       log.replaceChildren(edge);
       $('active').textContent='Disconnected';
@@ -233,20 +240,21 @@ async function sync() {
   if (busy || stopped || (document.hidden&&!actions.length)) return;
   busy=true;
   const action=actions.shift();
-  const back=!action && older && log.scrollTop<80;
+  const back=!action && older && (log.scrollTop<80 || replies.needHistory(older));
   const data=action||{op:back?'older':'read'};
   let delay=2000;
   try {
     const catchingUp=!!cursor && !back;
     const page=await request({...data,cursor:back?older:cursor});
     keep(()=>apply(page,data.op));
+    replies.refresh(older,back);
     if (action || $('chat-error').dataset.offline) error('');
     delete $('chat-error').dataset.offline;
     if (data.op==='send') {
-      if (draft.value===data.text) {draft.value='';resize();}
+      if (draft.value===data.text) {draft.value='';replies.reset();resize();}
       follow();
     }
-    if (catchingUp && page.More || older && log.scrollHeight<=log.clientHeight+30) delay=80;
+    if (replies.needHistory(older) || catchingUp && page.More || older && log.scrollHeight<=log.clientHeight+30) delay=80;
     if (!saving && !stopped) $('save').disabled=false;
   } catch (e) {
     if (!action) $('chat-error').dataset.offline='1';
@@ -263,7 +271,7 @@ function resize() {draft.style.height='auto';draft.style.height=Math.min(132,dra
 function submit() {
   if ($('send').disabled || !draft.value.trim() || actions.length>=8) return;
   $('send').disabled=true;
-  enqueue({op:'send',text:draft.value});
+  enqueue({op:'send',text:draft.value,refs:replies.refs()});
   draft.focus({preventScroll:true});
 }
 
@@ -301,7 +309,7 @@ async function save() {
   } catch (e) {error(e.message);}
   finally {saving=false;button.disabled=stopped;}
 }
-$('bottom').onclick=follow;
+$('bottom').onclick=()=>{replies.resetJump();follow();};
 $('ann').onclick=()=>keep(()=>{
   news=!news;
   $('ann').setAttribute('aria-checked',news);
@@ -316,21 +324,8 @@ $('send').onclick=submit;
 $('save').onclick=save;
 draft.onkeydown=e=>{
   if (e.isComposing) return;
+  if (replies.key(e)) {e.preventDefault();e.stopPropagation();return;}
   if (e.key==='Enter'&&!e.shiftKey) {e.preventDefault();submit();}
-  if (e.key==='Tab'&&!e.shiftKey&&draft.selectionStart===draft.selectionEnd) {
-    const before=draft.value.slice(0,draft.selectionStart),prefix=before.match(/(?:^|\s)(@?[A-Za-z0-9_]+)$/)?.[1];
-    if (!prefix) return;
-    const start=draft.selectionStart-prefix.length;
-    const names=new Set();
-    for (const r of rows.values()) {
-      if (r.name && r.name.startsWith(prefix.replace(/^@/,'').toLowerCase())) names.add(r.name);
-    }
-    if (names.size===1) {
-      e.preventDefault();
-      draft.setRangeText((prefix.startsWith('@')?'@':'')+[...names][0]+(start===0?': ':' '),start,draft.selectionStart,'end');
-      resize();
-    }
-  }
 };
 draft.oninput=()=>keep(resize);
 document.addEventListener('keydown',e=>{
@@ -345,7 +340,7 @@ document.addEventListener('pointerdown',e=>{if (!e.target.closest('#picker,.add'
 function clearTap() {log.querySelector('.tapped')?.classList.remove('tapped');}
 document.addEventListener('click',e=>{
   const line=e.target.closest('#log .line:not(.notice-line)');
-  const reveal=line && !line.classList.contains('tapped') && !e.target.closest('button,a') &&
+  const reveal=line && !line.classList.contains('tapped') && !e.target.closest('button,a,.nick') &&
     (e.pointerType==='touch' || matchMedia('(hover:none)').matches) && getSelection().isCollapsed;
   clearTap();
   if (reveal) line.classList.add('tapped');

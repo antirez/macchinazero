@@ -201,3 +201,50 @@ func TestHomeChatAnnouncements(t *testing.T) {
 		t.Fatal("removed story")
 	}
 }
+
+func TestHomeChatMentions(t *testing.T) {
+	s, now, _ := moderatorFixture(t)
+	room := &chatRoom{pool: s.primary}
+	a, b, mod := authorRequest(t, s, "alice", now), authorRequest(t, s, "david", now), authorRequest(t, s, "operator", now)
+	a.room, b.room, mod.room = room, room, room
+	first := roomRequest(t, a, "op", "send", "text", "original").Lines[0].ID
+	key := s.prefix + "chat:" + first
+	expires, err := redis.Int64(s.do("PEXPIRETIME", key))
+	must(t, err)
+	later := roomRequest(t, a, "op", "send", "text", "later")
+	second := later.Lines[0].ID
+	refs := "alice.0=" + first + ",alice.1=" + second
+	reply := roomRequest(t, b, "op", "send", "text", "@alice then @alice", "refs", refs, "cursor", later.First)
+	if len(reply.Lines) != 1 || reply.Lines[0].Refs != refs {
+		t.Fatalf("wrong reply %#v", reply.Lines)
+	}
+	if next, _ := redis.Int64(s.do("PEXPIRETIME", key)); next != expires {
+		t.Fatal("reply extended the original lifetime")
+	}
+	for _, invalid := range []string{"alice.0=foo", "alice.1=" + first + "\n", "alice.01=" + first, "alice.-2=" + first, "david.0=" + first, strings.Repeat("alice.0="+first+",", 8) + "alice.0=" + first} {
+		refused(t, b.chatSync(url.Values{"op": {"send"}, "text": {"@alice"}, "refs": {invalid}}))
+	}
+	// A mismatched author or an expired pointer drops just the link.
+	miss := roomRequest(t, b, "op", "send", "text", "@david @alice", "refs", "david.0="+first+",alice.0=1000000000000-0", "cursor", reply.Cursor)
+	if len(miss.Lines) != 1 || miss.Lines[0].Refs != "" || miss.Lines[0].Text != "@david @alice" {
+		t.Fatal(miss.Lines)
+	}
+	check := func(want string) {
+		t.Helper()
+		for _, line := range roomRequest(t, a, "op", "read").Lines {
+			if line.ID == reply.Lines[0].ID {
+				if line.Refs != want || line.Text != "@alice then @alice" {
+					t.Fatal(line)
+				}
+				return
+			}
+		}
+		t.Fatal("lost reply")
+	}
+	check(refs)
+	roomRequest(t, mod, "op", "remove", "id", first)
+	check("alice.1=" + second)
+	_, err = s.do("PEXPIREAT", s.prefix+"chat:"+second, 1)
+	must(t, err)
+	check("")
+}

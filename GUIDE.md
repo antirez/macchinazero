@@ -552,6 +552,12 @@ hash immediately and appends a notification. Stream reads enforce the
 cutoff even between trims. A chat Redis restart empties the room. A site
 process update preserves the room and pending games.
 
+The @ picker uses the last ten minutes of messages, fetching earlier pages
+as needed. Selecting a speaker or clicking a nickname links that mention
+to one message ID. Each message can point to up to eight earlier lines.
+The chat script checks authorship on write and read. Removing a source
+or reaching its deadline leaves a plain mention. No quote is stored.
+
 ## Reading and syndication
 
 Search accepts a single title word. Focus the empty field to choose a filter,

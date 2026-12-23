@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -44,6 +45,7 @@ type chatLine struct {
 	Change   bool          `json:",omitempty"`
 	Counts   [6]int
 	Mine     string `json:",omitempty"`
+	Refs     string `json:",omitempty"`
 }
 
 type chatUpdate struct {
@@ -128,6 +130,7 @@ func (q *request) chatAccess(rev string) (*chatUpdate, error) {
 
 func (q *request) chatSync(f url.Values) error {
 	op, cursor, id, value := f.Get("op"), f.Get("cursor"), f.Get("id"), ""
+	var refs string
 	if cursor != "" && !chatID.MatchString(cursor) {
 		return bad("Invalid chat cursor.")
 	}
@@ -141,6 +144,23 @@ func (q *request) chatSync(f url.Values) error {
 		value = strings.TrimSpace(strings.ReplaceAll(f.Get("text"), "\r\n", "\n"))
 		if value == "" || !utf8.ValidString(value) || utf8.RuneCountInString(value) > 1600 || strings.IndexFunc(value, func(r rune) bool { return r != '\n' && r != '\t' && unicode.IsControl(r) }) >= 0 {
 			return bad("Write a message of up to 1,600 characters.")
+		}
+		// A selected occurrence is addressed by nick and ordinal. Never accept
+		// copied quotes, or let a client request arbitrary keys from Lua.
+		refs = f.Get("refs")
+		if refs != "" {
+			parts := strings.Split(refs, ",")
+			if len(parts) > 8 {
+				return bad("Link up to eight messages at a time.")
+			}
+			for _, ref := range parts {
+				key, target, _ := strings.Cut(ref, "=")
+				name, index, _ := strings.Cut(key, ".")
+				n, err := strconv.Atoi(index)
+				if !username.MatchString(name) || !chatID.MatchString(target) || err != nil || n < 0 || n >= 400 || strconv.Itoa(n) != index || !strings.Contains(value, "@"+name) {
+					return bad("Invalid message reference.")
+				}
+			}
 		}
 	case "react", "remove":
 		if !chatID.MatchString(id) {
@@ -163,7 +183,7 @@ func (q *request) chatSync(f url.Values) error {
 		return err
 	}
 	c := q.room.pool.Get()
-	result, err := redis.Values(chatScript.Do(c, q.prefix+"chat:", op, q.User.Name, cursor, id, value))
+	result, err := redis.Values(chatScript.Do(c, q.prefix+"chat:", op, q.User.Name, cursor, id, value, refs))
 	c.Close()
 	if err != nil {
 		return err
@@ -194,7 +214,7 @@ func (q *request) chatSync(f url.Values) error {
 		}
 		var line chatLine
 		v := &line.Counts
-		if _, err = redis.Scan(row, &line.ID, &line.Change, &line.Name, &line.Text, &line.Mine, &v[0], &v[1], &v[2], &v[3], &v[4], &v[5]); err != nil {
+		if _, err = redis.Scan(row, &line.ID, &line.Change, &line.Name, &line.Text, &line.Mine, &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &line.Refs); err != nil {
 			return err
 		}
 		if line.Name != "" {

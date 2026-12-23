@@ -1,6 +1,6 @@
 -- Volatile chat database. The stream orders inserts, reaction changes and
 -- removals. Only the expiring message hash contains text, author or reactions.
-local p,op,who,cursor,id,value = unpack(ARGV)
+local p,op,who,cursor,id,value,refs = unpack(ARGV)
 local call = redis.call
 local clock = call('TIME')
 local now = clock[1]*1000 + math.floor(clock[2]/1000)
@@ -23,10 +23,22 @@ local function allowed(kind,burst,interval)
     call('SET',key,nextAt+interval,'PX',burst*interval)
     return true
 end
+-- Keep only pointers to existing messages by the specified speaker. Recheck
+-- them on history reads. The quoted text never travels with the reply.
+local function references(list)
+    if not list then return false end
+    local kept = {}
+    for pair,name,target in string.gmatch(list,'(([a-z0-9_]+)%.%d+=(%d+%-%d+))') do
+        if call('HGET',p..target,'author') == name then kept[#kept+1]=pair end
+    end
+    return table.concat(kept,',')
+end
 if op == 'send' then
     if not allowed('say',4,2500) then return {'slow'} end
+    local links = references(refs)
     local msg = p..append('msg','')
     call('HSET',msg,'author',who,'text',value)
+    if links and links~='' then call('HSET',msg,'refs',links) end
     call('PEXPIREAT',msg,now+3600000)
     call('SET',p..'active',1,'EX',300)
 elseif op == 'react' or op == 'remove' then
@@ -73,7 +85,8 @@ for i=1,math.min(#events,limit) do
     local mid = changed and e[2][2] or e[1]
     if not seen[mid] and not (backwards and changed) then
         seen[mid] = true
-        local data = call('HMGET',p..mid,'author','text','by:'..who,'love','fun','insightful','thanks','wtf','sad')
+        local data = call('HMGET',p..mid,'author','text','by:'..who,'love','fun','insightful','thanks','wtf','sad','refs')
+        data[10] = not changed and references(data[10]) or false
         -- Missing payloads are tombstones for clients already displaying it.
         if data[1] or changed then
             rows[#rows+1] = {mid,changed and 1 or 0,unpack(data)}
