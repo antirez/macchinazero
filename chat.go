@@ -221,7 +221,7 @@ func (q *request) chatSync(f url.Values) error {
 			if line.Change {
 				line.Text = ""
 			} else {
-				line.HTML = body(line.Text)
+				line.HTML = chatBody(line.Text)
 				page.Avatars[line.Name] = ""
 			}
 		}

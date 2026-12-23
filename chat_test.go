@@ -27,6 +27,20 @@ func roomRequest(t *testing.T, q *request, fields ...string) chatUpdate {
 	return v
 }
 
+func TestChatSpacing(t *testing.T) {
+	for _, tc := range []struct{ text, want string }{
+		{"one\ntwo\n\nthree", "one\ntwo\n\nthree"},
+		{"one\r\n\r\n \t\r\n    \r\ntwo", "one\n\ntwo"},
+		{"one\n\n\n> quote\n\n\ntwo", "one\n\n<q>quote</q>\ntwo"},
+		{fence + "\none\n\n\nthree\n" + fence, "<pre><code>one\n\n\nthree</code></pre>"},
+		{"    one\n    \n    \n    three", "<pre><code>one\n\n\nthree</code></pre>"},
+	} {
+		if got := string(chatBody(tc.text)); got != tc.want {
+			t.Errorf("chat %q => %q, want %q", tc.text, got, tc.want)
+		}
+	}
+}
+
 func TestHomeChat(t *testing.T) {
 	s, now, key := moderatorFixture(t)
 	volatile := testStore(t)
@@ -56,12 +70,13 @@ func TestHomeChat(t *testing.T) {
 	if v.Active != 1 || v.First != "0-0" {
 		t.Fatal(v)
 	}
-	v = roomRequest(t, a, "op", "send", "text", "Hello **there** <i>unsafe</i>", "cursor", v.First)
+	const message = "Hello **there**\n\n\n<i>unsafe</i>"
+	v = roomRequest(t, a, "op", "send", "text", message, "cursor", v.First)
 	if len(v.Lines) != 1 || v.Active != 1 || !room.active.Load() {
 		t.Fatal(v)
 	}
 	l := v.Lines[0]
-	if l.Name != "alice" || !strings.Contains(string(l.HTML), "<strong>there</strong>") || strings.Contains(string(l.HTML), "<i>") || v.Avatars["alice"] == "" {
+	if l.Name != "alice" || l.Text != message || l.HTML != "Hello <strong>there</strong>\n\n&lt;i&gt;unsafe&lt;/i&gt;" || v.Avatars["alice"] == "" {
 		t.Fatal(l)
 	}
 	if exists, err := redis.Bool(s.do("EXISTS", s.prefix+"chat:events", s.prefix+"chat:"+l.ID)); err != nil || exists {
