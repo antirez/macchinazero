@@ -19,6 +19,7 @@ const (
 
 type page struct {
 	Cards          *cardPage
+	CardSummary    *profileCards
 	AppealScopes   []string
 	OpenAppeals    int
 	Board          *moderatorList
@@ -382,9 +383,24 @@ func (q *request) read(path string) error {
 			name := strings.TrimPrefix(path, "/u/")
 			user, err := q.lookup(name)
 			if err != nil {
-				return err
+				if e, ok := err.(*problem); !ok || e.code != http.StatusNotFound || !q.User.HomeModerator() || !username.MatchString(name) {
+					return err
+				}
+				retired, lookupErr := q.retiredUsername(name)
+				if lookupErr != nil {
+					return lookupErr
+				}
+				if !retired {
+					return err
+				}
+				p.View, p.Title = "deleted-profile", q.lang.text("title.deleted_profile")
+				p.Message = q.lang.text("profile.deleted_notice", name)
+				return q.render(http.StatusNotFound, p)
 			}
 			p.Profile, p.Title, key = user, name, "by:"+name
+			if err := p.profileCards(args); err != nil {
+				return err
+			}
 			switch args.Get("show") {
 			case "stories":
 				p.Mode, p.Title, key = "stories", q.lang.text("title.stories_by", name), "by-stories:"+name

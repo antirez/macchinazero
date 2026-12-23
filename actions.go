@@ -170,11 +170,10 @@ func (q *request) prepareSignup(f url.Values) error {
 		return err
 	}
 	if !taken {
-		_, err = redis.String(q.do("ZSCORE", q.prefix+"retired", q.retiredID(name)))
-		if err != nil && err != redis.ErrNil {
+		taken, err = q.retiredUsername(name)
+		if err != nil {
 			return err
 		}
-		taken = err == nil
 	}
 	if taken {
 		return bad("That username is taken.")

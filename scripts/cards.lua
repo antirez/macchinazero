@@ -41,9 +41,7 @@ if sub ~= '' and not call('ZSCORE',p..'subs',sub) then return '!Unknown communit
 local suffix = sub..':'..name
 local history, yellow = p..'cases:'..suffix,p..'yellow:'..suffix
 local function current()
-    local warnings = call('ZRANGEBYSCORE',yellow,'('..now,'+inf','LIMIT',0,2)
-    local ban = tonumber(call('HGET',user,'blocked:'..sub) or 0)
-    if ban <= now then ban = 0 end
+    local warnings,ban = cardStatus(p,sub,name,now)
     local last = call('ZREVRANGE',history,0,0)[1] or '0'
     return warnings,ban,last..':'..ban..':'..table.concat(warnings,',')
 end
@@ -147,6 +145,7 @@ if op == 'issue' then
     c.id = call('INCR',p..'card-seq')
     call('ZADD',p..'cards:'..name,c.id,c.id)
     call('ZADD',history,c.id,c.id)
+    cardIndexScope(p,c)
     if item then call('HSET',item,'card',c.id) end
     -- Never more than two pending warnings per member and scope.
     for _,old in ipairs(call('ZRANGEBYSCORE',yellow,'-inf',now)) do call('ZREM',yellow,old) end

@@ -38,7 +38,7 @@
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" sizes="any">
 {{template "install-head"}}
-<link rel="stylesheet" href="/static/site.css?v=171">
+<link rel="stylesheet" href="/static/site.css?v=172">
 {{$earlyControls := or .Followed (eq .View "thread" "feed" "submit")}}
 {{if $earlyControls}}<link rel="preload" href="/static/controls.js?v=8{{if eq lang "it"}}&amp;lang=it{{end}}" as="script">{{end}}
 {{range .Feeds}}<link rel="alternate" type="application/rss+xml" title="{{.Title}}" href="{{.URL}}">
@@ -163,7 +163,11 @@
       {{if .DailyLimitReached}}{{t "layout.you_ve_reached_today_s_earning" .ZoneLabel}}{{else}}{{t "layout.keep_reading_to_earn_streetcred_automatically"}}{{end}}
       <a href="/about#mining">{{t "layout.how_it_works"}}</a></span></p>
     <p><a href="{{.Return}}" data-back>{{t "layout.go_back"}}</a></p>
-  {{else if eq .View "error"}}<p class="notice">{{.Message}}</p><p><a href="/" data-back>{{t "layout.go_back"}}</a></p>
+  {{else if eq .View "error" "deleted-profile"}}
+    {{if eq .View "deleted-profile"}}
+      <p><span class="mod-badge">{{t "cards.private"}}</span> <small>{{t "profile.deleted_audience"}}</small></p>
+    {{end}}
+    <p class="notice">{{.Message}}</p><p><a href="/" data-back>{{t "layout.go_back"}}</a></p>
   {{else if eq .View "message"}}<p>{{.Message}}</p>
     <a href="{{if $base}}{{$base}}{{else}}/{{end}}">{{t "layout.back_to_top"}}</a>
   {{else if eq .View "privacy"}}{{template "privacy" .}}

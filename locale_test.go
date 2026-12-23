@@ -332,6 +332,10 @@ func TestItalianModerationNotices(t *testing.T) {
 	rome, err := s.locationFor("Europe/Rome")
 	must(t, err)
 	expires := (&request{lang: italian, zone: rome}).DateTime(now + 17*60)
+	profile := getPage(t, a.app, "/u/david?show=comments", 200, mod).Body.String()
+	if !strings.Contains(profile, "Sospensione fino al "+expires) || !strings.Contains(profile, "Vedi cronologia (1)") || strings.Contains(profile, "Private detail") {
+		t.Fatal("incorrect private moderation summary")
+	}
 	mine := getPage(t, d.app, "/account/cards", 200, member).Body.String()
 	for _, want := range []string{"Cartellino rosso", "Molestie", "Fino al " + expires, "Invia ricorso"} {
 		if !strings.Contains(mine, want) {
@@ -341,6 +345,28 @@ func TestItalianModerationNotices(t *testing.T) {
 	public := getPage(t, a.app, "/modlog?sub=music", 200, nil).Body.String()
 	if !strings.Contains(public, "17 minuti") || !strings.Contains(public, "Molestie") || strings.Contains(public, "Private detail") {
 		t.Error("incorrect public moderation summary")
+	}
+}
+
+func TestItalianDeletedProfile(t *testing.T) {
+	s, now, key := moderatorFixture(t)
+	must(t, s.initLanguage(italian))
+	_, err := s.do("HSET", s.prefix+"u:elena", "mod:", "admin")
+	must(t, err)
+	d := authorRequest(t, s, "david", now)
+	must(t, s.retireAccount(d.User, now, ""))
+	for _, name := range []string{"alice", "elena"} {
+		q := authorRequest(t, s, name, now)
+		must(t, q.login(name, key))
+		session := q.w.(*httptest.ResponseRecorder).Result().Cookies()[0]
+		body := getPage(t, q.app, "/u/david", 404, session).Body.String()
+		if name == "elena" {
+			if !strings.Contains(body, "L’account di david è stato eliminato.") || !strings.Contains(body, "Solo gli admin e i fondatori della Home") {
+				t.Fatal("missing private notice for Home admin")
+			}
+		} else if !strings.Contains(body, "Pagina non trovata.") || strings.Contains(body, "eliminato") {
+			t.Fatal("local moderator should see the ordinary 404")
+		}
 	}
 }
 

@@ -1,3 +1,21 @@
+{{define "profile-cards"}}
+<section class="profile-cards" id="moderation" aria-label="{{t "cards.profile_heading"}}">
+  <h2><span class="mod-badge">{{t "cards.private"}}</span> {{t "account.moderation"}} <small>{{t "cards.profile_audience"}}</small></h2>
+  {{range .CardSummary.Rows}}
+  <div class="scope-status">
+    <strong>{{scope .Sub}}{{if not .Sub}} <small>{{t "cards.profile_sitewide"}}</small>{{end}}</strong>
+    <span class="card-label yellow{{if not .Warnings}} clear{{end}}">{{t "cards.profile_warnings" .Warnings}}</span>
+    <span class="card-label red{{if not .Ban}} clear{{end}}">{{if not .Ban}}{{if .Sub}}{{t "cards.no_local_ban"}}{{else}}{{t "cards.no_ban"}}{{end}}{{else if .Permanent}}{{t "cards.permanent_ban"}}{{else}}{{t "cards.banned_until" ($.DateTime .Ban)}}{{end}}</span>
+    <a href="/cards?sub={{.Sub}}&amp;name={{$.Profile.Name}}{{if .Count}}#history{{end}}">{{if .Count}}{{t "cards.view_history" .Count}}{{else}}{{t "cards.moderate_member"}}{{end}} →</a>
+  </div>
+  {{end}}
+  {{with .CardSummary}}{{if or .Prev .Next}}<div class="panel-links" role="navigation" aria-label="{{t "cards.by_community"}}">
+    {{with .Prev}}<a href="{{.}}">← {{t "cards.prev_scopes"}}</a>{{end}}
+    {{with .Next}}<a href="{{.}}">{{t "cards.next_scopes"}} →</a>{{end}}
+  </div>{{end}}{{end}}
+</section>
+{{end}}
+
 {{define "cards"}}
 <div class="card-desk">
 {{with .Cards.Review}}
@@ -124,5 +142,5 @@
       <button>{{t "cards.review_decision"}}</button>
     </form>
   {{end}}
-  <h2>{{t "cards.history"}} · {{scope .Sub}}</h2>
+  <h2 id="history">{{t "cards.history"}} · {{.Profile.Name}} · {{scope .Sub}}</h2>
 {{end}}

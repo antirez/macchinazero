@@ -11,7 +11,11 @@ import (
 	"github.com/gomodule/redigo/redis"
 )
 
-var cards = script("cards", "authority", "modlog", "card_store")
+var (
+	cards             = script("cards", "authority", "modlog", "card_store")
+	cardSummary       = script("card_summary", "authority", "restrictions", "card_store")
+	cardScopesUpgrade = script("card_scopes_upgrade", "card_store")
+)
 
 // These numeric categories are the only reasons that reach the public log.
 // Append new categories without reordering old ones.
@@ -88,6 +92,64 @@ type cardPage struct {
 }
 
 func (b *cardPage) Reasons() []string { return cardReasons }
+
+type cardScope struct {
+	Sub             string
+	Warnings, Count int
+	Ban             int64
+}
+
+func (s cardScope) Permanent() bool { return s.Ban == permanent }
+
+type profileCards struct {
+	Rows       []cardScope
+	More       bool
+	Prev, Next string
+}
+
+// Scope pagination is independent of the member's public posts.
+func (p *page) profileCards(args url.Values) error {
+	if !p.User.Reviewer() || p.User.Name == p.Profile.Name {
+		return nil
+	}
+	const size = 8
+	n := max(1, number(args.Get("scopes")))
+	if n > 10000 {
+		return missing()
+	}
+	start := (n - 1) * size
+	params := []any{p.Now, p.viewer(), p.Profile.Name, start, size}
+	if !p.User.HomeModerator() {
+		grants := p.User.Moderates
+		for i := start; i < int64(len(grants)) && i <= start+size; i++ {
+			params = append(params, grants[i])
+		}
+	}
+	raw, err := p.run(cardSummary, params...)
+	if err != nil {
+		return err
+	}
+	var summary profileCards
+	if err := json.Unmarshal([]byte(raw), &summary); err != nil {
+		return err
+	}
+	if len(summary.Rows) == 0 {
+		return nil
+	}
+	link := func(page int64) string {
+		values := p.r.URL.Query()
+		values.Set("scopes", num(page))
+		return p.Path + "?" + values.Encode() + "#moderation"
+	}
+	if n > 1 {
+		summary.Prev = link(n - 1)
+	}
+	if summary.More {
+		summary.Next = link(n + 1)
+	}
+	p.CardSummary = &summary
+	return nil
+}
 
 func (p *page) cardPage(args url.Values, n int64) error {
 	p.View = "cards"
