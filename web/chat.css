@@ -113,7 +113,6 @@ header{flex:none}
   #chat .room-top{flex-direction:column;gap:0;padding:0;align-items:stretch}
   .room-top .room-title{display:flex;gap:12px;min-height:55px;padding:0 10px 0 12px;background:var(--night);color:white}
   .room-title h1{color:#fff8e6;--hash:#ffda69;filter:none}
-  .room-title h1 svg{width:76px;height:14px}
   .room-top .presence{color:#e2dfff;font-size:12px}
   .presence i{background:#6cf4b4}
   .back{display:flex;color:#e5e3fc;padding:8px 4px}
