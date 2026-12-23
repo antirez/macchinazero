@@ -155,6 +155,37 @@ func (q *request) exportAccount(f url.Values) error {
 			}
 		}
 	}
+	if _, err = q.w.Write([]byte(`],"moderation":[`)); err != nil {
+		return err
+	}
+	first = true
+	for start := 0; ; start += feedSize {
+		raw, err := q.run(cards, "mine", q.Now, u.Name, "", u.Name, start, feedSize)
+		if err != nil {
+			return err
+		}
+		var page cardPage
+		if err = json.Unmarshal([]byte(raw), &page); err != nil {
+			return err
+		}
+		for _, c := range page.Rows {
+			if !first {
+				if _, err = q.w.Write([]byte(",")); err != nil {
+					return err
+				}
+			}
+			first = false
+			if err = enc.Encode(struct {
+				ID, Time, Item, Expires, Revoked, Submitted, Reviewed         int64
+				Scope, Action, Reason, Explanation, Appeal, Outcome, Response string
+			}{c.ID, c.Time, c.Item, c.Expires, c.Revoked, c.Submitted, c.Reviewed, communityLabel(c.Sub), english.cardLabel(c.Kind), english.cardReason(c.Reason), c.Note, c.Appeal, c.Outcome, c.Reply}); err != nil {
+				return err
+			}
+		}
+		if !page.More {
+			break
+		}
+	}
 	_, err = q.w.Write([]byte("]}\n"))
 	return err
 }

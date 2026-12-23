@@ -20,7 +20,7 @@
       {{if .Election}}<a href="{{.ScopedURL "/admins"}}">{{t "role_page.admins"}}</a>
       {{else if .Board.CanVote}}<a href="{{.ScopedURL "/founders"}}">{{t "role_page.manage_founders"}}</a>{{end}}
       <a href="{{.ScopedURL "/modlog"}}">{{t "role_page.moderation_log"}}</a>
-      {{if .User.CanModerate .Sub}}<a href="/review?sub={{.Sub}}">{{t "role_page.review_reports"}}</a>{{end}}
+      {{if .User.CanModerate .Sub}}<a href="/review?sub={{.Sub}}">{{t "role_page.review_reports"}}</a> <a href="/cards?sub={{.Sub}}">{{t "cards.moderate_users"}} →</a>{{end}}
     </div>
   </div>
   {{if eq .Mode "role-error"}}
@@ -51,7 +51,7 @@
         </div>
       </div>
       {{if .Board}}
-        {{if .Profile.Mod}}<p class="notice">{{t "role_confirm.this_removes_the_local_grant_only"}}</p>{{end}}
+        {{if and (eq .Mode "remove") (or .Profile.Mod (and .Sub .Profile.HomeModerator))}}<p class="notice">{{t "role_confirm.this_removes_the_local_grant_only"}}</p>{{end}}
         {{template "admin-rules" .}}
       {{else}}
         {{template "founder-rules" .}}

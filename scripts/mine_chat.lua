@@ -8,6 +8,7 @@ local key=base..'game:'..id
 local rev,a,b,names,actor,previous,ready,expires,done,seq=unpack(call('HMGET',key,
     'rev','a','b','names','actor','previous','readyAt','expires','done','chatSeq'))
 now=math.max(tonumber(now),tonumber(call('TIME')[1]))
+if barred(p,who,'',now) then return {'closed'} end
 if not actor or not expires or now>=tonumber(expires) then return {'closed'} end
 local players={}
 for name in string.gmatch(names or (a..','..b),'[^,]+') do players[#players+1]=name end

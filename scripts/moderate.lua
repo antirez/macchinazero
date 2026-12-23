@@ -17,6 +17,9 @@ end
 -- only until the author edits the item. Neither set grows per edit.
 local queue, reports = p..'check', p..'reports:'..id
 local sub = field('sub')
+-- Leave privacy reporting, deletion and removal of attribution available.
+if op ~= 'delete' and op ~= 'anonymize' and not (op == 'report' and ARGV[8] == 'privacy')
+    and barred(p,user,sub,now) then return restriction end
 local onVersion = p..'reported-version:'..id
 local reasons = p..'reasons:'..id
 if op == 'report' then

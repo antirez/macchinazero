@@ -21,6 +21,12 @@
         {{else if eq .Action "elected"}}{{t "modlog.became_a_founder_of"}} {{scope $.Sub}}
         {{else if eq .Action "removed"}}{{t "modlog.was_removed_as_a_founder_of"}} {{scope $.Sub}}
         {{else if eq .Action "resigned"}}{{t "modlog.stepped_down_as_a_founder_of"}} {{scope $.Sub}}
+        {{else if eq .Action "yellow"}}{{t "modlog.yellow"}} · {{cardReason .ID}}
+        {{else if eq .Action "auto"}}{{t "modlog.auto"}} · {{cardReason .ID}}
+        {{else if eq .Action "red"}}{{t "modlog.red"}} · {{cardLength .Other}} · {{cardReason .ID}}
+        {{else if eq .Action "revoke"}}{{t "modlog.revoke"}} · {{cardReason .ID}}
+        {{else if eq .Action "uphold"}}{{t "modlog.uphold"}} · {{cardReason .ID}}
+        {{else if eq .Action "rescinded"}}{{t "modlog.rescinded"}} · {{cardReason .ID}}
         {{else if eq .Action "timezone"}}{{t "site.zone_changed"}} <bdi>{{.Target}}</bdi>
         {{else if eq .Action "languageen"}}{{t "site.changed"}} <span lang="en">English</span>
         {{else if eq .Action "languageit"}}{{t "site.changed"}} <span lang="it">Italiano</span>

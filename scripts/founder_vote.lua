@@ -5,6 +5,7 @@ local call = redis.call
 now = tonumber(now)
 local due = op == 'finish' and #ARGV == 3
 local sub = ARGV[10] or ''
+if not due and op ~= 'resign' and op ~= 'decline' and barred(p,user,sub,now) then return restriction end
 if due then
     -- Claim and resolve one due scope atomically, even with multiple workers.
     sub = call('ZRANGEBYSCORE',p..'founder-due','-inf',now,'LIMIT',0,1)[1]

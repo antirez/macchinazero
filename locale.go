@@ -153,6 +153,8 @@ type siteResources struct {
 func buildResources(l locale) (*siteResources, error) {
 	pages, err := template.New("site").Funcs(helpers).Funcs(template.FuncMap{
 		"authorHTML": l.authorHTML, "storyTitle": l.storyTitle,
+		"cardReason": l.cardReason, "cardLength": l.cardLength,
+		"cardLabel": l.cardLabel, "cardSummary": l.cardSummary,
 		"t": l.text, "lang": l.code,
 		"remaining": l.remaining,
 		"decimalText": func(s string) string {

@@ -1,0 +1,128 @@
+{{define "cards"}}
+<div class="card-desk">
+{{with .Cards.Review}}
+  <h2>{{cardSummary .}} · {{.Name}}</h2>
+  <p class="notice"><strong>{{if .Sub}}{{t "cards.only" (scope .Sub)}}{{else}}{{t "cards.whole_site"}}{{end}}</strong>
+    {{if and (not .Sub) (eq .Op "issue") (or .Escalates (eq .Kind "red"))}}<br>{{t "cards.forfeit"}}{{if $.Cards.InGame}} {{t "cards.playing"}}{{end}}{{end}}
+  </p>
+  <p>{{t "cards.reason"}} · <strong>{{cardReason .Reason}}</strong>{{with .Item}} · {{t "cards.contribution" .}}{{end}}</p>
+  {{with .Note}}<p class="case-text">{{.}}</p>{{end}}
+  <p><small>{{t "cards.disclosure"}}</small></p>
+  <form method="post" action="/cards" class="inline">
+    {{template "csrf" $}}<input type="hidden" name="op" value="confirm">
+    <input type="hidden" name="decision" value="{{$.Cards.Signed}}">
+    <button class="danger">{{t "cards.confirm"}}</button>
+    <a href="/cards?sub={{.Sub}}&amp;name={{.Name}}{{if .Item}}&amp;item={{.Item}}{{end}}">{{t "layout.cancel"}}</a>
+  </form>
+{{else}}
+  {{if eq .Mode "mine"}}
+    <p>{{t "cards.rules"}}</p>
+    {{if .User.CardNotice}}<form method="post" action="/account/cards" class="inline">
+      {{template "csrf" .}}<input type="hidden" name="notice" value="{{.User.CardNotice}}">
+      <button class="secondary" name="op" value="ack">{{t "cards.ack"}}</button></form>{{end}}
+  {{else}}
+    <div class="panel-links">
+      <strong>{{if eq .Mode "allappeals"}}{{t "review_filters.all_communities"}}{{else if .Sub}}{{scope .Sub}}{{else}}{{t "cards.global"}}{{end}}</strong>
+      <a href="/cards?sub={{.Sub}}">{{t "cards.banned"}}</a>
+      <a href="/cards?sub={{.Sub}}&amp;tab=appeals">{{t "cards.appeals"}}</a>
+      <a href="/modlog?sub={{.Sub}}">{{t "cards.log"}}</a>
+    </div>
+    <form class="case-search" method="get" action="/cards">
+      {{if .User.HomeModerator}}
+      <label>{{t "cards.community"}}<input type="text" name="sub" value="{{.Sub}}" placeholder="{{t "cards.global_hint"}}" maxlength="33" autocapitalize="off"></label>
+      {{else}}
+      <label>{{t "cards.community"}}<select name="sub">{{range .User.Moderates}}<option value="{{.}}" {{if eq . $.Sub}}selected{{end}}>{{scope .}}</option>{{end}}</select></label>
+      {{end}}
+      <label>{{t "role_picker.username"}}<input type="text" name="name" value="{{with .Profile}}{{.Name}}{{end}}" placeholder="{{t "cards.exact"}}" maxlength="16" autocapitalize="off"></label>
+      <button>{{t "communities.search"}}</button>
+    </form>
+    {{if eq .Mode "member"}}{{template "card-member" .}}{{end}}
+    {{if eq .Mode "banned"}}<p><small>{{t "cards.ban_list"}}</small></p>{{end}}
+  {{end}}
+  {{range .Cards.Rows}}
+  <article class="case-row">
+    <div class="panel-links">
+      {{if not (eq $.Mode "mine" "member")}}<strong><a href="/cards?sub={{.Sub}}&amp;name={{.Name}}">{{.Name}}</a></strong>{{end}}
+      <strong class="card-label {{.Kind}}">{{cardLabel .Kind}}</strong>
+      <span>{{scope .Sub}} · {{cardReason .Reason}}</span>
+      <small>#{{.ID}} · {{$.DateTime .Time}}</small>
+    </div>
+    <p>{{if .Revoked}}{{t "cards.revoked" ($.DateTime .Revoked)}}{{else if .Consumed}}{{t "cards.consumed" .Consumed}}{{else if le .Expires $.Now}}{{t "cards.expired" ($.DateTime .Expires)}}{{else if .Permanent}}{{t "cards.permanent"}}{{else}}{{t "cards.until" ($.DateTime .Expires)}}{{end}}
+      {{if .Item}} · <a href="/item/{{.Root}}{{if ne .Root .Item}}#c{{.Item}}{{end}}">{{if eq .Root .Item}}{{t "review_content.story"}}{{else}}{{t "review_content.comment"}}{{end}} #{{.Item}}</a>{{end}}
+    </p>
+    {{if ne $.Mode "banned"}}
+      {{if .Note}}<p class="case-text">{{.Note}}</p>{{end}}
+      {{if .Cancelled}}<p>{{t "cards.lifted"}}</p>{{end}}
+      {{if .Appeal}}<p class="case-text"><strong>{{t "cards.appeal"}} · {{if eq .Outcome "upheld"}}{{t "cards.upheld"}}{{else if eq .Outcome "reversed"}}{{t "cards.reversed"}}{{else}}{{t "cards.pending"}}{{end}}</strong><br>{{.Appeal}}</p>{{end}}
+      {{if .Reply}}<p class="case-text"><strong>{{t "cards.decision"}} · {{$.DateTime .Reviewed}}</strong><br>{{.Reply}}</p>{{end}}
+      {{if eq $.Mode "mine"}}
+        {{if .CanAppeal $.Now}}
+        <details><summary>{{t "cards.file_appeal"}}</summary>
+          <form method="post" action="/account/cards" class="stack">
+            {{template "csrf" $}}<input type="hidden" name="sub" value="{{.Sub}}"><input type="hidden" name="id" value="{{.ID}}">
+            <label>{{t "cards.appeal_prompt"}}<textarea name="note" rows="3" maxlength="600" required></textarea></label>
+            <button name="op" value="appeal">{{t "cards.submit"}}</button>
+          </form>
+        </details>{{end}}
+      {{else if not .Revoked}}
+        {{if eq .Name $.User.Name}}{{t "cards.own_case"}}
+        {{else if and .Appeal (not .Outcome) (eq .By $.User.Serial)}}{{t "cards.own_appeal"}}
+        {{else}}
+        <details><summary>{{if and .Appeal (not .Outcome)}}{{t "cards.review_appeal"}}{{else}}{{t "cards.revoke"}}{{end}}</summary>
+          <form method="post" action="/cards" class="stack">
+            {{template "csrf" $}}<input type="hidden" name="sub" value="{{.Sub}}"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="name" value="{{.Name}}">
+            <label>{{t "cards.response"}}<textarea name="note" rows="2" maxlength="600" required></textarea></label>
+            <div class="inline"><button name="op" value="revoke">{{t "cards.review_revoke"}}</button>
+              {{if and .Appeal (not .Outcome)}}<button class="secondary" name="op" value="uphold">{{t "cards.review_uphold"}}</button>{{end}}
+            </div>
+          </form>
+        </details>
+        {{end}}
+      {{end}}
+    {{else}}<a href="/cards?sub={{.Sub}}&amp;name={{.Name}}">{{t "cards.lift"}}</a>{{end}}
+  </article>
+  {{else}}<p class="empty">{{if eq .Mode "banned"}}{{t "cards.empty_bans"}}{{else if eq .Mode "appeals" "allappeals"}}{{t "cards.empty_appeals"}}{{else}}{{t "cards.empty_notices"}}{{end}}</p>{{end}}
+  {{template "pager" .}}
+{{end}}
+</div>
+{{end}}
+
+{{define "card-member"}}
+  <h2 class="panel-links">{{avatar .Profile.Name .Profile.Avatar}} <a href="/u/{{.Profile.Name}}">{{.Profile.Name}}</a>
+    <small>{{t "cards.warnings" .Cards.Warnings (scope .Sub)}}</small>
+  </h2>
+  {{with .Story}}<p><a href="{{.Permalink}}">{{if .Story}}{{t "review_content.story"}}{{else}}{{t "review_content.comment"}}{{end}} #{{.ID}}</a> · {{if .Story}}{{.Title}}{{else}}{{preview .Text}}{{end}}</p>{{end}}
+  {{if .Cards.Ban}}<p class="notice">{{t "cards.suspended"}} · {{.CardEnd .Cards.Ban}}</p>
+  {{else if or (eq .Profile.Name .User.Name) .Profile.Mod (and (not .User.Mod) .Profile.HomeModerator) (and (not .User.HomeModerator) (.Profile.CanModerate .Sub))}}
+    <p>{{t "cards.protected"}}</p>
+  {{else}}
+    {{if not .Sub}}<p class="notice"><strong>{{t "cards.home_bans"}}</strong> {{t "cards.include_games"}}</p>{{end}}
+    {{if eq .Cards.Warnings 2}}<p class="notice">{{t "cards.next_warning"}} <strong>{{t "cards.seven_days"}}</strong>.</p>{{end}}
+    <form method="post" action="/cards" class="stack case-issue">
+      {{template "csrf" .}}<input type="hidden" name="op" value="issue">
+      <input type="hidden" name="name" value="{{.Profile.Name}}"><input type="hidden" name="sub" value="{{.Sub}}">
+      <input type="hidden" name="state" value="{{.Cards.State}}">
+      {{with .Story}}<input type="hidden" name="item" value="{{.ID}}">{{end}}
+      <div class="inline">
+        <label class="card-label yellow"><input type="radio" name="kind" value="yellow" checked> {{t "cards.yellow"}}</label>
+        <label class="card-label red"><input type="radio" name="kind" value="red"> {{t "cards.red"}}</label>
+      </div>
+      <div class="case-duration">
+        <label>{{t "cards.duration"}}<select name="length">
+          <option value="3600">{{cardLength 3600}}</option><option value="86400">{{cardLength 86400}}</option><option value="604800">{{cardLength 604800}}</option>
+          <option value="2592000">{{cardLength 2592000}}</option><option value="31536000">{{cardLength 31536000}}</option>
+          <option value="custom">{{t "cards.custom"}}</option><option value="permanent">{{t "cards.permanent"}}</option>
+        </select></label>
+        <div class="inline case-custom"><label>{{t "cards.amount"}}<input type="number" min="1" name="amount"></label>
+          <label>{{t "cards.unit"}}<select name="unit"><option value="minutes">{{t "cards.unit_minutes"}}</option><option value="hours">{{t "cards.unit_hours"}}</option><option value="days">{{t "cards.unit_days"}}</option></select></label>
+        </div>
+      </div>
+      <label>{{t "cards.reason_label"}}<select name="reason" required><option value="">{{t "cards.choose"}}</option>
+        {{range $n,$label:=.Cards.Reasons}}{{if $n}}<option value="{{$n}}">{{t $label}}</option>{{end}}{{end}}</select></label>
+      <label>{{t "cards.explanation"}}<textarea name="note" rows="3" maxlength="600" {{if not .Story}}required{{end}}></textarea></label>
+      <small>{{t "cards.explain_help"}}</small>
+      <button>{{t "cards.review_decision"}}</button>
+    </form>
+  {{end}}
+  <h2>{{t "cards.history"}} · {{scope .Sub}}</h2>
+{{end}}

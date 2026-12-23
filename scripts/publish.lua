@@ -132,6 +132,7 @@ else
     end
 end
 
+if user ~= '' and barred(p,user,sub,now) then return restriction end
 if ticket ~= '' then
     -- Honor outstanding passes once, without a second charge.
     if user ~= '' or not anonymous then return '!Invalid anonymous submission.' end

@@ -7,9 +7,9 @@
 {{define "review"}}
 <section class="panel review">
   <div class="panel-heading">
-    <h1>{{.Title}}{{if .Story}} · {{scope .Story.Sub}}{{else if and (not .User.Mod) (eq (len .User.Moderates) 1)}} · {{scope .Sub}}{{end}}</h1>
+    <h1>{{.Title}}{{if .Story}} · {{scope .Story.Sub}}{{else if and (not .User.HomeModerator) (eq (len .User.Moderates) 1)}} · {{scope .Sub}}{{end}}</h1>
     {{if .Story}}
-      <a href="{{if and .User.Mod (not .ScopedReview)}}/review{{else}}/review?sub={{.Story.Sub}}{{end}}">{{t "review.review_reports"}}</a>
+      <a href="{{if and .User.HomeModerator (not .ScopedReview)}}/review{{else}}/review?sub={{.Story.Sub}}{{end}}">{{t "review.review_reports"}}</a>
     {{else if .PendingReviews}}
       <strong>{{.PendingReviews}} {{if eq .PendingReviews 1}}{{t "moderation.one"}}{{else}}{{t "moderation.many"}}{{end}}</strong>
     {{end}}
@@ -19,13 +19,14 @@
 {{end}}
 
 {{define "review-queue"}}
+  <p class="panel-links"><a href="{{.ScopedURL "/cards"}}">{{t "cards.moderate_bans"}} →</a></p>
   <p>{{t "review_queue.items_appear_here_after"}} {{.Reports}} {{if eq .Reports 1}}{{t "reports.distinct.one"}}{{else}}{{t "reports.distinct.many"}}{{end}}{{t "review_queue.reports_alone_never_hide_a_story"}}</p>
-  {{if and .User.Mod (gt (len .ReviewCounts) 8)}}
+  {{if and .User.HomeModerator (gt (len .ReviewCounts) 8)}}
     <details>
       <summary>{{if .ScopedReview}}{{scope .Sub}}{{with index .ReviewCounts .Sub}} ({{.}}){{end}}{{else}}{{t "review_queue.all_communities"}}{{end}} {{t "review_queue.change_community"}}</summary>
       {{template "review-filters" .}}
     </details>
-  {{else if or .User.Mod (gt (len .ReviewCounts) 1)}}
+  {{else if or .User.HomeModerator (gt (len .ReviewCounts) 1)}}
     {{template "review-filters" .}}
   {{end}}
   {{range .Items}}
@@ -37,7 +38,7 @@
         {{template "report-summary" .}}
         <div class="review-actions">
           <button name="decision" value="keep">{{t "review_queue.keep"}}</button>
-          <a class="review-more secondary" href="/review?id={{.ID}}{{if and $.ScopedReview $.User.Mod}}&amp;sub={{.Sub}}{{end}}">{{t "review_queue.moderate"}}</a>
+          <a class="review-more secondary" href="/review?id={{.ID}}{{if and $.ScopedReview $.User.HomeModerator}}&amp;sub={{.Sub}}{{end}}">{{t "review_queue.moderate"}}</a>
         </div>
       </form>
     </article>
@@ -49,7 +50,7 @@
 
 {{define "review-filters"}}
   <div class="panel-links" role="navigation" aria-label="{{t "review_filters.report_queues"}}">
-    {{if .User.Mod}}
+    {{if .User.HomeModerator}}
       {{if .ScopedReview}}<a href="/review">{{t "review_filters.all_communities"}}</a>
       {{else}}<strong aria-current="page">{{t "review_filters.all_communities"}}</strong>{{end}}
     {{end}}
@@ -90,6 +91,7 @@
   {{if .Target}}<p>{{t "review_detail.move_comments_from_the_first_story"}}</p>{{end}}
   <article class="review-item">
     {{template "review-content" (row . .Story)}}
+    {{if and (not .Story.Anonymous) (ne .Story.Author .User.Name)}}<p><a href="/cards?sub={{.Story.Sub}}&amp;item={{.Story.ID}}">{{t "cards.moderate_member"}} →</a></p>{{end}}
     {{if .Story.Story}}
       {{if .Story.Reports}}<div class="check">{{template "report-summary" .Story}}</div>{{end}}
     {{else}}

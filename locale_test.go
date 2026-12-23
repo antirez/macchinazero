@@ -306,3 +306,59 @@ func TestItalianDuplicateDraft(t *testing.T) {
 		}
 	}
 }
+
+func TestItalianModerationNotices(t *testing.T) {
+	s, now, key := moderatorFixture(t)
+	must(t, s.initLanguage(italian))
+	must(t, s.initTimeZone("Europe/Rome"))
+	a := authorRequest(t, s, "alice", now)
+	a.lang, a.CSRF = italian, token()
+	must(t, a.login("alice", key))
+	mod := a.w.(*httptest.ResponseRecorder).Result().Cookies()[0]
+	d := authorRequest(t, s, "david", now)
+	must(t, d.login("david", key))
+	member := d.w.(*httptest.ResponseRecorder).Result().Cookies()[0]
+
+	form := getPage(t, a.app, "/cards?sub=music&name=david", 200, mod).Body.String()
+	if !strings.Contains(form, `value="minutes">minuti`) {
+		t.Fatal("localized duration missing or changed the submitted unit")
+	}
+	postCard(t, a, offerCard(t, a, "music", "david", "red", "custom", 0))
+	if !strings.Contains(getPage(t, d.app, "/", 200, member).Body.String(), "Hai un avviso di moderazione") {
+		t.Fatal("missing moderation notice")
+	}
+	rome, err := s.locationFor("Europe/Rome")
+	must(t, err)
+	expires := (&request{lang: italian, zone: rome}).DateTime(now + 17*60)
+	mine := getPage(t, d.app, "/account/cards", 200, member).Body.String()
+	for _, want := range []string{"Cartellino rosso", "Molestie", "Fino al " + expires, "Invia ricorso"} {
+		if !strings.Contains(mine, want) {
+			t.Errorf("missing %q in private notice", want)
+		}
+	}
+	public := getPage(t, a.app, "/modlog?sub=music", 200, nil).Body.String()
+	if !strings.Contains(public, "17 minuti") || !strings.Contains(public, "Molestie") || strings.Contains(public, "Private detail") {
+		t.Error("incorrect public moderation summary")
+	}
+}
+
+func TestItalianTelegramFeedback(t *testing.T) {
+	s := testStore(t)
+	must(t, s.initLanguage(italian))
+	a, err := newApp(s, "https://example.test")
+	must(t, err)
+	a.bot = &telegram{}
+	var update telegramUpdate
+	msg := &update.Message
+	msg.Chat.Type, msg.Chat.ID, msg.From.ID = "private", 123, 123
+	msg.Date, msg.Text = time.Now().Unix(), "/recover"
+	for i := 1; i <= 8; i++ {
+		reply, err := a.telegramReply(update)
+		must(t, err)
+		text, _ := reply["text"].(string)
+		if !strings.Contains(text, "non è collegato") || !strings.Contains(text, a.origin+"/account") ||
+			strings.Contains(text, "verranno sospese") != (i == 8) {
+			t.Fatalf("incorrect recovery feedback on request %d", i)
+		}
+	}
+}

@@ -14,7 +14,7 @@ import (
 
 var (
 	retire      = calendarScript("retire", 1, "ledger", "founding_team", "holds", "revoke")
-	erase       = calendarScript("erase", 0, "authority", "ballots", "revoke")
+	erase       = calendarScript("erase", 0, "card_store", "authority", "ballots", "revoke")
 	eraseItem   = script("erase_item", "front", "inbox", "detach", "preview_refs")
 	replayItem  = script("replay_item", "front", "inbox", "detach", "preview_refs")
 	indexMember = script("member_index")

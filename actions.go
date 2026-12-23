@@ -28,6 +28,7 @@ var (
 
 type account struct {
 	CommentChoice                    string
+	CardNotice                       string
 	earnedDay, earned                int64
 	Serial                           int64
 	Bio, Website                     string
@@ -73,7 +74,7 @@ func (s *store) lookup(name string) (*account, error) {
 	}
 	moderates, founds, creates := communityRoles(m)
 	return &account{Name: name, Serial: number(m["serial"]), Bio: m["bio"], Website: m["website"], ProfileLocked: m["profile_locked"] == "1", ProfileVersion: number(m["profile_version"]),
-		CommentChoice:  m["comment_choice_v1"],
+		CommentChoice: m["comment_choice_v1"], CardNotice: m["card_notice"],
 		passkeyVersion: m["passkey_version"], HasPasskeys: number(m["passkeys"]) > 0, offerPasskey: m["passkey_offer"] == "1",
 		Avatar: m["avatar"], AvatarLocked: m["avatar_locked"] == "1", keyHash: m["key"], Created: number(m["created"]),
 		Balance: number(m["balance"]), Held: number(m["held"]), BalanceSeq: number(m["tx"]), Accepted: number(m["accepted"]),
@@ -363,6 +364,8 @@ func (q *request) post(path string, f url.Values) error {
 		return q.redirect(communityReturn(f))
 	case "/propose", "/back", "/withdraw":
 		return q.founding(path, f)
+	case "/cards", "/account/cards":
+		return q.cardAction(path, f)
 	case "/review":
 		return q.decide(f)
 	case "/admins", "/moderators": // Also accept forms opened before the rename.

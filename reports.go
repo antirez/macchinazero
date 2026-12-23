@@ -22,7 +22,7 @@ func validReason(code string) bool { return slices.Contains(reasonCodes, code) }
 
 var reviewScopes = script("review_scopes")
 
-// Only site founders need to discover queues outside their own grants.
+// Only Home moderators need to discover queues outside their own grants.
 // Include Home and the selected scope even after their last item is cleared.
 func (p *page) founderReviewCounts(c redis.Conn) error {
 	p.ReviewCounts = map[string]int{"": 0}

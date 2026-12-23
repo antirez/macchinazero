@@ -41,6 +41,7 @@ if op == 'expire' then
     return 'ok'
 end
 
+if (op == 'propose' or op == 'back') and barred(p,name,'',now) then return restriction end
 local account = p..'u:'..name
 if not call('HGET',account,'created') then return '!Sign in first.' end
 local open = call('ZSCORE',p..'subs',sub)

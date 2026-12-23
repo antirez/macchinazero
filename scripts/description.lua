@@ -6,6 +6,7 @@ if sub == '' or not call('ZSCORE',p..'subs',sub) then return '!Unknown community
 if not call('HGET',actor,'created') or not moderates(actor,sub) then
     return '!Only community moderators can edit the description.'
 end
+if barred(p,user,sub,now) then return restriction end
 local current = call('HGET',key,sub) or ''
 if current == text then return 'ok' end
 if current ~= previous then return '!The description changed. Reload before editing it again.' end

@@ -7,6 +7,14 @@ if not id then return 'done' end
 -- Drain merges first. They move replies and can change their parents.
 if call('ZCARD',p..'merges') > 0 then return 'wait' end
 local function get(field) return tonumber(call('HGET',job,field) or 0) end
+local cards = call('ZRANGE',p..'cards:'..name,0,15)
+if #cards > 0 then
+    for _,cid in ipairs(cards) do
+        local c = cardRead(p,cid)
+        if c then cardErase(p,c) else call('ZREM',p..'cards:'..name,cid) end
+    end
+    return 'more'
+end
 local cursor = get('cursor')
 local last = get('last')
 if cursor < last then

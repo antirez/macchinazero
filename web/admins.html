@@ -35,7 +35,7 @@
   <div class="admin-rosters role-roster">
     <section>
       <h2>{{t "admins.appointed_admins"}} <small>{{len .Board.Names}}</small></h2>
-      <p>{{t "admins.admins_moderate_stories_comments_and_reports"}} {{scope .Sub}}{{t "admins.only_they_can_t_vote_on"}}</p>
+      <p>{{if .Sub}}{{t "admins.admins_moderate_stories_comments_and_reports"}} {{scope .Sub}}{{t "admins.only_they_can_t_vote_on"}}{{else}}{{t "admins.home_scope"}}{{end}}</p>
       {{if .Board.Names}}
         <ul class="role-members">
           {{range .Board.Names}}

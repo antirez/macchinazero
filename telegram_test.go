@@ -100,23 +100,40 @@ func TestTelegramRecovery(t *testing.T) {
 	}
 	update.Message.From.Bot = false
 	deliver("/start@another_bot")
+	update.Message.Date = now - 301
+	deliver(start)
+	update.Message.Date = now
+	update.Message.From.ID++
 	deliver("/recover")
+	update.Message.From.ID--
 	if len(replies) != 0 {
-		t.Fatal("unlinked recovery or command for another bot got a reply")
+		t.Fatal("bot answered a stale, misaddressed or mismatched message")
 	}
-	deliver("/start")
-	select {
-	case help := <-replies:
-		if !strings.Contains(help, "/account") || !strings.Contains(help, "/recover") || strings.Contains(help, match[1]) {
-			t.Fatal("missing instructions or leaked invitation")
+	feedback := func(cmd, want string) string {
+		t.Helper()
+		deliver(cmd)
+		select {
+		case text := <-replies:
+			if !strings.Contains(text, want) || strings.Contains(text, match[1]) || strings.Contains(text, "alice") || strings.Contains(text, key) {
+				t.Fatal("incorrect feedback or leaked private information")
+			}
+			return text
+		default:
+			t.Fatal("missing feedback")
+			return ""
 		}
-	default:
-		t.Fatal("bare /start was ignored")
 	}
-	deliver("/start")
-	if len(replies) != 0 {
-		t.Fatal("repeated Start bypassed the help limit")
+	html := getPage(t, a, "/recover", 200, nil).Body.String()
+	_, tail, ok := strings.Cut(html, "https://t.me/mz_test_bot?start=")
+	payload, _, _ := strings.Cut(tail, "\"")
+	if !ok || payload != "recover" {
+		t.Fatal("wrong recovery link")
 	}
+	deepLink := "/start " + payload
+	feedback("/recover", "not linked")
+	feedback(deepLink, "not linked")
+	feedback("/start", "/account")
+	feedback(start+" extra", "Invalid setup")
 	// The initial Start must neither consume the invitation nor prevent
 	// immediate setup using the full command, including pasted whitespace.
 	deliver(" " + start + "\n")
@@ -143,6 +160,7 @@ func TestTelegramRecovery(t *testing.T) {
 	reset := func(code string) error {
 		return guest.telegramAction("/recover", url.Values{"name": {"alice"}, "code": {code}})
 	}
+	feedback(start, "already linked")
 	deliver("/recover@mz_test_bot")
 	code := getCode()
 	ttl, err := redis.Int(db.do("TTL", db.prefix+"tg:recover:alice"))
@@ -150,9 +168,11 @@ func TestTelegramRecovery(t *testing.T) {
 	if ttl < 295 || ttl > 300 {
 		t.Fatal("wrong code lifetime")
 	}
-	deliver("/recover")
-	if len(replies) != 0 {
-		t.Fatal("rate limit failed")
+	feedback("/recover", "send /recover again in ")
+	_, err = db.do("EXPIRE", db.prefix+"tg:cool:"+record, 12)
+	must(t, err)
+	if !regexp.MustCompile("again in 1[0-3]s").MatchString(feedback(deepLink, "latest code")) {
+		t.Fatal("repeat request did not report the remaining cooldown")
 	}
 	if len(code) != 22 {
 		t.Fatal("expected a high-entropy recovery code")
@@ -172,7 +192,7 @@ func TestTelegramRecovery(t *testing.T) {
 		must(t, err)
 	}
 	clearCooldown()
-	deliver("/start recover")
+	deliver(deepLink)
 	guest.w = httptest.NewRecorder()
 	code = getCode()
 	refused(t, guest.post("/recover/confirm", stale))
@@ -196,11 +216,10 @@ func TestTelegramRecovery(t *testing.T) {
 	must(t, err)
 	must(t, q.telegramAction("/telegram/unlink", url.Values{"key": {newKey}}))
 	refused(t, reset(code))
-	deliver("/recover")
-	deliver(start)
-	if len(replies) != 0 {
-		t.Fatal("bot replied to an unlinked chat or spent invitation")
-	}
+	// Simulate a later request after the informational reply window.
+	a.bot.notices = nil
+	feedback("/recover", "not linked")
+	feedback(start, "expired or already used")
 }
 
 func offeredKey(t *testing.T, q *request) (string, url.Values) {
@@ -252,18 +271,85 @@ func TestRotateFailure(t *testing.T) {
 	must(t, q.login("alice", replacement))
 }
 
-func TestTelegramHelpBudget(t *testing.T) {
-	a := &app{store: testStore(t), bot: &telegram{}}
-	for i := int64(1); i <= 12; i++ {
-		if a.telegramHelp(i, num(i), 100) == nil {
+func TestTelegramFeedback(t *testing.T) {
+	db := testStore(t)
+	a, err := newApp(db, "https://example.test")
+	must(t, err)
+	a.bot = &telegram{}
+	a.bot.name.Store("mz_test_bot")
+	var update telegramUpdate
+	msg := &update.Message
+	msg.Chat.Type, msg.Chat.ID, msg.From.ID = "private", 123, 123
+	msg.Date = time.Now().Unix()
+	for _, tc := range []struct{ cmd, want string }{
+		{"/help@MZ_TEST_BOT", "/account"},
+		{"/oops", "/start"},
+		{"hello secret@example.com", "/recover"},
+		{"/start secret", "Invalid setup"},
+		{"/start recover secret", "Invalid setup"},
+		{"/recover secret", "by itself"},
+		{"/recover secret extra", "by itself"},
+		{"/backupalerts", "unavailable"},
+	} {
+		msg.Text = tc.cmd
+		reply, err := a.telegramReply(update)
+		must(t, err)
+		text, _ := reply["text"].(string)
+		if !strings.Contains(text, tc.want) || strings.Contains(text, "secret") || reply["chat_id"] != msg.Chat.ID || reply["reply_markup"] != nil {
+			t.Errorf("unexpected reply to %q", tc.cmd)
+		}
+	}
+	msg.Text = "/help"
+	if reply, err := a.telegramReply(update); reply != nil || err != nil {
+		t.Fatal("missing per-chat flood limit")
+	}
+	// The same chat must still be able to receive a legitimate code.
+	founder(t, db, "alice")
+	chat := a.sign("telegram-chat", "", "123")
+	_, err = db.do("SET", db.prefix+"tg:owner:"+chat, "alice")
+	must(t, err)
+	_, err = db.do("HSET", db.prefix+"u:alice", "telegram", chat)
+	must(t, err)
+	msg.Text = "/recover"
+	reply, err := a.telegramReply(update)
+	must(t, err)
+	if reply["protect_content"] != true || reply["reply_markup"] == nil {
+		t.Fatal("feedback limit blocked code delivery")
+	}
+}
+
+func TestTelegramFeedbackOnError(t *testing.T) {
+	db := testStore(t)
+	a, err := newApp(db, "https://example.test")
+	must(t, err)
+	a.bot = &telegram{}
+	var update telegramUpdate
+	msg := &update.Message
+	msg.Chat.Type, msg.Chat.ID, msg.From.ID = "private", 123, 123
+	msg.Date, msg.Text = time.Now().Unix(), "/recover"
+	// Force a Redis type error when looking up the chat.
+	chat := a.sign("telegram-chat", "", "123")
+	_, err = db.do("LPUSH", db.prefix+"tg:owner:"+chat, "invalid")
+	must(t, err)
+	reply, err := a.telegramReply(update)
+	text, _ := reply["text"].(string)
+	if err == nil || !strings.Contains(text, "try again") || strings.Contains(text, "WRONGTYPE") || strings.Contains(text, chat) {
+		t.Fatal("processing error should give a safe retry message")
+	}
+}
+
+func TestTelegramFeedbackBudget(t *testing.T) {
+	b := &telegram{}
+	for i := int64(1); i <= 60; i++ {
+		if b.notice(i, num(i), 100, english, "help") == nil {
 			t.Fatal("missing help")
 		}
 	}
-	if a.telegramHelp(13, "13", 159) != nil || len(a.bot.help) != 12 {
-		t.Fatal("help delivery is unbounded")
+	if b.notice(61, "61", 159, english, "help") != nil || len(b.notices) != 60 {
+		t.Fatal("feedback delivery is unbounded")
 	}
-	if a.telegramHelp(13, "13", 160) == nil || len(a.bot.help) != 1 {
-		t.Fatal("expired help budget did not reset")
+	if b.notice(61, "61", 160, english, "help") == nil || len(b.notices) != 1 {
+		t.Fatal("expired feedback budget did not reset")
 	}
 }
 
@@ -276,14 +362,15 @@ func TestBackupAlertOptIn(t *testing.T) {
 	var update telegramUpdate
 	update.Message.Chat.Type = "private"
 	update.Message.Date = time.Now().Unix()
-	command := func(id int64, cmd string, expect bool) {
+	command := func(id int64, cmd, want string) {
 		t.Helper()
 		update.Message.From.ID = id
 		update.Message.Chat.ID = id
 		update.Message.Text = cmd
 		reply, err := a.telegramReply(update)
 		must(t, err)
-		if (reply != nil) != expect {
+		text, _ := reply["text"].(string)
+		if !strings.Contains(text, want) || strings.Contains(text, "operator") {
 			t.Fatal("unexpected subscription reply")
 		}
 	}
@@ -294,33 +381,34 @@ func TestBackupAlertOptIn(t *testing.T) {
 			t.Fatal("unexpected backup destination")
 		}
 	}
-	command(123, "/backupalerts", false)
+	command(123, "/backupalerts", "unavailable")
 	chat := a.sign("telegram-chat", "", "123")
 	_, err = db.do("HSET", db.prefix+"u:operator", "telegram", chat)
 	must(t, err)
-	command(123, "/backupalerts", false)
+	command(123, "/backupalerts", "unavailable")
 	_, err = db.do("SET", db.prefix+"tg:owner:"+chat, "operator")
 	must(t, err)
-	command(456, "/backupalerts", false)
-	command(123, "/backupalerts 456", false)
+	command(456, "/backupalerts", "unavailable")
+	command(123, "/backupalerts 456", "Send /backupalerts")
+	command(123, "/backupalerts off extra", "Send /backupalerts")
 	check("")
-	command(123, "/backupalerts", true)
-	command(456, "/backupalerts off", false)
+	command(123, "/backupalerts", "enabled")
+	command(456, "/backupalerts off", "unavailable")
 	check("123")
 	_, err = db.do("HSET", db.prefix+"u:operator", "mod", 0)
 	must(t, err)
-	command(456, "/backupalerts off", false)
+	command(456, "/backupalerts off", "unavailable")
 	check("123")
-	command(123, "/backupalerts off", true)
+	command(123, "/backupalerts off", "disabled")
 	check("")
-	command(123, "/backupalerts", false)
+	command(123, "/backupalerts", "unavailable")
 	check("")
 	_, err = db.do("HSET", db.prefix+"u:operator", "mod", 1)
 	must(t, err)
-	command(123, "/backupalerts", true)
-	command(123, "/backupalerts off", true)
+	command(123, "/backupalerts", "enabled")
+	command(123, "/backupalerts off", "disabled")
 	check("")
-	command(123, "/backupalerts", true)
+	command(123, "/backupalerts", "enabled")
 	_, err = db.run(recovery, "unlink", "operator", digest(key))
 	must(t, err)
 	check("")

@@ -358,7 +358,8 @@ stays off. Normal access keys work during Telegram outages.
    that chat. Only the latest link or command works, once.
 2. In the original browser session, enter the eight-digit code and confirm
    with your access key or a passkey. Each private chat can link to one account.
-3. For a lost key, send /recover to that bot, then open /recover on the site.
+3. For a lost key, open /recover on the site. Follow the bot link and press
+   Start or send /recover from the Telegram account you linked.
    Enter your site username and the code. Save and confirm the new key. All
    earlier sessions, passkeys and the old key stop working.
 4. To change chats, disconnect the current chat in Account using the current
@@ -368,10 +369,11 @@ Codes expire in five minutes and are consumed atomically with the change.
 Pairing allows five guesses in the original session after credential verification.
 Recovery uses a random 22-character code with 132 bits of entropy. Failed
 guesses cannot invalidate it. Only the linked chat can request a replacement,
-at most once a minute. An unlinked chat cannot request a code with
-/recover. A bare /start returns instructions without claiming a link.
-Help replies are limited to one per chat and twelve overall per rolling
-minute. These short-lived counters stay in memory and never gate codes.
+at most once a minute. A repeat request shows the remaining wait and leaves
+the current code intact. An unlinked chat gets setup instructions. A bare
+/start or /help returns instructions without claiming a link.
+Informational replies are limited to eight per chat and sixty overall per
+rolling minute. These in-memory limits never gate codes or confirmations.
 Both code messages have a Copy code button and remain protected.
 Each poll batch can deliver four replies concurrently with five-second timeouts.
 The web form cannot trigger a message. The bot never asks for an access key.
@@ -864,8 +866,8 @@ writes. The live ballot is deleted at closure.
 
 ## Moderation
 
-Appointed admins have the regular moderator powers of a single community,
-including Home. They can review reports, edit the local description and
+Home founders and Home admins can moderate in every community.
+Other appointments confer moderation powers in one community. They can review reports, edit the local description and
 moderate content. An admin appointment gives no say over roles.
 
 When signed in, choose **Admins** in the Home footer to see the Home team.
@@ -884,8 +886,8 @@ appointed admins.
 Bylines show MOD only where the author can moderate. Profiles list the
 communities a member moderates. **Review reports** and individual report details
 are restricted to the same scope. Even moderators of two communities
-cannot move discussions between them. Home founders retain oversight of
-all queues, cross-community merges, profiles and avatars. Only the named
+cannot move discussions between them. Home moderators oversee all queues. Only Home founders can perform
+cross-community merges or moderate global profiles and avatars. Only the named
 operators can use the separate privacy and backup features.
 
 Home and each community have a public **Moderation log**. From the
@@ -893,6 +895,27 @@ introduction of the log, the latest 500 decisions per community include
 the actor, time, action and affected item or moderator. Cross-community
 merges appear in both logs. Reports, nominations and removed text stay
 private. Names are resolved by member ID and disappear on account deletion.
+
+Under Account → Moderation → Moderate users, select a scope and search for
+an exact username. An empty scope means Home, distinct from /home. Alternatively
+open Moderate on a story or comment and choose Moderate user. Contributions
+without a named author cannot be used to identify an account. The private
+Banned users list is ordered by the latest ban, 25 members per page.
+
+Yellow cards expire individually after 90 days. Three in one scope become an
+automatic seven-day ban. A direct red can be timed or permanent. Home bans
+cover every community and Miniere. Staff cannot sanction themselves. Refer
+local staff conduct to Home moderators and Home admin conduct to Home
+founders. Remove a Home founder through the existing governance process.
+Confirmation expires in ten minutes. A different moderator reviews appeals.
+Account → My moderation notices stays accessible during a suspension.
+
+The public log records the moderator, hour, category, action and duration.
+Keep personal details out of custom reasons. Only the member and authorized
+moderators see those. The cleanup worker removes private cases 190 days
+after expiry, revocation or a later appeal. Permanent bans remain until
+revoked or the account closes. Expiry is enforced within each write even
+when the cleanup worker is stopped. No historical migration is needed.
 
 The user hash stores local moderation rights in `mod:<community>`,
 with an empty suffix for Home. Local founders have value `founder`.
@@ -1083,7 +1106,7 @@ stories and comments together.
 
 For other reasons, reports from three different members put a story or comment in **Review reports**
 at /review. A header bar links moderators to their communities’ pending
-items. Home founders can switch between **All communities**, Home and
+items. Home moderators can switch between **All communities**, Home and
 each community with pending items. **View in context** opens the original discussion.
 **Keep** clears the reports and returns to the same queue.
 Set `-reports N` to choose a different threshold. Authors cannot report

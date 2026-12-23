@@ -143,6 +143,9 @@ func (a *app) maintain(ctx context.Context) {
 			if _, err := a.run(changeElection, "finish", now.Unix()); err != nil {
 				log.Printf("founder election interrupted (%T)", err)
 			}
+			if _, err := a.run(cards, "clean", now.Unix()); err != nil {
+				log.Printf("card cleanup interrupted (%T)", err)
+			}
 			if err := a.finishModeration(); err != nil {
 				log.Printf("moderation cleanup interrupted (%T)", err)
 			}
@@ -322,7 +325,7 @@ func (q *request) decide(f url.Values) error {
 	if op == "remove" {
 		return q.redirect(it.Link())
 	}
-	if q.User.Mod && !f.Has("sub") {
+	if q.User.HomeModerator() && !f.Has("sub") {
 		return q.redirect("/review")
 	}
 	return q.redirect("/review?sub=" + it.Sub)

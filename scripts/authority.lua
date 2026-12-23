@@ -6,7 +6,7 @@ local function siteAdmin(account)
 end
 
 local function moderates(account,sub)
-    return siteAdmin(account) or (sub and redis.call('HEXISTS',account,'mod:'..sub) == 1)
+    return siteAdmin(account) or redis.call('HEXISTS',account,'mod:') == 1 or (sub and redis.call('HEXISTS',account,'mod:'..sub) == 1)
 end
 
 -- Only active, indexed Home founders form the Home electorate. A Home
@@ -20,7 +20,7 @@ local function siteFounders(p)
     return names
 end
 
--- Moderation travels with a Home founder. A vote never travels with it.
+-- Moderation travels with Home moderators. A vote never travels with it.
 local function electorate(p,sub)
     if sub == '' then return siteFounders(p) end
     if redis.call('ZCARD',p..'team:'..sub) > 101 then return {} end

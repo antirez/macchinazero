@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/gomodule/redigo/redis"
 )
@@ -17,12 +18,15 @@ var (
 // The empty community is Home. "mod:" is its local grant, distinct from
 // the original "mod" flag reserved for a Home founder.
 func communityRoles(fields map[string]string) (moderates, founds, creates []string) {
+	// A suspension withholds moderation grants without changing creator credit.
+	now := time.Now().Unix()
+	blocked := number(fields["blocked:"]) > now
 	for field, value := range fields {
 		// Original creator credit never grants moderation powers.
 		if sub, ok := strings.CutPrefix(field, "creator:"); ok {
 			creates = append(creates, sub)
 		}
-		if sub, ok := strings.CutPrefix(field, "mod:"); ok {
+		if sub, ok := strings.CutPrefix(field, "mod:"); ok && !blocked && number(fields["blocked:"+sub]) <= now {
 			moderates = append(moderates, sub)
 			if value == "founder" && sub != "" {
 				founds = append(founds, sub)
@@ -39,8 +43,12 @@ func (u *account) Reviewer() bool {
 	return u != nil && (u.Mod || len(u.Moderates) > 0)
 }
 
+func (u *account) HomeModerator() bool {
+	return u != nil && (u.Mod || slices.Contains(u.Moderates, ""))
+}
+
 func (u *account) CanModerate(sub string) bool {
-	return u != nil && (u.Mod || slices.Contains(u.Moderates, sub))
+	return u.HomeModerator() || u != nil && slices.Contains(u.Moderates, sub)
 }
 
 func (u *account) FounderOf(sub string) bool {

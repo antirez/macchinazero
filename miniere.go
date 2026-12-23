@@ -39,6 +39,7 @@ type mineRound struct {
 
 	// Private room metadata. Positive values are last contact times. Once
 	// offline, -1 and -2 count missed turns until the next contact.
+	kicks    uint8 // Pending administrative forfeits, checked again at commit.
 	presence [8]int64
 	missed   [][2]int64 // (seat, observed presence), checked again when saving
 }
@@ -146,6 +147,28 @@ func (r *mineRound) actor() int {
 }
 
 func (q *request) mineMatch(op, id string, round *mineRound, rev, size int) (*mineView, error) {
+	// A suspension can land between a shot and its commit. Whichever client
+	// sees the pending seats first settles them using the regular revision gate.
+	v, err := q.mineStep(op, id, round, rev, size)
+	for err == nil && v.Status == "play" && v.kicks != 0 && v.Board.Reason == "" {
+		for seat := range v.Size {
+			if v.kicks&(1<<seat) == 0 || v.Out&(1<<seat) != 0 || v.Board.Reason != "" {
+				continue
+			}
+			v.Seat = seat
+			_, err = v.advance("leave", url.Values{"id": {v.ID}})
+			if err != nil {
+				return nil, err
+			}
+			v.Actor = v.actor()
+		}
+		v, err = q.mineStep("save", v.ID, v.mineRound, v.Rev, v.Size)
+	}
+	return v, err
+}
+
+func (q *request) mineStep(op, id string, round *mineRound, rev, size int) (*mineView, error) {
+	var kicks uint8
 	var raw, missed []byte
 	var out uint8
 	var order string
@@ -161,6 +184,7 @@ func (q *request) mineMatch(op, id string, round *mineRound, rev, size int) (*mi
 			previous = round.LastSeat
 		}
 		out = round.Out
+		kicks = round.kicks
 		if op == "ready" && size > 2 {
 			for _, i := range random.Perm(size) {
 				order += strconv.Itoa(i + 1)
@@ -185,7 +209,7 @@ func (q *request) mineMatch(op, id string, round *mineRound, rev, size int) (*mi
 	player := q.minePlayer()
 	c := q.primary.Get()
 	defer c.Close()
-	row, err := redis.Strings(mines.Do(c, q.prefix, op, player, id, q.Now, minePrice, raw, rev, result, mineShare, size, order, int(out), reason, turns, seed, actor, previous, ready, missed))
+	row, err := redis.Strings(mines.Do(c, q.prefix, op, player, id, q.Now, minePrice, raw, rev, result, mineShare, size, order, int(out), reason, turns, seed, actor, previous, ready, missed, int(kicks)))
 	if err != nil {
 		return nil, err
 	}
@@ -256,7 +280,8 @@ func (q *request) mineMatch(op, id string, round *mineRound, rev, size int) (*mi
 			return nil, err
 		}
 		v.Actor = v.actor()
-		for i, value := range row[8:] {
+		v.kicks = uint8(number(row[8]))
+		for i, value := range row[9:] {
 			v.presence[i], err = strconv.ParseInt(value, 10, 64)
 			if err != nil {
 				return nil, err

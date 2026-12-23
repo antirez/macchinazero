@@ -83,6 +83,7 @@ local function readingReward()
     return 0
 end
 local founder = field('founder') == '1'
+if (op == 'reading' or op == 'visit' or op == 'send') and barred(p,name,'',now) then return restriction end
 if op == 'accept-comments' then
     if field('key') ~= ARGV[5] then return '!Your access key changed. Sign in again.' end
     if field('comment_choice_v1') ~= 'accepted-v2' then

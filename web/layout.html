@@ -38,7 +38,7 @@
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" sizes="any">
 {{template "install-head"}}
-<link rel="stylesheet" href="/static/site.css?v=170">
+<link rel="stylesheet" href="/static/site.css?v=171">
 {{$earlyControls := or .Followed (eq .View "thread" "feed" "submit")}}
 {{if $earlyControls}}<link rel="preload" href="/static/controls.js?v=8{{if eq lang "it"}}&amp;lang=it{{end}}" as="script">{{end}}
 {{range .Feeds}}<link rel="alternate" type="application/rss+xml" title="{{.Title}}" href="{{.URL}}">
@@ -133,6 +133,11 @@
   {{else}}{{range .RoleNotices}}
   <a class="review-alert" href="{{.URL}}"><span>{{.Label}}</span><strong>{{t "layout.review"}}</strong></a>
   {{end}}{{end}}
+  {{if and .User .User.CardNotice (ne .Path "/account/cards")}}
+  <a class="review-alert" href="/account/cards"><span>{{t "cards.new_notice"}}</span><strong>{{t "cards.read_notice"}}</strong></a>
+  {{end}}
+  {{if .OpenAppeals}}<a class="review-alert" href="/cards?tab=all"><span>{{t "cards.pending_appeals"}} · {{.OpenAppeals}}</span><strong>{{t "cards.review"}}</strong></a>{{end}}
+  {{range .AppealScopes}}<a class="review-alert" href="/cards?tab=appeals&amp;sub={{.}}"><span>{{t "cards.pending_appeals"}} · {{scope .}}</span><strong>{{t "cards.review"}}</strong></a>{{end}}
   {{if and .PendingReviews (ne .Path "/review")}}
   <a class="review-alert" href="{{.ReviewURL}}">
     <span>{{.PendingReviews}} {{if eq .PendingReviews 1}}{{t "moderation.one"}}{{else}}{{t "moderation.many"}}{{end}}</span>
@@ -163,6 +168,7 @@
     <a href="{{if $base}}{{$base}}{{else}}/{{end}}">{{t "layout.back_to_top"}}</a>
   {{else if eq .View "privacy"}}{{template "privacy" .}}
   {{else if eq .View "privacy-requests"}}{{template "privacy-requests" .}}
+  {{else if eq .View "cards"}}{{template "cards" .}}
   {{else if eq .View "server"}}{{template "server" .Server}}
   {{else if eq .View "about"}}{{template "about" .}}
   {{else if eq .View "report"}}
