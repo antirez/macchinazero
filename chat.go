@@ -203,18 +203,15 @@ func (q *request) chatVote(op, id string) (int64, error) {
 	return strconv.ParseInt(balance, 10, 64)
 }
 
-// Keep at most one blank line between paragraphs, including in history written
-// before this rule. Leave indentation, emoji sequences and visible text alone.
+// Compute the price on visible paragraphs, independently of screen width.
+// Keep the original text for code formatting and transcript downloads.
 func compactChatText(text string) string {
-	text = strings.ReplaceAll(text, "\u2028", "\n")
-	text = strings.ReplaceAll(text, "\u2029", "\n")
+	text = chatNewlines(strings.TrimSpace(text))
 	lines := strings.Split(text, "\n")
 	out := lines[:0]
 	blank := false
 	for _, line := range lines {
-		if strings.TrimFunc(line, func(r rune) bool {
-			return unicode.IsSpace(r) || unicode.Is(unicode.Cf, r) || r == '\u2800' || r == '\u3164'
-		}) == "" {
+		if blankChatLine(line) {
 			blank = len(out) > 0
 			continue
 		}
@@ -295,15 +292,15 @@ func (q *request) chatSync(f url.Values) error {
 			return bad("Missing history cursor.")
 		}
 	case "send":
-		value = strings.TrimSpace(strings.ReplaceAll(f.Get("text"), "\r\n", "\n"))
+		value = strings.Trim(strings.ReplaceAll(f.Get("text"), "\r\n", "\n"), "\n")
 		if value == "" || !utf8.ValidString(value) || utf8.RuneCountInString(value) > 1600 || strings.IndexFunc(value, func(r rune) bool { return r != '\n' && r != '\t' && unicode.IsControl(r) }) >= 0 {
 			return bad("Write a message of up to 1,600 characters.")
 		}
-		value = compactChatText(value)
-		if value == "" {
+		compact := compactChatText(value)
+		if compact == "" {
 			return bad("Write a visible chat message.")
 		}
-		paid = longChatText(value)
+		paid = longChatText(compact)
 		if paid {
 			id = f.Get("nonce")
 			if f.Get("cost") != "3" || !chatNonce.MatchString(id) {
@@ -411,8 +408,7 @@ func (q *request) chatSync(f url.Values) error {
 			if line.Change {
 				line.Text = ""
 			} else {
-				line.Text = compactChatText(line.Text)
-				line.HTML = body(line.Text)
+				line.HTML = chatBody(line.Text)
 				page.Avatars[line.Name] = ""
 			}
 		}

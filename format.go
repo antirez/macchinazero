@@ -15,6 +15,7 @@ import (
 type formatter struct {
 	out               *bytes.Buffer
 	links, highlights int
+	compact           bool
 }
 
 func (f *formatter) literal(s string) {
@@ -111,11 +112,39 @@ func writeBody(out *bytes.Buffer, text string) {
 	f.render(text, false)
 }
 
+func chatNewlines(text string) string {
+	text = strings.ReplaceAll(text, "\u2028", "\n")
+	return strings.ReplaceAll(text, "\u2029", "\n")
+}
+
+// Empty-looking lines must not bypass chat spacing or pricing. Check whole
+// lines so formatting characters in visible text (including emoji) survive.
+func blankChatLine(line string) bool {
+	return strings.TrimFunc(line, func(r rune) bool {
+		return unicode.IsSpace(r) || unicode.Is(unicode.Cf, r) || r == '\u2800' || r == '\u3164'
+	}) == ""
+}
+
+func chatBody(text string) template.HTML {
+	var out bytes.Buffer
+	f := formatter{out: &out, links: 16, highlights: 128, compact: true}
+	f.render(chatNewlines(text), false)
+	return template.HTML(out.String())
+}
+
 func (f *formatter) render(text string, story bool) {
 	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
 	plain, blank := false, false
 	for len(lines) > 0 {
 		line := lines[0]
+		// Code blocks consume their own lines, preserving their spacing.
+		if f.compact && blankChatLine(line) {
+			if plain && blank {
+				lines = lines[1:]
+				continue
+			}
+			line = ""
+		}
 		tag, _ := listMarker(line, story)
 		quote := strings.HasPrefix(line, ">")
 		// With pre-wrap the final newline ends the preceding line.

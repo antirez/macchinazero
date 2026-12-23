@@ -26,14 +26,20 @@ func TestHomeChatSpacing(t *testing.T) {
 	raw := "ab" + strings.Repeat("\n", 159) + "cd"
 	row := roomRequest(t, u[0], "op", "send", "text", raw).Lines[0]
 	key := s.prefix + "chat:" + row.ID
-	if text, err := redis.String(room.do("HGET", key, "text")); err != nil || text != "ab\n\ncd" {
+	if text, err := redis.String(room.do("HGET", key, "text")); err != nil || text != raw || row.HTML != "ab\n\ncd" {
 		t.Fatal(text, err)
 	}
-	_, err := room.do("HSET", key, "text", raw)
-	must(t, err)
-	legacy := roomRequest(t, u[1], "op", "read").Lines[0]
-	if legacy.Text != "ab\n\ncd" || legacy.HTML != body(legacy.Text) {
-		t.Fatal(legacy)
+	history := roomRequest(t, u[1], "op", "read").Lines[0]
+	if history.Text != raw || history.HTML != "ab\n\ncd" {
+		t.Fatal(history)
+	}
+	if string(body(raw)) != raw {
+		t.Fatal("chat compaction changed normal comments")
+	}
+	code := "    one\n    \n    \n    three"
+	indented := roomRequest(t, u[0], "op", "send", "text", code).Lines[0]
+	if indented.Text != code || indented.HTML != "<pre><code>one\n\n\nthree</code></pre>" {
+		t.Fatal(indented)
 	}
 	refused(t, u[0].chatSync(url.Values{"op": {"send"}, "text": {"\u2800\u200b"}}))
 	balance(t, s, "alice", 10)

@@ -37,7 +37,7 @@ header{flex:none}
 #log:focus:not(:focus-visible){outline:none}
 .edge{font:12px var(--mono);color:var(--hint);text-align:center;display:flex;align-items:center;gap:16px;padding:12px 24px}
 .edge:before,.edge:after{content:"";flex:1;border-top:1px dashed var(--border)}
-.line{display:grid;position:relative}
+.line{position:relative}
 .line time{font:12px/20px var(--mono);color:var(--stamp)}
 .nick{font:700 14px var(--mono);color:var(--nick);min-width:0}
 .nick .avatar{width:21px;height:21px;flex-shrink:0}
@@ -69,7 +69,8 @@ header{flex:none}
 #log .line.tapped {background:var(--slate)}
 #log .line.tapped .add,#log .add[aria-expanded=true],#log .add:focus-visible {opacity:1;pointer-events:auto}
 #log .add:hover{color:var(--active)}
-.counts{display:inline-flex;gap:6px 5px;vertical-align:text-bottom;align-items:center;margin-left:10px;line-height:1;flex-wrap:wrap}
+/* Center controls in the message line without changing its baseline. */
+.counts{display:inline-flex;gap:6px 5px;vertical-align:top;align-items:center;min-height:1lh;margin-left:10px;flex-wrap:wrap}
 .counts:empty{display:none}
 #log .counts button{position:relative;gap:4px;background:var(--react);padding:0 6px;font:600 12px/16px var(--mono);color:var(--hint);border:1px solid var(--rule);border-radius:4px}
 /* Extend the hit area to 24px without changing the line box. */
@@ -112,7 +113,6 @@ header{flex:none}
   #chat .room-top{flex-direction:column;gap:0;padding:0;align-items:stretch}
   .room-top .room-title{display:flex;gap:12px;min-height:55px;padding:0 10px 0 12px;background:var(--night);color:white}
   .room-title h1{color:#fff8e6;--hash:#ffda69;filter:none}
-  .room-title h1 svg{width:76px;height:14px}
   .room-top .presence{color:#e2dfff;font-size:12px}
   .presence i{background:#6cf4b4}
   .back{display:flex;color:#e5e3fc;padding:8px 4px}
@@ -135,19 +135,17 @@ header{flex:none}
 @media(max-width:374px){.room-top .room-title{gap:7px}.room-top .room-settings{gap:6px;padding:0 8px}.room-settings button,.lifetime{font-size:11px}.footnote .privacy,#chat #format{font-size:10px}}
 
 @media(max-height:650px) and (min-width:771px){.mast{display:none}}
-/* Only the timestamp has a separate column. */
+/* Move the trailing timestamp into the left gutter on wide screens. */
 #log .line {
   --indent:29px;
-  grid-template-columns:42px minmax(0,1fr);
-  gap:0 12px;
-  align-items:start;
-  padding:2px 18px 2px 20px;
+  --clock:54px;
+  padding:2px 18px 2px calc(20px + var(--clock));
 }
 #log .line time {
-  grid-area:1/1;align-self:start;justify-self:start;
+  position:absolute;top:0;left:calc(-1 * var(--clock));white-space:nowrap;
 }
 #log .line .wording {
-  grid-area:1/2;padding-left:var(--indent);
+  padding-left:var(--indent);
 }
 #log .line .nick {
   white-space:nowrap;line-height:inherit;vertical-align:baseline;
@@ -165,8 +163,10 @@ header{flex:none}
 #log .notice-line .nick svg {position:absolute;left:2px;top:2px;width:16px}
 #self span {text-box:trim-both cap alphabetic}
 #log .line:not(.notice-line) .wording {padding-right:33px}
-#log .passage:has(.message > :is(pre,q,ol,ul):last-child) + .counts:empty + .react-anchor {
-  position:absolute;right:33px;bottom:22px;
+@media (min-width:771px) {
+  #log .passage:has(.message > :is(pre,q,ol,ul):last-child) + .counts:empty + time + .react-anchor {
+    position:absolute;right:33px;bottom:22px;
+  }
 }
 #log .wording .message:has(pre:last-child) pre:last-child {margin:5px 0}
 #log .wording .passage:has(.message > pre:last-child)+.counts {margin-left:0}
@@ -185,14 +185,14 @@ header{flex:none}
 #log .wording .counts {max-width:calc(100% - 10px)}
 #log .notice-line .nick {letter-spacing:.035em}
 @media (max-width:770px) {
-  #log .line {--indent:26px;grid-template-columns:34px minmax(0,1fr);gap:0 7px;padding-inline:10px}
+  #log .line {--indent:26px;padding-inline:10px}
   #log .line .nick {font-size:13px;margin-right:6px}
-  #log .line time{font-size:11px}
+  #log .line time{position:static;display:inline-block;vertical-align:top;margin-left:7px;font-size:11px}
   #log .nick .avatar{width:20px;height:20px}
   #log .line .message pre{font-size:12px;padding:6px 8px;white-space:pre-wrap}
 }
 @media (max-width:360px) {
-  #log .line {padding-inline:7px;gap:0 5px}
+  #log .line {padding-inline:7px}
 }
 
 
@@ -238,10 +238,11 @@ header{flex:none}
 #source-preview button {font:600 13px var(--mono);color:var(--accent);padding:4px;cursor:pointer;background:none;border:0;margin-left:auto}
 #log .nick[role=button] {cursor:pointer}
 #log .nick[role=button]:hover b {text-decoration:underline;text-underline-offset:3px}
-#chat #log .mention {color:var(--nick);-webkit-tap-highlight-color:transparent;font:600 .94em/18px var(--mono)}
-/* Let the nickname set the baseline. Inline-flex takes it from the SVG. */
-#log button.mention {display:inline-block;white-space:nowrap;vertical-align:baseline}
-#log button.mention svg {width:1em;height:1em;margin-right:2px;vertical-align:calc(.5cap - .5em);shape-rendering:auto}
+#chat #log .mention {
+  display:inline-flex;vertical-align:top;align-items:center;gap:2px;white-space:nowrap;
+  color:var(--nick);-webkit-tap-highlight-color:transparent;font:600 .94em var(--mono);line-height:inherit;
+}
+#log button.mention svg {width:1em;height:1em;shape-rendering:auto}
 #log button.mention:is(:hover,:focus-visible) {text-decoration:underline;text-underline-offset:3px}
 #log .line.addressed {
   background:color-mix(in srgb,var(--me) 8%,var(--paper));
