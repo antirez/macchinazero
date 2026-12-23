@@ -554,6 +554,13 @@ the voters are cleared, the room displays the result for eight seconds
 and the account loses Home chat access for one hour. The initiator and
 target each have a ten-minute cooldown in that role.
 
+Long messages cost three points above 240 characters or three nonempty
+lines after whitespace normalization. Rate limiting precedes charging.
+The room deduplicates sends by account and nonce. The main database
+deduplicates charges by an opaque payment identifier for one hour.
+These are independent writes. If a response is lost, retry the same draft
+in the same tab. No message content is stored with payments or votes.
+
 Each entry in `mz:chat:events` references a message hash with an absolute
 one-hour deadline. Reactions share that deadline. Removal deletes the
 hash immediately and appends a notification. Stream reads enforce the

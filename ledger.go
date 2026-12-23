@@ -37,6 +37,7 @@ type transaction struct {
 
 var transactionNames = map[string]string{
 	"chat-vote": "Home chat ban vote",
+	"chat-long": "Long Home chat message",
 	"miniere":   "Miniere entry", "miniere-prize": "Miniere winnings",
 	"founder": "Founder grant", "welcome": "Welcome gift", "mined": "Mined by reading",
 	"story": "Submitted", "extension": "Extended", "comment": "Posted",

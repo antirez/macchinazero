@@ -34,11 +34,17 @@
 <div class="writing">
 <div id="speakers" role="listbox" aria-label="Recent speakers" hidden></div>
 <div id="chat-error" role="status" hidden></div>
-<div class="entry"><span id="self">{{avatar .User.Name .User.Avatar}}<span>{{.User.Name}}</span></span><textarea rows="1" maxlength="1600" id="draft" aria-autocomplete="list" aria-controls="speakers" placeholder="Message #home…" aria-label="Message Home"></textarea><button type="button" id="send" aria-label="Send"><span>Send</span><svg><use href="#arrow"/></svg></button></div>
+<div class="entry"><span id="self">{{avatar .User.Name .User.Avatar}}<span>{{.User.Name}}</span></span><textarea rows="1" maxlength="1600" id="draft" aria-autocomplete="list" aria-controls="speakers" placeholder="Message #home…" aria-label="Message Home"></textarea><button type="button" id="send" aria-label="Send"><span>Send</span><b id="send-cost" hidden>3 {{template "coin"}}</b><svg><use href="#arrow"/></svg></button></div>
+<div id="price-hint" role="status" hidden>Long message · 3 streetcred. Up to 240 characters and 3 nonempty lines are free.</div>
 <div class="footnote"><button id="format" aria-expanded="false">Formatting help</button><span class="keys">@ to reply · Enter to send · Shift + Enter for a new line</span><span class="privacy">Anyone here can save a copy.</span></div>
 <div id="help" hidden><strong>**bold**</strong> · <em>_italic_</em> · <code>`code`</code> · [label](https://example.com) · &gt; quote · * list · ``` code block</div>
 </div>
 </section>
+<dialog class="panel" id="price-confirm" aria-labelledby="price-title">
+  <h2 id="price-title">Send this message for 3 streetcred?</h2>
+  <p>Messages up to 240 characters and 3 nonempty lines are free.</p>
+  <div class="inline"><button class="secondary" id="price-cancel" autofocus>Keep editing</button><button id="price-yes">Send for 3 {{template "coin"}}</button></div>
+</dialog>
 <dialog class="panel" id="ban-confirm" aria-labelledby="ban-title">
   <h2 id="ban-title"></h2>
   <p id="ban-rule"></p>

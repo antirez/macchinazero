@@ -149,7 +149,52 @@ function choose(row,btn) {
   picker.firstElementChild.focus({preventScroll:true});
 }
 
+// Measure rendered lines, including soft wraps. Only long messages get a
+// separate tools row. Leave the IRC line and its reactions inline otherwise.
+const folds=new ResizeObserver(entries=>{
+  const changes=[];
+  for (const {target:word,contentRect} of entries) {
+    if (!word.isConnected) continue;
+    if (contentRect.height<=120 && !word.classList.contains('foldable')) continue;
+    const passage=word.firstElementChild, toggle=word.querySelector('.fold-toggle');
+    const height=toggle ? passage.scrollHeight : passage.getBoundingClientRect().height;
+    if ((height>120)!==!!toggle) changes.push({word,passage,toggle});
+  }
+  if (!changes.length) return;
+  keep(()=>{
+    for (const {word,passage,toggle} of changes) {
+      if (toggle) {
+        word.classList.remove('foldable','expanded');
+        passage.onfocusin=null;
+        toggle.remove();
+        continue;
+      }
+      word.classList.add('foldable');
+      const b=document.createElement('button');
+      b.className='fold-toggle';
+      b.setAttribute('aria-controls',passage.id);
+      function show(open) {
+        word.classList.toggle('expanded',open);
+        b.setAttribute('aria-expanded',open);
+        b.textContent=open?'− Show less':'+ Show more';
+      }
+      show(false);
+      b.onclick=()=>{
+        const top=word.getBoundingClientRect().top;
+        show(!word.classList.contains('expanded'));
+        log.scrollTop+=word.getBoundingClientRect().top-top;
+        if (b.getBoundingClientRect().top<log.getBoundingClientRect().top) b.scrollIntoView({block:'nearest'});
+      };
+      // Tabbing to a link below the preview must reveal it.
+      passage.onfocusin=e=>{
+        if (e.target.getBoundingClientRect().bottom>passage.getBoundingClientRect().bottom) show(true);
+      };
+      passage.after(b);
+    }
+  });
+});
 function remove(row) {
+  folds.unobserve(row.el.querySelector('.wording'));
   if (selected?.row===row) closePicker();
   replies.forget(row.id);
   rows.delete(row.id);
@@ -182,7 +227,10 @@ function message(line,avatars) {
   // Only the site's avatar and Markdown renderers supply markup.
   nick.innerHTML=avatars[line.Name];
   child(nick,'b').textContent=line.Name;
-  const msg=child(word,'span','message');
+  const passage=child(word,'span','passage');
+  passage.id='message-'+id;
+  passage.append(nick);
+  const msg=child(passage,'span','message');
   msg.innerHTML=line.HTML;
   for (const link of msg.querySelectorAll('a')) {
     link.target='_blank';
@@ -197,6 +245,7 @@ function message(line,avatars) {
   btn.setAttribute('aria-expanded','false');
   btn.innerHTML='<svg aria-hidden="true"><use href="#add"/></svg>';
   btn.onclick=()=>choose(row,btn);
+  folds.observe(word);
   return row.el.classList.contains('addressed');
 }
 function announcements(stories) {
@@ -274,6 +323,9 @@ async function request(fields) {
       stopped=true;
       closePicker();
       ballot.reset();
+      folds.disconnect();
+      $('price-confirm').close();
+      receipt=null;
       actions.length=0;
       replies.reset();
       for (const id of rows.keys()) replies.forget(id);
@@ -323,6 +375,7 @@ async function sync() {
     if (action || $('chat-error').dataset.offline) error('');
     delete $('chat-error').dataset.offline;
     if (data.op==='send') {
+      receipt=null;
       if (draft.value===data.text) {draft.value='';replies.reset();resize();}
       follow();
     }
@@ -330,7 +383,8 @@ async function sync() {
     if (!saving && !stopped) $('save').disabled=false;
   } catch (e) {
     if (!action) {live=false;$('chat-error').dataset.offline='1';}
-    error(e.message);
+    const lost=data.cost && (e instanceof TypeError || e.name==='TimeoutError' || e.name==='SyntaxError');
+    error(lost?'No confirmation received. Retry this unchanged draft here within an hour to avoid a second charge.':e.message);
     delay=5000;
   } finally {
     if (data.op==='send' && !stopped) $('send').disabled=false;
@@ -340,11 +394,48 @@ async function sync() {
     else schedule(delay);
   }
 }
-function resize() {draft.style.height='auto';draft.style.height=Math.min(132,draft.scrollHeight)+'px';}
-function submit() {
-  if ($('send').disabled || !draft.value.trim() || actions.length>=8) return;
+// Use source characters and nonempty lines so the price is the same on
+// every screen. The server independently normalizes and checks the price.
+function longMessage(text) {
+  if (text.length<=240 && !/[\n\u2028\u2029]/.test(text)) return false;
+  const lines=text.replace(/^\p{White_Space}+|\p{White_Space}+$/gu,'').split(/[\n\u2028\u2029]/u);
+  const parts=[];
+  let blank=false, visible=0;
+  for (const line of lines) {
+    if (!/[^\p{White_Space}\p{Cf}\u2800\u3164]/u.test(line)) {blank=parts.length>0;continue;}
+    if (++visible>3) return true;
+    if (blank) parts.push('');
+    parts.push(line);
+    blank=false;
+  }
+  return [...parts.join('\n')].length>240;
+}
+function resize() {
+  const paid=longMessage(draft.value);
+  if ($('send-cost').hidden===paid) {
+    $('send-cost').hidden=!paid;
+    $('price-hint').hidden=!paid;
+    $('send').setAttribute('aria-label',paid?'Send for 3 streetcred':'Send');
+  }
+  draft.style.height='auto';
+  draft.style.height=Math.min(132,draft.scrollHeight)+'px';
+}
+let receipt;
+const price=$('price-confirm');
+$('price-cancel').onclick=()=>price.close();
+$('price-yes').onclick=()=>{price.close();submit(true);};
+function submit(confirmed=false) {
+  const text=draft.value;
+  if ($('send').disabled || !text.trim() || actions.length>=8) return;
+  const action={op:'send',text,refs:replies.refs()};
+  if (longMessage(text)) {
+    if (!confirmed) {price.showModal();return;}
+    if (receipt?.text!==text) receipt={text,nonce:crypto.randomUUID().replaceAll('-','')};
+    action.cost=3;
+    action.nonce=receipt.nonce;
+  }
   $('send').disabled=true;
-  enqueue({op:'send',text:draft.value,refs:replies.refs()});
+  enqueue(action);
   draft.focus({preventScroll:true});
 }
 
@@ -393,7 +484,7 @@ $('format').onclick=()=>{
   $('help').hidden=!$('help').hidden;
   $('format').setAttribute('aria-expanded',!$('help').hidden);
 };
-$('send').onclick=submit;
+$('send').onclick=()=>submit();
 $('save').onclick=save;
 draft.onkeydown=e=>{
   if (e.isComposing) return;

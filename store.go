@@ -139,7 +139,7 @@ func luaSource(name string) string {
 func script(name string, helpers ...string) *redis.Script {
 	var src strings.Builder
 	switch name {
-	case "cards", "publish", "vote", "moderate", "community", "account", "moderators", "founder_vote", "description", "miniere", "mine_chat", "chat_access", "chat_vote":
+	case "cards", "publish", "vote", "moderate", "community", "account", "moderators", "founder_vote", "description", "miniere", "mine_chat", "chat_access", "chat_vote", "chat_charge":
 		src.WriteString(luaSource("restrictions"))
 		src.WriteByte('\n')
 	}

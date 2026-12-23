@@ -48,13 +48,27 @@ local function references(list)
     end
     return table.concat(kept,',')
 end
-if op == 'send' then
-    if not allowed('say',4,2500) then return {'slow'} end
+-- Reserve one rate-limited send on the room before charging on the site.
+-- Concurrent submissions with the same nonce share one ticket and append once.
+if op=='prepare' or op=='paid' then
+    local key = p..'send:'..who..':'..id
+    local state = call('GET',key)
+    if op=='prepare' then
+        if state then return state end
+        if not allowed('say',4,2500) then return 'slow' end
+        call('SET',key,'ready','EX',2)
+        return 'ready'
+    end
+    if state=='sent' then op='read' end
+end
+if op == 'send' or op == 'paid' then
+    if op=='send' and not allowed('say',4,2500) then return {'slow'} end
     local links = references(refs)
     local msg = p..append('msg','')
     call('HSET',msg,'author',who,'text',value)
     if links and links~='' then call('HSET',msg,'refs',links) end
     call('PEXPIREAT',msg,now+3600000)
+    if op=='paid' then call('SET',p..'send:'..who..':'..id,'sent','EX',3600) end
     call('SET',p..'active',1,'EX',300)
 elseif op == 'react' or op == 'remove' then
     local msg = p..id

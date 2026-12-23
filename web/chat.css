@@ -165,11 +165,23 @@ header{flex:none}
 #log .notice-line .nick svg {position:absolute;left:2px;top:2px;width:16px}
 #self span {text-box:trim-both cap alphabetic}
 #log .line:not(.notice-line) .wording {padding-right:33px}
-#log .message:has(> :is(pre,q,ol,ul):last-child) + .counts:empty + .react-anchor {
+#log .passage:has(.message > :is(pre,q,ol,ul):last-child) + .counts:empty + .react-anchor {
   position:absolute;right:33px;bottom:22px;
 }
 #log .wording .message:has(pre:last-child) pre:last-child {margin:5px 0}
-#log .wording .message:has(pre:last-child)+.counts {margin-left:0}
+#log .wording .passage:has(.message > pre:last-child)+.counts {margin-left:0}
+/* Six 20px lines. Keep the hanging avatar inside the clipped area. */
+#log .foldable .passage {
+  display:block;margin-left:calc(-1 * var(--indent));padding-left:var(--indent);
+}
+#log .foldable:not(.expanded) .passage {max-height:120px;overflow:clip}
+#log .expanded pre {max-height:none}
+#log .fold-toggle {color:var(--accent);font:600 13px/24px var(--mono);min-height:26px}
+#log .fold-toggle:hover {text-decoration:underline}
+#price-hint {font-size:13px;color:var(--gold);margin-top:5px}
+#chat #send-cost {display:inline-flex;align-items:center;gap:3px}
+#chat #send-cost .coin {width:16px;height:16px}
+#chat #send-cost:not([hidden])+svg {display:none}
 #log .wording .counts {max-width:calc(100% - 10px)}
 #log .notice-line .nick {letter-spacing:.035em}
 @media (max-width:770px) {
@@ -268,18 +280,18 @@ header{flex:none}
 #ballot-status {font:600 13px system-ui;color:var(--hint)}
 #chat #ballot-support {font:700 13px var(--mono);gap:5px;padding:8px 11px;background:var(--active);color:var(--paper);box-shadow:2px 2px var(--ink)}
 #chat #ballot-support:disabled {opacity:.65}
-#ban-confirm .inline {display:flex;gap:12px;flex-wrap:wrap}
-dialog.panel#ban-confirm {
+:is(#ban-confirm,#price-confirm) .inline {display:flex;gap:12px;flex-wrap:wrap}
+dialog.panel:is(#ban-confirm,#price-confirm) {
   margin:auto;color:var(--msg);background:var(--paper);width:min(460px,94vw);
   border:1px solid var(--border);padding:22px;box-shadow:4px 4px #11102055;
 }
 dialog.panel::backdrop {background:#0d092366}
-#ban-confirm h2 {margin-top:0;overflow-wrap:anywhere;line-height:1.35}
-#ban-confirm .inline {margin-bottom:0}
+:is(#ban-confirm,#price-confirm) h2 {margin-top:0;overflow-wrap:anywhere;line-height:1.35}
+:is(#ban-confirm,#price-confirm) .inline {margin-bottom:0}
 @media (max-width:770px) {
   #chat-ballot {padding:5px 12px 8px;gap:3px;font-size:13px}
   .ballot-progress,.ballot-topic {width:100%;gap:3px 8px;justify-content:space-between}
   .ballot-progress {font-size:12px}
   #chat #ballot-support {min-height:36px}
-  #ban-confirm .inline button {padding:8px 10px;font-size:13px}
+  :is(#ban-confirm,#price-confirm) .inline button {padding:8px 10px;font-size:13px}
 }

@@ -31,6 +31,8 @@ func (a *app) ChatEnabled() bool { return a.room != nil }
 var (
 	chatAccessScript = script("chat_access")
 	chatVoteScript   = script("chat_vote", "ledger")
+	chatChargeScript = script("chat_charge", "ledger")
+	chatNonce        = regexp.MustCompile(`^[a-f0-9]{32}$`)
 	chatScript       = script("chat")
 	chatID           = regexp.MustCompile(`^[0-9]{1,15}-[0-9]{1,9}$`)
 )
@@ -201,9 +203,80 @@ func (q *request) chatVote(op, id string) (int64, error) {
 	return strconv.ParseInt(balance, 10, 64)
 }
 
+// Keep at most one blank line between paragraphs, including in history written
+// before this rule. Leave indentation, emoji sequences and visible text alone.
+func compactChatText(text string) string {
+	text = strings.ReplaceAll(text, "\u2028", "\n")
+	text = strings.ReplaceAll(text, "\u2029", "\n")
+	lines := strings.Split(text, "\n")
+	out := lines[:0]
+	blank := false
+	for _, line := range lines {
+		if strings.TrimFunc(line, func(r rune) bool {
+			return unicode.IsSpace(r) || unicode.Is(unicode.Cf, r) || r == '\u2800' || r == '\u3164'
+		}) == "" {
+			blank = len(out) > 0
+			continue
+		}
+		if blank {
+			out = append(out, "")
+			blank = false
+		}
+		out = append(out, line)
+	}
+	return strings.Join(out, "\n")
+}
+
+// Price the normalized source, independently of screen width and Markdown.
+func longChatText(text string) bool {
+	if utf8.RuneCountInString(text) > 240 {
+		return true
+	}
+	n := 0
+	for _, line := range strings.Split(text, "\n") {
+		if line != "" {
+			n++
+		}
+	}
+	return n > 3
+}
+
+// The room and the ledger live on different Redis servers. Reserve a
+// rate-limited send first. Retry the same draft with the same nonce so
+// both the charge and the append are individually idempotent.
+func (q *request) payForChat(nonce string) (*int64, error) {
+	c := q.room.pool.Get()
+	status, err := redis.String(chatScript.Do(c, q.prefix+"chat:", "prepare", q.User.Name, "", nonce))
+	c.Close()
+	if err != nil {
+		return nil, err
+	}
+	switch status {
+	case "slow":
+		return nil, slowChat()
+	case "sent":
+		return nil, nil
+	case "ready":
+	default:
+		return nil, errors.New("invalid chat payment response")
+	}
+	ticket := q.sign("chat-long", q.User.Name, nonce)
+	amount, err := q.run(chatChargeScript, q.User.Name, ticket)
+	if err != nil {
+		return nil, err
+	}
+	balance, err := strconv.ParseInt(amount, 10, 64)
+	return &balance, err
+}
+
+func slowChat() error {
+	return &problem{http.StatusTooManyRequests, "Please wait a few seconds and try again."}
+}
+
 func (q *request) chatSync(f url.Values) error {
 	op, cursor, id, value := f.Get("op"), f.Get("cursor"), f.Get("id"), ""
 	var refs string
+	var paid bool
 	var balance *int64
 	if cursor != "" && !chatID.MatchString(cursor) {
 		return bad("Invalid chat cursor.")
@@ -225,6 +298,17 @@ func (q *request) chatSync(f url.Values) error {
 		value = strings.TrimSpace(strings.ReplaceAll(f.Get("text"), "\r\n", "\n"))
 		if value == "" || !utf8.ValidString(value) || utf8.RuneCountInString(value) > 1600 || strings.IndexFunc(value, func(r rune) bool { return r != '\n' && r != '\t' && unicode.IsControl(r) }) >= 0 {
 			return bad("Write a message of up to 1,600 characters.")
+		}
+		value = compactChatText(value)
+		if value == "" {
+			return bad("Write a visible chat message.")
+		}
+		paid = longChatText(value)
+		if paid {
+			id = f.Get("nonce")
+			if f.Get("cost") != "3" || !chatNonce.MatchString(id) {
+				return bad("Long messages cost 3 streetcred. Confirm the price before sending.")
+			}
 		}
 		// A selected occurrence is addressed by nick and ordinal. Never accept
 		// copied quotes, or let a client request arbitrary keys from Lua.
@@ -265,10 +349,22 @@ func (q *request) chatSync(f url.Values) error {
 	}
 	var banned string
 	var start any
+	if paid {
+		balance, err = q.payForChat(id)
+		if err != nil {
+			return err
+		}
+		if balance == nil {
+			balance = &q.User.Balance
+			op = "read"
+		} else {
+			op = "paid"
+		}
+	}
 	page.Balance = balance
 	if v := page.Ballot; v != nil {
 		start = v.start
-		if v.Passed && balance != nil {
+		if v.Passed && !paid && balance != nil {
 			banned = v.Target
 		}
 	}
@@ -287,9 +383,9 @@ func (q *request) chatSync(f url.Values) error {
 	case "gone":
 		return &problem{http.StatusGone, "This message has expired or been removed."}
 	case "slow":
-		return &problem{http.StatusTooManyRequests, "Please wait a few seconds and try again."}
+		return slowChat()
 	}
-	if op == "send" {
+	if op == "send" || op == "paid" {
 		q.room.active.Store(true)
 	}
 	var rows []any
@@ -315,6 +411,7 @@ func (q *request) chatSync(f url.Values) error {
 			if line.Change {
 				line.Text = ""
 			} else {
+				line.Text = compactChatText(line.Text)
 				line.HTML = body(line.Text)
 				page.Avatars[line.Name] = ""
 			}
