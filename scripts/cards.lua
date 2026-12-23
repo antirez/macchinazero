@@ -115,7 +115,7 @@ end
 if op == 'issue' then
     if actor == name or siteAdmin(user) or (not siteAdmin(who) and moderates(user,'')) or
        (not home and moderates(user,sub)) then
-        return '!This member is protected. Ask a Home founder to review staff conduct.'
+        return '!You cannot issue a card to this account.'
     end
     local warnings,ban,state = current()
     if state ~= entry.State then return '!The card history changed. Review it again.' end

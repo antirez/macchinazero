@@ -192,8 +192,26 @@ func TestCardEnforcement(t *testing.T) {
 	must(t, err)
 	_, err = s.insert(replies(""), "david", "", "", now+1020)
 	must(t, err)
-	op := authorRequest(t, s, "operator", now)
+	_, err = s.adminDecision("nominate", now, "operator", "", "elena", 0)
+	must(t, err)
+	op := authorRequest(t, s, "elena", now)
+	must(t, op.login("elena", key))
+	admin := op.w.(*httptest.ResponseRecorder).Result().Cookies()[0]
 	postCard(t, op, offerCard(t, op, "", "david", "red", "permanent", 0))
+	if !strings.Contains(getPage(t, op.app, "/cards", 200, admin).Body.String(), "david") {
+		t.Fatal("active permanent ban missing")
+	}
+	member := authorRequest(t, s, "david", now)
+	must(t, member.login("david", key))
+	session := member.w.(*httptest.ResponseRecorder).Result().Cookies()[0]
+	thread := getPage(t, member.app, root.Permalink(), 200, session).Body.String()
+	if !strings.Contains(thread, "Music") || !strings.Contains(thread, "You have a moderation notice") {
+		t.Fatal("a permanent Home ban must still allow signed-in reading")
+	}
+	notices := getPage(t, member.app, "/account/cards", 200, session).Body.String()
+	if !strings.Contains(notices, "Permanent") || !strings.Contains(notices, "Submit appeal") {
+		t.Fatal("permanently banned member cannot see the decision or appeal")
+	}
 	_, err = s.insert(replies(""), "david", "", "", now+6000)
 	blocked(err)
 	_, err = s.insert(&item{Sub: "home", content: content{Title: "blocked"}}, "david", "", "", now+6000)
@@ -213,6 +231,15 @@ func TestCardEnforcement(t *testing.T) {
 	must(t, err)
 	must(t, s.retireAccount(d, now, ""))
 	drainDeletion(t, s, now)
+	if strings.Contains(getPage(t, op.app, "/cards", 200, admin).Body.String(), "david") {
+		t.Fatal("deleted account still listed as banned")
+	}
+	for _, name := range []string{"david", "neverregistered"} {
+		result := getPage(t, op.app, "/cards?name="+name, 400, admin).Body.String()
+		if !strings.Contains(result, "No member with that username.") || strings.Contains(result, "Private detail") {
+			t.Fatal("moderation search exposed a retired account or its cases")
+		}
+	}
 	for _, key := range []string{"cards:david", "card-scopes:david", "cases:music:david", "cases::david", "yellow:music:david", "card:1", "card:2", "card:3", "banned:", "banned:music", "card-due", "card-purge"} {
 		n, err := redis.Int(s.do("EXISTS", s.prefix+key))
 		must(t, err)

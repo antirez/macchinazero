@@ -111,8 +111,14 @@
   </h2>
   {{with .Story}}<p><a href="{{.Permalink}}">{{if .Story}}{{t "review_content.story"}}{{else}}{{t "review_content.comment"}}{{end}} #{{.ID}}</a> · {{if .Story}}{{.Title}}{{else}}{{preview .Text}}{{end}}</p>{{end}}
   {{if .Cards.Ban}}<p class="notice">{{t "cards.suspended"}} · {{.CardEnd .Cards.Ban}}</p>
-  {{else if or (eq .Profile.Name .User.Name) .Profile.Mod (and (not .User.Mod) .Profile.HomeModerator) (and (not .User.HomeModerator) (.Profile.CanModerate .Sub))}}
-    <p>{{t "cards.protected"}}</p>
+  {{else if eq .Profile.Name .User.Name}}
+    <p>{{t "cards.self_issue"}}</p>
+  {{else if .Profile.Mod}}
+    <p>{{t "cards.protected_founder"}}</p>
+  {{else if and (not .User.Mod) .Profile.HomeModerator}}
+    <p>{{t "cards.protected_admin"}}</p>
+  {{else if and (not .User.HomeModerator) (.Profile.CanModerate .Sub)}}
+    <p>{{t "cards.protected_local"}}</p>
   {{else}}
     {{if not .Sub}}<p class="notice"><strong>{{t "cards.home_bans"}}</strong> {{t "cards.include_games"}}</p>{{end}}
     {{if eq .Cards.Warnings 2}}<p class="notice">{{t "cards.next_warning"}} <strong>{{t "cards.seven_days"}}</strong>.</p>{{end}}

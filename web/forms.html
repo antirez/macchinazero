@@ -103,7 +103,7 @@
     <div class="panel-links">
       <a href="/cards">{{t "cards.moderate_users"}}</a>
       <a href="{{.ReviewURL}}">{{t "account.review_reports"}}{{with .PendingReviews}} ({{.}}){{end}}</a>
-      <a href="/admins{{if not .User.Mod}}?sub={{index .User.Moderates 0}}{{end}}">{{t "account.admins"}}</a>
+      <a href="/admins{{if not .User.HomeModerator}}?sub={{index .User.Moderates 0}}{{end}}">{{t "account.admins"}}</a>
       {{if .User.Mod}}<a href="/founders">{{t "account.home_founders"}}</a>{{end}}
     </div>
   </section>
@@ -522,8 +522,9 @@
     <p>{{t "about.card_scope"}} <strong>{{t "about.home_bans"}}</strong>{{t "about.ban_effects"}}</p>
     <p>{{t "about.see_cards"}} <a href="/account/cards">{{t "about.notice_link"}}</a> {{t "about.card_appeals"}}</p>
     <h3>{{t "about.founders_and_admins"}}</h3>
-    <p>{{t "about.home_and_each_community_have_their"}}</p>
-    <p>{{t "about.the_creator_and_backers_become_the"}} <strong>{{t "about.info_manage_founders"}}</strong> {{t "about.or"}} <strong>{{t "about.info_admins"}}</strong> {{t "about.in_that_community_for_home_use"}} <strong>{{t "about.account_moderation_home_founders"}}</strong>.</p>
+    <p>{{t "about.moderation_roles"}}</p>
+    <p>{{t "about.home_powers"}}</p>
+    <p>{{t "about.the_creator_and_backers_become_the"}} <strong>{{t "about.info_manage_founders"}}</strong> {{t "about.or"}} <strong>{{t "about.info_admins"}}</strong> {{t "about.home_roster"}} <strong>{{t "about.account_moderation_home_founders"}}</strong>.</p>
     <p>{{t "about.only_current_founders_of_that_community"}}</p>
     <p>{{t "about.each_community_can_have_up_to"}}</p>
     <p>{{t "about.with_at_least_three_founders_one"}}</p>

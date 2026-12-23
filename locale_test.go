@@ -210,9 +210,9 @@ func TestLanguageSurfaces(t *testing.T) {
 	check("/search?q=author:writer", 200, "it", "Save", "1 commento")
 	check("/u/writer?show=stories", 200, "it", "Post di writer", "Mostra tutto", "Save")
 	check("/u/writer?show=comments", 200, "it", "Commenti di writer", "Page not found.")
-	check("/about", 200, "it", `href="/miniere/leaderboard"`, "La classifica di Miniere", "Trivella e Meteore si sbloccano", "160 caratteri ciascuno",
+	check("/about", 200, "it", `href="/miniere/leaderboard"`, "Solo i fondatori della Home possono unire post di community diverse", "La classifica di Miniere", "Trivella e Meteore si sbloccano", "160 caratteri ciascuno",
 		"Hai 45 secondi per sparare", "un compagno online gioca al tuo posto", "tre dei tuoi turni di fila mentre sei offline")
-	check("/privacy", 200, "it", "22 dicembre 2026", "lo storico delle partite online", "gli ultimi 100 messaggi")
+	check("/privacy", 200, "it", "23 dicembre 2026", "Gli admin e i fondatori della Home possono esaminare i casi di tutte le community.", "lo storico delle partite online", "gli ultimi 100 messaggi")
 	game := check("/miniere", 200, "it", "Come si gioca", "Allenati con la CPU", "miniere.js?v=", "&amp;lang=it",
 		"un anello bianco evidenzia il tuo avatar", "Un anello blu indica dove puoi agganciarti", "Hai 45 secondi per sparare",
 		`aria-label="Teletrasporto"`, "Ogni squadra può usare il portale una sola volta per partita.",

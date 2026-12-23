@@ -171,6 +171,7 @@
     <input type="hidden" name="id" value="{{.Story.ID}}">
     {{if .ScopedReview}}<input type="hidden" name="sub" value="{{.Story.Sub}}">{{end}}
     <h2>{{t "story_moderation.merge_into_another_story"}}</h2>
+    {{if not .User.Mod}}<small>{{t "story_moderation.merge_scope"}}</small>{{end}}
     {{if .Message}}<p class="notice" role="alert" id="merge-error">{{.Message}}</p>{{end}}
     <div class="review-option">
       <label>{{t "story_moderation.destination_story_link_or_id"}}<input name="target" maxlength="512" required{{if .Message}} aria-invalid="true" aria-describedby="merge-error" autofocus{{end}}></label>

@@ -257,7 +257,7 @@ five seconds. Moderator grants and removals, avatar locks and account
 retirements invalidate all pages. Update all workers together when moving
 from the old single revision. Missing counters start at zero.
 
-Home moderators and site administrators can open **Server info** in the
+Home admins and Home founders can open **Server info** in the
 footer at `/server`. The user and community counts come from the site
 indexes. Redis memory covers the entire primary. To enable it on a
 restricted Redis account, grant `+memory|stats` on the primary. Without
@@ -383,8 +383,8 @@ private numeric chat ID, not a username or phone number. The signing secret
 also lives in Redis, so protect backups as sensitive data.
 
 An optional external backup monitor can send alerts to one operator.
-Set MZ_BACKUP_OPERATOR to the lowercase name of a moderator. Only that
-moderator's linked private chat can opt in with `/backupalerts`. This
+Set MZ_BACKUP_OPERATOR to the lowercase name of a Home founder. Only that
+founder's linked private chat can opt in with `/backupalerts`. This
 explicitly stores the numeric chat ID for delivery, separately from
 recovery. The linked operator can still remove the destination after
 demotion with `/backupalerts off` or by unlinking.
@@ -400,11 +400,12 @@ copying bodies.
 
 Account lets a member publish a 160-character plain-text bio and one HTTPS
 link. Website labels show the destination host. The server never contacts
-that host. Owners can remove either field. A moderator can clear and lock
-the profile, or unlock the empty profile. Updates compare the saved version.
+that host. Owners can remove either field. Only a Home founder can clear
+another member's bio and website together and lock both fields. Unlocking
+them lets the member edit them again. It leaves both fields empty.
 
 The Privacy link opens `/privacy`. Set MZ_PRIVACY_OPERATOR to the lowercase
-username of the moderator responsible for private requests. The contact
+username of the Home founder responsible for private requests. The contact
 form works without a login. Only this operator can open `/privacy/requests`
 from Account. Review the inbox regularly. Verify identity independently
 before responding. Never ask for an access key or a recovery code. Close
@@ -717,8 +718,9 @@ integer coordinates. It never accepts a photo, SVG file or custom color.
 The default remains username-derived. Restoring it deletes the user hash's
 `avatar` field. Anonymous stories and comments use generated aliases.
 
-A moderator can use **Moderate avatar** on a profile to remove the drawing
-and lock editing, or later unlock it. Redis checks roles, locks and the
+Only a Home founder can use **Moderate avatar** on another member's profile
+to remove the drawing and lock editing, or later unlock it. This lock is
+independent of the bio and website lock. Redis checks roles, locks and the
 previous drawing together and invalidates the guest cache on change.
 The size limit reduces detail but cannot prevent abusive pixel art.
 
@@ -818,9 +820,10 @@ link in its footer. For Home, choose **Account → Moderation → Home founders*
 The header, forms, alerts and log identify the community.
 
 A community's creator and backers become its initial founders. Founders
-can moderate and vote on roles in their own community. Home founders
-can also moderate everywhere and transfer streetcred. Home gives no
-extra vote in another community. Election grants no streetcred, access
+can moderate and vote on roles in their own community. Home founders and
+Home admins moderate everywhere. Only Home founders can transfer streetcred
+and vote on roles in Home. A Home role gives no extra vote in another
+community. Election grants no streetcred, access
 to the named operator’s privacy inbox or access to the host.
 
 Each community can have one open founder ballot at a time. The candidate
@@ -866,9 +869,11 @@ writes. The live ballot is deleted at closure.
 
 ## Moderation
 
-Home founders and Home admins can moderate in every community.
-Other appointments confer moderation powers in one community. They can review reports, edit the local description and
-moderate content. An admin appointment gives no say over roles.
+Home moderators (Home founders and Home admins) can moderate Home and every
+community. A community appointment applies only in that community. Both
+admins and founders can moderate stories and comments, edit community
+descriptions, review reports and appeals, and issue warnings and bans
+where they moderate. An admin appointment gives no vote on roles.
 
 When signed in, choose **Admins** in the Home footer to see the Home team.
 In a community, open **[info] → Admins**. Admins and founders also have an
@@ -883,12 +888,13 @@ A change to the electorate closes pending proposals. Each community can
 have up to 16 simultaneous admin proposals (three per founder) and 64
 appointed admins.
 
-Bylines show MOD only where the author can moderate. Profiles list the
-communities a member moderates. **Review reports** and individual report details
-are restricted to the same scope. Even moderators of two communities
-cannot move discussions between them. Home moderators oversee all queues. Only Home founders can perform
-cross-community merges or moderate global profiles and avatars. Only the named
-operators can use the separate privacy and backup features.
+Bylines show MOD where the author has a moderation role. Profiles distinguish
+site-wide moderation from direct community appointments. Home moderators
+can review all report queues. Other moderators can see reports only in their
+own communities. Only Home founders can merge stories across communities,
+lock another member's bio, website or avatar, or change the site language
+and time zone. The privacy inbox and backup alerts each require a separately
+designated Home founder.
 
 Home and each community have a public **Moderation log**. From the
 introduction of the log, the latest 500 decisions per community include
@@ -906,7 +912,9 @@ On another member’s profile, local moderators see warning counts, ban
 status and history links for their communities. Home moderators see Home
 and communities with retained cases. Reasons and appeals stay on the
 private case page. Only Home moderators can distinguish a deleted profile
-from an unknown username. The retirement journal has no deletion dates.
+from an unknown username at `/u/<name>`. The retirement journal has no
+deletion dates. Account closure removes the member from the banned list
+and deletes their private cases. Public card entries omit the recipient.
 
 Yellow cards expire individually after 90 days. Three in one scope become an
 automatic seven-day ban. A direct red can be timed or permanent. Home bans
@@ -914,7 +922,9 @@ cover every community and Miniere. Staff cannot sanction themselves. Refer
 local staff conduct to Home moderators and Home admin conduct to Home
 founders. Remove a Home founder through the existing governance process.
 Confirmation expires in ten minutes. A different moderator reviews appeals.
-Account → My moderation notices stays accessible during a suspension.
+Even a permanent ban allows reading, account management, privacy reports
+and appeals under **Account → My moderation notices**. A Home ban stops
+streetcred mining, removes waiting Miniere seats and forfeits active ones.
 
 The public log records the moderator, hour, category, action and duration.
 Keep personal details out of custom reasons. Only the member and authorized

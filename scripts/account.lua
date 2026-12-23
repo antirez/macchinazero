@@ -134,7 +134,7 @@ elseif op == 'visit' then
     return receipt(updated,earned)
 elseif op == 'send' then
     local recipient, amount, nonce = ARGV[5], tonumber(ARGV[6]), ARGV[7]
-    if not founder then return '!Only founders can send streetcred.' end
+    if not founder then return '!Only Home founders can send streetcred.' end
     local to = p..'u:'..recipient
     if recipient == name or call('EXISTS',to) == 0 then return '!Choose another member.' end
     if amount < 2 or amount > balance or amount ~= math.floor(amount) then return '!Check the amount and your balance.' end

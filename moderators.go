@@ -47,6 +47,15 @@ func (u *account) HomeModerator() bool {
 	return u != nil && (u.Mod || slices.Contains(u.Moderates, ""))
 }
 
+// Profiles show site-wide powers separately from direct community roles.
+func (u *account) LocalRoles() []string {
+	roles := u.Moderates
+	if len(roles) > 0 && roles[0] == "" { // communityRoles sorts Home first.
+		return roles[1:]
+	}
+	return roles
+}
+
 func (u *account) CanModerate(sub string) bool {
 	return u.HomeModerator() || u != nil && slices.Contains(u.Moderates, sub)
 }

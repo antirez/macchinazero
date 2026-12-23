@@ -208,6 +208,9 @@ func TestModeratorScope(t *testing.T) {
 	}
 	view("/review?sub=music")
 	view("/review?id=" + num(b.ID))
+	if !strings.Contains(view("/review?id="+num(main.ID)), "Only Home founders can merge across communities.") {
+		t.Fatal("missing merge restriction for Home admin")
+	}
 	getPage(t, q.app, "/privacy/requests", 404, session)
 	if !strings.Contains(view(music.Permalink()), "mod-link") || !strings.Contains(view(main.Permalink()), "mod-link") {
 		t.Fatal("wrong moderation links")
@@ -233,6 +236,49 @@ func TestModeratorScope(t *testing.T) {
 	must(t, err)
 	refused(t, q.decide(url.Values{"decision": {"remove"}, "id": {num(main.ID)}}))
 	getPage(t, q.app, "/review", 404, session)
+}
+
+func TestHomeAdminExplanations(t *testing.T) {
+	s, now, key := moderatorFixture(t)
+	// Alice is also a founder of /music and /home. Neither is the Home site.
+	_, err := s.adminDecision("nominate", now, "operator", "", "alice", 0)
+	must(t, err)
+	login := func(name string) *http.Cookie {
+		q := authorRequest(t, s, name, now)
+		must(t, q.login(name, key))
+		return q.w.(*httptest.ResponseRecorder).Result().Cookies()[0]
+	}
+	home, local := login("alice"), login("bruno")
+	app := authorRequest(t, s, "david", now).app
+	page := func(path string, session *http.Cookie) string {
+		t.Helper()
+		return getPage(t, app, path, 200, session).Body.String()
+	}
+	profile := page("/u/alice", nil)
+	for _, want := range []string{`title="Home admin"`, "and all communities", "Local roles", `href="/s/music"`, `href="/s/home"`} {
+		if !strings.Contains(profile, want) {
+			t.Errorf("missing %q on a profile with both roles", want)
+		}
+	}
+	if strings.Contains(page("/u/bruno", nil), "and all communities") {
+		t.Fatal("a founder of /home was described as a site-wide moderator")
+	}
+	if !strings.Contains(page("/admins", home), "site-wide bans") || !strings.Contains(page("/admins?sub=music", local), "Home admins and founders can also moderate here") {
+		t.Fatal("missing Home moderation scope on the admin rosters")
+	}
+	for _, tc := range []struct{ name, message string }{
+		{"carol", "Ask a Home admin or founder"},
+		{"alice", "Only a Home founder can issue a card"},
+		{"operator", "Home founders can’t receive cards"},
+	} {
+		body := page("/cards?sub=music&name="+tc.name, local)
+		if !strings.Contains(body, tc.message) || strings.Contains(body, "case-issue") {
+			t.Errorf("wrong staff guidance for %s", tc.name)
+		}
+	}
+	if !strings.Contains(page("/cards?sub=music&name=bruno", home), "case-issue") {
+		t.Fatal("Home admin cannot open a local moderator's card form")
+	}
 }
 
 func TestReviewAlert(t *testing.T) {

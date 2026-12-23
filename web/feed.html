@@ -40,7 +40,7 @@
     {{avatar .Profile.Name .Profile.Avatar}}
     <div>
       <div class="inline">
-        <h1><span>{{.Profile.Name}}</span> {{if .Profile.Mod}}{{template "mod-badge" (t "role.home_founder")}}{{end}}</h1>
+        <h1><span>{{.Profile.Name}}</span> {{if .Profile.Mod}}{{template "mod-badge" (t "role.home_founder")}}{{else if .Profile.HomeModerator}}{{template "mod-badge" (t "role.home_admin")}}{{end}}</h1>
         <span>{{t "feed.joined"}} <time title="{{$.DateTime .Profile.Created}}">{{$.Day .Profile.Created}}</time></span>
         <span class="profile-stats">
           <span><strong>{{.Profile.Stories}}</strong> {{if eq .Profile.Stories 1}}{{t "feed.story"}}{{else}}{{t "feed.stories"}}{{end}}</span>
@@ -59,7 +59,15 @@
         {{template "moderate-profile" .}}
       </div>
       {{template "public-profile" .Profile}}
-      {{if .Profile.Moderates}}<div class="profile-roles">{{t "feed.moderates"}} {{range .Profile.Moderates}}<a href="{{if .}}/s/{{.}}{{else}}/{{end}}">{{scope .}}</a> {{end}}</div>{{end}}
+      {{if .Profile.Reviewer}}
+      <div class="profile-roles">
+        {{if .Profile.HomeModerator}}{{t "feed.moderates"}} <a href="/">{{scope ""}}</a> {{t "feed.and_all_communities"}}{{end}}
+        {{with .Profile.LocalRoles}}
+          {{if $.Profile.HomeModerator}} · {{t "feed.local_roles"}}{{else}}{{t "feed.moderates"}}{{end}}
+          {{range .}}<a href="/s/{{.}}">{{scope .}}</a> {{end}}
+        {{end}}
+      </div>
+      {{end}}
     </div>
   </div>
   {{if .CardSummary}}{{template "profile-cards" .}}{{end}}

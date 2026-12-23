@@ -35,7 +35,7 @@
   <div class="admin-rosters role-roster">
     <section>
       <h2>{{t "admins.appointed_admins"}} <small>{{len .Board.Names}}</small></h2>
-      <p>{{if .Sub}}{{t "admins.admins_moderate_stories_comments_and_reports"}} {{scope .Sub}}{{t "admins.only_they_can_t_vote_on"}}{{else}}{{t "admins.home_scope"}}{{end}}</p>
+      <p>{{if .Sub}}{{t "admins.local_scope" (scope .Sub)}}{{else}}{{t "admins.home_scope"}}{{end}} {{t "admins.no_role_votes"}}</p>
       {{if .Board.Names}}
         <ul class="role-members">
           {{range .Board.Names}}
@@ -48,7 +48,7 @@
     </section>
     <section>
       <h2>{{t "admins.founders"}} <small>{{len .Board.Founders}}</small></h2>
-      <p>{{if .Sub}}{{t "admins.founders_can_also_moderate"}} {{scope .Sub}}.{{else}}{{t "admins.home_founders_can_moderate_every_community"}}{{end}} {{t "admins.they_decide_who_to_appoint_or"}}</p>
+      <p>{{if .Sub}}{{t "admins.local_founders" (scope .Sub)}}{{else}}{{t "admins.home_founders"}}{{end}}</p>
       {{if .Board.Founders}}
         <ul class="role-members">
           {{range .Board.Founders}}
