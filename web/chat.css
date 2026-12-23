@@ -37,7 +37,7 @@ header{flex:none}
 #log:focus:not(:focus-visible){outline:none}
 .edge{font:12px var(--mono);color:var(--hint);text-align:center;display:flex;align-items:center;gap:16px;padding:12px 24px}
 .edge:before,.edge:after{content:"";flex:1;border-top:1px dashed var(--border)}
-.line{display:grid;position:relative}
+.line{position:relative}
 .line time{font:12px/20px var(--mono);color:var(--stamp)}
 .nick{font:700 14px var(--mono);color:var(--nick);min-width:0}
 .nick .avatar{width:21px;height:21px;flex-shrink:0}
@@ -135,19 +135,17 @@ header{flex:none}
 @media(max-width:374px){.room-top .room-title{gap:7px}.room-top .room-settings{gap:6px;padding:0 8px}.room-settings button,.lifetime{font-size:11px}.footnote .privacy,#chat #format{font-size:10px}}
 
 @media(max-height:650px) and (min-width:771px){.mast{display:none}}
-/* Only the timestamp has a separate column. */
+/* Move the trailing timestamp into the left gutter on wide screens. */
 #log .line {
   --indent:29px;
-  grid-template-columns:42px minmax(0,1fr);
-  gap:0 12px;
-  align-items:start;
-  padding:2px 18px 2px 20px;
+  --clock:54px;
+  padding:2px 18px 2px calc(20px + var(--clock));
 }
 #log .line time {
-  grid-area:1/1;align-self:start;justify-self:start;
+  position:absolute;top:0;left:calc(-1 * var(--clock));white-space:nowrap;
 }
 #log .line .wording {
-  grid-area:1/2;padding-left:var(--indent);
+  padding-left:var(--indent);
 }
 #log .line .nick {
   white-space:nowrap;line-height:inherit;vertical-align:baseline;
@@ -165,22 +163,24 @@ header{flex:none}
 #log .notice-line .nick svg {position:absolute;left:2px;top:2px;width:16px}
 #self span {text-box:trim-both cap alphabetic}
 #log .line:not(.notice-line) .wording {padding-right:33px}
-#log .message:has(> :is(pre,q,ol,ul):last-child) + .counts:empty + .react-anchor {
-  position:absolute;right:33px;bottom:22px;
+@media (min-width:771px) {
+  #log .message:has(> :is(pre,q,ol,ul):last-child) + .counts:empty + time + .react-anchor {
+    position:absolute;right:33px;bottom:22px;
+  }
 }
 #log .wording .message:has(pre:last-child) pre:last-child {margin:5px 0}
 #log .wording .message:has(pre:last-child)+.counts {margin-left:0}
 #log .wording .counts {max-width:calc(100% - 10px)}
 #log .notice-line .nick {letter-spacing:.035em}
 @media (max-width:770px) {
-  #log .line {--indent:26px;grid-template-columns:34px minmax(0,1fr);gap:0 7px;padding-inline:10px}
+  #log .line {--indent:26px;padding-inline:10px}
   #log .line .nick {font-size:13px;margin-right:6px}
-  #log .line time{font-size:11px}
+  #log .line time{position:static;display:inline-block;vertical-align:top;margin-left:7px;font-size:11px}
   #log .nick .avatar{width:20px;height:20px}
   #log .line .message pre{font-size:12px;padding:6px 8px;white-space:pre-wrap}
 }
 @media (max-width:360px) {
-  #log .line {padding-inline:7px;gap:0 5px}
+  #log .line {padding-inline:7px}
 }
 
 

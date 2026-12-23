@@ -152,12 +152,14 @@ function remove(row) {
   rows.delete(row.id);
   row.el.remove();
 }
+function timestamp(word,ts) {
+  const time=child(word,'time');
+  time.textContent=timeStr(ts);
+  time.title=timeStr(ts,true);
+}
 function insert(id,ts,name,text) {
   const el=document.createElement('div');
   el.className='line';
-  const time=child(el,'time');
-  time.textContent=timeStr(ts);
-  time.title=timeStr(ts,true);
   const word=child(el,'div','wording'),nick=child(word,'span','nick');
   const row={el,id,ts,name,text};
   rows.set(id,row);
@@ -188,6 +190,7 @@ function message(line,avatars) {
   replies.decorate(row,nick,msg,line.Refs);
   child(word,'span','counts');
   counts(row,line);
+  timestamp(word,row.el.ts);
   const btn=child(child(word,'span','react-anchor'),'button','add');
   btn.title='React for free';
   btn.setAttribute('aria-label','React for free to '+line.Name);
@@ -214,6 +217,7 @@ function announcements(stories) {
     link.rel='noopener noreferrer';
     link.title='Open discussion in a new tab';
     child(link,'span','external').textContent='↗';
+    timestamp(word,s.Time);
   }
   for (const row of rows.values()) {
     if (!row.name && !present.has(row.id)) remove(row);
