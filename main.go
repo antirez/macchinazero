@@ -42,6 +42,8 @@ type app struct {
 	threads     requestGate
 	cards       requestGate
 	drafts      requestGate
+	linkPool    previewPool
+	linkHTTP    http.RoundTripper
 	limit       admission
 	cache       pageCache
 	started     time.Time
@@ -87,6 +89,8 @@ func newApp(db *store, origin string) (*app, error) {
 		watchCtx:    context.Background(),
 		threads:     newRequestGate(12, 24),
 		cards:       newRequestGate(4, 8),
+		linkPool:    newPreviewPool(4, 12),
+		linkHTTP:    linkTransport,
 		drafts:      newRequestGate(4, 8)}, nil
 }
 
@@ -318,6 +322,10 @@ func main() {
 			break
 		}
 	}
+	if _, err := a.run(previewWork, "start"); err != nil {
+		log.Fatal(err)
+	}
+	a.linkPool.jobs.Go(func() { a.maintainPreviews(ctx) })
 	if a.room != nil {
 		go a.maintainChat(ctx)
 	}
@@ -332,6 +340,8 @@ func main() {
 		defer cancel()
 		if err := srv.Shutdown(deadline); err != nil {
 			log.Print(err)
+		} else {
+			a.linkPool.jobs.Wait()
 		}
 		close(done)
 	}()

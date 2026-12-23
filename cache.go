@@ -18,14 +18,15 @@ const (
 // A path has at most one resident copy. The revisions belong to the start
 // of the read, even if another worker edits the page while we render it.
 type revision struct {
-	global, local  int64
-	language, zone string
+	global, local, titles int64
+	language, zone        string
 }
 
 type cacheRead struct {
-	path string
-	rev  revision
-	miss cacheMiss
+	path   string
+	rev    revision
+	miss   cacheMiss
+	linked bool
 }
 
 type cacheMiss uint8
@@ -37,9 +38,10 @@ const (
 )
 
 type cacheEntry struct {
-	body  []byte
-	until int64
-	rev   revision
+	body   []byte
+	until  int64
+	rev    revision
+	linked bool
 }
 
 type pageCache struct {
@@ -99,6 +101,9 @@ func (q *request) checkAccess(index string) error {
 		}
 	}
 	if index != "" {
+		if err := c.Send("GET", q.prefix+"title-revision"); err != nil {
+			return err
+		}
 		hash, field := q.prefix+"feed-revisions", index
 		if id, ok := strings.CutPrefix(index, "thread:"); ok {
 			hash, field = q.prefix+"i:"+id, "rev"
@@ -122,7 +127,7 @@ func (q *request) checkAccess(index string) error {
 	}
 	q.w.Header().Set("Content-Language", q.lang.code())
 	if index != "" {
-		if _, err = redis.Scan(rest, &q.public.rev.local); err != nil {
+		if _, err = redis.Scan(rest, &q.public.rev.titles, &q.public.rev.local); err != nil {
 			return err
 		}
 		q.public.path = q.r.URL.Path
@@ -142,7 +147,10 @@ func (pc *pageCache) lookup(read *cacheRead, now int64) []byte {
 		read.miss = coldMiss
 	case entry.until <= now:
 		read.miss = expiredMiss
-	case entry.rev != read.rev:
+	// Only pages with linked titles or shared icons depend on this counter.
+	case entry.rev.global != read.rev.global || entry.rev.local != read.rev.local ||
+		entry.rev.language != read.rev.language || entry.rev.zone != read.rev.zone ||
+		entry.linked && entry.rev.titles != read.rev.titles:
 		read.miss = changedMiss
 	default:
 		pc.stats(read.path).Hits++
@@ -176,7 +184,7 @@ func (pc *pageCache) put(read cacheRead, now int64, body []byte) {
 	}
 	if old, ok := pc.pages[path]; ok {
 		// A slower request must not displace a newer render.
-		if old.until > now && (old.rev.global > rev.global || old.rev.local > rev.local ||
+		if old.until > now && (old.rev.global > rev.global || old.rev.local > rev.local || old.rev.titles > rev.titles ||
 			(old.rev == rev && old.until >= now+cacheTTL)) {
 			return
 		}
@@ -189,6 +197,6 @@ func (pc *pageCache) put(read cacheRead, now int64, body []byte) {
 			pc.size -= len(entry.body)
 		}
 	}
-	pc.pages[path] = cacheEntry{body, now + cacheTTL, rev}
+	pc.pages[path] = cacheEntry{body, now + cacheTTL, rev, read.linked}
 	pc.size += len(body)
 }

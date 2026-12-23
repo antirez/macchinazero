@@ -117,7 +117,9 @@ func (q *request) changeItem(path string, f url.Values) error {
 			Title: q.lang.text("notice.edit_comment"), Draft: text, Message: q.lang.text("notice.unsaved_changes")})
 	}
 	args := []any{path[1:], q.Now, q.viewer(), id, strings.Join(terms(it.Title), " "), f.Get("version")}
+	var added []string
 	if path == "/edit" {
+		original := it.Text
 		unchanged := false
 		var changedBody []any
 		if it.Story() {
@@ -163,7 +165,9 @@ func (q *request) changeItem(path string, f url.Values) error {
 			if err != nil {
 				return err
 			}
-			args = append(args, mentions, communityTags)
+			var removed string
+			added, removed = linkChanges(original, it)
+			args = append(args, mentions, communityTags, removed)
 			args = append(args, changedBody...)
 		}
 	} else if path == "/anonymize" {
@@ -185,6 +189,7 @@ func (q *request) changeItem(path string, f url.Values) error {
 	if path == "/edit" {
 		if result == "edited" {
 			it.Version++
+			q.queueLinks(it, added)
 		}
 		return q.afterEdit(it)
 	}

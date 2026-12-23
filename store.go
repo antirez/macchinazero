@@ -229,6 +229,7 @@ type item struct {
 	TopAt                       int64
 	OffTop                      bool
 	mentions                    string
+	smart                       map[string]smartLink
 	communityTags               map[string]bool
 	replacement                 string
 	editedText                  *string
@@ -670,6 +671,8 @@ func (it *item) readFields(fields []any) {
 			it.HideRevision = number(string(value))
 		case "version":
 			it.Version = number(string(value))
+		case "smart_links":
+			_ = json.Unmarshal(value, &it.smart)
 		case "community_tags":
 			it.communityTags = make(map[string]bool)
 			for _, name := range strings.Fields(string(value)) {
