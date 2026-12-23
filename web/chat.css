@@ -103,7 +103,7 @@ header{flex:none}
 .footnote .privacy{margin-left:auto}
 #chat #format{font-weight:600;color:var(--active);font-size:12px}
 #help{padding:14px;font-size:14px;position:absolute;left:14px;right:14px;bottom:98%;background:var(--paper);border:1px solid var(--border);box-shadow:2px 2px var(--border)}
-#log .message:has(pre:last-child)+.counts{margin-left:0}
+
 #log .message>code{color:var(--accent);font:500 .9em var(--mono);background:var(--react);padding:2px 4px}
 @media(max-width:850px){.shell{height:100dvh;margin:0 auto}.tools{gap:9px}.tabs{--tab-gap:12px}.tools .submit span{display:none}}
 @media(max-width:770px){
@@ -247,4 +247,39 @@ header{flex:none}
   :is(#speakers,#source-preview) b {font-size:13px}
   #source-preview {flex-wrap:wrap}
   #source-preview span {order:1;flex-basis:100%}
+}
+
+/* Room votes stay outside the transcript and its text export. */
+#picker button.ban-action {
+  width:auto;padding:0 10px;margin-left:4px;border-left:1px solid var(--border);
+  color:var(--c0);font:700 13px var(--mono);
+}
+#chat-ballot,.ballot-topic,.ballot-progress {
+  display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+}
+#chat-ballot {
+  flex:none;padding:7px 22px;gap:4px 18px;font-size:14px;color:var(--msg);
+  background:color-mix(in srgb,var(--gold) 7%,var(--paper));
+  border-bottom:1px solid var(--rule);box-shadow:inset 4px 0 var(--gold);
+}
+.ballot-progress {margin-left:auto;font:600 13px var(--mono)}
+#chat #ballot-line {font-size:13px;text-decoration:underline;text-underline-offset:3px;color:var(--accent);min-height:30px}
+#ballot-clock {color:var(--gold);font-variant-numeric:tabular-nums}
+#ballot-status {font:600 13px system-ui;color:var(--hint)}
+#chat #ballot-support {font:700 13px var(--mono);gap:5px;padding:8px 11px;background:var(--active);color:var(--paper);box-shadow:2px 2px var(--ink)}
+#chat #ballot-support:disabled {opacity:.65}
+#ban-confirm .inline {display:flex;gap:12px;flex-wrap:wrap}
+dialog.panel#ban-confirm {
+  margin:auto;color:var(--msg);background:var(--paper);width:min(460px,94vw);
+  border:1px solid var(--border);padding:22px;box-shadow:4px 4px #11102055;
+}
+dialog.panel::backdrop {background:#0d092366}
+#ban-confirm h2 {margin-top:0;overflow-wrap:anywhere;line-height:1.35}
+#ban-confirm .inline {margin-bottom:0}
+@media (max-width:770px) {
+  #chat-ballot {padding:5px 12px 8px;gap:3px;font-size:13px}
+  .ballot-progress,.ballot-topic {width:100%;gap:3px 8px;justify-content:space-between}
+  .ballot-progress {font-size:12px}
+  #chat #ballot-support {min-height:36px}
+  #ban-confirm .inline button {padding:8px 10px;font-size:13px}
 }

@@ -534,7 +534,7 @@ slowlog-max-len 0
 user default reset on nopass ~mz:chat:* -@all +ping +time +eval +evalsha +exists +expire +pexpireat +set +get +del +hget +hmget +hincrby +hset +hdel +zcard +zremrangebyscore +zscore +zadd +xrange +xrevrange +xadd +xtrim
 ```
 
-The main database stores only the recent public story IDs in `chat:news`.
+The main database indexes recent public story IDs in `chat:news`.
 The first Home Top appearance is recorded along with the RSS marker.
 Seeding and community feeds are excluded. The client sends the last news
 revision so the titles are resolved only when the index or stories change.
@@ -545,6 +545,14 @@ returns at most 48 stream events. The initial page and older pages read
 backward, reconnects resume after the newest observed event. The room
 counts one visit per account over a 45-second window. The existing game
 lobby check carries the five-minute activity indicator.
+
+The room checks who wrote the selected message, counts active readers and
+checks arrival times. The main database holds one two-minute ballot, with
+a fixed threshold of half the initial active count rounded down plus one
+(minimum two). Each vote and its one-point charge are atomic. On passage,
+the voters are cleared, the room displays the result for eight seconds
+and the account loses Home chat access for one hour. The initiator and
+target each have a ten-minute cooldown in that role.
 
 Each entry in `mz:chat:events` references a message hash with an absolute
 one-hour deadline. Reactions share that deadline. Removal deletes the

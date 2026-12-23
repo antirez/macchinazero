@@ -11,6 +11,21 @@ local function trim()
     call('ZREMRANGEBYSCORE',readers,'-inf',now-45000)
 end
 if op == 'trim' then trim(); return call('EXISTS',p..'active') end
+-- Keep room membership on this server. A continuous visit has one arrival
+-- time even across tabs. A vote needs a current heartbeat, never a roster scan.
+local arrival = p..'arrival:'..who
+local function stamp() return clock[1]..string.format('%06d',clock[2]) end
+if op=='request-ban' or op=='support-ban' then
+    call('ZREMRANGEBYSCORE',readers,'-inf',now-45000)
+    local since = call('GET',arrival)
+    if not since or not call('ZSCORE',readers,who) then return {'inactive'} end
+    if op=='support-ban' then return {'ok',since} end
+    local target = call('HGET',p..id,'author')
+    if not target then return {'gone'} end
+    local active = call('ZCARD',readers)
+    if active < 2 or (active==2 and call('ZSCORE',readers,target)) then return {'small'} end
+    return {'ok',stamp(),target,tostring(active)}
+end
 local function append(kind,target)
     local seq = call('XADD',stream,'*',kind,target)
     call('EXPIRE',stream,3600)
@@ -60,15 +75,25 @@ elseif op == 'react' or op == 'remove' then
     end
     append('change',id)
 end
+-- After a successful vote, drop the target's pulse immediately.
+if ARGV[9] and ARGV[9]~='' then
+    call('ZADD',readers,'XX',0,ARGV[9])
+    call('ZREMRANGEBYSCORE',readers,'-inf',0)
+    call('DEL',p..'arrival:'..ARGV[9])
+end
 -- A reader counts once across tabs and devices. History downloads need no pulse.
 if op ~= 'older' then
     local seen = tonumber(call('ZSCORE',readers,who) or 0)
     if seen < now-10000 then
         call('ZREMRANGEBYSCORE',readers,'-inf',now-45000)
+        if seen<=now-45000 or call('EXPIRE',arrival,45)==0 then
+            call('SET',arrival,stamp(),'EX',45)
+        end
         call('ZADD',readers,now,who)
         call('EXPIRE',readers,45)
     end
 end
+local since = ARGV[8] and ARGV[8]~='' and call('GET',arrival) or false
 local backwards = op == 'older' or cursor == ''
 local events
 local limit = 48
@@ -95,4 +120,4 @@ for i=1,math.min(#events,limit) do
 end
 local last = events[math.min(#events,limit)]
 return {'ok',now,call('ZCARD',readers),last and last[1] or cursor,
-        events[1] and events[1][1] or '0-0',#events>limit and 1 or 0,rows}
+        events[1] and events[1][1] or '0-0',#events>limit and 1 or 0,rows,since}

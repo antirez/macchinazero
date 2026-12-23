@@ -222,7 +222,7 @@ export function mentions({rows,clock,resize,load}) {
     const pos=target.el.getBoundingClientRect(), box=log.getBoundingClientRect();
     if (pos.top<box.top || pos.bottom>box.bottom) {
       target.el.scrollIntoView({block:'center'});
-      back.hidden=false;
+      back.hidden=!log.contains(origin);
     }
     light(target);
     glow=setTimeout(clearLight,3200);
@@ -335,5 +335,5 @@ export function mentions({rows,clock,resize,load}) {
     for (const id of links.keys()) if (Number(id.split('-')[0])<=now-3600000) forget(id);
   }
   function reset() {bindings=[];previous='';close();resetJump();}
-  return {decorate,refs,expire,forget,reset,resetJump,refresh,needHistory,key};
+  return {decorate,refs,expire,forget,reset,resetJump,refresh,needHistory,key,jump};
 }

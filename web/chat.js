@@ -1,4 +1,5 @@
-import {mentions} from './chat-mentions.js?v=3';
+import {mentions} from './chat-mentions.js?v=4';
+import {banVotes} from './chat-ban.js?v=1';
 
 // A single in-flight sync keeps history, reactions and sends in cursor order.
 // No transcript or draft is written to client storage.
@@ -11,6 +12,7 @@ let news = true, selected, timer, stopped = false, busy = false;
 const replies=mentions({rows,clock:()=>Date.now()+offset,resize:()=>keep(resize),
   load:()=>{if (replies.needHistory(older)) schedule(0);}
 });
+const ballot=banVotes({rows,enqueue,closePicker,replies,clock:()=>Date.now()+offset});
 try { news = localStorage.getItem('chat-news') !== 'off'; } catch {}
 $('ann').setAttribute('aria-checked',news);
 
@@ -139,6 +141,7 @@ function choose(row,btn) {
       }
     };
   }
+  ballot.addAction(picker,row);
   const rect=btn.getBoundingClientRect();
   picker.hidden=false;
   picker.style.left=Math.max(4,rect.right-picker.offsetWidth)+'px';
@@ -189,7 +192,7 @@ function message(line,avatars) {
   child(word,'span','counts');
   counts(row,line);
   const btn=child(child(word,'span','react-anchor'),'button','add');
-  btn.title='React for free';
+  btn.title='Free reactions and message actions';
   btn.setAttribute('aria-label','React for free to '+line.Name);
   btn.setAttribute('aria-expanded','false');
   btn.innerHTML='<svg aria-hidden="true"><use href="#add"/></svg>';
@@ -237,6 +240,7 @@ function updateLabels() {
 }
 function apply(page,op) {
   offset=page.Now-Date.now();
+  if (page.Balance!=null) document.querySelector('[data-balance]').textContent=page.Balance;
   $('active').textContent=page.Active+' active';
   const initial=!cursor;
   if (op==='older') older=page.More?page.Cursor:'';
@@ -255,6 +259,7 @@ function apply(page,op) {
     if (live && mentioned) chime();
     live=!document.hidden && (initial || !page.More);
   }
+  ballot.update(page,older);
   expire();
   if (page.News || page.Lines || op==='older') updateLabels();
 }
@@ -268,12 +273,24 @@ async function request(fields) {
     if (res.status===401 || res.status===403) {
       stopped=true;
       closePicker();
+      ballot.reset();
+      actions.length=0;
       replies.reset();
       for (const id of rows.keys()) replies.forget(id);
       rows.clear();
       log.replaceChildren(edge);
       $('active').textContent='Disconnected';
-      $('send').disabled=$('save').disabled=true;
+      $('send').disabled=$('save').disabled=draft.disabled=true;
+      const wait=Number(res.headers.get('Retry-After'));
+      if (res.status===403 && wait>0 && wait<=3600) {
+        setTimeout(()=>{
+          cursor=older=revision='';
+          live=stopped=false;
+          $('send').disabled=draft.disabled=false;
+          error('');
+          schedule(0);
+        },wait*1000);
+      }
     }
     const message=await res.text();
     throw new Error(message.length<240 ? message.trim() : 'Chat unavailable. Reload to reconnect.');
@@ -282,9 +299,10 @@ async function request(fields) {
 }
 const actions=[];
 function enqueue(action) {
-  if (stopped || actions.length>=8) return;
+  if (stopped || actions.length>=8) return false;
   actions.push(action);
   sync();
+  return true;
 }
 function schedule(delay=2000) {
   clearTimeout(timer);
@@ -316,6 +334,7 @@ async function sync() {
     delay=5000;
   } finally {
     if (data.op==='send' && !stopped) $('send').disabled=false;
+    if (data.op==='support-ban' || data.op==='request-ban') ballot.done();
     busy=false;
     if (actions.length && !stopped) sync();
     else schedule(delay);
@@ -383,7 +402,7 @@ draft.onkeydown=e=>{
 };
 draft.oninput=()=>keep(resize);
 document.addEventListener('keydown',e=>{
-  if (e.key==='Escape') {
+  if (e.key==='Escape' && !document.querySelector('dialog[open]')) {
     closePicker(true);
     draft.focus({preventScroll:true});
     $('help').hidden=true;
@@ -409,5 +428,5 @@ document.addEventListener('visibilitychange',()=>{live=false;expire();schedule(0
 window.addEventListener('offline',()=>{live=false;});
 window.addEventListener('pageshow',e=>{if(e.persisted) {expire();schedule(0);}});
 window.addEventListener('online',()=>schedule(0));
-setInterval(expire,1000);
+setInterval(()=>{expire();ballot.tick();},1000);
 sync();

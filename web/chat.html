@@ -16,6 +16,17 @@
 <button id="mention-sound" role="switch" aria-checked="true" aria-label="Sound for mentions" title="Play a sound when someone mentions you"><i></i><span><span>Mention </span>sound</span></button>
 <button id="save" disabled aria-label="Save .txt"><svg><use href="#download"/></svg><span><span>Save </span>.txt</span></button></div>
 </div>
+<section id="chat-ballot" hidden aria-label="Home chat vote">
+  <div class="ballot-topic">
+    <strong id="ballot-title" role="status"></strong>
+    <button id="ballot-line">View message</button>
+  </div>
+  <div class="ballot-progress">
+    <span id="ballot-count"></span><time id="ballot-clock" aria-label="Time left"></time>
+    <span id="ballot-status"></span>
+    <button id="ballot-support">Vote for 1 {{template "coin"}}</button>
+  </div>
+</section>
 <div class="viewport">
 <div id="log" role="log" aria-label="Conversation" aria-live="polite" tabindex="0"></div>
 <button id="return-line" hidden>↓ Back to reply</button>
@@ -28,6 +39,12 @@
 <div id="help" hidden><strong>**bold**</strong> · <em>_italic_</em> · <code>`code`</code> · [label](https://example.com) · &gt; quote · * list · ``` code block</div>
 </div>
 </section>
+<dialog class="panel" id="ban-confirm" aria-labelledby="ban-title">
+  <h2 id="ban-title"></h2>
+  <p id="ban-rule"></p>
+  <p>Everyone who votes pays <b>1 streetcred</b>, even if the vote fails. You can’t take your vote back.</p>
+  <div class="inline"><button class="secondary" id="ban-cancel" autofocus>Cancel</button><button id="ban-yes">Vote for 1 {{template "coin"}}</button></div>
+</dialog>
 <div id="source-preview" hidden></div>
-<div id="picker" hidden role="group" aria-label="React for free"></div>
+<div id="picker" hidden role="group" aria-label="Message actions"></div>
 {{end}}

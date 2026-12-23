@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"html/template"
 	"log"
 	"net/http"
@@ -18,8 +19,8 @@ import (
 	"github.com/gomodule/redigo/redis"
 )
 
-// Production uses a private, memory-only Redis. Site snapshots need only
-// contain the public story IDs, never the chat transcript.
+// Production keeps the transcript and presence on a private, memory-only Redis.
+// The news index, accounting, votes and bans use the site database.
 type chatRoom struct {
 	pool   *redis.Pool
 	active atomic.Bool
@@ -29,6 +30,7 @@ func (a *app) ChatEnabled() bool { return a.room != nil }
 
 var (
 	chatAccessScript = script("chat_access")
+	chatVoteScript   = script("chat_vote", "ledger")
 	chatScript       = script("chat")
 	chatID           = regexp.MustCompile(`^[0-9]{1,15}-[0-9]{1,9}$`)
 )
@@ -48,7 +50,18 @@ type chatLine struct {
 	Refs     string `json:",omitempty"`
 }
 
+type chatBallot struct {
+	ID, Target          string
+	Source              string `json:",omitempty"`
+	Ends                int64
+	Yes, Need           int
+	Passed, Voted, Late bool
+	start               int64
+}
+
 type chatUpdate struct {
+	Ballot                  *chatBallot `json:",omitempty"`
+	Balance                 *int64      `json:",omitempty"`
 	Now                     int64
 	Active                  int
 	Cursor, First, Revision string
@@ -99,6 +112,26 @@ func (q *request) chatAccess(rev string) (*chatUpdate, error) {
 	if err != nil {
 		return nil, err
 	}
+	if page.Revision == "banned" {
+		end, err := redis.Int64(rest[0], nil)
+		if err != nil {
+			return nil, err
+		}
+		q.w.Header().Set("Retry-After", num(max(1, (end-time.Now().UnixMilli()+999)/1000)))
+		return nil, &problem{http.StatusForbidden, "Home chat participants voted to ban you from this room until " + time.UnixMilli(end).UTC().Format("15:04:05 UTC") + ". You can still use the rest of the site."}
+	}
+	var fields []any
+	rest, err = redis.Scan(rest, &fields)
+	if err != nil {
+		return nil, err
+	}
+	if len(fields) > 0 {
+		v := new(chatBallot)
+		if _, err = redis.Scan(fields, &v.ID, &v.Target, &v.Source, &v.start, &v.Ends, &v.Yes, &v.Need, &v.Passed, &v.Voted); err != nil {
+			return nil, err
+		}
+		page.Ballot = v
+	}
 	if len(rest) == 0 {
 		return page, nil
 	}
@@ -128,14 +161,62 @@ func (q *request) chatAccess(rev string) (*chatUpdate, error) {
 	return page, nil
 }
 
+// Validate the selected line and presence against the live chat database.
+// Never use a target, activity count or admission time supplied by the browser.
+func (q *request) chatVote(op, id string) (int64, error) {
+	if q.User == nil {
+		return 0, &problem{http.StatusUnauthorized, "Sign in to join Home chat."}
+	}
+	if op == "request-ban" && !chatID.MatchString(id) || op == "support-ban" && len(id) != 43 {
+		return 0, bad("Invalid chat vote.")
+	}
+	c := q.room.pool.Get()
+	proof, err := redis.Strings(chatScript.Do(c, q.prefix+"chat:", op, q.User.Name, "", id))
+	c.Close()
+	if err != nil {
+		return 0, err
+	}
+	if len(proof) == 0 {
+		return 0, errors.New("empty chat vote response")
+	}
+	switch proof[0] {
+	case "inactive":
+		return 0, bad("Rejoin Home chat before voting.")
+	case "gone":
+		return 0, bad("That message is no longer available.")
+	case "small":
+		return 0, bad("A chat ban needs at least two active voters besides the person named.")
+	}
+	if proof[0] != "ok" || len(proof) < 2 || op == "request-ban" && len(proof) != 4 {
+		return 0, errors.New("invalid chat vote response")
+	}
+	var target, source, active string
+	if op == "request-ban" {
+		source, target, active, id = id, proof[2], proof[3], token()
+	}
+	balance, err := q.run(chatVoteScript, q.User.Name, op, id, target, source, active, proof[1])
+	if err != nil {
+		return 0, err
+	}
+	return strconv.ParseInt(balance, 10, 64)
+}
+
 func (q *request) chatSync(f url.Values) error {
 	op, cursor, id, value := f.Get("op"), f.Get("cursor"), f.Get("id"), ""
 	var refs string
+	var balance *int64
 	if cursor != "" && !chatID.MatchString(cursor) {
 		return bad("Invalid chat cursor.")
 	}
 	switch op {
 	case "read":
+	case "request-ban", "support-ban":
+		amount, err := q.chatVote(op, id)
+		if err != nil {
+			return err
+		}
+		balance = &amount
+		op = "read"
 	case "older":
 		if cursor == "" {
 			return bad("Missing history cursor.")
@@ -182,8 +263,17 @@ func (q *request) chatSync(f url.Values) error {
 	if err != nil {
 		return err
 	}
+	var banned string
+	var start any
+	page.Balance = balance
+	if v := page.Ballot; v != nil {
+		start = v.start
+		if v.Passed && balance != nil {
+			banned = v.Target
+		}
+	}
 	c := q.room.pool.Get()
-	result, err := redis.Values(chatScript.Do(c, q.prefix+"chat:", op, q.User.Name, cursor, id, value, refs))
+	result, err := redis.Values(chatScript.Do(c, q.prefix+"chat:", op, q.User.Name, cursor, id, value, refs, start, banned))
 	c.Close()
 	if err != nil {
 		return err
@@ -203,8 +293,12 @@ func (q *request) chatSync(f url.Values) error {
 		q.room.active.Store(true)
 	}
 	var rows []any
-	if _, err = redis.Scan(result, &page.Now, &page.Active, &page.Cursor, &page.First, &page.More, &rows); err != nil {
+	var since int64
+	if _, err = redis.Scan(result, &page.Now, &page.Active, &page.Cursor, &page.First, &page.More, &rows, &since); err != nil {
 		return err
+	}
+	if v := page.Ballot; v != nil {
+		v.Late = since == 0 || since > v.start
 	}
 	page.Avatars = make(map[string]template.HTML)
 	for _, raw := range rows {
