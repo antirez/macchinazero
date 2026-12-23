@@ -1,0 +1,128 @@
+{{define "cards"}}
+<div class="card-desk">
+{{with .Cards.Review}}
+  <h2>{{.Summary}} · {{.Name}}</h2>
+  <p class="notice"><strong>{{if .Sub}}{{scope .Sub}} only{{else}}Home · site-wide, including Miniere{{end}}</strong>
+    {{if and (not .Sub) (eq .Op "issue") (or .Escalates (eq .Kind "red"))}}<br>Any live game seat will be forfeited.{{if $.Cards.InGame}} This member has a game or queue seat now.{{end}}{{end}}
+  </p>
+  <p>Reason · <strong>{{.ReasonText}}</strong>{{with .Item}} · Contribution #{{.}}{{end}}</p>
+  {{with .Note}}<p class="case-text">{{.}}</p>{{end}}
+  <p><small>The member and moderators can read your explanation. The public log shows your username, the action, its duration and the reason category.</small></p>
+  <form method="post" action="/cards" class="inline">
+    {{template "csrf" $}}<input type="hidden" name="op" value="confirm">
+    <input type="hidden" name="decision" value="{{$.Cards.Signed}}">
+    <button class="danger">Confirm decision</button>
+    <a href="/cards?sub={{.Sub}}&amp;name={{.Name}}{{if .Item}}&amp;item={{.Item}}{{end}}">Cancel</a>
+  </form>
+{{else}}
+  {{if eq .Mode "mine"}}
+    <p>Three active yellow cards in the same community trigger a seven-day ban. Each warning expires after 90 days. Home bans apply everywhere, including games.</p>
+    {{if .User.CardNotice}}<form method="post" action="/account/cards" class="inline">
+      {{template "csrf" .}}<input type="hidden" name="notice" value="{{.User.CardNotice}}">
+      <button class="secondary" name="op" value="ack">Mark notices as read</button></form>{{end}}
+  {{else}}
+    <div class="panel-links">
+      <strong>{{if eq .Mode "allappeals"}}All communities{{else if .Sub}}{{scope .Sub}}{{else}}Home · site-wide{{end}}</strong>
+      <a href="/cards?sub={{.Sub}}">Banned users</a>
+      <a href="/cards?sub={{.Sub}}&amp;tab=appeals">Appeals</a>
+      <a href="/modlog?sub={{.Sub}}">Public log</a>
+    </div>
+    <form class="case-search" method="get" action="/cards">
+      {{if .User.HomeModerator}}
+      <label>Community<input type="text" name="sub" value="{{.Sub}}" placeholder="Home (global)" maxlength="33" autocapitalize="off"></label>
+      {{else}}
+      <label>Community<select name="sub">{{range .User.Moderates}}<option value="{{.}}" {{if eq . $.Sub}}selected{{end}}>{{scope .}}</option>{{end}}</select></label>
+      {{end}}
+      <label>Username<input type="text" name="name" value="{{with .Profile}}{{.Name}}{{end}}" placeholder="Exact username" maxlength="16" autocapitalize="off"></label>
+      <button>Search</button>
+    </form>
+    {{if eq .Mode "member"}}{{template "card-member" .}}{{end}}
+    {{if eq .Mode "banned"}}<p><small>Active bans in this scope, newest first. Leave the username empty to see all bans.</small></p>{{end}}
+  {{end}}
+  {{range .Cards.Rows}}
+  <article class="case-row">
+    <div class="panel-links">
+      {{if not (eq $.Mode "mine" "member")}}<strong><a href="/cards?sub={{.Sub}}&amp;name={{.Name}}">{{.Name}}</a></strong>{{end}}
+      <strong class="card-label {{.Kind}}">{{.Label}}</strong>
+      <span>{{scope .Sub}} · {{.ReasonText}}</span>
+      <small>#{{.ID}} · {{date .Time}}</small>
+    </div>
+    <p>{{if .Revoked}}Revoked {{date .Revoked}}{{else if .Consumed}}Counted toward ban #{{.Consumed}}{{else if le .Expires $.Now}}Expired {{.End}}{{else if eq .End "Permanent"}}Permanent{{else}}Until {{.End}}{{end}}
+      {{if .Item}} · <a href="/item/{{.Root}}{{if ne .Root .Item}}#c{{.Item}}{{end}}">{{if eq .Root .Item}}Story{{else}}Comment{{end}} #{{.Item}}</a>{{end}}
+    </p>
+    {{if ne $.Mode "banned"}}
+      {{if .Note}}<p class="case-text">{{.Note}}</p>{{end}}
+      {{if .Cancelled}}<p>The automatic ban was lifted.</p>{{end}}
+      {{if .Appeal}}<p class="case-text"><strong>Appeal · {{if .Outcome}}{{.Outcome}}{{else}}pending{{end}}</strong><br>{{.Appeal}}</p>{{end}}
+      {{if .Reply}}<p class="case-text"><strong>Decision · {{date .Reviewed}}</strong><br>{{.Reply}}</p>{{end}}
+      {{if eq $.Mode "mine"}}
+        {{if .CanAppeal $.Now}}
+        <details><summary>Appeal</summary>
+          <form method="post" action="/account/cards" class="stack">
+            {{template "csrf" $}}<input type="hidden" name="sub" value="{{.Sub}}"><input type="hidden" name="id" value="{{.ID}}">
+            <label>What should another moderator review?<textarea name="note" rows="3" maxlength="600" required></textarea></label>
+            <button name="op" value="appeal">Submit appeal</button>
+          </form>
+        </details>{{end}}
+      {{else if not .Revoked}}
+        {{if eq .Name $.User.Name}}Another moderator must review your case.
+        {{else if and .Appeal (not .Outcome) (eq .By $.User.Serial)}}Another moderator must review this appeal.
+        {{else}}
+        <details><summary>{{if and .Appeal (not .Outcome)}}Review appeal{{else}}Revoke card{{end}}</summary>
+          <form method="post" action="/cards" class="stack">
+            {{template "csrf" $}}<input type="hidden" name="sub" value="{{.Sub}}"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="name" value="{{.Name}}">
+            <label>Explain your decision to the member<textarea name="note" rows="2" maxlength="600" required></textarea></label>
+            <div class="inline"><button name="op" value="revoke">Review revocation</button>
+              {{if and .Appeal (not .Outcome)}}<button class="secondary" name="op" value="uphold">Review decision to uphold</button>{{end}}
+            </div>
+          </form>
+        </details>
+        {{end}}
+      {{end}}
+    {{else}}<a href="/cards?sub={{.Sub}}&amp;name={{.Name}}">Review or lift ban →</a>{{end}}
+  </article>
+  {{else}}<p class="empty">{{if eq .Mode "banned"}}No active bans.{{else if eq .Mode "appeals" "allappeals"}}No pending appeals.{{else}}No moderation notices.{{end}}</p>{{end}}
+  {{template "pager" .}}
+{{end}}
+</div>
+{{end}}
+
+{{define "card-member"}}
+  <h2 class="panel-links">{{avatar .Profile.Name .Profile.Avatar}} <a href="/u/{{.Profile.Name}}">{{.Profile.Name}}</a>
+    <small>{{.Cards.Warnings}} / 3 active warnings in {{scope .Sub}}</small>
+  </h2>
+  {{with .Story}}<p><a href="{{.Permalink}}">{{if .Story}}Story{{else}}Comment{{end}} #{{.ID}}</a> · {{if .Story}}{{.Title}}{{else}}{{preview .Text}}{{end}}</p>{{end}}
+  {{if .Cards.Ban}}<p class="notice">Banned · {{.Cards.BanEnd}}</p>
+  {{else if or (eq .Profile.Name .User.Name) .Profile.Mod (and (not .User.Mod) .Profile.HomeModerator) (and (not .User.HomeModerator) (.Profile.CanModerate .Sub))}}
+    <p>You cannot issue a card to this account.</p>
+  {{else}}
+    {{if not .Sub}}<p class="notice"><strong>Home</strong> bans apply across the entire site, including games.</p>{{end}}
+    {{if eq .Cards.Warnings 2}}<p class="notice">The next yellow card automatically triggers a <strong>7-day ban</strong>.</p>{{end}}
+    <form method="post" action="/cards" class="stack case-issue">
+      {{template "csrf" .}}<input type="hidden" name="op" value="issue">
+      <input type="hidden" name="name" value="{{.Profile.Name}}"><input type="hidden" name="sub" value="{{.Sub}}">
+      <input type="hidden" name="state" value="{{.Cards.State}}">
+      {{with .Story}}<input type="hidden" name="item" value="{{.ID}}">{{end}}
+      <div class="inline">
+        <label class="card-label yellow"><input type="radio" name="kind" value="yellow" checked> Yellow card</label>
+        <label class="card-label red"><input type="radio" name="kind" value="red"> Red card</label>
+      </div>
+      <div class="case-duration">
+        <label>Ban duration<select name="length">
+          <option value="3600">1 hour</option><option value="86400">1 day</option><option value="604800">7 days</option>
+          <option value="2592000">30 days</option><option value="31536000">365 days</option>
+          <option value="custom">Custom</option><option value="permanent">Permanent</option>
+        </select></label>
+        <div class="inline case-custom"><label>Amount<input type="number" min="1" name="amount"></label>
+          <label>Unit<select name="unit"><option>minutes</option><option>hours</option><option>days</option></select></label>
+        </div>
+      </div>
+      <label>Reason shown in the public log<select name="reason" required><option value="">Choose a reason</option>
+        {{range $n,$label:=.Cards.Reasons}}{{if $n}}<option value="{{$n}}">{{$label}}</option>{{end}}{{end}}</select></label>
+      <label>Explanation for the member<textarea name="note" rows="3" maxlength="600" {{if not .Story}}required{{end}}></textarea></label>
+      <small>Required for Other and decisions without a linked contribution. Describe what happened. Leave out personal details and reporter names.</small>
+      <button>Review decision</button>
+    </form>
+  {{end}}
+  <h2>History · {{scope .Sub}}</h2>
+{{end}}

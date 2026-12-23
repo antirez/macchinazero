@@ -78,9 +78,24 @@ func (p *page) headerControls(checks []pendingRole) error {
 		}
 		fields = append(fields, &p.Followed)
 	}
+	// Show one appeals shortcut for each scope that needs attention.
+	appealCounts := make([]int, len(p.User.Moderates))
+	if p.User.HomeModerator() {
+		if err := c.Send("ZCARD", p.prefix+"appeals"); err != nil {
+			return err
+		}
+		fields = append(fields, &p.OpenAppeals)
+	} else {
+		for i, sub := range p.User.Moderates {
+			if err := c.Send("ZCARD", p.prefix+"appeals:"+sub); err != nil {
+				return err
+			}
+			fields = append(fields, &appealCounts[i])
+		}
+	}
 	// The global queue already includes every community. Local moderators
 	// only get counts from their own queues, including "check:" for Home.
-	if p.User.Mod {
+	if p.User.HomeModerator() {
 		if err := c.Send("ZCARD", p.prefix+"check"); err != nil {
 			return err
 		}
@@ -99,6 +114,11 @@ func (p *page) headerControls(checks []pendingRole) error {
 	queues, err := redis.Scan(values, fields...)
 	if err != nil {
 		return err
+	}
+	for i, n := range appealCounts {
+		if n > 0 {
+			p.AppealScopes = append(p.AppealScopes, p.User.Moderates[i])
+		}
 	}
 	sort.Strings(p.Followed)
 	p.ReviewURL = "/review"
@@ -120,7 +140,7 @@ func (p *page) headerControls(checks []pendingRole) error {
 		p.ReviewCounts[sub] = n
 		p.PendingReviews += n
 	}
-	if p.View == "review" && p.User.Mod {
+	if p.View == "review" && p.User.HomeModerator() {
 		return p.founderReviewCounts(c)
 	}
 	return nil

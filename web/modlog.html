@@ -21,6 +21,12 @@
         {{else if eq .Action "elected"}}became a founder of {{scope $.Sub}}
         {{else if eq .Action "removed"}}was removed as a founder of {{scope $.Sub}}
         {{else if eq .Action "resigned"}}stepped down as a founder of {{scope $.Sub}}
+        {{else if eq .Action "yellow"}}issued a yellow card · {{cardReason .ID}}
+        {{else if eq .Action "auto"}}issued a third yellow card · automatic 7-day ban · {{cardReason .ID}}
+        {{else if eq .Action "red"}}issued a red card · {{cardLength .Other}} · {{cardReason .ID}}
+        {{else if eq .Action "revoke"}}revoked a card · {{cardReason .ID}}
+        {{else if eq .Action "uphold"}}upheld a card on appeal · {{cardReason .ID}}
+        {{else if eq .Action "rescinded"}}revoked a warning and lifted the automatic ban · {{cardReason .ID}}
         {{else if eq .Action "description"}}updated the community description
         {{end}}
       </div>

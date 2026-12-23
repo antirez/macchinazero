@@ -115,9 +115,9 @@ func TestUnhideScopeAndRetention(t *testing.T) {
 	refused(t, admin.decide(unhideForm(2, 1, 0)))
 	_, err = s.do("HSET", s.prefix+"u:david", "mod:", 1)
 	must(t, err)
-	refused(t, authorRequest(t, s, "david", now).decide(unhideForm(2, 1, 0)))
+	must(t, authorRequest(t, s, "david", now).decide(unhideForm(2, 1, 0)))
 	mod := authorRequest(t, s, "alice", now)
-	must(t, mod.decide(unhideForm(2, 1, 0)))
+	refused(t, mod.decide(unhideForm(2, 1, 0)))
 	p := &page{request: mod, Path: "/replies"}
 	must(t, p.replies(1, url.Values{"show": {"subscribed"}}))
 	if len(p.Items) != 1 || p.Items[0].ID != 2 || !p.Items[0].Anonymous() {

@@ -38,6 +38,8 @@ var helpers = template.FuncMap{
 	"zx":                func() string { return zx },
 	"icon":              icon,
 	"scope":             communityLabel,
+	"cardReason":        cardReason,
+	"cardLength":        cardLength,
 	"wordmark":          communityWordmark,
 	"body":              body,
 	"storyBody":         storyBody,

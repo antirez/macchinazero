@@ -31,7 +31,7 @@
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" sizes="any">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="manifest" href="/static/site.webmanifest">
-<link rel="stylesheet" href="/static/site.css?v=149">
+<link rel="stylesheet" href="/static/site.css?v=150">
 {{$earlyControls := or .Followed (eq .View "thread" "feed" "submit")}}
 {{if $earlyControls}}<link rel="preload" href="/static/controls.js?v=7" as="script">{{end}}
 {{range .Feeds}}<link rel="alternate" type="application/rss+xml" title="{{.Title}}" href="{{.URL}}">
@@ -119,6 +119,11 @@
   {{else}}{{range .RoleNotices}}
   <a class="review-alert" href="{{.URL}}"><span>{{.Label}}</span><strong>Review →</strong></a>
   {{end}}{{end}}
+  {{if and .User .User.CardNotice (ne .Path "/account/cards")}}
+  <a class="review-alert" href="/account/cards"><span>You have a moderation notice</span><strong>Read notice →</strong></a>
+  {{end}}
+  {{if .OpenAppeals}}<a class="review-alert" href="/cards?tab=all"><span>Pending appeals · {{.OpenAppeals}}</span><strong>Review →</strong></a>{{end}}
+  {{range .AppealScopes}}<a class="review-alert" href="/cards?tab=appeals&amp;sub={{.}}"><span>Pending appeals · {{scope .}}</span><strong>Review →</strong></a>{{end}}
   {{if and .PendingReviews (ne .Path "/review")}}
   <a class="review-alert" href="{{.ReviewURL}}">
     <span>{{.PendingReviews}} item{{if ne .PendingReviews 1}}s{{end}} to check</span>
@@ -148,6 +153,7 @@
     <a href="{{if $base}}{{$base}}{{else}}/{{end}}">Back to Top</a>
   {{else if eq .View "privacy"}}{{template "privacy" .}}
   {{else if eq .View "privacy-requests"}}{{template "privacy-requests" .}}
+  {{else if eq .View "cards"}}{{template "cards" .}}
   {{else if eq .View "server"}}{{template "server" .Server}}
   {{else if eq .View "about"}}{{template "about" .}}
   {{else if eq .View "report"}}

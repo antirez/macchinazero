@@ -139,6 +139,11 @@ func luaSource(name string) string {
 func script(name string, helpers ...string) *redis.Script {
 	var src strings.Builder
 	switch name {
+	case "cards", "publish", "vote", "moderate", "community", "account", "moderators", "founder_vote", "description", "miniere", "mine_chat":
+		src.WriteString(luaSource("restrictions"))
+		src.WriteByte('\n')
+	}
+	switch name {
 	case "account", "founder_vote", "founder_upgrade", "community":
 		fmt.Fprintf(&src, "local founderLimit = %d\n", founderLimit)
 	case "moderate":
@@ -434,7 +439,7 @@ func (s *store) checkContext(items []*item) error {
 		}
 	}
 	for _, b := range authors {
-		if err := c.Send("HMGET", s.prefix+"u:"+b.name, "mod", "founder", "avatar", "created", "mod:"+b.sub); err != nil {
+		if err := c.Send("HMGET", s.prefix+"u:"+b.name, "mod", "founder", "avatar", "created", "mod:"+b.sub, "mod:"); err != nil {
 			return err
 		}
 	}
@@ -458,7 +463,7 @@ func (s *store) checkContext(items []*item) error {
 			return err
 		}
 		profiles[b] = profile{avatar: art, absent: fields[3] == nil,
-			mod: role == "1" && founder == "1" || fields[4] != nil}
+			mod: role == "1" && founder == "1" || fields[4] != nil || fields[5] != nil}
 	}
 	// A revoked member can have live posts while cleanup is running.
 	// Only check the job for missing authors, after draining the pipeline.

@@ -95,10 +95,12 @@
     {{end}}
   </div>
   {{if not .User.AvatarLocked}}{{template "avatar-editor" .}}{{end}}
+  <p><a href="/account/cards">My moderation notices</a></p>
   {{if .User.Reviewer}}
   <section class="account-moderation">
     <h2>Moderation</h2>
     <div class="panel-links">
+      <a href="/cards">Moderate users</a>
       <a href="{{.ReviewURL}}">Review reports{{with .PendingReviews}} ({{.}}){{end}}</a>
       <a href="/admins{{if not .User.Mod}}?sub={{index .User.Moderates 0}}{{end}}">Admins</a>
       {{if .User.Mod}}<a href="/founders">Home founders</a>{{end}}
@@ -449,8 +451,13 @@
     <h3>Reporting stories and comments</h3>
     <p>Choose Report under a story or comment, pick a reason, then select Send report. Cancel sends nothing. Choose <strong>Sharing private information</strong> for a free report that alerts moderators immediately. For a personal data request, you can also <a href="/privacy#contact">contact the operator privately</a> for free, even without an account. The limit of 10 reports per UTC day covers stories and comments. It doesn’t apply to the private contact form. Reports leave the score and visibility unchanged.</p>
     <p>Other reports cost 1 streetcred and alert the community’s moderators after {{.Reports}} distinct reports. They see the reasons and counts without reporters’ names. They can keep the post, hide or unhide a comment while keeping replies visible, remove a story and its discussion, or merge duplicate discussions.</p>
+    <h3 id="cards">Warnings and bans</h3>
+    <p>Moderators can issue cards for spam, harassment, personal attacks, privacy violations, vote or account manipulation, cheating, repeated disruption or another rule violation they explain. The public log shows a general reason. Only you and authorized moderators can read your case.</p>
+    <p>A yellow card is a warning. Three active warnings in the same community automatically trigger a seven-day ban and clear those warnings. Each unused warning expires after 90 days. A moderator can also give a red card directly for a specific period or permanently.</p>
+    <p>Community bans apply only there. <strong>Home bans apply site-wide</strong>, including Miniere. You can read, manage your account and report private information. You can’t post, edit, vote or react in the affected area. A Home ban also stops mining and participation in games, removes waiting seats and forfeits active ones.</p>
+    <p>See <a href="/account/cards">Account → My moderation notices</a> for the reason and exact end time. Temporary bans lift automatically. You can appeal each decision for free for 190 days or while the ban lasts, whichever is longer. Another moderator reviews it. Reversing a warning lifts a ban it triggered and restores the other still-valid warnings.</p>
     <h3>Founders and admins</h3>
-    <p>Home and each community have their own founders and admins. Both can moderate stories, comments and reports. Only Home founders can moderate everywhere. They get no extra votes elsewhere.</p>
+    <p>Home and each community have their own founders and admins. Both can moderate stories, comments and reports. Home founders and admins can moderate everywhere. They get no extra votes elsewhere.</p>
     <p>The creator and backers become the first founders when a community opens. Open <strong>[info] → Manage founders</strong> or <strong>[info] → Admins</strong> in that community. For Home, use <strong>Account → Moderation → Home founders</strong>.</p>
     <p>Only current founders of that community can propose and vote on roles. Admins have no role votes. It takes a strict majority of all founders to add or remove an admin. For ten founders, that means six approvals. The proposal counts as the first approval. You can withdraw it before a majority agrees. Proposals expire after seven days.</p>
     <p>Each community can have up to 20 founders. A new founder must accept. A sole founder’s nomination counts as approval. With two founders, both must vote in favor. With more, at least two thirds of all founders must approve, rounded up.</p>

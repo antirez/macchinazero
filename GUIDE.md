@@ -738,8 +738,8 @@ writes. The live ballot is deleted at closure.
 
 ## Moderation
 
-Appointed admins have the regular moderator powers of a single community,
-including Home. They can review reports, edit the local description and
+Home founders and Home admins can moderate in every community.
+Other appointments confer moderation powers in one community. They can review reports, edit the local description and
 moderate content. An admin appointment gives no say over roles.
 
 When signed in, choose **Admins** in the Home footer to see the Home team.
@@ -758,8 +758,8 @@ appointed admins.
 Bylines show MOD only where the author can moderate. Profiles list the
 communities a member moderates. **Review reports** and individual report details
 are restricted to the same scope. Even moderators of two communities
-cannot move discussions between them. Home founders retain oversight of
-all queues, cross-community merges, profiles and avatars. Only the named
+cannot move discussions between them. Home moderators oversee all queues. Only Home founders can perform
+cross-community merges or moderate global profiles and avatars. Only the named
 operators can use the separate privacy and backup features.
 
 Home and each community have a public **Moderation log**. From the
@@ -767,6 +767,27 @@ introduction of the log, the latest 500 decisions per community include
 the actor, time, action and affected item or moderator. Cross-community
 merges appear in both logs. Reports, nominations and removed text stay
 private. Names are resolved by member ID and disappear on account deletion.
+
+Under Account → Moderation → Moderate users, select a scope and search for
+an exact username. An empty scope means Home, distinct from /home. Alternatively
+open Moderate on a story or comment and choose Moderate user. Contributions
+without a named author cannot be used to identify an account. The private
+Banned users list is ordered by the latest ban, 25 members per page.
+
+Yellow cards expire individually after 90 days. Three in one scope become an
+automatic seven-day ban. A direct red can be timed or permanent. Home bans
+cover every community and Miniere. Staff cannot sanction themselves. Refer
+local staff conduct to Home moderators and Home admin conduct to Home
+founders. Remove a Home founder through the existing governance process.
+Confirmation expires in ten minutes. A different moderator reviews appeals.
+Account → My moderation notices stays accessible during a suspension.
+
+The public log records the moderator, hour, category, action and duration.
+Keep personal details out of custom reasons. Only the member and authorized
+moderators see those. The cleanup worker removes private cases 190 days
+after expiry, revocation or a later appeal. Permanent bans remain until
+revoked or the account closes. Expiry is enforced within each write even
+when the cleanup worker is stopped. No historical migration is needed.
 
 The user hash stores local moderation rights in `mod:<community>`,
 with an empty suffix for Home. Local founders have value `founder`.

@@ -5,6 +5,7 @@ now = tonumber(now)
 local call = redis.call
 local versions,admins,ballots = p..'mod-versions',p..'mods:'..sub,p..'ballots:'..sub
 if sub ~= '' and not call('ZSCORE',p..'subs',sub) then return '!Unknown community.' end
+if barred(p,user,sub,now) then return restriction end
 local roster,team = teamSignature(p,sub)
 if not includes(team,user) or not seed or seed == '' then return '!Only founders here can manage admins.' end
 local current = call('HGET',versions,sub) or '0'

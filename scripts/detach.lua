@@ -3,6 +3,17 @@
 -- the personal indexes and ledger have already been removed.
 local function detachItem(p,id,name,alias)
     local call, item = redis.call, p..'i:'..id
+    local cid = call('HGET',item,'card')
+    if cid then
+        local key = p..'card:'..cid
+        local raw = call('GET',key)
+        if raw then
+            local c = cjson.decode(raw)
+            c.item,c.root = nil,nil
+            call('SET',key,cjson.encode(c))
+        end
+        call('HDEL',item,'card')
+    end
     local root = call('HGET',item,'root')
     local story = root == id
     local answers = p..(story and 'responses:' or 'answers:')..id

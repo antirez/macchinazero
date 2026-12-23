@@ -6,6 +6,7 @@ local key = p..'u:'..name
 if call('HEXISTS',key,'created') == 0 then return '!Unknown member.' end
 local locked = call('HEXISTS',key,'avatar_locked') == 1
 if op == 'save' then
+    if art ~= '' and tonumber(call('HGET',key,'blocked:') or 0)>tonumber(call('TIME')[1]) then return '!Avatar editing is suspended.' end
     if actor ~= name or locked then return '!Avatar editing is disabled.' end
 else
     if not siteAdmin(p..'u:'..actor) or actor == name then

@@ -7,7 +7,7 @@ local queue = base..'waiting'
 local function seat(name) return base..'seat:'..name end
 local function room(key) return base..'game:'..key end
 local function canPay(name)
-    return tonumber(call('HGET',p..'u:'..name,'balance') or 0) >= tonumber(price)
+    return not barred(p,name,'',now) and tonumber(call('HGET',p..'u:'..name,'balance') or 0) >= tonumber(price)
 end
 local function roster(names)
     local players={}
@@ -33,6 +33,8 @@ local function occupancy(n)
 end
 if op=='queues' then return {occupancy('2'),occupancy('4'),occupancy('8')} end
 
+local enforcing = op=='enforce' or (op=='save' and tonumber(ARGV[21] or 0)>0)
+if not enforcing and barred(p,who,'',now) then return {restriction} end
 local current = call('GET',seat(who))
 if not current then
     -- Check the requested queue in the same operation as taking a seat.
@@ -105,11 +107,12 @@ if not index then return {'lobby'} end
 -- A room has at most eight seats. Use the existing polls and live
 -- requests, never another timer or a new key. Reconnecting replaces
 -- a negative missed-turn count with the current time, even off turn.
+local kicks=tonumber(call('HGET',key,'kicks') or 0)
 local online=#players>1 and rev~='-1' and not done
 local seen
 if online and op~='save' then
     local field='seen:'..(index-1)
-    if op=='live' then
+    if op=='live' and kicks==0 then
         local last=tonumber(call('HGET',key,field) or 0)
         if current==id and tonumber(now)>=last+2 then call('HSET',key,field,now) end
     else
@@ -121,7 +124,7 @@ if online and op~='save' then
                 call('HSET',key,'seen:'..(i-1),seen[i])
             end
         end
-        if (current==id or (op=='poll' and id=='')) and tonumber(now)>tonumber(seen[index] or 0) then
+        if not enforcing and (current==id or (op=='poll' and id=='')) and tonumber(now)>tonumber(seen[index] or 0) then
             call('HSET',key,field,now)
             seen[index]=now
         end
@@ -227,6 +230,7 @@ if rev=='-1' then
     for i=1,#players do call('HSET',key,'seen:'..(i-1),tonumber(now)-1) end
     bind(900)
 elseif op=='save' and current==id and rev==version and not done then
+    if kicks~=tonumber(ARGV[21] or 0) then return {'retry'} end
     -- Only the winning revision can advance a turn or settle the pool.
     -- Check presence before any writes. A heartbeat changes no board
     -- revision, but must win a race against a stale offline decision.
@@ -246,6 +250,7 @@ elseif op=='save' and current==id and rev==version and not done then
             call('HSET',key,'seen:'..entry[1],math.min(entry[2],0)-1)
         end
     end
+    if kicks>0 then call('HDEL',key,'kicks'); kicks=0 end
     rev=tostring(tonumber(rev)+1)
     state=initial
     call('HSET',key,'rev',rev,'state',state)
@@ -270,7 +275,7 @@ end
 -- Rooms already running at upgrade gain the chat gate on their next save.
 local chatSeq=expires and (seq or '0') or '-1'
 local chatUntil=done and #players>1 and expires or 0
-local reply={'play',current,table.concat(players,','),rev,state,done and call('HGET',key,'elo:'..who) or '',chatSeq,tostring(chatUntil)}
+local reply={'play',current,table.concat(players,','),rev,state,done and call('HGET',key,'elo:'..who) or '',chatSeq,tostring(chatUntil),tostring(kicks)}
 if seen then
     for i=1,#players do reply[#reply+1]=seen[i] or '0' end
 end

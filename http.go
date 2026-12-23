@@ -393,7 +393,7 @@ func (q *request) handle() error {
 // of acceptance. A page left open before the change cannot bypass the gate.
 func allowedBeforeAcceptance(r *http.Request) bool {
 	switch r.URL.Path {
-	case "/privacy", "/privacy/contact", "/privacy/requests", "/about", "/activity",
+	case "/account/cards", "/privacy", "/privacy/contact", "/privacy/requests", "/about", "/activity",
 		"/account/export", "/account/delete", "/account/deleted", "/delete", "/anonymize", "/logout":
 		return true
 	case "/account/comments":

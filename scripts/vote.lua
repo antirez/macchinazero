@@ -4,6 +4,8 @@ local p, op, now, user, id = ARGV[1], ARGV[2], tonumber(ARGV[3]), ARGV[4], ARGV[
 local call = redis.call
 local function get(k,f) return call('HGET',k,f) end
 
+if op ~= 'settle' and op ~= 'save' and op ~= 'undo'
+    and barred(p,user,get(p..'i:'..id,'sub'),now) then return restriction end
 if op == 'up' or op == 'down' then
     return castVote(p,now,user,id,op,ARGV[6])
 end

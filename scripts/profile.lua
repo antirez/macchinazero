@@ -8,6 +8,7 @@ if (call('HGET',key,'profile_version') or '0') ~= version then
 end
 local locked = call('HGET',key,'profile_locked')
 if op == 'save' then
+    if website..bio ~= '' and tonumber(call('HGET',key,'blocked:') or 0)>tonumber(call('TIME')[1]) then return '!Profile editing is suspended.' end
     if actor ~= name or locked then return '!Profile editing is disabled.' end
     local rate = p..'profile-saves:'..actor
     local n = call('INCR',rate)

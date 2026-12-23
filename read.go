@@ -18,6 +18,9 @@ const (
 )
 
 type page struct {
+	Cards          *cardPage
+	AppealScopes   []string
+	OpenAppeals    int
 	Board          *moderatorList
 	Election       *founderElection
 	RoleNotices    []roleNotice
@@ -96,6 +99,13 @@ func (q *request) read(path string) error {
 		p.Title, key = "New", "new"
 	case "/comments":
 		p.Title, key = "Comments", "comments"
+	case "/cards", "/account/cards":
+		if q.User == nil {
+			return q.loginRedirect()
+		}
+		if err := p.cardPage(args, pageNo); err != nil {
+			return err
+		}
 	case "/modlog":
 		if err := p.moderationLog(pageNo); err != nil {
 			return err
@@ -290,7 +300,7 @@ func (q *request) read(path string) error {
 					return err
 				}
 				key = ""
-			} else if !q.User.Mod || args.Has("sub") {
+			} else if !q.User.HomeModerator() || args.Has("sub") {
 				p.ScopedReview = true
 				p.Sub = args.Get("sub")
 				if !args.Has("sub") {

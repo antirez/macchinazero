@@ -20,7 +20,7 @@
       {{if .Election}}<a href="{{.ScopedURL "/admins"}}">Admins</a>
       {{else if .Board.CanVote}}<a href="{{.ScopedURL "/founders"}}">Manage founders</a>{{end}}
       <a href="{{.ScopedURL "/modlog"}}">Moderation log</a>
-      {{if .User.CanModerate .Sub}}<a href="/review?sub={{.Sub}}">Review reports →</a>{{end}}
+      {{if .User.CanModerate .Sub}}<a href="/review?sub={{.Sub}}">Review reports →</a> <a href="/cards?sub={{.Sub}}">Moderate users →</a>{{end}}
     </div>
   </div>
   {{if eq .Mode "role-error"}}
