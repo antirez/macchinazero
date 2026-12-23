@@ -17,13 +17,19 @@ header{flex:none}
 .room-top .presence{gap:7px;color:var(--msg);font:600 13px var(--mono);white-space:nowrap}
 .room-top button{min-height:32px}
 .room-settings{margin-left:auto;gap:24px}
-.room-settings button{font:600 13px var(--mono)}
+.room-settings button{font:600 13px var(--mono);white-space:nowrap}
+@media (max-width:980px) {
+  #mention-sound span span {display:none}
+  #mention-sound>span::first-letter {text-transform:uppercase}
+}
+@media (max-width:398px) {.lifetime span {display:none}}
+@media (max-width:350px) {#save span span {display:none}}
 #chat #save{color:var(--active)}
 #save:hover{text-decoration:underline}
-#ann i{display:block;position:relative;width:25px;height:13px;background:var(--stamp);box-shadow:0 0 0 1px var(--stamp)}
-#ann i:after{content:"";position:absolute;top:2px;left:2px;width:9px;height:9px;background:var(--paper)}
-#ann[aria-checked=true] i{background:var(--live);box-shadow:0 0 0 1px var(--live)}
-#ann[aria-checked=true] i:after{left:14px}
+[role=switch] i{display:block;position:relative;width:25px;height:13px;background:var(--stamp);box-shadow:0 0 0 1px var(--stamp)}
+[role=switch] i:after{content:"";position:absolute;top:2px;left:2px;width:9px;height:9px;background:var(--paper)}
+[role=switch][aria-checked=true] i{background:var(--live);box-shadow:0 0 0 1px var(--live)}
+[role=switch][aria-checked=true] i:after{left:14px}
 .lifetime{font:13px var(--mono)}
 .back{display:none;transform:rotate(180deg)}
 .viewport{display:flex;position:relative;min-height:0;flex:1}
@@ -82,7 +88,7 @@ header{flex:none}
 .writing{flex:none;position:relative;background:var(--slate);border-top:1px solid var(--rule);padding:13px 20px 10px}
 .entry{background:var(--paper);border:1px solid var(--border);gap:10px;padding:5px 6px 5px 12px;min-height:50px}
 .entry:focus-within{border-color:var(--active);box-shadow:inset 0 0 0 1px var(--active)}
-#self{font:700 14px var(--mono);gap:8px}
+#self{font:700 14px var(--mono);gap:8px;color:var(--me)}
 #self .avatar{width:25px;height:25px}
 #self:after{content:'>';color:var(--stamp)}
 #draft{background:none;resize:none;flex:1;font:15px/22px system-ui;min-width:0;min-height:24px;max-height:132px;padding:0;outline:none;border:none;color:var(--msg);box-shadow:none}
@@ -110,9 +116,9 @@ header{flex:none}
   .back{display:flex;color:#e5e3fc;padding:8px 4px}
   .room-top .room-settings{margin:0;gap:10px;padding:0 14px;justify-content:space-between;min-height:42px}
   .room-settings button,.lifetime{font-size:12px}
-  .room-settings #ann i{width:21px;height:11px}
-  .room-settings #ann i:after{top:1px;left:1px}
-  .room-settings #ann[aria-checked=true] i:after{left:11px}
+  .room-settings [role=switch] i{width:21px;height:11px}
+  .room-settings [role=switch] i:after{top:1px;left:1px}
+  .room-settings [role=switch][aria-checked=true] i:after{left:11px}
   .writing{padding:10px 11px max(8px,env(safe-area-inset-bottom))}
   .entry{padding-left:8px;gap:7px}
   #chat #send{padding:0 12px;min-height:36px}
@@ -222,7 +228,12 @@ header{flex:none}
 #log button.mention {gap:2px;vertical-align:baseline;line-height:inherit}
 #log button.mention svg {width:15px;height:15px;shape-rendering:auto}
 #log button.mention:is(:hover,:focus-visible) {text-decoration:underline;text-underline-offset:3px}
-#log .for-me {background:color-mix(in srgb,var(--nick) 10%,var(--paper))}
+#log .line.addressed {
+  background:color-mix(in srgb,var(--me) 8%,var(--paper));
+  box-shadow:inset 3px 0 var(--me);
+}
+#log .line.addressed:is(:hover,.tapped) {background:color-mix(in srgb,var(--me) 12%,var(--paper))}
+#log .for-me {background:color-mix(in srgb,var(--nick) 11%,transparent)}
 #log .line.source-line {background:color-mix(in srgb,var(--nick) 10%,var(--paper))}
 #line-join {position:absolute;left:6px;width:8px;border:2px solid currentColor;border-right:0;pointer-events:none}
 #return-line:not([hidden]) + #bottom {display:none}

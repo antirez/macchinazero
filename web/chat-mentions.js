@@ -20,7 +20,7 @@ function excerpt(el,row) {
 }
 
 export function mentions({rows,clock,resize,load}) {
-  $('self').style.color=color(me);
+  $('chat').style.setProperty('--me',color(me));
   let searching=false, choices=[], index=0, start=0, previous='', bindings=[];
   let pending, origin, lit, trigger, glow;
   const links=new Map();
@@ -251,6 +251,8 @@ export function mentions({rows,clock,resize,load}) {
     nick.onkeydown=e=>{
       if (e.key==='Enter'||e.key===' ') {e.preventDefault();nick.click();}
     };
+    // Bare Tab completion also uses the traditional IRC "nick: " prefix.
+    if (row.name!==me && row.text.toLowerCase().startsWith(me+':')) row.el.classList.add('addressed');
     if (!row.text.includes('@')) return;
     const targets=new URLSearchParams((refs||'').replaceAll(',','&'));
     const walker=document.createTreeWalker(msg,NodeFilter.SHOW_TEXT), nodes=[];
@@ -268,6 +270,7 @@ export function mentions({rows,clock,resize,load}) {
         const source=targets.get(name+'.'+n);
         const el=document.createElement(source?'button':'span');
         el.className='mention'+(name===me?' for-me':'');
+        if (name===me && row.name!==me) row.el.classList.add('addressed');
         el.style.setProperty('--nick',color(name));
         if (source) {
           el.dataset.source=source;

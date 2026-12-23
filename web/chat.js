@@ -1,4 +1,4 @@
-import {mentions} from './chat-mentions.js?v=1';
+import {mentions} from './chat-mentions.js?v=2';
 
 // A single in-flight sync keeps history, reactions and sends in cursor order.
 // No transcript or draft is written to client storage.
@@ -13,6 +13,44 @@ const replies=mentions({rows,clock:()=>Date.now()+offset,resize:()=>keep(resize)
 });
 try { news = localStorage.getItem('chat-news') !== 'off'; } catch {}
 $('ann').setAttribute('aria-checked',news);
+
+// A soft, short bell. Never queue tones on a suspended audio context.
+const sound=$('mention-sound');
+let audio, live=false;
+try {sound.setAttribute('aria-checked',localStorage.getItem('chat-sound')!=='off');} catch {}
+function soundOn() {return sound.getAttribute('aria-checked')==='true';}
+function unlock() {
+  if (!soundOn()) return;
+  try {
+    audio ??= new AudioContext();
+    if (audio.state!=='running') audio.resume().catch(()=>{});
+  } catch {} // Chat stays usable without audio support.
+}
+window.addEventListener('pointerup',unlock,{once:true});
+window.addEventListener('keydown',unlock,{once:true});
+sound.onclick=()=>{
+  const on=!soundOn();
+  sound.setAttribute('aria-checked',on);
+  try {localStorage.setItem('chat-sound',on?'on':'off');} catch {}
+  if (on) unlock();
+};
+window.addEventListener('storage',e=>{
+  if (e.key==='chat-sound') sound.setAttribute('aria-checked',e.newValue!=='off');
+});
+function chime() {
+  if (!soundOn() || document.hidden) return;
+  if (!audio) unlock();
+  if (audio?.state!=='running') return;
+  const t=audio.currentTime;
+  const note=audio.createOscillator(), gain=audio.createGain();
+  note.frequency.value=880;
+  gain.gain.setValueAtTime(0,t);
+  gain.gain.linearRampToValueAtTime(0.055,t+0.009);
+  gain.gain.exponentialRampToValueAtTime(0.0001,t+0.26);
+  note.connect(gain).connect(audio.destination);
+  note.start(t);
+  note.stop(t+0.27);
+}
 
 function child(parent, tag, cls) {
   const el = document.createElement(tag);
@@ -150,6 +188,7 @@ function message(line,avatars) {
   btn.setAttribute('aria-expanded','false');
   btn.innerHTML='<svg aria-hidden="true"><use href="#add"/></svg>';
   btn.onclick=()=>choose(row,btn);
+  return row.el.classList.contains('addressed');
 }
 function announcements(stories) {
   const present=new Set();
@@ -193,6 +232,7 @@ function updateLabels() {
 function apply(page,op) {
   offset=page.Now-Date.now();
   $('active').textContent=page.Active+' active';
+  const initial=!cursor;
   if (op==='older') older=page.More?page.Cursor:'';
   else if (!cursor) {
     cursor=page.First;
@@ -200,7 +240,15 @@ function apply(page,op) {
   } else cursor=page.Cursor;
   revision=page.Revision;
   if (page.News) announcements(page.News);
-  for (const line of page.Lines||[]) message(line,page.Avatars);
+  // One chime per live batch. History, reactions and reconnects are silent.
+  let mentioned=false;
+  for (const line of page.Lines||[]) {
+    if (message(line,page.Avatars) && rows.get(line.ID).ts>page.Now-6000) mentioned=true;
+  }
+  if (op!=='older') {
+    if (live && mentioned) chime();
+    live=!document.hidden && (initial || !page.More);
+  }
   expire();
   if (page.News || page.Lines || op==='older') updateLabels();
 }
@@ -257,7 +305,7 @@ async function sync() {
     if (replies.needHistory(older) || catchingUp && page.More || older && log.scrollHeight<=log.clientHeight+30) delay=80;
     if (!saving && !stopped) $('save').disabled=false;
   } catch (e) {
-    if (!action) $('chat-error').dataset.offline='1';
+    if (!action) {live=false;$('chat-error').dataset.offline='1';}
     error(e.message);
     delay=5000;
   } finally {
@@ -350,7 +398,8 @@ log.addEventListener('scroll',()=>{
   closePicker();clearTap();
   if (older && log.scrollTop<80) schedule(30);
 },{passive:true});
-document.addEventListener('visibilitychange',()=>{expire();schedule(0);});
+document.addEventListener('visibilitychange',()=>{live=false;expire();schedule(0);});
+window.addEventListener('offline',()=>{live=false;});
 window.addEventListener('pageshow',e=>{if(e.persisted) {expire();schedule(0);}});
 window.addEventListener('online',()=>schedule(0));
 setInterval(expire,1000);
