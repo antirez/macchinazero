@@ -316,6 +316,13 @@ func mineMove(f url.Values) (miniere.Move, error) {
 		}
 		*dst = n
 	}
+	if m.Weapon == miniere.Teleport {
+		y, err := strconv.Atoi(f.Get("targetY"))
+		if err != nil {
+			return m, bad("Invalid landing.")
+		}
+		m.TargetY = y
+	}
 	return m, nil
 }
 
@@ -502,6 +509,9 @@ func (v *mineView) act(op string, f url.Values) (bool, error) {
 				}
 			}
 			if err != nil || !b.Legal(m) {
+				if m.Weapon == miniere.Teleport {
+					return false, bad("Choose an open ledge above the lava.")
+				}
 				return false, bad("Invalid shot.")
 			}
 		}
@@ -542,7 +552,7 @@ func (v *mineView) act(op string, f url.Values) (bool, error) {
 		}
 	}
 	v.Ready = v.Now + int64(frames+59)/60
-	if b.Reason == "" && b.Miners[shooter].HP == hp && (!practice || side == 0) {
+	if m.Weapon != miniere.Teleport && b.Reason == "" && b.Miners[shooter].HP == hp && (!practice || side == 0) {
 		left, walk := b.RetreatRange(shooter)
 		if len(walk) > 1 {
 			v.Retreat = &mineRetreat{left, walk, v.Now + int64(shot.End)/60, v.Ready}
@@ -665,6 +675,13 @@ func (q *request) playMine(f url.Values) error {
 	}
 	if view.Status == "play" && view.Actor == view.Seat {
 		view.Landings = view.Board.Landings()
+	}
+	// Older tabs index the weapon palette during replay. Give those tabs
+	// the settled board when the move uses a slot they cannot draw.
+	if view.Status == "play" && view.Last != nil && view.Last.Weapon == miniere.Teleport {
+		if slots, _ := strconv.Atoi(f.Get("slots")); slots <= miniere.Teleport {
+			view.Last = nil
+		}
 	}
 	if view.Status == "play" && view.Size > 2 && (op == "ready" || f.Get("rev") == "-1" || f.Get("id") != view.ID) {
 		// Portraits are cosmetic. A failed read must not undo a paid seat.

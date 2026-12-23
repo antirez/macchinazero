@@ -82,8 +82,8 @@ func (v *mineView) frame(raw string) ([]int, bool) {
 		frame = append(frame, n)
 	}
 	x, angle, weapon, target, power, mode := frame[2], frame[3], frame[4], frame[5], frame[6], frame[7]
-	unset := target == -1 && (weapon == miniere.Meteors || weapon == miniere.Drill)
-	if angle > 270 || weapon < 0 || weapon > miniere.Weapons || target < 0 && !unset || target >= miniere.Width || power < 0 || power > 100 {
+	unset := target == -1 && (weapon == miniere.Meteors || weapon == miniere.Drill || weapon == miniere.Teleport)
+	if angle > 270 || weapon < 0 || weapon > miniere.Teleport || target < 0 && !unset || target >= miniere.Width || power < 0 || power > 100 {
 		return nil, false
 	}
 	if mode == 2 {
@@ -99,6 +99,8 @@ func (v *mineView) frame(raw string) ([]int, bool) {
 			return nil, false
 		}
 	} else if !b.Available(weapon) {
+		return nil, false
+	} else if weapon == miniere.Teleport && !unset && !b.CanTeleport(target, frame[9]) {
 		return nil, false
 	} else if weapon == miniere.Meteors && frame[8] != -1 && frame[8] != 1 {
 		return nil, false

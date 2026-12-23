@@ -386,7 +386,7 @@ function crewMember(i,x,y,hp,t,angle,weapon,active,walk,zoom,aiming,power,anchor
     c.restore();
     return;
   }
-  miner(x,y,team,t,dir,.32,angle,weapon,active&&weapon!==8,walk);
+  miner(x,y,team,t,dir,.32,angle,weapon,active&&weapon<8,walk);
   if(zoom<.65)return;
   c.save();
   c.translate(x,y);c.scale(.5,.5);
@@ -615,7 +615,8 @@ export function paintWeapon(canvas,i) {
     ['       ttttc    ','    cccwwc  c   ','   ct  jjppt t  ','  tc jpwwc pj   ','  c jpc vjc pj  ',' t tppj## c pj  ',' t jp c##jpp t  ','   jp cjvcpj c  ','  t jp cwwpj ct ','   t tppjj  tc  ','    c  cwwccc   ','     ctttt      '],
     ['           jcpp ','         jjwcpv ','        pccpvvg ','      sppjjsg   ','    ggccwggv    ','    gtsppvg     ','  gggwjjvv      ',' ggvvsggvg      ',' gvvg# pv       ','ggv    j        ','vv              '],
     ['           o   y','         yo  yo ','     o  oy yyo  ','      oyayayo   ','    yywaayyo  o ','   yawagvoyoyo  ','  oagggyvooo    ','  ygvbyyvoy     ','  ogbvgvby      ','  rvgvvvo       ','   rbroo        ','    rr          '],
-    ['       oo       ','     ooywoo     ','    oy    yo    ','    oy  oo oy   ','     ooywoooy   ','       ss  oy   ','       vv  oy   ','  w    ss  oy   ','  ws   gg  oy   ',' wsss  gg  oy   ',' ss sg gg oy    ','  sg   ggoy     ','   sg ssgy      ','    sssg        ','     gg         ']
+    ['       oo       ','     ooywoo     ','    oy    yo    ','    oy  oo oy   ','     ooywoooy   ','       ss  oy   ','       vv  oy   ','  w    ss  oy   ','  ws   gg  oy   ',' wsss  gg  oy   ',' ss sg gg oy    ','  sg   ggoy     ','   sg ssgy      ','    sssg        ','     gg         '],
+    ['    cccccccc    ','  cw        cc  ','  tc  w  c  ct  ','    tttttttt    ','    c  cc  c    ','  p c  cc  c p  ','    cwwwwwwc    ','     cwwwwc     ','    c cwwc c    ','    c  cc  c    ','  cc        cc  ',' cw   tttt   wc ','  tcccccccccct  ','   jjppppppjj   ','     jjjjjj     ']
   ][i];
   sprite(rows,pal,2,floor((16-rows.length)/2));
 }
@@ -934,6 +935,55 @@ export function stickOffset(dx,dy,grip){
 export function shotPower(ms){
   return Math.min(100,10+floor(Math.max(0,ms)*90/1400));
 }
+
+export const teleport=9;
+// Pick the first floor below the pointer, allowing a tap on its top edge.
+// Never look through a blocked floor to a deeper one. The server independently
+// checks the exact landing against the live terrain and crew positions.
+export function landingAt(b,x,y,rising,from=b.Miners[b.Active].X){
+  if(x<6||x>=W-6||y< -15||y>=b.Lava)return 0;
+  const col=b.Rock[x]||[];
+  for(let i=0;i<col.length;i+=2){
+    if(col[i+1]<=y)continue;
+    const feet=col[i];
+    if(feet<9||feet<y-3||feet>=b.Lava-(rising?5:0))return 0;
+    for(let k=x-2;k<=x+2;k++){
+      const rock=b.Rock[k]||[];
+      for(let j=0;j<rock.length;j+=2){
+        if(rock[j+1]>feet-8&&rock[j]<feet-(k===x?0:2))return 0;
+      }
+    }
+    if(x===from&&b.Walk[x-b.Left]===feet)return 0;
+    if(b.Miners.some((m,k)=>m.HP&&(k===b.Active?m.X===x&&m.Y===feet:abs(m.X-x)<7&&abs(m.Y-feet)<8)))return 0;
+    return feet;
+  }
+  return 0;
+}
+
+// Two rims of a transport pad. The scan lifts off at the source and
+// descends at the destination, with a quiet pulse while choosing a spot.
+function portal(x,y,t,progress){
+  const preview=progress==null;
+  const height=preview?11+round(1.5*sin(t*5)):round(2+16*progress);
+  glow(x,y-5,15,preview?'#3effff66':'#74ffffc0');
+  for(const z of [y,y-height]){
+    box(x-6,z-1,13,3,ink);
+    box(x-4,z-2,9,5,ink);
+    for(const dir of [-1,1]){
+      box(x-4,z+dir,9,1,dir===1?'#52e0fa':'#dfffff');
+      box(x+(dir===1?4:-5),z,2,1,'#93fffb');
+    }
+  }
+  if(!preview)box(x-3,y-height,7,height,'#60fff883');
+  for(let i=0;i<7;i++){
+    const u=x+(i%2?1:-1)*(3+i%5);
+    const v=y-1-((i*5+t*13)%height);
+    box(u,v,1,preview?1:3,i%2?'#99ffff':'#ffffff');
+  }
+  if(preview){
+    for(let i=0;i<4;i++)box(x-3+i,y-height-7+i,7-2*i,1,'#acffff');
+  }
+}
 export function health(from,to,d,frame){
   if(frame<=d.At)return from;
   if(frame>=d.Stop)return to;
@@ -1164,7 +1214,7 @@ export function renderer(canvas) {
     lava(round(b.Lava+(after.Lava-b.Lava)*rise),t);embers(t,b.Wind);
     const {ride,exit}=move;
     const liningUp=s&&frame<0&&frame>=-anim.hold;
-    const aiming=!anim&&!ride&&!exit&&interactive&&move.weapon!==3&&move.weapon!==7;
+    const aiming=!anim&&!ride&&!exit&&interactive&&move.weapon!==3&&move.weapon!==7&&move.weapon!==teleport;
     if(exit?.own){
       const {Left,Walk}=state.Retreat;
       for(let j=0;j<Walk.length;j+=2)box(Left+j,Walk[j]+2,1,1,'#ffed93');
@@ -1239,7 +1289,15 @@ export function renderer(canvas) {
       if(active&&exit)angle=move.dir<0?160:20;
       const step=anim?anim.step:ride?-1:move.striding||exit?.path?move.walk:0;
       const zoom=Math.min(scale,(y*2-19)/23);
-      const sight=active&&(aiming||liningUp&&drop!==3&&drop!==7);
+      const sight=active&&(aiming||liningUp&&drop!==3&&drop!==7&&drop!==teleport);
+      if(active&&s?.Weapon===teleport&&frame>=0&&frame<s.Frames){
+        const progress=1-abs(1-2*frame/s.Frames);
+        c.save();c.globalAlpha=1-progress;
+        miner(x,y,i>>2,t,angle>90?-1:1,.32,angle,0,false);
+        c.restore();
+        portal(x,y,t,progress);
+        continue;
+      }
       crewMember(i,x,y,hp,t,angle,weapon,active&&(!s||frame<0)&&!b.Reason,active?step:0,zoom,sight,liningUp?anim.power:power,active&&anchor);
       if(sight&&liningUp)reticle(x,y,angle,scale);
       if(active&&exit?.own){
@@ -1255,6 +1313,14 @@ export function renderer(canvas) {
         const text='-'+(m.HP-end.HP);
         box(-15,-9,30,12,ink);c.fillStyle='#ff9975';c.fillText(text,0,0);
         c.restore();
+      }
+    }
+    if(drop===teleport){
+      if(target>=0)portal(target,liningUp?s.TargetY:move.targetY,t);
+      else if(move.miss){
+        const {x,y}=move.miss;
+        disk(x,y,6,ink);
+        for(const d of [-1,1])line(x-3,y-3*d,x+3,y+3*d,'#ff746f',2);
       }
     }
     if(aiming)reticle(move.x,b.Walk[move.x-b.Left],move.angle,scale);
