@@ -250,7 +250,8 @@ stays off. Normal access keys work during Telegram outages.
    that chat. Only the latest link or command works, once.
 2. Enter the eight-digit code and current access key in the original browser
    session. Each private chat can be linked to one account.
-3. For a lost key, send /recover to that bot, then open /recover on the site.
+3. For a lost key, open /recover on the site. Follow the bot link and press
+   Start or send /recover from the Telegram account you linked.
    Enter your site username and the code. Save and confirm the new key. All
    earlier sessions and the old key stop working.
 4. To change chats, disconnect the current chat in Account using the current
@@ -260,10 +261,11 @@ Codes expire in five minutes and are consumed atomically with the change.
 Pairing allows five guesses in the original session with the current key.
 Recovery uses a random 22-character code with 132 bits of entropy. Failed
 guesses cannot invalidate it. Only the linked chat can request a replacement,
-at most once a minute. An unlinked chat cannot request a code with
-/recover. A bare /start returns instructions without claiming a link.
-Help replies are limited to one per chat and twelve overall per rolling
-minute. These short-lived counters stay in memory and never gate codes.
+at most once a minute. A repeat request shows the remaining wait and leaves
+the current code intact. An unlinked chat gets setup instructions. A bare
+/start or /help returns instructions without claiming a link.
+Informational replies are limited to eight per chat and sixty overall per
+rolling minute. These in-memory limits never gate codes or confirmations.
 Both code messages have a Copy code button and remain protected.
 Each poll batch can deliver four replies concurrently with five-second timeouts.
 The web form cannot trigger a message. The bot never asks for an access key.

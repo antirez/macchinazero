@@ -499,7 +499,7 @@
       <button>Confirm Telegram link</button>
     </form>
   {{else}}
-    <p>This works only if you linked Telegram before losing your key. Send <strong>/recover</strong> to <a href="https://t.me/{{.BotName}}?start=recover" target="_blank" rel="noopener noreferrer">@{{.BotName}}</a> from that same private chat.</p>
+    <p>Use the Telegram account you linked before losing your key. Open <a href="https://t.me/{{.BotName}}?start=recover" target="_blank" rel="noopener noreferrer">@{{.BotName}}</a> and press <strong>Start</strong>, or send <strong>/recover</strong> in that private chat.</p>
     <p>Choose <strong>Copy code</strong> in Telegram and paste it here. If you already requested a code, wait one minute before asking again. Only the latest code works.</p>
     <form class="stack" method="post" action="/recover">
       {{template "csrf" .}}
