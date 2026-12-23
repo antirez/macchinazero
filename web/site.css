@@ -1131,3 +1131,18 @@ a.mention {color:var(--active);font-weight:600;overflow-wrap:anywhere}
     .comment-controls .save-share {--tap:28px}
   }
 }
+
+/* Keep the icon with its title and wrap inside the link in narrow replies. */
+a.smart-link {
+  padding:1px 5px;
+  background:color-mix(in srgb,var(--active) 9%,transparent);
+  border-radius:3px;
+  display:inline-block;max-width:100%;line-height:1.35;
+  color:var(--active);overflow-wrap:anywhere;white-space:normal;
+}
+a.smart-link img {width:1em;height:1em;vertical-align:-.14em;margin-right:.32em;image-rendering:pixelated}
+a.smart-link bdi {font-weight:550}
+a.smart-link span {color:var(--muted);font:500 .82em var(--mono);unicode-bidi:isolate}
+@media (hover:hover) {
+  a.smart-link:hover bdi {text-decoration:underline;text-underline-offset:2px}
+}

@@ -31,6 +31,10 @@ local function publish(root, parent, sub, author)
     else
         index('thread:'..root,seq)
         indexComment(p,id,root,parent,sub,author,seq,true)
+        -- Coalesce activity for an hour. Only older messages need checking.
+        if call('SET',p..'preview-touch:'..root,1,'NX','EX',3600) then
+            call('ZADD',p..'preview-active','NX',seq-1,root)
+        end
     end
     if not string.match(author, '^ghost%-') then
         index('by:'..author, seq)

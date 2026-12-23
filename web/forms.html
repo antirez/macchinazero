@@ -589,7 +589,7 @@
   <label>{{t "edit_comment.comment"}}<textarea name="text" rows="9" maxlength="4000" required aria-describedby="format-help" placeholder="{{template "writing-hint"}}">{{or .Draft .Target.Text}}</textarea></label>
   <section aria-labelledby="preview-title">
     <h2 id="preview-title">{{if .Draft}}{{t "edit_comment.draft_preview"}}{{else}}{{t "edit_comment.saved"}}{{end}}</h2>
-    {{template "comment-preview" (or .Draft .Target.Text)}}
+    {{if .Draft}}{{template "comment-preview" .Draft}}{{else}}<div id="comment-preview" class="body">{{.Target.BodyHTML}}</div>{{end}}
   </section>
   <div class="stack">
     <div id="format-help">

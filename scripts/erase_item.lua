@@ -39,6 +39,7 @@ call('ZREM',p..'check',id)
 call('ZREM',p..'check:'..get('sub'),id)
 call('ZREM',p..'screen',id)
 call('DEL',p..'reports:'..id,p..'reported-version:'..id,p..'reasons:'..id,item..':reactions')
+dropPreviews(p,item)
 call('HDEL',item,'author','terms','story_text','replacement','community_tags','duplicate','review','reports')
 invalidateItem(p,get('sub'),root,root == id)
 return 'purge'

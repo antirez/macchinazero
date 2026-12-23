@@ -210,6 +210,7 @@ func (q *request) buildRSS(path, key string) (*rssDocument, error) {
 	}
 	items = liveItems(items)
 	items = items[:min(len(items), rssLimit)]
+	q.preparePreviews(items, true)
 	if comments {
 		p := page{request: q, Items: items}
 		if err := p.sources(false); err != nil {

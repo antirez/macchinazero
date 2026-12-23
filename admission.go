@@ -21,14 +21,14 @@ type admission struct {
 }
 
 type bucket struct {
-	chats                                    int
-	requests, posts, signups, logins, votes  int
-	pulses, previews, games, motion, streams int
+	chats                                           int
+	requests, posts, signups, logins, votes         int
+	pulses, previews, links, games, motion, streams int
 }
 
 type readerBudget struct {
-	chats                                    int
-	pulses, previews, games, motion, streams int
+	chats                                           int
+	pulses, previews, links, games, motion, streams int
 }
 
 func (l *admission) reset(minute int64) {
@@ -148,19 +148,49 @@ func threshold(n, limit int, reason string) (bool, string) {
 	return n <= limit, ""
 }
 
+// Preview budgets apply to new links after publication. Exhaustion leaves
+// a normal link and never rejects a post. Anonymous vouchers have no viewer.
+func (q *request) allowLink() bool {
+	l := &q.limit
+	l.Lock()
+	defer l.Unlock()
+	l.reset(q.Now / 60)
+	b := l.sources[q.source]
+	if b == nil {
+		b = &l.overflow
+	}
+	if b.links >= 40 {
+		return false
+	}
+	if name := q.viewer(); name != "" {
+		reader := l.reader(name)
+		if reader == nil || reader.links >= 12 {
+			return false
+		}
+		reader.links++
+	}
+	b.links++
+	return true
+}
+
+func (l *admission) reader(name string) *readerBudget {
+	b := l.readers[name]
+	if b == nil && len(l.readers) < admissionCap {
+		b = &readerBudget{}
+		l.readers[name] = b
+	}
+	return b
+}
+
 // Count only authenticated, CSRF-checked signals against a reader.
 func (a *app) allowReader(name, path string, now int64) bool {
 	l := &a.limit
 	l.Lock()
 	defer l.Unlock()
 	l.reset(now / 60)
-	b := l.readers[name]
+	b := l.reader(name)
 	if b == nil {
-		if len(l.readers) >= admissionCap {
-			return false
-		}
-		b = &readerBudget{}
-		l.readers[name] = b
+		return false
 	}
 	if path == "/miniere/move" {
 		b.motion++

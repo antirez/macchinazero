@@ -2060,5 +2060,7 @@
   "retry.seconds": "Puoi pubblicare di nuovo tra %d secondi.",
   "script.wait_to_post": "Puoi pubblicare di nuovo tra %s.",
   "script.wait_second": "secondo",
-  "script.wait_seconds": "secondi"
+  "script.wait_seconds": "secondi",
+  "smart.help": "Dopo la pubblicazione, i link pubblici possono mostrare il titolo e l’icona della pagina. Se preferisci, puoi scegliere tu il testo del link.",
+  "privacy.smart_links": "Per mostrare titoli e icone, il nostro server può visitare i link esterni presenti nei post, nei commenti e nelle risposte già pubblicati, anche quelli meno recenti. Se lo stesso link compare più volte, conserviamo una sola copia dei dati. Quando qualcuno condivide di nuovo il link o risponde nella discussione, possiamo aggiornare i dati. Il sito di destinazione riceve la richiesta del server senza i tuoi cookie, il testo circostante o la parte dell’indirizzo che segue il simbolo #. Incollare un link in una bozza o leggere un post non genera richieste al sito di destinazione. Per i link interni usiamo i dati pubblici del sito."
 }

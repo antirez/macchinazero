@@ -167,9 +167,13 @@ func (p *page) NewTabFor(raw string) bool {
 	}
 	// The www alias and community subdomains lead back to this site.
 	site := url.URL{Host: p.host}
-	local := strings.ToLower(strings.TrimSuffix(site.Hostname(), "."))
-	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
-	return host != local && !strings.HasSuffix(host, "."+local)
+	return !sameSiteHost(u.Hostname(), site.Hostname())
+}
+
+func sameSiteHost(host, local string) bool {
+	local = strings.ToLower(strings.TrimSuffix(local, "."))
+	host = strings.ToLower(strings.TrimSuffix(host, "."))
+	return host == local || strings.HasSuffix(host, "."+local)
 }
 
 func domain(raw string) string {

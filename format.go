@@ -17,6 +17,7 @@ type formatter struct {
 	links, highlights int
 	published         *item
 	collect           *mentionSet
+	collectURL        func(string)
 }
 
 func (f *formatter) literal(s string) {
@@ -113,10 +114,17 @@ func formattedBody(text string, story bool, published *item) template.HTML {
 	return template.HTML(out.String())
 }
 
-func renderBody(out *bytes.Buffer, text string, story bool, published *item) {
-	f := formatter{out: out, links: 16, highlights: 128, published: published}
+func bodyLinkLimit(story bool) int {
 	if story {
-		f.links, f.highlights = 128, 2048
+		return 128
+	}
+	return 16
+}
+
+func renderBody(out *bytes.Buffer, text string, story bool, published *item) {
+	f := formatter{out: out, links: bodyLinkLimit(story), highlights: 128, published: published}
+	if story {
+		f.highlights = 2048
 	}
 	f.render(text, story)
 }
@@ -319,12 +327,12 @@ func (f *formatter) inlineText(line string, joinedQuote bool) {
 			}
 		case '[':
 			label, raw, _ := strings.Cut(token[1:len(token)-1], "](")
-			if !f.link(raw, label) {
+			if !f.link(raw, label, false) {
 				f.literal(token)
 			}
 		default:
 			raw := bareURL(token)
-			if f.link(raw, raw) {
+			if f.link(raw, raw, true) {
 				token = token[len(raw):]
 			}
 			f.literal(token)
@@ -335,13 +343,24 @@ func (f *formatter) inlineText(line string, joinedQuote bool) {
 }
 
 // Both link styles share the same validation, escaping and per-body limit.
-func (f *formatter) link(raw, label string) bool {
+func (f *formatter) link(raw, label string, bare bool) bool {
 	if f.links == 0 {
 		return false
 	}
 	f.links--
 	if _, err := linkKey(raw); err != nil || strings.TrimSpace(label) == "" {
 		return false
+	}
+	if bare {
+		if f.collectURL != nil {
+			f.collectURL(linkPage(raw))
+		}
+		if f.published != nil {
+			if link := f.published.smart[linkPage(raw)]; link.Title != "" {
+				f.smartAnchor(raw, link)
+				return true
+			}
+		}
 	}
 	f.out.WriteString(`<a rel="ugc nofollow noreferrer" href="`)
 	f.literal(raw)

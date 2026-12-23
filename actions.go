@@ -19,7 +19,7 @@ var (
 	accounts      = calendarScript("account", 1, "ledger", "earnings", "revoke")
 	sessions      = script("session", "revoke")
 	publish       = calendarScript("publish", 1, "front", "ledger", "inbox", "community_links", "visible")
-	moderate      = calendarScript("moderate", 1, "front", "ledger", "inbox", "community_links", "authority", "modlog", "detach")
+	moderate      = calendarScript("moderate", 1, "front", "ledger", "inbox", "community_links", "authority", "modlog", "detach", "preview_refs")
 	mergeBatch    = script("merge", "front", "inbox")
 	votes         = calendarScript("vote", 1, "front", "ledger", "earnings", "visible", "cast_vote")
 	username      = regexp.MustCompile("^[a-z0-9][a-z0-9_]{2,15}$")
@@ -385,7 +385,7 @@ func validText(text string, max int) bool {
 	return true
 }
 
-// Links are rendered, never fetched. Keep the original URL for display.
+// Keep the original URL for display. Preview lookups have stricter rules.
 func linkKey(raw string) (string, error) {
 	u, err := url.Parse(raw)
 	if err != nil || len(raw) > 2048 || !validText(raw, 2048) || (u.Scheme != "https" && u.Scheme != "http") ||
@@ -650,6 +650,8 @@ func (q *request) publishItem(it *item, duplicate string, f url.Values, prepaid 
 			it.Root = number(saved)
 		}
 		it.ID = number(saved)
+	} else if result == "live" {
+		q.queueLinks(it, bareLinks(it.Text, it.Story()))
 	}
 	return q.publicationResult(it.Permalink(), http.StatusCreated)
 }

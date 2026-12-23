@@ -260,6 +260,7 @@ func (r row) CommentHTML() (template.HTML, error) {
 // The layout ends at the comment list. Keep the same bounded streaming
 // writer for the layout, the generated rows and the footer.
 func (p *page) writeHTML(out io.Writer) error {
+	p.preparePreviews(p.Items, p.View == "review", p.Story, p.Target)
 	if err := p.templates().ExecuteTemplate(out, "layout", p); err != nil {
 		return err
 	}

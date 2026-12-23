@@ -5,6 +5,7 @@ go 1.27.5
 require (
 	github.com/go-webauthn/webauthn v0.18.2
 	github.com/gomodule/redigo v1.9.3
+	golang.org/x/net v0.65.0
 )
 
 require (

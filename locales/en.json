@@ -2060,5 +2060,7 @@
   "retry.seconds": "You can post again in %d seconds.",
   "script.wait_to_post": "You can post again in %s.",
   "script.wait_second": "second",
-  "script.wait_seconds": "seconds"
+  "script.wait_seconds": "seconds",
+  "smart.help": "After you publish, public URLs can show the page title and icon. Use a labeled link to choose your own text.",
+  "privacy.smart_links": "Our server may visit external links in published stories, comments and replies, including older posts, to show page titles and icons. We share this cache across posts. Sharing a link again or replying in a discussion can trigger a refresh. The destination sees the server’s request without your cookies, the surrounding text or anything after the # in the URL. Pasting a link into a draft or reading a post does not trigger a visit. Links to this site use our own public data."
 }

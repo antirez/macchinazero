@@ -88,26 +88,27 @@ if op == 'edit' or deleting or op == 'anonymize' then
         end
     end
     if op == 'edit' then
-        local body = ARGV[12] -- Present only for a changed story body, including a clear.
+        local body = ARGV[13] -- Present only for a changed story body, including a clear.
         -- Two long versions can have the same opening. Go compares full
         -- text, and the version check above serializes concurrent edits.
         if not body and field('replacement') == ARGV[8] then
             return 'unchanged'
         end
-        local price = tonumber(ARGV[13])
+        local price = tonumber(ARGV[14])
         local extra = price and price - tonumber(field('story_paid') or '4') or 0
         if extra > 0 and tonumber(call('HGET',account,'balance')) < extra then
             return '!Not enough streetcred for this longer story.'
         end
         if root == id then
+            if field('replacement') ~= ARGV[8] then call('INCR',p..'title-revision') end
             if body then
                 -- Shrinking a story keeps the highest price already paid.
                 if extra > 0 then
                     change(p,now,user,-extra,'extension',id)
                     call('HSET',item,'story_paid',price)
                 end
-                if ARGV[14] and ARGV[14] ~= '' then
-                    call('SET',item..':article',ARGV[14])
+                if ARGV[15] and ARGV[15] ~= '' then
+                    call('SET',item..':article',ARGV[15])
                     call('HSET',item,'article',1)
                 elseif field('article') then
                     call('DEL',item..':article')
@@ -125,10 +126,11 @@ if op == 'edit' or deleting or op == 'anonymize' then
                 call('HSET',item,'terms',ARGV[9])
             end
         end
-        -- Title-only edits omit both lists. An empty list clears old links.
+        -- Title-only edits omit these lists.
         if ARGV[10] then
             setMentions(p,id,root,author,field('seq'),ARGV[10])
             setCommunityLinks(p,item,now,ARGV[11])
+            if ARGV[12] and ARGV[12] ~= '' then dropPreviews(p,item,ARGV[12]) end
         end
         call('HSET',item,'replacement',ARGV[8])
         call('HINCRBY',item,'version',1)
@@ -259,6 +261,7 @@ if root == id and field('article') then
     call('HDEL',item,'article')
 end
 if op == 'merge' then
+    dropPreviews(p,item)
     call('HSET',item,'status','merging','into',ARGV[7])
     call('HSET',p..'i:'..ARGV[7],'incoming',id)
     call('ZADD',p..'merges',now,id)
@@ -271,6 +274,7 @@ else
         call('ZADD',journal,'NX',call('ZCARD',journal)+1,ARGV[8])
     end
     if root == id or deleting then
+        dropPreviews(p,item)
         call('HDEL',item,'replacement','story_text','terms','community_tags')
         call('ZADD',p..'purge',now,id)
     end
@@ -288,6 +292,7 @@ if not string.match(author,'^ghost%-') and call('HGET',p..'u:'..author,'created'
     end
 end
 if root == id then
+    call('INCR',p..'title-revision')
     removeMentions(p,id)
     unlistStory(p,sub,id,now)
     unindex()

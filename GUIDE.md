@@ -984,6 +984,56 @@ replies after scrolling settles. With JavaScript disabled, use the button
 to mark that page as read. The browser refreshes the count on returning to
 a tab and once a minute while visible.
 
+Public HTTP and HTTPS URLs in story bodies, comments and replies can
+display the page title, hostname and a small icon. The editor keeps the
+original URL. Story titles, the separate story URL, code and labeled
+Markdown links keep their usual behavior.
+
+Public links to this site show the current title and site icon on the
+first page load. A comment link displays the story title and still jumps
+to that comment. The server resolves these references locally, including
+the www alias and community shortcuts. Private pages and missing or
+removed destinations remain plain links.
+
+Publishing or adding an external link starts a background lookup. The server
+requests the page and favicon without cookies, a referrer, the URL fragment
+or the surrounding text. The destination can see the request. Avoid
+publishing private or one-time links. Pasting, saving a local draft, reading
+a page and retrying an accepted submission never start external lookups.
+
+Each post can have up to eight previews. Public URLs share titles across
+posts. Favicons are shared by icon URL and stored as 16×16 PNGs. A cache
+hit is visible immediately. Otherwise the link remains clickable and the
+preview appears on a later page load. Removing the last reference releases
+the cached data. The original text and link destination stay unchanged.
+
+A title is fresh for seven days and an icon for 30 days. Sharing the URL
+again or adding a reply to its discussion can refresh older results in the
+background. Discussion checks are coalesced for an hour. Where supported,
+the server uses ETag and Last-Modified to avoid downloading unchanged data.
+A temporary failure keeps the last good preview. Further attempts require
+new activity after a delay that starts at an hour and doubles up to a week.
+Three consecutive HTTP 404 or 410 responses remove the missing title or
+icon. A missing title leaves a plain link.
+
+On the first start after this upgrade, a background worker scans existing
+public posts and comments from newest to oldest in batches of 32 IDs. It
+uses the current text, skips hidden and deleted content, and saves its
+position in Redis under `upgrade:previews` with the site key prefix. Zero
+means the scan is complete. A restart can repeat an unfinished batch
+without duplicating stored previews. Active discussions take priority over
+older batches. Maintenance yields to new posts and starts at most one
+external lookup every two seconds across all workers, including the
+optional favicon requests as part of that lookup.
+
+For new posts each process allows up to 12 external lookups per account and
+40 per source per minute. Its in-memory queue holds up to 12 jobs alongside
+four active lookups. Queueing and fetching together have a four-second
+limit. Concurrent requests for a page or icon share the lookup across
+processes. Only public destinations on default web ports are eligible,
+including redirects and icons. Deployments should also restrict outbound
+network access to public web addresses at the firewall.
+
 Type `u/nickname` in a post body or comment to link to a member. Story
 titles always use plain text. The editor suggests the person you’re replying
 to, then the story’s author and other participants. Each contribution can
