@@ -65,9 +65,11 @@ function timeStr(t, seconds=false) {
 function atEnd() { return log.scrollHeight-log.scrollTop-log.clientHeight<24; }
 function follow() { log.scrollTop=log.scrollHeight; $('bottom').hidden=true; }
 function keep(fn) {
-  const end = atEnd(), top = log.getBoundingClientRect().top;
-  let anchor;
-  if (!end) {
+  // Hold the chosen message still while the picker is open, including
+  // when new lines arrive or messages above it change height.
+  const end = !selected && atEnd(), top = log.getBoundingClientRect().top;
+  let anchor=selected?.row.el;
+  if (!end && !anchor) {
     for (const el of log.children) {
       if (el!==edge && !el.hidden && el.getBoundingClientRect().bottom>=top) {anchor=el;break;}
     }
@@ -76,6 +78,7 @@ function keep(fn) {
   fn();
   if (end) follow();
   else if (anchor?.isConnected && !anchor.hidden) log.scrollTop+=anchor.getBoundingClientRect().top-y;
+  if (selected) selected.scrollTop=log.scrollTop;
   $('bottom').hidden=atEnd();
 }
 function error(text) {
@@ -102,18 +105,21 @@ function counts(row,line) {
   });
 }
 function react(row,kind) {
-  closePicker();
+  closePicker(true);
   enqueue({op:'react',id:row.id,kind:row.mine===kind?'':kind});
 }
-function closePicker() {
-  selected?.el.querySelector('.add').setAttribute('aria-expanded','false');
+function closePicker(resume=false) {
+  if (!selected) return;
+  const {row,following}=selected;
+  row.el.querySelector('.add').setAttribute('aria-expanded','false');
   selected=null;
   picker.hidden=true;
+  if (resume && following) follow();
 }
 function choose(row,btn) {
-  if (selected===row) {closePicker();return;}
+  if (selected?.row===row) {closePicker(true);return;}
   closePicker();
-  selected=row;
+  selected={row,following:atEnd(),scrollTop:log.scrollTop};
   btn.setAttribute('aria-expanded','true');
   picker.replaceChildren();
   for (const kind of reactions) {
@@ -141,7 +147,7 @@ function choose(row,btn) {
 }
 
 function remove(row) {
-  if (selected===row) closePicker();
+  if (selected?.row===row) closePicker();
   replies.forget(row.id);
   rows.delete(row.id);
   row.el.remove();
@@ -378,7 +384,7 @@ draft.onkeydown=e=>{
 draft.oninput=()=>keep(resize);
 document.addEventListener('keydown',e=>{
   if (e.key==='Escape') {
-    closePicker();
+    closePicker(true);
     draft.focus({preventScroll:true});
     $('help').hidden=true;
     $('format').setAttribute('aria-expanded','false');
@@ -395,7 +401,8 @@ document.addEventListener('click',e=>{
 });
 log.addEventListener('scroll',()=>{
   $('bottom').hidden=atEnd();
-  closePicker();clearTap();
+  if (selected && log.scrollTop!==selected.scrollTop) closePicker();
+  clearTap();
   if (older && log.scrollTop<80) schedule(30);
 },{passive:true});
 document.addEventListener('visibilitychange',()=>{live=false;expire();schedule(0);});
