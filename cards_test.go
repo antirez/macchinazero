@@ -213,7 +213,7 @@ func TestCardEnforcement(t *testing.T) {
 	must(t, err)
 	must(t, s.retireAccount(d, now, ""))
 	drainDeletion(t, s, now)
-	for _, key := range []string{"cards:david", "cases:music:david", "cases::david", "yellow:music:david", "card:1", "card:2", "card:3", "banned:", "banned:music", "card-due", "card-purge"} {
+	for _, key := range []string{"cards:david", "card-scopes:david", "cases:music:david", "cases::david", "yellow:music:david", "card:1", "card:2", "card:3", "banned:", "banned:music", "card-due", "card-purge"} {
 		n, err := redis.Int(s.do("EXISTS", s.prefix+key))
 		must(t, err)
 		if n != 0 {

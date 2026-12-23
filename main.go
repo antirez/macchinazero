@@ -245,6 +245,9 @@ func main() {
 	if err := db.upgrade(reviewUpgrade); err != nil {
 		log.Fatal(err)
 	}
+	if err := db.upgrade(cardScopesUpgrade); err != nil {
+		log.Fatal(err)
+	}
 	if err := db.upgrade(spentUpgrade); err != nil {
 		log.Fatal(err)
 	}

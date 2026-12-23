@@ -1011,6 +1011,22 @@ footer .theme-picker>div {inset:auto auto 100% 0}
 .card-label {gap:8px}
 .card-label:before {content:"";width:10px;height:15px;background:#ed5751;box-shadow:1px 1px var(--ink);border:1px solid var(--ink)}
 .card-label.yellow:before {background:#ffe168}
+.profile-cards {padding:12px 24px;border-bottom:1px solid var(--border);font-size:14px;overflow-wrap:anywhere}
+.profile-cards h2 {display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;font-size:14px;margin:0 0 6px}
+.scope-status {display:grid;grid-template-columns:minmax(120px,1fr) 155px minmax(0,2fr) 135px;align-items:center;gap:6px 12px;padding:6px 0}
+.scope-status+.scope-status {border-top:1px solid var(--line)}
+.scope-status .card-label {flex-wrap:nowrap;font-weight:600}
+.scope-status .clear {color:var(--muted);font-weight:400}
+.scope-status .card-label:before {flex-shrink:0}
+.scope-status .clear:before {background:transparent;box-shadow:none;border-color:var(--border)}
+.scope-status a {justify-self:end}
+@media (max-width:820px) {
+  .profile-cards {padding:12px 16px}
+  .profile-cards h2 small {flex-basis:100%}
+  .scope-status {grid-template-columns:minmax(0,1fr) auto;padding:10px 0}
+  .scope-status a {grid-column:2;grid-row:1}
+  .scope-status .card-label {grid-column:1/-1}
+}
 .case-issue .card-label {width:auto;background:var(--tint);padding:10px 14px;cursor:pointer;border:1px solid var(--border)}
 .case-issue .card-label:has(:checked) {outline:2px solid var(--active);outline-offset:1px}
 .card-label input {width:16px;height:16px;order:-1;accent-color:var(--active);margin:0 2px 0 0}

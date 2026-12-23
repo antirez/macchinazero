@@ -19,6 +19,7 @@ const (
 
 type page struct {
 	Cards          *cardPage
+	CardSummary    *profileCards
 	AppealScopes   []string
 	OpenAppeals    int
 	Board          *moderatorList
@@ -377,6 +378,9 @@ func (q *request) read(path string) error {
 				return q.render(http.StatusNotFound, p)
 			}
 			p.Profile, p.Title, key = user, name, "by:"+name
+			if err := p.profileCards(args); err != nil {
+				return err
+			}
 			switch args.Get("show") {
 			case "stories":
 				p.Mode, p.Title, key = "stories", "Stories by "+name, "by-stories:"+name

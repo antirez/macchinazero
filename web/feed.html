@@ -61,6 +61,7 @@
       {{if .Profile.Moderates}}<div class="profile-roles">Moderates {{range .Profile.Moderates}}<a href="{{if .}}/s/{{.}}{{else}}/{{end}}">{{scope .}}</a> {{end}}</div>{{end}}
     </div>
   </div>
+  {{if .CardSummary}}{{template "profile-cards" .}}{{end}}
   <div class="bar" role="navigation" aria-label="Profile posts">
     <div class="view-tabs">
       <a href="{{.Path}}"{{if not .Mode}} aria-current="page"{{end}}>Show all</a>

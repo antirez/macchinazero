@@ -1,3 +1,21 @@
+{{define "profile-cards"}}
+<section class="profile-cards" id="moderation" aria-label="Private moderation">
+  <h2><span class="mod-badge">PRIVATE</span> Moderation <small>Visible only to admins and founders who moderate each community.</small></h2>
+  {{range .CardSummary.Rows}}
+  <div class="scope-status">
+    <strong>{{scope .Sub}}{{if not .Sub}} <small>site-wide</small>{{end}}</strong>
+    <span class="card-label yellow{{if not .Warnings}} clear{{end}}">{{.Warnings}}/3 active warnings</span>
+    <span class="card-label red{{if not .Ban}} clear{{end}}">{{if not .Ban}}{{if .Sub}}No local ban{{else}}No active ban{{end}}{{else if eq .BanEnd "Permanent"}}Permanent ban{{else}}Banned until {{.BanEnd}}{{end}}</span>
+    <a href="/cards?sub={{.Sub}}&amp;name={{$.Profile.Name}}{{if .Count}}#history{{end}}">{{if .Count}}View history ({{.Count}}){{else}}Moderate user{{end}} →</a>
+  </div>
+  {{end}}
+  {{with .CardSummary}}{{if or .Prev .Next}}<div class="panel-links" role="navigation" aria-label="Moderation by community">
+    {{with .Prev}}<a href="{{.}}">← Previous communities</a>{{end}}
+    {{with .Next}}<a href="{{.}}">More communities →</a>{{end}}
+  </div>{{end}}{{end}}
+</section>
+{{end}}
+
 {{define "cards"}}
 <div class="card-desk">
 {{with .Cards.Review}}
@@ -124,5 +142,5 @@
       <button>Review decision</button>
     </form>
   {{end}}
-  <h2>History · {{scope .Sub}}</h2>
+  <h2 id="history">Moderation history · {{.Profile.Name}} · {{scope .Sub}}</h2>
 {{end}}

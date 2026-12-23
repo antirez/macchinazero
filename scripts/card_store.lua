@@ -7,6 +7,14 @@ end
 local function cardSave(p,c)
     redis.call('SET',p..'card:'..c.id,cjson.encode(c))
 end
+local function cardStatus(p,sub,name,now)
+    local warnings = redis.call('ZRANGEBYSCORE',p..'yellow:'..sub..':'..name,'('..now,'+inf','LIMIT',0,2)
+    local ban = tonumber(redis.call('HGET',p..'u:'..name,'blocked:'..sub) or 0)
+    return warnings,ban > now and ban or 0
+end
+local function cardIndexScope(p,c)
+    if c.sub ~= '' then redis.call('ZADD',p..'card-scopes:'..c.name,'GT',c.id,c.sub) end
+end
 local function cardUnqueue(p,c)
     redis.call('ZREM',p..'appeals',c.id)
     redis.call('ZREM',p..'appeals:'..c.sub,c.id)
@@ -25,7 +33,13 @@ local function cardErase(p,c)
     cardUnqueue(p,c)
     cardUnblock(p,c)
     call('ZREM',p..'yellow:'..suffix,c.id)
-    call('ZREM',p..'cases:'..suffix,c.id)
+    local history = p..'cases:'..suffix
+    call('ZREM',history,c.id)
+    if c.sub ~= '' then
+        local latest = call('ZREVRANGE',history,0,0)[1]
+        if latest then call('ZADD',p..'card-scopes:'..c.name,latest,c.sub)
+        else call('ZREM',p..'card-scopes:'..c.name,c.sub) end
+    end
     call('ZREM',p..'cards:'..c.name,c.id)
     call('ZREM',p..'card-purge',c.id)
     if c.item and tonumber(call('HGET',p..'i:'..c.item,'card')) == c.id then

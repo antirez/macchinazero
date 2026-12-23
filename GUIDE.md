@@ -774,6 +774,12 @@ open Moderate on a story or comment and choose Moderate user. Contributions
 without a named author cannot be used to identify an account. The private
 Banned users list is ordered by the latest ban, 25 members per page.
 
+On another member’s profile, local moderators see warning counts, ban
+status and history links for their communities. Home moderators see Home
+and communities with retained cases. Reasons and appeals stay on the
+private case page. Only Home moderators can distinguish a deleted profile
+from an unknown username. The retirement journal has no deletion dates.
+
 Yellow cards expire individually after 90 days. Three in one scope become an
 automatic seven-day ban. A direct red can be timed or permanent. Home bans
 cover every community and Miniere. Staff cannot sanction themselves. Refer
@@ -787,7 +793,9 @@ Keep personal details out of custom reasons. Only the member and authorized
 moderators see those. The cleanup worker removes private cases 190 days
 after expiry, revocation or a later appeal. Permanent bans remain until
 revoked or the account closes. Expiry is enforced within each write even
-when the cleanup worker is stopped. No historical migration is needed.
+when the cleanup worker is stopped. At startup a resumable pass over card
+IDs indexes communities with retained cases in batches of 64. The last
+case removed from a community also removes its entry for that member.
 
 The user hash stores local moderation rights in `mod:<community>`,
 with an empty suffix for Home. Local founders have value `founder`.
