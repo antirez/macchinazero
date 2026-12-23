@@ -257,6 +257,9 @@ func main() {
 	if err := db.upgrade(profileCounts); err != nil {
 		log.Fatal(err)
 	}
+	if err := db.upgrade(paradeUpgrade); err != nil {
+		log.Fatal(err)
+	}
 	if err := db.upgradeDomains(); err != nil {
 		log.Fatal(err)
 	}

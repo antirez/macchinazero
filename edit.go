@@ -12,7 +12,7 @@ const deleteWindow = 7 * editWindow
 func anonymousAuthor() string { return "ghost-" + digest(token())[:16] }
 
 func (r row) CanAnonymize() bool {
-	return r.ownsItem() && r.Now-r.Item.Time >= deleteWindow
+	return r.ownsItem() && r.Item.Drawing == "" && r.Now-r.Item.Time >= deleteWindow
 }
 
 // These predicates control the links and forms. Redis repeats the checks
@@ -22,7 +22,7 @@ func (r row) ownsItem() bool {
 }
 
 func (r row) CanEdit() bool {
-	return r.ownsItem() && r.Now-r.Item.Time < editWindow
+	return r.ownsItem() && r.Item.Drawing == "" && r.Now-r.Item.Time < editWindow
 }
 
 func (r row) CanDelete() bool {
@@ -30,7 +30,7 @@ func (r row) CanDelete() bool {
 		return false
 	}
 	if r.Item.Story() {
-		return !r.Item.HasComments && r.Now-r.Item.Time < deleteWindow
+		return r.Item.Drawing != "" || !r.Item.HasComments && r.Now-r.Item.Time < deleteWindow
 	}
 	return r.Now-r.Item.Time < deleteWindow || !r.Item.archive && !r.User.CoversEarlier()
 }
@@ -179,6 +179,9 @@ func (q *request) changeItem(path string, f url.Values) error {
 	}
 	if path == "/anonymize" {
 		return q.redirect(it.Permalink())
+	}
+	if it.Drawing != "" {
+		return q.redirect("/parade")
 	}
 	if err := q.purgeBody(id); err != nil {
 		return err

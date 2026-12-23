@@ -15,7 +15,7 @@ local retain = scope == 'posts' or
     (root == id and scope == 'stories') or
     (root ~= id and (scope == 'all' or
         ((scope == 'current' or scope == 'stories') and get('archive') == '1')))
-if retain and get('status') == 'live' and (state == 'live' or state == 'discussion') then
+if retain and not get('drawing') and get('status') == 'live' and (state == 'live' or state == 'discussion') then
     detachItem(p,id,name,ARGV[6])
     -- Only a replaced comment has no further use for its original shard.
     if root ~= id and get('replacement') then return 'purge' end

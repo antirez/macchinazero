@@ -1,9 +1,10 @@
 {{define "avatar-editor"}}
 <form id="avatar-editor" action="/account/avatar" method="post" hidden
+      data-draft="{{.AvatarDraft}}" data-published="{{.User.Avatar}}"
       data-original-art="{{defaultAvatar .User.Name}}" data-c="{{c64}}" data-z="{{zx}}">
-  {{template "csrf" .}}<input type="hidden" name="action" value="save">
-  <input type="hidden" name="previous" value="{{.User.Avatar}}">
+  {{template "csrf" .}}<input type="hidden" name="version" value="{{.User.AvatarVersion}}">
   <input type="hidden" name="art">
+  <p class="draft-note">{{if .AvatarDraft}}Editing your private draft.{{else}}Save a private draft or publish your avatar.{{end}}</p>
   <div class="studio">
     <div class="drawing">
       <div class="paint-tools" role="group" aria-label="Drawing tools">
@@ -59,7 +60,19 @@
     <button type="button" data-cancel>Cancel</button>
     <button type="button" data-discard hidden>Cancel crop</button>
     <button type="button" data-use hidden>Edit pixels</button>
-    <button type="submit">Save avatar</button>
+    <button type="button" data-restore>Restore published</button>
+    <button type="button" data-save>Save draft</button>
+    <button type="button" data-publish>Publish…</button>
   </div>
+  <dialog class="panel" aria-labelledby="publish-title">
+    <h2 id="publish-title">Publish avatar</h2>
+    <canvas width="16" height="16" class="preview" aria-label="Public avatar"></canvas>
+    <p>This will become your public avatar. A new post will automatically appear in <a href="/parade">Avatar Parade</a>. Earlier drawings will stay there.</p>
+    <label>Caption (optional)<input name="caption" maxlength="140"></label>
+    <div class="inline">
+      <button type="button" data-back>Cancel</button>
+      <button type="submit" data-confirm>Publish</button>
+    </div>
+  </dialog>
 </form>
 {{end}}

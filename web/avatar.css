@@ -37,8 +37,8 @@
 .import~small {display:block;margin:6px 0 0}
 .art-actions {gap:12px;justify-content:flex-end;border-top:1px solid var(--line);padding:12px 18px;background:var(--tint)}
 #avatar-editor :is([data-default],[data-discard]) {margin-right:auto;padding-left:0}
-#avatar-editor [type=submit] {background:var(--active);color:var(--paper);box-shadow:2px 2px var(--ink);padding:10px 14px}
-#avatar-editor [type=submit]:hover:enabled {background:var(--ink)}
+#avatar-editor :is([data-save],[data-confirm]) {background:var(--active);color:var(--paper);box-shadow:2px 2px var(--ink);padding:10px 14px}
+#avatar-editor :is([data-save],[data-confirm]):hover:enabled {background:var(--ink)}
 #avatar-editor output:not(:empty) {display:block;padding:0 18px 12px;color:var(--voted)}
 #photo-crop {cursor:grab}
 #photo-crop:active {cursor:grabbing}
@@ -60,7 +60,7 @@
   .palettes {margin-top:4px}
   .art-actions {padding:10px;gap:5px}
   #avatar-editor button {font-size:12px;padding:8px 4px}
-  #avatar-editor [type=submit] {padding:10px 8px}
+  #avatar-editor :is([data-save],[data-confirm]) {padding:10px 8px}
 }
 
 #avatar-editor.cropping .inks button {opacity:1}
@@ -72,3 +72,10 @@
   #avatar-editor .art-actions button {font-size:11px}
   .art-actions {padding-inline:6px;gap:3px}
 }
+
+.art-actions {flex-wrap:wrap}
+.draft-note {padding:0 18px}
+#avatar-editor.cropping [data-restore] {display:none}
+#avatar-editor dialog .preview {display:block;width:112px;height:112px;margin:18px auto}
+#avatar-editor [data-publish]:hover:enabled {background:var(--ink)}
+#avatar-editor [data-publish] {background:var(--active);color:var(--paper);padding:10px}

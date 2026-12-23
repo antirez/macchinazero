@@ -18,6 +18,7 @@ const (
 )
 
 type page struct {
+	AvatarDraft    string
 	Cards          *cardPage
 	CardSummary    *profileCards
 	AppealScopes   []string
@@ -239,6 +240,11 @@ func (q *request) read(path string) error {
 		switch path {
 		case "/account":
 			p.View, p.Title = "account", "Account"
+			draft, err := q.avatarDraft()
+			if err != nil {
+				return err
+			}
+			p.AvatarDraft = draft
 			p.Query = args.Get("saved")
 			if q.PrivacyOperator() {
 				count, err := redis.Int(q.do("ZCARD", q.prefix+"privacy"))
@@ -307,7 +313,7 @@ func (q *request) read(path string) error {
 				if !args.Has("sub") {
 					p.Sub = q.User.Moderates[0]
 				}
-				if (p.Sub != "" && !validCommunity(p.Sub)) || !q.User.CanModerate(p.Sub) {
+				if (p.Sub != "" && p.Sub != paradeSub && !validCommunity(p.Sub)) || !q.User.CanModerate(p.Sub) {
 					return missing()
 				}
 				key = "check:" + p.Sub
@@ -344,8 +350,10 @@ func (q *request) read(path string) error {
 			if err = p.thread(root, args); err != nil {
 				return err
 			}
-		case strings.HasPrefix(path, "/s/"):
-			if err := p.community(strings.TrimPrefix(path, "/s/")); err != nil {
+		case path == "/parade", strings.HasPrefix(path, "/s/"):
+			if path == "/parade" {
+				p.Sub, p.Title = paradeSub, "Avatar Parade"
+			} else if err := p.community(strings.TrimPrefix(path, "/s/")); err != nil {
 				return err
 			}
 			if p.Sub == "" {

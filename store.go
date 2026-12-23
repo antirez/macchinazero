@@ -205,7 +205,8 @@ type item struct {
 	ID, Root, Parent            int64
 	BodyRoot, Into              int64
 	Author, Sub, Status, Review string
-	Avatar                      string
+	Avatar, Drawing, Caption    string
+	Imported                    bool
 	Time, Seq, Version          int64
 	HideRevision                int64
 	archive                     bool
@@ -391,6 +392,11 @@ func (s *store) items(ids []int64, viewer string) ([]*item, error) {
 				it.Score--
 			}
 		}
+		// The small immutable drawing and caption live on the primary so
+		// changing the profile and publishing the story are atomic.
+		if it.Drawing != "" {
+			continue
+		}
 		d := s.bodyShard(it)
 		groups[d] = append(groups[d], it)
 	}
@@ -481,11 +487,12 @@ func (s *store) checkContext(items []*item) error {
 	for _, it := range items {
 		author := profiles[byline{it.Author, it.Sub}]
 		it.Mod, it.Avatar = author.mod, author.avatar
-		retain := author.scope == "posts" || author.scope == "stories" && (it.Story() || it.archive)
+		retain := it.Drawing == "" && (author.scope == "posts" || author.scope == "stories" && (it.Story() || it.archive))
 		if retain && it.Status == "live" {
 			it.Author = s.retiredAuthor(it.ID, it.Time)
 		} else if author.absent && it.Status == "live" {
 			it.Author, it.Status = "", "deleted"
+			it.Drawing, it.Caption, it.Title = "", "", ""
 			if it.Story() && it.HasComments {
 				it.Status, it.Title = "discussion", "Discussion of a deleted story"
 			}
@@ -601,6 +608,12 @@ func (it *item) readFields(fields []any) {
 	for i := 0; i < len(fields); i += 2 {
 		value := fields[i+1].([]byte)
 		switch string(fields[i].([]byte)) {
+		case "drawing":
+			it.Drawing = string(value)
+		case "caption":
+			it.Caption = string(value)
+		case "imported":
+			it.Imported = true
 		case "root":
 			it.Root = number(string(value))
 		case "parent":
@@ -658,6 +671,12 @@ func (it *item) readFields(fields []any) {
 			it.editedText = &text // Even an empty string overrides the original.
 		case "off_top":
 			it.OffTop = len(value) != 0
+		}
+	}
+	if it.Drawing != "" {
+		it.Title = it.Caption
+		if it.Title == "" {
+			it.Title = "Avatar by " + it.Author
 		}
 	}
 	if it.Status == "discussion" {

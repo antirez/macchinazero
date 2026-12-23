@@ -601,12 +601,24 @@ black. They constrain the available colors, without hardware attribute limits.
 Only a palette identifier and 256 hex digits describe an avatar. The server
 validates that format and constructs inline SVG from constant colors and
 integer coordinates. It never accepts a photo, SVG file or custom color.
-The default remains username-derived. Restoring it deletes the user hash's
+The default remains username-derived. Publishing it deletes the user hash's
 `avatar` field. Anonymous stories and comments use generated aliases.
+
+**Save draft** keeps a single private drawing. **Publish** updates the
+profile and creates an immutable snapshot on `/parade` in one Redis script.
+An optional caption can contain up to 140 characters. On first startup,
+a resumable upgrade adds each existing public custom avatar once, labelled
+as imported. It skips default avatars, private drafts and locked accounts.
+
+Publishing a drawing is free. The Parade has its own Top, New and Comments
+feeds. Only the avatar editor can create stories there. Votes, nested
+replies, subscriptions and reports use the normal story mechanisms and
+streetcred rules. Authors can delete drawings at any time without changing
+their profile. Existing replies remain in a closed discussion.
 
 A moderator can use **Moderate avatar** on a profile to remove the drawing
 and lock editing, or later unlock it. Redis checks roles, locks and the
-previous drawing together and invalidates the guest cache on change.
+editor revision together. Moderator removal invalidates guest pages immediately.
 The size limit reduces detail but cannot prevent abusive pixel art.
 
 ## Author controls

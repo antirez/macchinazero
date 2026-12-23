@@ -33,7 +33,7 @@ func (p *page) accountCounts() error {
 type accountExport struct {
 	EarlierCommentsV1                                      string
 	CommentChoiceAt                                        int64
-	Name, Bio, Website, Avatar                             string
+	Name, Bio, Website, Avatar, AvatarDraft                string
 	Created, Balance, Held, ReadingSeconds, NextMiningTime int64
 	Spent, EarnedToday                                     int64
 	SpentPartial                                           bool
@@ -50,6 +50,7 @@ type exportedPost struct {
 	ID, Root, Parent, Time int64
 	Community              string
 	Title, URL, Text       string
+	Drawing                string `json:",omitempty"`
 }
 
 func (q *request) exportAccount(f url.Values) error {
@@ -72,8 +73,12 @@ func (q *request) exportAccount(f url.Values) error {
 	if err = p.loadTransactions(ledgerLimit); err != nil {
 		return err
 	}
+	draft, err := q.avatarDraft()
+	if err != nil {
+		return err
+	}
 	data := accountExport{EarlierCommentsV1: fields["comment_choice_v1"], CommentChoiceAt: number(fields["comment_choice_at"]),
-		Name: u.Name, Bio: u.Bio, Website: u.Website, Avatar: u.Avatar,
+		Name: u.Name, Bio: u.Bio, Website: u.Website, Avatar: u.Avatar, AvatarDraft: draft,
 		Created: u.Created, Balance: u.Balance, Held: u.Held, ReadingSeconds: number(fields["reading"]), NextMiningTime: number(fields["next"]),
 		Spent: u.Spent, SpentPartial: u.SpentPartial, EarnedToday: q.EarnedToday(),
 		TelegramLinked: u.Linked, Moderator: u.Reviewer(), Moderates: u.Moderates, Founds: u.Founds, Founder: u.Founder,
@@ -137,7 +142,7 @@ func (q *request) exportAccount(f url.Values) error {
 				}
 			}
 			first = false
-			if err = enc.Encode(exportedPost{it.ID, it.Root, it.Parent, it.Time, it.Sub, it.Title, it.URL, it.Text}); err != nil {
+			if err = enc.Encode(exportedPost{it.ID, it.Root, it.Parent, it.Time, it.Sub, it.Title, it.URL, it.Text, it.Drawing}); err != nil {
 				return err
 			}
 		}

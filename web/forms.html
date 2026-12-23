@@ -429,7 +429,8 @@
     <p>Choose [info] above the tabs for a community’s New, Top and Comments feeds. In a discussion, RSS follows just that thread. Feed readers can keep copies even after a post or comment is deleted.</p>
     <p>After you subscribe, open <strong>Communities</strong> to switch between Macchina Zero and your subscriptions. <a href="/following">Following</a> lists their newest stories together. You can export your subscriptions as an OPML file and import it into your reader. The file lists your communities and their public feeds. It contains no login keys.</p>
     <h2 id="avatars">Avatars</h2>
-    <p>In <a href="/account#avatar">Account</a>, choose Edit avatar. Draw on the 16 × 16 grid, generate a character or crop a PNG or JPEG. Tap a generator again for a different drawing. You can edit any result before saving.</p>
+    <p>In <a href="/account#avatar">Account</a>, choose Edit avatar. Draw on the 16 × 16 grid, generate a character or crop a PNG or JPEG. Tap a generator again for a different drawing. Save draft keeps one private drawing. Restore published loads your public avatar into the editor. Save it to discard your draft.</p>
+    <p>Publish replaces your public drawing and adds a snapshot to <a href="/parade">Avatar Parade</a> with an optional caption. Publishing an avatar is free. Votes and comments follow the usual streetcred rules.</p>
     <p>Your original photo stays on your device. The public drawing uses the C64 or ZX Spectrum palette. Keep it suitable for everyone. Home founders can remove an avatar and disable editing.</p>
     <h2>Posting and moderation</h2>
     <p>In a community, Top, New, Comments and Submit stay in that community. Select the Macchina Zero logo to return to Home. From Home and other site-wide pages, Submit posts to Home. You can’t move a story after posting.</p>
@@ -572,7 +573,8 @@
   <input type="hidden" name="version" value="{{.Target.Version}}">
   {{if .Target.Story}}
     <strong>{{.Target.Title}}</strong>
-    <p>You can delete a story during its first 7 days and only before its first comment. This can’t be undone.</p>
+    {{if .Target.Drawing}}<p>This removes the drawing and caption from Avatar Parade. Your profile stays the same. Existing replies remain in a closed discussion.</p>
+    {{else}}<p>You can delete a story during its first 7 days and only before its first comment. This can’t be undone.</p>{{end}}
   {{else}}
     <div class="body">{{body .Target.Text}}</div>
     <p>Your name and comment will disappear. If there are replies, the posting time and score will stay visible under <strong>deleted comment</strong>. This can’t be undone.</p>

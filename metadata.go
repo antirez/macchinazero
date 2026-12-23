@@ -102,6 +102,8 @@ func (p *page) Metadata() *metadata {
 			}
 			m.Image = p.origin + "/card/s/" + p.Sub + ".png"
 			m.Alt = communityLabel(p.Sub) + " on Macchina Zero"
+		case p.Path == "/parade":
+			m.Description = "Pixel avatars and their discussions on Macchina Zero."
 		case p.Path == "/":
 			m.Title = "Macchina Zero"
 			m.Description = tagline

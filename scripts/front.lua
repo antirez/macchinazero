@@ -147,7 +147,7 @@ end
 -- New determines both eligibility and total posts. Removing the latest
 -- story can move the activity date backwards or leave no stories at all.
 local function updateDirectory(p,sub,cutoff)
-    if not sub or sub == '' then return end
+    if not sub or sub == '' or sub == '_parade' then return end
     local call, key = redis.call, p..'new:'..sub
     local latest = call('ZREVRANGE',key,0,0)[1]
     local posted = latest and tonumber(call('HGET',p..'i:'..latest,'time'))

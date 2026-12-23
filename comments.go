@@ -33,7 +33,9 @@ func (b *commentWriter) author(it *item) {
 	} else {
 		b.put(`<a class="author" href="/u/`, escaped(url.PathEscape(it.Author)), `">`)
 	}
-	writeAvatar(&b.Buffer, it.Author, it.Avatar)
+	if it.Drawing == "" {
+		writeAvatar(&b.Buffer, it.Author, it.Avatar)
+	}
 	b.put(` <span>`, escaped(it.Byline()), `</span>`)
 	if it.Anonymous() {
 		b.put(`</span>`)

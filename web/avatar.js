@@ -13,7 +13,9 @@ const names={
   z:'Black Blue Red Magenta Green Cyan Yellow White Bright-blue Bright-red Bright-magenta Bright-green Bright-cyan Bright-yellow Bright-white'
 };
 
-const original=form.elements.previous.value || form.dataset.originalArt;
+const published=form.dataset.published || form.dataset.originalArt;
+const original=form.dataset.draft || published;
+const dialog=find('dialog');
 const undo=[], redo=[];
 let mode, pixels, ink=0, tool='pencil', mirror=false, cursor=119;
 let photo, stroke, drag, load=0, pendingFrame;
@@ -65,7 +67,9 @@ function mask(ctx) {
 
 function draw() {
   for (const preview of all('.preview')) paint(preview,pixels);
-  find('[type=submit]').disabled=encode()===original;
+  const current=encode();
+  find('[data-save]').disabled=current===original;
+  find('[data-publish]').disabled=find('[data-restore]').disabled=current===published;
   if (photo) return;
   find('[data-undo]').disabled=!undo.length;
   find('[data-redo]').disabled=!redo.length;
@@ -241,16 +245,28 @@ find('[data-clear]').onclick=()=>{
   pixels.fill(ink);
   commit(before);
 };
-find('[data-default]').onclick=()=>{
+function restoreDrawing(art) {
   const before=encode();
-  restore(form.dataset.originalArt);
+  restore(art);
   commit(before);
+}
+find('[data-default]').onclick=()=>restoreDrawing(form.dataset.originalArt);
+find('[data-restore]').onclick=()=>restoreDrawing(published);
+find('[data-publish]').onclick=()=>{
+  finishGesture();
+  if (photo) finishCrop(true);
+  // A pending photo decode must never replace the drawing being confirmed.
+  load++;
+  find('output').textContent='';
+  dialog.showModal();
 };
+find('[data-back]').onclick=()=>dialog.close();
 find('[data-undo]').onclick=()=>step(undo,redo);
 find('[data-redo]').onclick=()=>step(redo,undo);
 
 const moves={ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
 form.onkeydown=e=>{
+  if (dialog.open) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==='z' && !photo) {
     e.preventDefault();
     if (e.shiftKey) step(redo,undo); else step(undo,redo);
@@ -404,20 +420,29 @@ find('[data-cancel]').onclick=()=>{
   toggle(false);
 };
 // Keep the draft in place on a conflict, network error or rate limit.
-form.onsubmit=async e=>{
+find('[data-save]').onclick=()=>saveAvatar(false);
+form.onsubmit=e=>{
   e.preventDefault();
+  if (dialog.open && e.submitter===find('[data-confirm]')) saveAvatar(true);
+};
+
+async function saveAvatar(publish) {
   if (form.inert) return;
+  load++;
+  if (publish) dialog.close();
   finishGesture();
   if (photo) finishCrop(true);
-  if (original===encode()) return;
+  if ((publish?published:original)===encode()) return;
   form.elements.art.value=encode();
   form.inert=true;
   trigger.disabled=true;
   try {
     const body=new URLSearchParams(new FormData(form));
+    body.set('action',publish?'publish':'save');
+    if (!publish) body.delete('caption');
     const response=await fetch(form.getAttribute('action'),{method:'POST',body});
     if (response.status===204) {
-      location.replace('/account?avatar=saved');
+      location.replace(publish?'/parade?show=new':'/account?avatar=saved#avatar');
       return;
     }
     const doc=new DOMParser().parseFromString(await response.text(),'text/html');
@@ -427,7 +452,7 @@ form.onsubmit=async e=>{
   }
   form.inert=false;
   trigger.disabled=false;
-};
+}
 restore(original);
 trigger.hidden=false;
 function openFromProfile() {
@@ -437,5 +462,5 @@ window.addEventListener('hashchange',openFromProfile);
 openFromProfile();
 if (new URLSearchParams(location.search).get('avatar')==='saved') {
   history.replaceState(null,'','/account');
-  toast('Avatar saved');
+  toast('Private draft saved');
 }

@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/gomodule/redigo/redis"
 )
 
 // Palette order is part of the stored format. C64 uses Colodore in VIC-II
@@ -16,9 +18,13 @@ const (
 	zx  = "000000 0000d7 d70000 d700d7 00d700 00d7d7 d7d700 d7d7d7 0000ff ff0000 ff00ff 00ff00 00ffff ffff00 ffffff"
 )
 
+// Outside the community name grammar. Only the avatar editor can post here.
+const paradeSub = "_parade"
+
 var (
+	paradeUpgrade  = script("parade_upgrade", "front", "publication", "parade_store")
 	avatarPalettes = map[byte][]string{'c': strings.Fields(c64), 'z': strings.Fields(zx)}
-	avatarChange   = script("avatar", "authority")
+	avatarChange   = script("avatar", "authority", "restrictions", "front", "publication", "parade_store", "remove_drawing")
 )
 
 // A value outside both palettes marks an invalid or non-hex digit.
@@ -139,31 +145,46 @@ func writeAvatar(b *bytes.Buffer, name, art string) {
 	b.WriteString(`</g></svg>`)
 }
 
-func (q *request) changeAvatar(f url.Values) error {
-	action, target, art := f.Get("action"), q.viewer(), f.Get("art")
+// Keep private pixels out of the account hash loaded for public profiles
+// and every authenticated request. Only the owner editor and export need them.
+func (q *request) avatarDraft() (string, error) {
+	art, err := redis.String(q.do("GET", q.prefix+"avatar-draft:"+q.viewer()))
+	if err == redis.ErrNil {
+		return "", nil
+	}
+	return art, err
+}
 
+func (q *request) changeAvatar(f url.Values) error {
+	action, actor := f.Get("action"), q.viewer()
 	switch action {
-	case "save":
+	case "save", "publish":
+		art := f.Get("art")
 		if !validAvatar(art) {
 			return bad("Choose a 16 × 16 drawing in one of the two palettes.")
 		}
-		if art == defaultAvatar(target) {
-			art = ""
+		var caption string
+		if action == "publish" {
+			caption = strings.TrimSpace(f.Get("caption"))
+			if caption != "" && !validText(caption, 140) {
+				return bad("Use up to 140 characters for your caption.")
+			}
 		}
+		if _, err := q.run(avatarChange, action, actor, actor, art, f.Get("version"), caption, defaultAvatar(actor)); err != nil {
+			return err
+		}
+		q.w.WriteHeader(204)
+		return nil
 	case "lock", "unlock":
-		target = f.Get("name")
-		if !q.User.Mod || !username.MatchString(target) || target == q.viewer() {
+		target := f.Get("name")
+		if !q.User.Mod || !username.MatchString(target) || target == actor {
 			return missing()
 		}
+		if _, err := q.run(avatarChange, action, actor, target, "", f.Get("previous")); err != nil {
+			return err
+		}
+		return q.redirect("/u/" + target)
 	default:
 		return bad("Invalid avatar action.")
 	}
-	if _, err := q.run(avatarChange, action, q.viewer(), target, art, f.Get("previous")); err != nil {
-		return err
-	}
-	if action == "save" {
-		q.w.WriteHeader(204)
-		return nil
-	}
-	return q.redirect("/u/" + target)
 }
