@@ -665,6 +665,102 @@ for(const [b,angle,keys,s] of JSON.parse(fs.readFileSync(0,'utf8'))){
 	}
 }
 
+func TestMiniereTeleport(t *testing.T) {
+	v, players := mineTeam(t, 4)
+	a, other := players[v.Actor], players[v.Actor+2]
+	v = mineAction(t, a, "poll", v.ID)
+	b := &v.Board
+	actor := b.Active
+	x := b.Miners[actor].X
+	var target miniere.Point
+	for col, rock := range b.Rock {
+		if len(rock) > 0 && b.CanTeleport(col, rock[0]) {
+			target = miniere.Point{col, rock[0]}
+			break
+		}
+	}
+	if target == (miniere.Point{}) {
+		t.Fatal("no free ledge")
+	}
+	n := func(i int) string { return num(int64(i)) }
+	pose := n(x) + ",45,9," + n(target[0]) + ",0,0,0,"
+	if _, ok := v.frame(pose + n(target[1]) + ",0,0"); !ok {
+		t.Fatal("valid teleport marker rejected")
+	}
+	if _, ok := v.frame(pose + "0,0,0"); ok {
+		t.Fatal("floating teleport marker accepted")
+	}
+	f := url.Values{"op": {"fire"}, "id": {v.ID}, "rev": {n(v.Rev)}, "weapon": {"9"}, "x": {n(x)}, "angle": {"45"}, "power": {"100"}, "target": {n(target[0])}}
+	a.r.URL.Path, other.r.URL.Path = "/miniere", "/miniere"
+	refused(t, a.playMine(f))
+	f.Set("targetY", "999")
+	refused(t, a.playMine(f))
+	f.Set("targetY", n(target[1]))
+	refused(t, other.playMine(f))
+	must(t, a.playMine(f))
+	must(t, a.playMine(f)) // Retry after a lost response.
+	got := mineAction(t, other, "poll", "")
+	m := got.Board.Miners[actor]
+	if got.Rev != v.Rev+1 || got.Board.Turn != 1 || !got.Board.Teleported[b.Side()] || got.Retreat != nil || got.Last != nil ||
+		got.Actor%2 == v.Actor%2 || got.LastSeat != v.Actor || got.Deadline-got.Ready != mineTurnSeconds || m.X != target[0] || m.Y != target[1] {
+		t.Fatal("teleport did not persist and hand off once")
+	}
+	w := httptest.NewRecorder()
+	other.w = w
+	must(t, other.playMine(url.Values{"op": {"poll"}, "slots": {"10"}, "id": {v.ID}, "rev": {n(v.Rev)}}))
+	must(t, json.Unmarshal(w.Body.Bytes(), &got))
+	if got.Last == nil || got.Last.Weapon != miniere.Teleport || got.Last.TargetY != m.Y {
+		t.Fatal("missing teleport replay for a current client")
+	}
+}
+
+func TestMiniereTeleportPrediction(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("no JavaScript runtime")
+	}
+	var cases []any
+	for seed := range 12 {
+		b := miniere.New(uint32(seed), true)
+		if seed%2 == 1 {
+			b.Play(miniere.Move{X: b.Miners[b.Active].X, Power: 100, Angle: -90})
+			b.Played = miniere.SuddenDeath
+		}
+		var valid []miniere.Point
+		for x, col := range b.Rock {
+			for j := 0; j < len(col); j += 2 {
+				if b.CanTeleport(x, col[j]) {
+					valid = append(valid, miniere.Point{x, col[j]})
+				}
+			}
+		}
+		cases = append(cases, []any{b, valid})
+	}
+	data, err := json.Marshal(cases)
+	must(t, err)
+	const test = `
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const src=fs.readFileSync('web/miniere-art.js').toString('base64');
+const {landingAt}=await import('data:text/javascript;base64,'+src);
+for(const [b,expected] of JSON.parse(fs.readFileSync(0,'utf8'))){
+  const found=[];
+  for(let x=0;x<b.Rock.length;x++){
+    const col=b.Rock[x]||[];
+    for(let i=0;i<col.length;i+=2){
+      const y=landingAt(b,x,col[i],!!b.Played);
+      if(y)found.push([x,y]);
+    }
+  }
+  assert.deepEqual(found,expected);
+}`
+	cmd := exec.Command(node, "--input-type=module", "-e", test)
+	cmd.Stdin = bytes.NewReader(data)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+}
+
 func TestMiniereFuse(t *testing.T) {
 	f := url.Values{"x": {"110"}, "angle": {"45"}, "power": {"50"}, "target": {"0"}, "weapon": {"4"}}
 	for _, s := range []string{"", "0", "4", "1.5", "bad"} {

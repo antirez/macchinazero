@@ -80,9 +80,13 @@ meter::-moz-meter-bar{background:var(--gold)}
 #fit[hidden]+#exit{margin-left:auto}
 #exit{text-decoration:underline;text-underline-offset:3px;min-height:35px}
 .panel{display:grid;grid-template-columns:35% 15% 27% 14%;align-items:center;justify-content:space-between;padding:.8% 2.2% 1.25%;gap:1%;background:#1d1932;border-top:2px solid #403455}
-#weapons{display:grid;grid-template-columns:repeat(4,1fr) .72fr;gap:5px}
-#weapons #grapple{grid-column:5;grid-row:1/3;height:auto;flex-direction:column;color:var(--blue)}
-#grapple canvas{max-width:100%}
+#weapons{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+@container(min-width:1211px){
+  #weapons canvas{max-width:28px}
+  #weapons button{padding-inline:1px}
+}
+#grapple,#teleport{color:var(--blue)}
+#weapons #grapple{grid-column:5;grid-row:1}
 #weapons button,.walk button{background:#30284a;border:2px solid #50456d;box-shadow:0 3px #0e0d1d}
 #weapons button{position:relative;gap:2px;height:34px;font-size:11px}
 #weapons canvas{width:31px}
@@ -254,7 +258,7 @@ dialog ul{padding-left:20px}
   body:not(.pilot) #status{max-width:45%;flex-shrink:0}
   #hint{min-width:0;white-space:normal;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
   #weapons{grid-area:kit;grid-template-columns:1fr 1fr;margin:0 10px}
-  #weapons #grapple{grid-column:span 2;grid-row:auto}
+  #weapons #grapple{grid-column:auto;grid-row:auto}
   #weapons button,#weapons #grapple,.walk button{height:clamp(32px,13svh,51px)}
   #weapons canvas{width:clamp(30px,10svh,40px)}
   .walk{grid-area:walk;margin:0 8px;gap:5px 3px}
@@ -284,7 +288,6 @@ dialog ul{padding-left:20px}
     #exit,#fit{min-height:24px}
     .panel{padding-block:.24cqw .56cqw;background:#19142df7;border:0}
     #weapons button,.walk button{height:clamp(28px,2.25cqw,42px)}
-    #weapons #grapple{height:auto}
     #message{bottom:18%}
   }
 }
@@ -485,7 +488,7 @@ body.playing.pilot{
 .pilot.playing #armory[aria-expanded=true]~#closeWeapons{display:block;position:absolute;inset:0;width:100%;height:100%;background:#0b082267;z-index:3;touch-action:none}
 .pilot.playing #armory[aria-expanded=true]~#weapons{
   display:grid;position:absolute;z-index:4;right:var(--edge-x);bottom:var(--floor);
-  margin:0;padding:8px;grid-template-columns:repeat(3,clamp(74px,12vw,96px));gap:5px;
+  margin:0;padding:8px;grid-template-columns:repeat(5,clamp(64px,14vw,96px));gap:5px;
   background:#19142df7;border:2px solid #a491cb;box-shadow:0 0 0 3px #141026,0 6px #151129
 }
 .pilot.playing #weapons button,.pilot.playing #weapons #grapple{

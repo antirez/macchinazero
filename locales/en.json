@@ -1962,7 +1962,7 @@
   "error.mine_turn": "Wait for your turn.",
   "error.mine_rope": "Invalid rope aim.",
   "error.mine_route": "No safe rope route. Try another angle.",
-  "error.mine_landing": "No safe landing there. Try moving first.",
+  "error.mine_landing": "Invalid landing.",
   "error.mine_login": "Log in to play online.",
   "error.mine_players": "Choose 2, 4 or 8 players.",
   "error.mine_reload": "Reload the game to start a new match.",
@@ -2217,5 +2217,17 @@
   "error.cards_case": "This case changed. Review it again.",
   "error.cards_already": "This member is already suspended here.",
   "error.cards_staff": "This member is protected. Ask a Home founder to review staff conduct.",
-  "error.cards_unknown": "Unknown notice."
+  "error.cards_unknown": "Unknown notice.",
+  "miniere.teleport": "Teleport",
+  "miniere.portal": "Teleport",
+  "miniere.rules_teleport": "Each crew gets one teleport per match. Click or tap above a ledge, even inside a cave. Check the blue landing marker, then press Space or tap Warp. A red cross means the landing is blocked. Switch weapons to cancel. Teleporting ends your turn.",
+  "error.mine_open_ledge": "Choose an open ledge above the lava.",
+  "script.mine_hint_teleport": "Teleport · Pick a ledge. Ends your turn.",
+  "script.mine_teleporting": "Teleporting",
+  "script.mine_warp": "Warp",
+  "script.mine_no_landing": "No landing there. Pick an open ledge.",
+  "script.mine_tap_warp": "Tap Warp",
+  "script.mine_warp_key": "Space to teleport",
+  "script.mine_warp_ends": " · Ends your turn",
+  "script.mine_land": "Land"
 }

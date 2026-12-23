@@ -24,6 +24,24 @@ func (b *Board) occupied(x, y int) bool {
 	return b.minerAt(b.Active, x, y) != nil
 }
 
+// CanTeleport checks an exact ledge, including cave floors below other
+// ledges. The client picks a floor, never a point inside a rock interval.
+func (b *Board) CanTeleport(x, y int) bool {
+	if x < 6 || x >= Width-6 || y < 9 || y >= b.Lava || b.Rock[x].floor(y) != y || b.occupied(x, y) {
+		return false
+	}
+	if b.Played >= SuddenDeath && y >= b.Lava-lavaStep {
+		return false
+	}
+	for i := x - 2; i <= x+2; i++ {
+		if b.Rock[i].floor(y) < y-2 {
+			return false
+		}
+	}
+	m := b.Miners[b.Active]
+	return x != m.X || y != m.Y
+}
+
 func (b *Board) minerAt(except, x, y int) *Miner {
 	for i, m := range b.Miners {
 		if i != except && m.HP > 0 && abs(x-m.X) < 7 && abs(y-m.Y) < 8 {

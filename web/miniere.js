@@ -1,5 +1,5 @@
-import {renderer, paintWeapon, names, Camera, shotPower, health, stickOffset} from './miniere-art.js?v=23';
-import {Live} from './miniere-live.js?v=4';
+import {renderer, paintWeapon, names, Camera, shotPower, health, stickOffset, teleport, landingAt} from './miniere-art.js?v=24';
+import {Live} from './miniere-live.js?v=5';
 import {MatchChat,portrait} from './miniere-chat.js?v=4';
 import {hook,Swing} from './miniere-rope.js?v=3';
 
@@ -37,10 +37,12 @@ const hints=[
   /*t:mine_hint_vortex*/'Vortex · Pulls miners in before it bursts.',
   /*t:mine_hint_rail*/'Rail · Pierces miners and thin walls.',
   /*t:mine_hint_meteors*/'Meteors · Pick a spot. Select again to reverse direction.',
-  touch?/*t:mine_hint_rope_tap*/'Rope · Aim at rock, tap Hook, then Release.':/*t:mine_hint_rope*/'Rope · Aim at rock. Space to hook.'
+  touch?/*t:mine_hint_rope_tap*/'Rope · Aim at rock, tap Hook, then Release.':/*t:mine_hint_rope*/'Rope · Aim at rock. Space to hook.',
+  /*t:mine_hint_teleport*/'Teleport · Pick a ledge. Ends your turn.'
 ];
 const overhead=w=>w===3||w===7;
-const adjustable=w=>!overhead(w)&&w!==2&&w!==6&&w!==rope;
+const targeted=w=>overhead(w)||w===teleport;
+const adjustable=w=>!targeted(w)&&w!==2&&w!==6&&w!==rope;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let audio, output, sound=true;
 // Browsers require a gesture to start Web Audio, including after a reconnect.
@@ -120,6 +122,11 @@ function launch(w){
       tone(1960,110,.25,0,.074,'sawtooth');tone(780,62,.32,0,.15,'triangle');noise(.25,.68,.38);break;
     case 7:
       for(let i=0;i<3;i++)tone(810,92,.64,i*17/60,.045,'sawtooth');
+      break;
+    case teleport:
+      tone(220,1760,.39,0,.085,'triangle');
+      tone(1760,440,.32,.4,.065,'triangle');
+      for(const [i,n] of [880,1320,1760].entries())tone(n,n,.21,.65+i*.065,.028,'sine');
       break;
   }
 }
@@ -238,7 +245,7 @@ async function send(op,params={}) {
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),7000);
   try{
-    const body=new URLSearchParams({csrf,op,id:state?.ID||'',rev:state?.Status==='play'?state.Rev:-1,...params});
+    const body=new URLSearchParams({csrf,op,id:state?.ID||'',rev:state?.Status==='play'?state.Rev:-1,slots:pad.length,...params});
     if(op==='join'||op==='practice')body.set('ticket',ticket);
     const res=await fetch(polling?'/miniere/poll':'/miniere',{method:'POST',body,signal:controller.signal});
     if(!res.ok){
@@ -417,7 +424,7 @@ function animate(a,now){
     a.phase=(practice()?'CPU':/*t:mine_rival*/'Rival')+' · '+weapon;
     if(adjustable(shot.Weapon))a.power=Math.round(shot.Power*(1+a.frame/hold));
   }else{
-    if(!a.fired){launch(shot.Weapon);a.fired=true;a.phase=/*t:mine_shot*/'Shot fired';}
+    if(!a.fired){launch(shot.Weapon);a.fired=true;a.phase=shot.Weapon===teleport?/*t:mine_teleporting*/'Teleporting':/*t:mine_shot*/'Shot fired';}
     effects(a);
     if(shot.Tally)tally(a);
     if(a.frame>=shot.End){
@@ -674,6 +681,9 @@ function refresh(force=false){
   const until=practice()?clock():Math.min(clock(),state.Deadline);
   const spent=b.Reason||practice()&&state.Actor===1?0:Math.max(0,until-state.Ready);
   const lava=Math.max(0,Math.ceil(suddenDeath-b.Played-spent));
+  if(can&&aim.weapon===teleport&&aim.target>=0&&!lava&&aim.targetY>=b.Lava-5){
+    pickLanding(aim.target,aim.pickY);
+  }
   const stamp=[left,can,animation?.phase,b.Turn,seconds,ride?.attached,exit?.own,disconnected,lava].join('/');
   if(!force&&lastStamp===stamp)return;
   lastStamp=stamp;
@@ -689,7 +699,12 @@ function refresh(force=false){
   $('hint').textContent=animation||b.Reason?'':can?hints[aim.weapon]:lava<=30?/*t:mine_lava*/'Head for high ground!':'';
   $('fire').disabled=!can&&!charge;
   $('fire').textContent=charge?/*t:mine_release*/'Release':adjustable(aim.weapon)?/*t:mine_hold*/'Hold fire':/*t:mine_fire*/'Fire!';
-  if(can&&overhead(aim.weapon)&&aim.target<0){
+  if(can&&aim.weapon===teleport){
+    trigger.textContent=/*t:mine_warp*/'Warp';
+    if(aim.miss)$('hint').textContent=/*t:mine_no_landing*/'No landing there. Pick an open ledge.';
+    else if(aim.target>=0)$('hint').textContent=(touch?/*t:mine_tap_warp*/'Tap Warp':/*t:mine_warp_key*/'Space to teleport')+/*t:mine_warp_ends*/' · Ends your turn';
+  }
+  if(can&&targeted(aim.weapon)&&aim.target<0){
     trigger.disabled=true;
     trigger.textContent=/*t:mine_pick*/'Pick spot';
   }
@@ -705,7 +720,7 @@ function refresh(force=false){
   $('jumpRight').disabled=!can||!landings?.[1][0];
   $('angle').disabled=!can;
   pad.forEach((button,j)=>{
-    const count=j===rope?(b.Jumped?0:1):b.Ammo[state.You][j];
+    const count=j===rope?Number(!b.Jumped):j===teleport?Number(b.Teleported?.[state.You]===false):b.Ammo[state.You][j];
     const locked=overhead(j)&&b.Turn<+airTurn;
     button.disabled=!can||count===0||locked;
     button.setAttribute('aria-pressed',String(aim.weapon===j));
@@ -768,26 +783,35 @@ function refreshDeck(can){
 function clearSight(){
   const deck=$('controls');
   if(deck.dataset.phase==='watch')return;
-  const m=aim.ride||aim.exit||aim;
+  const m=aim.weapon===teleport&&aim.target>=0?{x:aim.target,y:aim.targetY}:aim.ride||aim.exit||aim;
   const y=m.y??state.Board.Walk[m.x-state.Board.Left];
   const u=.5+((m.x-camera.left)*camera.zoom-240)/art.width;
   const v=((y-camera.top)*camera.zoom+15)/270;
   const side=tap?.sweep?'both':v<.4?'':u<.24?'left':u>.76?'right':v>.79?'center':'';
   if(deck.dataset.under!==side)deck.dataset.under=side;
 }
+function pickLanding(x,y){
+  const b=state.Board;
+  const spent=Math.max(1,Math.floor(clock())-state.Ready);
+  const floor=landingAt(b,x,y,b.Played+spent>=+suddenDeath,aim.x);
+  aim.miss=floor?null:{x,y};
+  aim.target=floor?x:-1;
+  aim.targetY=floor;
+  aim.pickY=y;
+}
 function updateAim(){
-  const drill=overhead(aim.weapon);
+  const pinpoint=targeted(aim.weapon);
   const grappling=aim.weapon===rope;
   if(grappling){
     aim.angle=clamp(aim.angle,1,179);
     const b=state.Board;
     aim.hook=hook(b,aim.x,b.Walk[aim.x-b.Left],aim.angle);
   }else aim.hook=null;
-  $('angle').min=drill?0:grappling?1:-90;
-  $('angle').max=drill?479:grappling?179:270;
-  $('angle').value=drill?(aim.target<0?240:aim.target):aim.angle;
-  $('degrees').textContent=drill?(aim.target<0?'—':aim.target):aim.angle+'°';
-  $('aimLabel').textContent=drill?/*t:mine_drop*/'Drop':/*t:mine_angle*/'Angle';
+  $('angle').min=pinpoint?0:grappling?1:-90;
+  $('angle').max=pinpoint?479:grappling?179:270;
+  $('angle').value=pinpoint?(aim.miss?.x??(aim.target<0?240:aim.target)):aim.angle;
+  $('degrees').textContent=pinpoint?(aim.target<0?'—':aim.target):aim.angle+'°';
+  $('aimLabel').textContent=aim.weapon===teleport?/*t:mine_land*/'Land':pinpoint?/*t:mine_drop*/'Drop':/*t:mine_angle*/'Angle';
   meter(0);
   refresh(true);
 }
@@ -807,7 +831,7 @@ function startFire(source){
     return;
   }
   if(!canAct())return;
-  if(overhead(aim.weapon)&&aim.target<0)return message(/*t:mine_pick_first*/'Pick a spot in the mine first.');
+  if(targeted(aim.weapon)&&aim.target<0)return message(/*t:mine_pick_first*/'Pick a spot in the mine first.');
   pressed=0;
   if(aim.weapon===rope){
     if(!aim.hook)return message(/*t:mine_aim_high*/'Aim at a rock face or overhang.');
@@ -874,7 +898,8 @@ function fire(power){
   if(!canAct())return;
   const {x,angle,weapon,target}=aim;
   meter(adjustable(weapon)?power:0);
-  const params={x,angle,power,weapon,target:overhead(weapon)?target:0};
+  const params={x,angle,power,weapon,target:targeted(weapon)?target:0};
+  if(weapon===teleport)params.targetY=aim.targetY;
   if(weapon===7)params.approach=aim.approach;
   if(weapon===4)params.fuse=aim.fuse;
   send('fire',params);
@@ -882,7 +907,7 @@ function fire(power){
 }
 function jump(dir){
   if(!canAct()||$(dir<0?'jumpLeft':'jumpRight').disabled)return;
-  if(aim.weapon===rope)choose(0);
+  if(aim.weapon===rope||aim.weapon===teleport)choose(0);
   pressed=0;
   aim.peek=0;
   send('jump',{x:aim.x,dir});
@@ -906,6 +931,7 @@ function move(dir) {
   }
   if(x===aim.x)return;
   aim.x=x;
+  if(aim.weapon===teleport&&aim.target===x)pickLanding(x,aim.pickY);
   if(aim.walk++%5===0)footstep();
   if(aim.weapon===rope)updateAim();else refresh(true);
 }
@@ -914,7 +940,9 @@ function choose(i){
   closeKit();
   if(i===4&&aim.weapon===4)aim.fuse=aim.fuse%3+1;
   if(i===7&&aim.weapon===7)aim.approach*=-1;
-  if(i!==aim.weapon)aim.target=-1;
+  if(i!==aim.weapon){
+    aim.target=-1;aim.miss=null;aim.pickY=0;
+  }
   aim.weapon=i;
   if(i===rope)aim.angle=aim.dir===1?65:115;
   tone(430+i*100,820,.09);
@@ -926,13 +954,14 @@ function setAngle(degrees){
 }
 $('angle').oninput=e=>{
   if(!canAct())return;
-  if(overhead(aim.weapon))aim.target=+e.target.value;
+  if(aim.weapon===teleport)pickLanding(+e.target.value,aim.pickY);
+  else if(overhead(aim.weapon))aim.target=+e.target.value;
   else setAngle(+e.target.value);
   updateAim();
 };
 pad.forEach((button,i)=>{
   paintWeapon(button.querySelector('canvas'),i);
-  button.title=(i+1)+' · '+hints[i];
+  button.title=button.getAttribute('aria-keyshortcuts')+' · '+hints[i];
   button.onpointerenter=e=>{if(e.pointerType==='mouse'&&canAct()&&!button.disabled)$('hint').textContent=hints[i];};
   button.onpointerleave=()=>{if(canAct())refresh(true);};
   button.onclick=()=>choose(i);
@@ -1030,7 +1059,8 @@ $('confirm').onclose=()=>{if($('confirm').returnValue==='yes')send('leave');};
 // autorepeat. Limit catch-up after a stall so a tab switch can't move us.
 let nextStep=0,nextAim=0;
 function turnBarrel(delta){
-  if(overhead(aim.weapon))aim.target=clamp((aim.target<0?240:aim.target)+delta,0,479);
+  if(aim.weapon===teleport)pickLanding(clamp((aim.miss?.x??(aim.target<0?240:aim.target))+delta,0,479),aim.pickY);
+  else if(overhead(aim.weapon))aim.target=clamp((aim.target<0?240:aim.target)+delta,0,479);
   else aim.angle=aim.dir===1?clamp(aim.angle+delta,-90,90):clamp(aim.angle-delta,90,270);
   updateAim();
 }
@@ -1043,7 +1073,7 @@ function repeatControls(now){
   }
   const delta=grip?.y?-grip.y:Number(held.has('Up'))-Number(held.has('Down'));
   if(delta&&canAct()&&now>=nextAim){
-    const period=(overhead(aim.weapon)?6:18)*(grip?.fine?4:1);
+    const period=(targeted(aim.weapon)?6:18)*(grip?.fine?4:1);
     const n=1+Math.floor(Math.min(now-nextAim,60)/period);
     nextAim=Math.max(now-60,nextAim)+n*period;
     turnBarrel(n*delta);
@@ -1074,7 +1104,7 @@ document.addEventListener('keydown',e=>{
   if(e.isComposing||e.target.closest?.('#chat,#chatOpen')||performance.now()<chat.ignoreKeysUntil)return;
   if(state?.Status!=='play'||e.metaKey||e.ctrlKey||e.altKey||document.querySelector('dialog[open]'))return;
   const k=e.key;
-  if(k==='Escape'){cancelInput();if(aim?.ride)startFire('key');else if(aim?.weapon===rope)choose(0);}
+  if(k==='Escape'){cancelInput();if(aim?.ride)startFire('key');else if(aim?.weapon===rope||aim?.weapon===teleport)choose(0);}
   else if(k==='Home')resumeCamera();
   else if(k==='0')zoom(1);
   else if(k===' '){if(!e.repeat)startFire('key');}
@@ -1096,6 +1126,7 @@ document.addEventListener('keydown',e=>{
   }else if(/^[qe]$/i.test(k)){if(!e.repeat)jump(k.toLowerCase()==='q'?-1:1);}
   else if(/^F?[1-9]$/.test(k)){if(!e.repeat)choose(+k.at(-1)-1);}
   else if(k.toLowerCase()==='r'){if(!e.repeat)choose(rope);}
+  else if(k.toLowerCase()==='t'){if(!e.repeat)choose(teleport);}
   else return;
   e.preventDefault();
 });
@@ -1120,9 +1151,11 @@ function frameCamera(ms,aim,focus){
     camera.glide((x+u)/2,(y+v)/2,Math.max(1,Math.min(1.55,240/(Math.abs(y-v)+54))),ms);
   }else if(aim.ride){
     camera.glide(aim.ride.x,aim.ride.y-12,1.55,ms);
+  }else if(a&&a.shot.Weapon===teleport&&a.frame>=-a.hold&&a.frame<a.shot.Frames/2){
+    camera.glide(240,120,1,ms);
   }else if(a&&a.frame>=0){
     camera.action(a.shot,a.frame,state.Board,ms);
-  }else if(b.Reason||(!a&&(overhead(aim.weapon)||aim.weapon===rope))||
+  }else if(b.Reason||(!a&&(targeted(aim.weapon)||aim.weapon===rope))||
            (a&&!a.shot.Jump&&overhead(a.shot.Weapon)&&a.frame>=-a.hold)){
     // See every drop column before an overhead strike.
     camera.glide(240,120,1,ms);
@@ -1162,7 +1195,9 @@ function pointer(e){
 function point(u,v){
   if(!canAct())return;
   const [x,y]=camera.point(u,v);
-  if(overhead(aim.weapon)){
+  if(aim.weapon===teleport){
+    pickLanding(Math.round(x),Math.round(y));
+  }else if(overhead(aim.weapon)){
     const target=clamp(Math.round(x),0,479);
     if(target===aim.target)return;
     aim.target=target;

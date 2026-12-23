@@ -1962,7 +1962,7 @@
   "error.mine_turn": "Aspetta il tuo turno.",
   "error.mine_rope": "Mira non valida per la corda.",
   "error.mine_route": "Non c’è un percorso sicuro per la corda. Prova un’altra angolazione.",
-  "error.mine_landing": "Non puoi atterrare lì in sicurezza. Prova prima a spostarti.",
+  "error.mine_landing": "Punto di arrivo non valido.",
   "error.mine_login": "Accedi per giocare online.",
   "error.mine_players": "Scegli 2, 4 o 8 giocatori.",
   "error.mine_reload": "Ricarica il gioco per iniziare una nuova partita.",
@@ -2217,5 +2217,17 @@
   "error.cards_case": "Il caso è cambiato. Riesaminalo.",
   "error.cards_already": "Questo utente è già sospeso qui.",
   "error.cards_staff": "Non puoi assegnare un cartellino a questo utente. Chiedi a un fondatore della Home di esaminare la condotta dello staff.",
-  "error.cards_unknown": "Avviso non trovato."
+  "error.cards_unknown": "Avviso non trovato.",
+  "miniere.teleport": "Teletrasporto",
+  "miniere.portal": "Portale",
+  "miniere.rules_teleport": "Ogni squadra può usare il portale una sola volta per partita. Fai clic o tocca sopra una sporgenza, anche in una grotta. Controlla il punto di arrivo indicato in blu, poi premi la barra spaziatrice o tocca Vai. Una croce rossa indica che il passaggio è bloccato. Per annullare, cambia arma. Il teletrasporto conclude il turno.",
+  "error.mine_open_ledge": "Scegli una sporgenza libera sopra la lava.",
+  "script.mine_hint_teleport": "Teletrasporto · Scegli una sporgenza. Conclude il turno.",
+  "script.mine_teleporting": "Teletrasporto in corso",
+  "script.mine_warp": "Vai",
+  "script.mine_no_landing": "Qui non puoi arrivare. Scegli una sporgenza libera.",
+  "script.mine_tap_warp": "Tocca Vai",
+  "script.mine_warp_key": "Premi spazio per teletrasportarti",
+  "script.mine_warp_ends": " · Conclude il turno",
+  "script.mine_land": "Meta"
 }

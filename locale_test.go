@@ -215,6 +215,7 @@ func TestLanguageSurfaces(t *testing.T) {
 	check("/privacy", 200, "it", "22 dicembre 2026", "lo storico delle partite online", "gli ultimi 100 messaggi")
 	game := check("/miniere", 200, "it", "Come si gioca", "Allenati con la CPU", "miniere.js?v=", "&amp;lang=it",
 		"un anello bianco evidenzia il tuo avatar", "Un anello blu indica dove puoi agganciarti", "Hai 45 secondi per sparare",
+		`aria-label="Teletrasporto"`, "Ogni squadra può usare il portale una sola volta per partita.",
 		`aria-label="Classifica"`, "Morte improvvisa.", "Attacchi aerei.", "Trascina di lato per camminare",
 		`aria-label="Apri la chat della partita"`, "Rompi il ghiaccio!", "Entrambe le squadre possono leggere i tuoi messaggi.",
 		`data-duel="Scrivi in chat" data-teams="Scrivi a tutti"`, "Il conto alla rovescia indica quanto manca")
@@ -223,8 +224,9 @@ func TestLanguageSurfaces(t *testing.T) {
 	must(t, err)
 	check("/miniere/leaderboard", 200, "it", `aria-label="Vittorie">V`, `aria-label="Pareggi">P`, `aria-label="Sconfitte">S`, `href="/u/writer"`, "<td>1216</td>")
 	module := check("/static/miniere.js?lang=it", 200, "it", "Tocca a te", "Il tempo del turno continua a scorrere.", "Disponibile dal quarto round", "Inverti la direzione di arrivo delle meteore",
+		"Teletrasporto in corso", "Tocca Vai", "Scegli una sporgenza libera.",
 		"Mostra le squadre", "Unisciti a una partita o creane una", "Tempo scaduto. Ora tocca a %s.")
-	check("/static/miniere.js", 200, "en", "Your turn", "The turn clock keeps running.", "Available in round 4", "Reverse meteor approach")
+	check("/static/miniere.js", 200, "en", "Your turn", "The turn clock keeps running.", "Available in round 4", "Reverse meteor approach", "Space to teleport")
 	chat := regexp.MustCompile(`miniere-chat\.js\?v=[0-9]+&lang=it`).FindString(module)
 	if chat == "" || !strings.Contains(game, strings.ReplaceAll(chat, "&", "&amp;")) {
 		t.Fatal("Miniere must preload the same localized chat module it imports")

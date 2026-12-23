@@ -45,6 +45,9 @@ You can jump or use the rope once per turn. Press **R** or **9**, aim
 up at a rock face or overhang, and press **Space** to hook on.
 Swing with **← →** and reel with **↑ ↓**. Press **Space** again to let go.
 The rope releases automatically after six seconds. You can fire after landing.
+Each crew can teleport once per match. Select **Teleport** or press **T**,
+then click or tap just above a ledge. Check the blue marker and press
+**Space** or **Warp** to move there and end the turn. **Esc** cancels.
 Pick a weapon with **1–8** or **F1–F8**.
 Select the grenade again with **5** or its icon to cycle the fuse through
 2, 3 and 1 seconds. Blast or drill into red dynamite bundles in the rock
