@@ -184,9 +184,11 @@ export function mentions({rows,clock,resize,load}) {
       light(source);
       const pos=source.el.getBoundingClientRect();
       if (pos.top>=box.top && pos.bottom<=box.bottom) {
+        const avatar=source.el.querySelector('.avatar').getBoundingClientRect();
+        const center=avatar.top+avatar.height/2;
         bracket.style.color=color(source.name);
-        bracket.style.top=(pos.top-box.top+18)+'px';
-        bracket.style.height=Math.max(0,rect.top+rect.height/2-pos.top-18)+'px';
+        bracket.style.top=(center-box.top)+'px';
+        bracket.style.height=Math.max(0,rect.top+rect.height/2-center)+'px';
         bracket.hidden=false;
         trigger=button;
         if (touch) glow=setTimeout(clearLight,3200);

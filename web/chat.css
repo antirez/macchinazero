@@ -38,13 +38,13 @@ header{flex:none}
 .edge{font:12px var(--mono);color:var(--hint);text-align:center;display:flex;align-items:center;gap:16px;padding:12px 24px}
 .edge:before,.edge:after{content:"";flex:1;border-top:1px dashed var(--border)}
 .line{display:grid;position:relative}
-.line time{font:12px/22px var(--mono);color:var(--stamp)}
-.nick{font:700 14px/22px var(--mono);color:var(--nick);min-width:0}
+.line time{font:12px/20px var(--mono);color:var(--stamp)}
+.nick{font:700 14px var(--mono);color:var(--nick);min-width:0}
 .nick .avatar{width:21px;height:21px;flex-shrink:0}
 .nick b{font:inherit;overflow:hidden;text-overflow:ellipsis}
 .nick b:before{content:'<';opacity:.75}
 .nick b:after{content:'>';opacity:.75}
-.wording{min-width:0;overflow-wrap:anywhere;line-height:22px;color:var(--msg);font-size:15px;position:relative}
+.wording{min-width:0;overflow-wrap:anywhere;line-height:20px;color:var(--msg);font-size:15px;position:relative}
 .message{white-space:pre-wrap}
 .message :is(pre,ul,ol,q){margin:6px 0 4px;display:block;max-width:100%;padding:6px 12px;line-height:1.45;background:var(--slate)}
 .message pre{max-height:160px;overflow:auto;font:13px/1.5 var(--mono);border-left:3px solid var(--active);white-space:pre}
@@ -59,7 +59,7 @@ header{flex:none}
 
 /* Keep the action on the last line even if the last word fills it. */
 #log .react-anchor{display:inline;position:relative}
-#log .add{position:absolute;left:5px;top:50%;transform:translateY(-50%);width:28px;height:28px;color:var(--stamp);opacity:0;pointer-events:none}
+#log .add{position:absolute;left:5px;top:50%;transform:translateY(-50%);width:28px;height:24px;color:var(--stamp);opacity:0;pointer-events:none}
 #log .add svg{width:18px;height:18px}
 
 @media (hover:hover) {
@@ -71,7 +71,7 @@ header{flex:none}
 #log .add:hover{color:var(--active)}
 .counts{display:inline-flex;gap:5px;vertical-align:middle;align-items:center;margin-left:10px;line-height:1;flex-wrap:wrap}
 .counts:empty{display:none}
-#log .counts button{gap:4px;background:var(--react);padding:2px 6px;font:600 12px/16px var(--mono);color:var(--hint);border:1px solid var(--rule);border-radius:4px}
+#log .counts button{gap:4px;background:var(--react);padding:1px 6px;font:600 12px/16px var(--mono);color:var(--hint);border:1px solid var(--rule);border-radius:4px}
 #log .counts button[aria-pressed=true]{border-color:var(--accent);color:var(--active)}
 #log .counts button:hover{box-shadow:0 0 0 1px var(--accent)}
 #log .counts svg{height:16px;width:16px}
@@ -79,7 +79,7 @@ header{flex:none}
 #picker button{height:40px;width:40px}
 #picker button svg{width:24px;height:24px}
 #picker button:hover{background:var(--react)}
-.notice-line .nick{font:700 12px/22px var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--gold)}
+.notice-line .nick{font:700 12px var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--gold)}
 .notice-line .wording{font-size:14px}
 .notice-line .wording a{color:var(--accent);font-weight:550}
 .notice-line .external{font:16px var(--mono);margin-left:7px}
@@ -139,13 +139,13 @@ header{flex:none}
   grid-template-columns:42px minmax(0,1fr);
   gap:0 12px;
   align-items:start;
-  padding:0 18px 0 20px;
+  padding:2px 18px 2px 20px;
 }
 #log .line time {
-  grid-area:1/1;align-self:start;justify-self:start;padding:7px 0 0;
+  grid-area:1/1;align-self:start;justify-self:start;
 }
 #log .line .wording {
-  grid-area:1/2;padding:7px 0 7px var(--indent);
+  grid-area:1/2;padding-left:var(--indent);
 }
 #log .line .nick {
   white-space:nowrap;line-height:inherit;vertical-align:baseline;
@@ -160,7 +160,7 @@ header{flex:none}
 #log .nick .avatar {
   position:absolute;left:calc(-1 * var(--indent));top:50%;transform:translateY(-50%);
 }
-#log .notice-line .nick svg {position:absolute;left:2px;top:10px;width:16px}
+#log .notice-line .nick svg {position:absolute;left:2px;top:2px;width:16px}
 #self span {text-box:trim-both cap alphabetic}
 #log .line:not(.notice-line) .wording {padding-right:33px}
 #log .message:has(> :is(pre,q,ol,ul):last-child) + .counts:empty + .react-anchor {
@@ -171,14 +171,14 @@ header{flex:none}
 #log .wording .counts {max-width:calc(100% - 10px)}
 #log .notice-line .nick {letter-spacing:.035em}
 @media (max-width:770px) {
-  #log .line {--indent:26px;grid-template-columns:34px minmax(0,1fr);gap:0 7px;padding:0 10px}
+  #log .line {--indent:26px;grid-template-columns:34px minmax(0,1fr);gap:0 7px;padding-inline:10px}
   #log .line .nick {font-size:13px;margin-right:6px}
   #log .line time{font-size:11px}
   #log .nick .avatar{width:20px;height:20px}
   #log .line .message pre{font-size:12px;padding:6px 8px;white-space:pre-wrap}
 }
 @media (max-width:360px) {
-  #log .line {padding:0 7px;gap:0 5px}
+  #log .line {padding-inline:7px;gap:0 5px}
 }
 
 

@@ -1,4 +1,4 @@
-import {mentions} from './chat-mentions.js?v=2';
+import {mentions} from './chat-mentions.js?v=3';
 
 // A single in-flight sync keeps history, reactions and sends in cursor order.
 // No transcript or draft is written to client storage.

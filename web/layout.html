@@ -33,8 +33,8 @@
 <link rel="manifest" href="/static/site.webmanifest">
 <link rel="stylesheet" href="/static/site.css?v=152">
 {{if eq .View "chat"}}
-<link rel="stylesheet" href="/static/chat.css?v=3">
-<script type="module" src="/static/chat.js?v=3"></script>
+<link rel="stylesheet" href="/static/chat.css?v=4">
+<script type="module" src="/static/chat.js?v=4"></script>
 {{end}}
 {{$earlyControls := or .Followed (eq .View "thread" "feed" "submit")}}
 {{if $earlyControls}}<link rel="preload" href="/static/controls.js?v=7" as="script">{{end}}
