@@ -130,6 +130,40 @@ func renderBody(out *bytes.Buffer, text string, story bool, published *item) {
 	f.render(text, story)
 }
 
+// Plain lines continue a quote. A repeated marker is optional, and a
+// marker on its own keeps a blank line inside the quote.
+func (f *formatter) quote(lines []string, story bool) []string {
+	n := 1
+	for n < len(lines) {
+		line := lines[n]
+		if strings.Trim(line, " \t") == "" || strings.HasPrefix(line, fence) || strings.HasPrefix(line, "    ") ||
+			story && (strings.HasPrefix(line, "## ") || strings.HasPrefix(line, "### ") || line == "---") {
+			break
+		}
+		if tag, _ := listMarker(line, story); tag != "" {
+			break
+		}
+		n++
+	}
+	rest := lines[n:]
+	// Replace just the first empty line before a response with a short gap.
+	if len(rest) > 1 && strings.Trim(rest[0], " \t") == "" {
+		f.out.WriteString(`<q class="spaced">`)
+		rest = rest[1:]
+	} else {
+		f.out.WriteString("<q>")
+	}
+	for i, line := range lines[:n] {
+		if i > 0 {
+			f.out.WriteByte('\n')
+		}
+		text := strings.TrimSpace(strings.TrimPrefix(line, ">"))
+		f.inlineText(text, strings.HasPrefix(line, ">@") || strings.HasPrefix(line, ">#"))
+	}
+	f.out.WriteString("</q>")
+	return rest
+}
+
 func chatNewlines(text string) string {
 	text = strings.ReplaceAll(text, "\u2028", "\n")
 	return strings.ReplaceAll(text, "\u2029", "\n")
@@ -167,11 +201,22 @@ func (f *formatter) render(text string, story bool) {
 		quote := strings.HasPrefix(line, ">")
 		// With pre-wrap the final newline ends the preceding line.
 		// Finish an explicit empty line before a list or quote, too.
-		if plain && blank && (tag != "" || quote) {
-			f.out.WriteByte('\n')
-		}
-		if tag != "" {
-			lines = f.list(lines, -1, tag, story)
+		if quote || tag != "" {
+			if plain && blank {
+				f.out.WriteByte('\n')
+			}
+			if quote && f.compact {
+				// Chat quotes cover one line. The next line is a separate
+				// message line and keeps the room's compact spacing.
+				f.out.WriteString("<q>")
+				f.inline(strings.TrimSpace(line[1:]))
+				f.out.WriteString("</q>")
+				lines = lines[1:]
+			} else if quote {
+				lines = f.quote(lines, story)
+			} else {
+				lines = f.list(lines, -1, tag, story)
+			}
 			plain = false
 			continue
 		}
@@ -206,10 +251,6 @@ func (f *formatter) render(text string, story bool) {
 			f.out.WriteString("</" + tag + ">")
 		case story && line == "---":
 			f.out.WriteString("<hr>")
-		case quote:
-			f.out.WriteString("<q>")
-			f.inlineText(strings.TrimSpace(line[1:]), strings.HasPrefix(line, ">@") || strings.HasPrefix(line, ">#"))
-			f.out.WriteString("</q>")
 		default:
 			if plain {
 				f.out.WriteByte('\n')

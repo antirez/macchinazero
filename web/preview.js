@@ -162,6 +162,24 @@ function previewBody(text, budget = {links:16, highlights:128}, plain = false) {
     if (bullet.test(line)) return bullet;
     if (budget.story && numbered.test(line)) return numbered;
   }
+  function quoteBlock() {
+    const node = child(out,'q'), start = i;
+    while (i < lines.length) {
+      const line = lines[i];
+      if (blankLine.test(line)) {
+        if (i+1 < lines.length) {
+          node.className = 'spaced';
+          i++;
+        }
+        break;
+      }
+      if (marker(line) || line.startsWith(fence) || line.startsWith('    ') ||
+          (budget.story && (line.startsWith('## ') || line.startsWith('### ') || line === '---'))) break;
+      if (i > start) node.append('\n');
+      inline(node,line.replace(/^>/,'').trim(),/^>[@#]/.test(line));
+      i++;
+    }
+  }
   function listLine(pattern) {
     if (pattern !== numbered) return i;
     let next = i;
@@ -188,9 +206,10 @@ function previewBody(text, budget = {links:16, highlights:128}, plain = false) {
   while (i < lines.length) {
     const pattern = marker(lines[i]);
     const quote = lines[i].startsWith('>');
-    if (plain && blank && (pattern || quote)) out.append('\n');
-    if (pattern) {
-      list(out,-1,pattern);
+    if (quote || pattern) {
+      if (plain && blank) out.append('\n');
+      if (quote) quoteBlock();
+      else list(out,-1,pattern);
       plain = false;
       continue;
     }
@@ -211,7 +230,6 @@ function previewBody(text, budget = {links:16, highlights:128}, plain = false) {
       const sub = line[2] === '#';
       inline(child(out,sub ? 'h3' : 'h2'),line.slice(sub ? 4 : 3).trim());
     } else if (budget.story && line === '---') child(out,'hr');
-    else if (quote) inline(child(out,'q'),line.slice(1).trim(),/^>[@#]/.test(line));
     else {
       if (plain) out.append('\n');
       inline(out,line);
@@ -279,14 +297,14 @@ if (editor) {
   update();
 }
 
-// A blank line can still belong to a numbered list. Don't split a run
-// of blank lines or start a new section at a possible continuation.
+// A blank line can still belong to a numbered list or set the gap after
+// a quote. Keep it with the following line in both cases.
 // Group short paragraphs to keep the number of DOM operations bounded.
 // The blank line belongs to the previous group, so the next one starts in
 // plain-text state. A missing closing fence consumes the rest of the draft.
 function* sections(text) {
   const lines = text.split('\n');
-  let start = 0, size = 0, code = false;
+  let start = 0, size = 0, code = false, quoted = false;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     size += line.length + 1;
@@ -294,10 +312,15 @@ function* sections(text) {
       if (line.trim() === '```') code = false;
     } else if (line.startsWith('```')) {
       code = line.length < 6 || !line.endsWith('```');
-    } else if (!line && size >= 512 && !blankLine.test(lines[i+1]) && !numbered.test(lines[i+1])) {
-      yield lines.slice(start,i+1).join('\n');
-      start = i+1;
-      size = 0;
+    } else if (line.startsWith('>')) {
+      quoted = true;
+    } else if (!line) {
+      if (!quoted && size >= 512 && !blankLine.test(lines[i+1]) && !numbered.test(lines[i+1])) {
+        yield lines.slice(start,i+1).join('\n');
+        start = i+1;
+        size = 0;
+      }
+      quoted = false;
     }
   }
   if (start < lines.length) yield lines.slice(start).join('\n');

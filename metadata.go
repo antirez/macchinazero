@@ -26,7 +26,7 @@ func excerpt(text string) string {
 // is already escaped. Return ordinary text for contextual template escaping.
 var formattingTags = regexp.MustCompile(`<[^>]*>`)
 var blockSpacing = strings.NewReplacer(
-	"<q>", "\n", "</q>", "\n", "<pre>", "\n", "</pre>", "\n",
+	"<q>", "\n", `<q class="spaced">`, "\n", "</q>", "\n", "<pre>", "\n", "</pre>", "\n",
 	"<ul>", "\n", "<ol>", "\n", "</li>", "\n", "<hr>", "\n",
 	"<h2>", "\n", "</h2>", "\n", "<h3>", "\n", "</h3>", "\n",
 )
