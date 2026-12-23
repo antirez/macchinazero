@@ -12,7 +12,7 @@ header{flex:none}
 #chat button svg,.back svg{width:16px;height:16px}
 #chat .room-top,.room-title,.room-settings,.presence,.footnote,.entry,#self{display:flex;align-items:center}
 .room-title{gap:16px}
-.room-top{flex:none;padding:0 22px;gap:18px;background:var(--slate);border-bottom:1px solid var(--rule);min-height:60px;font-size:13px;font-weight:550;color:var(--hint)}
+.room-top{flex:none;padding:0 22px;gap:18px;background:var(--slate);border-bottom:1px solid var(--rule);min-height:48px;font-size:13px;font-weight:550;color:var(--hint)}
 .room-title h1{line-height:0;color:var(--ink);filter:drop-shadow(0 2px var(--rule))}
 .room-top .presence{gap:7px;color:var(--msg);font:600 13px var(--mono);white-space:nowrap}
 .room-top button{min-height:32px}
@@ -111,7 +111,7 @@ header{flex:none}
   .shell{margin:0 auto;width:100%;box-shadow:none}
   header{display:none}
   #chat .room-top{flex-direction:column;gap:0;padding:0;align-items:stretch}
-  .room-top .room-title{display:flex;gap:12px;min-height:55px;padding:0 10px 0 12px;background:var(--night);color:white}
+  .room-top .room-title{display:flex;gap:12px;min-height:44px;padding:0 10px 0 12px;background:var(--night);color:white}
   .room-title h1{color:#fff8e6;--hash:#ffda69;filter:none}
   .room-top .presence{color:#e2dfff;font-size:12px}
   .presence i{background:#6cf4b4}
