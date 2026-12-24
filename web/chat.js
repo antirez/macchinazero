@@ -74,6 +74,20 @@ function timeStr(t, seconds=false) {
 }
 function atEnd() { return log.scrollHeight-log.scrollTop-log.clientHeight<24; }
 function follow() { log.scrollTop=log.scrollHeight; $('bottom').hidden=true; }
+
+// A keyboard or zoom can shrink the visible area without resizing 100dvh.
+const viewport = window.visualViewport;
+function fitRoom() {
+  if (!viewport?.height || !viewport.width) return;
+  const style = document.body.style;
+  style.setProperty('--room-height',viewport.height+'px');
+  style.maxWidth = viewport.width+'px';
+  if (!selected && $('bottom').hidden) follow();
+}
+viewport?.addEventListener('resize',fitRoom);
+window.addEventListener('pageshow',fitRoom);
+fitRoom();
+
 function keep(fn) {
   // Hold the chosen message still while the picker is open, including
   // when new lines arrive or messages above it change height.

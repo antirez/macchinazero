@@ -1,11 +1,15 @@
 :root {--hash:var(--active);--slate:#f5f4fa;--rule:#dddae8;--react:#eeeaf9;--gold:#ab5200;--msg:#22233c;--hint:#64677f;--live:#039d6e;--accent:#5846ad;--hl:#eeebff;--stamp:#6b6b82;--mono:'SFMono-Regular',Menlo,'Liberation Mono',monospace;--c0:#9f4257;--c1:#006e7c;--c2:#7b429e;--c3:#3268ae;--c4:#826000;--c5:#27773c;--c6:#834733;--c7:#5644bd;--c8:#a4367d}
 :root[data-theme=dark]{--outer:#100f1c;--paper:#1b192d;--msg:#f0eef9;--hint:#b8b4cf;--stamp:#a19dbd;--slate:#24223c;--rule:#3b3856;--react:#302e4d;--live:#6ce8bc;--gold:#ffe181;--accent:#b5acf9;--hl:#312d49;--hash:#ffda69;--c0:#ff9ab3;--c1:#74e1d3;--c2:#daa1ff;--c3:#83c4ff;--c4:#ffda79;--c5:#bbdf76;--c6:#ffaf86;--c7:#b6b0ff;--c8:#f2a0d8}
 :root{scrollbar-gutter:auto}
-body{overflow:hidden}
-.shell{height:calc(100vh - 44px);height:calc(100dvh - 44px);display:flex;flex-direction:column;margin:22px auto;min-width:0;box-shadow:0 0 0 1px var(--rule),0 4px 0 #11102026}
+/* The body already includes the phone's safe-area padding. Use the
+   space inside it for the room. */
+body{height:100vh;height:100dvh;max-height:var(--room-height,none);overflow:hidden;display:flex;flex-direction:column}
+.shell{flex:1;min-height:0;display:flex;flex-direction:column;margin:22px auto;min-width:0;box-shadow:0 0 0 1px var(--rule),0 4px 0 #11102026}
 .mast .brand{display:block}
 header{flex:none}
-#chat{display:flex;min-height:0;flex-direction:column;flex:1}
+/* On very short screens (e.g. landscape with a keyboard and open
+   ballot), keep the controls reachable even if they cannot all fit. */
+#chat{display:flex;min-width:0;min-height:0;flex-direction:column;flex:1;overflow:auto}
 #chat button,#picker button{cursor:pointer;background:transparent;padding:0;border:0;gap:7px;color:inherit;display:inline-flex;align-items:center;justify-content:center;line-height:1.3}
 #chat button:hover{color:var(--accent)}
 #chat svg:not(.avatar),#picker svg{shape-rendering:crispEdges;fill:currentColor;flex:none}
@@ -95,7 +99,7 @@ header{flex:none}
 #self{font:700 14px var(--mono);gap:8px;color:var(--me)}
 #self .avatar{width:25px;height:25px}
 #self:after{content:'>';color:var(--stamp)}
-#draft{background:none;resize:none;flex:1;font:15px/22px system-ui;min-width:0;min-height:24px;max-height:132px;padding:0;outline:none;border:none;color:var(--msg);box-shadow:none}
+#draft{background:none;resize:none;flex:1;font:15px/22px system-ui;min-width:0;min-height:24px;max-height:min(132px,calc(var(--room-height,100vh) / 5));padding:0;outline:none;border:none;color:var(--msg);box-shadow:none}
 #draft::placeholder{color:var(--stamp)}
 #chat-access{display:flex;align-items:center;gap:14px;font-size:14px;color:var(--hint);line-height:1.4;padding-bottom:3px}
 #chat-access:not([hidden])+#composer {margin-top:8px}
@@ -114,7 +118,7 @@ header{flex:none}
 #help{padding:14px;font-size:14px;position:absolute;left:14px;right:14px;bottom:98%;background:var(--paper);border:1px solid var(--border);box-shadow:2px 2px var(--border)}
 
 #log .message>code{color:var(--accent);font:500 .9em var(--mono);background:var(--react);padding:2px 4px}
-@media(max-width:850px){.shell{height:100dvh;margin:0 auto}.tools{gap:9px}.tabs{--tab-gap:12px}.tools .submit span{display:none}}
+@media(max-width:850px){.shell{margin:0 auto}.tools{gap:9px}.tabs{--tab-gap:12px}.tools .submit span{display:none}}
 @media(max-width:770px){
   .shell{margin:0 auto;width:100%;box-shadow:none}
   header{display:none}
@@ -129,7 +133,7 @@ header{flex:none}
   .room-settings [role=switch] i{width:21px;height:11px}
   .room-settings [role=switch] i:after{top:1px;left:1px}
   .room-settings [role=switch][aria-checked=true] i:after{left:11px}
-  .writing{padding:10px 11px max(8px,env(safe-area-inset-bottom))}
+  .writing{padding:10px 11px 8px}
   .entry{padding-left:8px;gap:7px}
   #chat-access{font-size:12px;gap:9px}
   #chat-access strong{display:block;font-size:13px;margin:0 0 2px}
@@ -218,7 +222,6 @@ header{flex:none}
 #picker button.remove {color:var(--accent);font:600 12px var(--mono);width:auto;padding:0 6px}
 #log .message a {color:var(--accent)}
 @media(max-width:770px) {
-  .shell {height:100dvh}
   .room-title .presence {margin-left:auto}
 }
 
