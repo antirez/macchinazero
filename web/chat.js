@@ -16,18 +16,59 @@ const moderator=room.hasAttribute('data-moderator');
 let passUntil=0, participating;
 const passInfo=$('pass-note').textContent;
 let cursor = '', older = '', revision = '', offset = 0;
-let news = true, selected, timer, stopped = false, busy = false;
+let news, selected, timer, stopped = false, busy = false;
 const replies=mentions({rows,earlier,muted,clock:()=>Date.now()+offset,resize:()=>keep(resize),
   load:()=>{if (replies.needHistory(older)) schedule(0);}
 });
 const ballot=banVotes({rows,muted,enqueue,closePicker,replies,clock:()=>Date.now()+offset});
-try { news = localStorage.getItem('chat-news') !== 'off'; } catch {}
-$('ann').setAttribute('aria-checked',news);
+
+// The log and picker both clip overflow, so draw their hints outside them.
+const hint=$('chat-tip');
+for (const el of room.querySelectorAll('.coin[title]')) {
+  el.dataset.hint=el.title;
+  el.removeAttribute('title');
+}
+let hintTimer;
+function hideHint() {
+  clearTimeout(hintTimer);
+  hint.hidden=true;
+}
+function showHint(e) {
+  const el=e.target.closest('[data-hint]');
+  if (!el || (e.type==='pointerover' ? e.pointerType!=='mouse' : !el.matches(':focus-visible'))) return;
+  hideHint();
+  hintTimer=setTimeout(()=>{
+    if (!el.dataset.hint || !el.getClientRects().length || el.getAttribute('aria-expanded')==='true') return;
+    const r=el.getBoundingClientRect();
+    hint.textContent=el.dataset.hint;
+    hint.hidden=false;
+    hint.style.left=Math.max(6,Math.min(innerWidth-hint.offsetWidth-6,(r.left+r.right-hint.offsetWidth)/2))+'px';
+    const above=r.top-hint.offsetHeight-5;
+    hint.style.top=(above>4?above:r.bottom+5)+'px';
+  },300);
+}
+document.addEventListener('pointerover',showHint);
+document.addEventListener('focusin',showHint);
+for (const type of ['pointerout','focusout','pointerdown','keydown','scroll']) document.addEventListener(type,hideHint,true);
+window.addEventListener('resize',hideHint);
+function settingOn(key) {
+  try {return localStorage.getItem(key)!=='off';} catch {return true;}
+}
+function setNews(on) {
+  news=on;
+  $('ann').setAttribute('aria-checked',on);
+  $('ann').dataset.tip=on?'Hide news from home notices':'Show news from home notices';
+}
+setNews(settingOn('chat-news'));
 
 // A soft, short bell. Never queue tones on a suspended audio context.
 const sound=$('mention-sound');
 let audio, live=false;
-try {sound.setAttribute('aria-checked',localStorage.getItem('chat-sound')!=='off');} catch {}
+function setSound(on) {
+  sound.setAttribute('aria-checked',on);
+  sound.dataset.tip=on?'Mute mention sound':'Enable mention sound';
+}
+setSound(settingOn('chat-sound'));
 function soundOn() {return sound.getAttribute('aria-checked')==='true';}
 function unlock() {
   if (!soundOn()) return;
@@ -40,12 +81,12 @@ window.addEventListener('pointerup',unlock,{once:true});
 window.addEventListener('keydown',unlock,{once:true});
 sound.onclick=()=>{
   const on=!soundOn();
-  sound.setAttribute('aria-checked',on);
+  setSound(on);
   try {localStorage.setItem('chat-sound',on?'on':'off');} catch {}
   if (on) unlock();
 };
 window.addEventListener('storage',e=>{
-  if (e.key==='chat-sound') sound.setAttribute('aria-checked',e.newValue!=='off');
+  if (e.key==='chat-sound') setSound(e.newValue!=='off');
 });
 function chime() {
   if (!soundOn() || document.hidden) return;
@@ -126,8 +167,8 @@ function updateMutes(names) {
     const li=child(list,'li');
     child(li,'b').textContent='@'+name;
     const b=child(li,'button','secondary');
-    b.textContent='Unmute';
-    b.setAttribute('aria-label','Unmute @'+name);
+    b.textContent='Unsilence';
+    b.setAttribute('aria-label','Unsilence @'+name);
     b.onclick=()=>enqueue({op:'unmute',target:name});
   }
   $('mute-empty').hidden=muted.size!==0;
@@ -140,18 +181,10 @@ function updateMutes(names) {
 // Reading never buys or renews a pass. Update existing lines only when
 // access changes, so normal polls leave selection and scroll state alone.
 function permissions(row) {
-  const nick=row.el.querySelector('.nick'), btn=row.el.querySelector('.add');
-  if (participating) {
-    nick.title='Reply to this line';
-    nick.tabIndex=0;
-    nick.setAttribute('role','button');
-  } else {
-    for (const attr of ['title','tabindex','role']) nick.removeAttribute(attr);
-  }
-  btn.hidden=!participating && !moderator && row.name===me;
-  btn.title=participating?'Free reactions and message actions':'Message actions';
-  btn.setAttribute('aria-label',(participating?'React for free to ':'Message actions for ')+row.name);
-  btn.querySelector('use').setAttribute('href',participating || row.name===me?'#add':'#mute');
+  const nick=row.el.querySelector('.handle');
+  nick.disabled=!participating;
+  if (participating) nick.dataset.hint='Reply to this line';
+  else delete nick.dataset.hint;
   for (const b of row.el.querySelectorAll('.counts button')) b.disabled=!participating;
 }
 function access(until) {
@@ -163,7 +196,7 @@ function access(until) {
     if (clock.textContent!==label) {
       clock.textContent=label;
       clock.dateTime=new Date(until).toISOString();
-      clock.title='Chat pass ends at '+timeStr(until,true);
+      clock.dataset.hint='Chat pass ends at '+timeStr(until,true);
     }
   }
   if (participating===(left>0)) return;
@@ -187,7 +220,7 @@ function access(until) {
     $('help').hidden=true;
     $('pass-note').textContent=draft.value?'Pass expired. Your draft is still here.':passInfo;
   }
-  for (const row of rows.values()) if (row.name) permissions(row);
+  for (const row of rows.values()) if (row.name && !row.removed) permissions(row);
 }
 $('join').onclick=()=>$('join-confirm').showModal();
 $('join-cancel').onclick=()=>$('join-confirm').close();
@@ -210,7 +243,7 @@ function counts(row,line) {
     btn.append(String(n));
     btn.setAttribute('aria-pressed',line.Mine===kind);
     btn.setAttribute('aria-label',kind+' '+n);
-    btn.title=kind;
+    btn.dataset.hint=kind;
     btn.disabled=!participating;
     btn.onclick=()=>react(row,kind);
   });
@@ -222,11 +255,29 @@ function react(row,kind) {
 }
 function closePicker(resume=false) {
   if (!selected) return;
+  hideHint();
   const {row,following}=selected;
   row.el.querySelector('.add').setAttribute('aria-expanded','false');
   selected=null;
   picker.hidden=true;
   if (resume && following) follow();
+}
+const removeDialog=$('remove-confirm');
+$('remove-cancel').onclick=()=>removeDialog.close();
+$('remove-yes').onclick=()=>{
+  const id=removeDialog.dataset.id;
+  removeDialog.close();
+  if (rows.has(id) && !rows.get(id).removed) enqueue({op:'remove',id});
+};
+removeDialog.onclose=()=>{
+  delete removeDialog.dataset.id;
+  $('remove-preview').textContent='';
+};
+function pickerAction(cls,symbol,label) {
+  const b=child(picker,'button','action '+cls);
+  b.innerHTML='<svg aria-hidden="true"><use href="#'+symbol+'"/></svg>';
+  b.append(label);
+  return b;
 }
 function choose(row,btn) {
   if (selected?.row===row) {closePicker(true);return;}
@@ -237,35 +288,51 @@ function choose(row,btn) {
   for (const kind of participating?reactions:[]) {
     const b=child(picker,'button');
     icon(b,kind);
-    b.title=kind+' · Free';
+    b.dataset.hint=kind+' · Free';
     b.setAttribute('aria-label',kind);
     b.onclick=()=>react(row,kind);
   }
+  if (participating) {
+    pickerAction('reply-action','reply-line','Reply').onclick=()=>{
+      closePicker(true);
+      replies.reply(row);
+    };
+  }
+  pickerAction('copy-action','copy-message','Copy message').onclick=async()=>{
+    closePicker(true);
+    btn.focus({preventScroll:true});
+    try {
+      await navigator.clipboard.writeText(row.text);
+      toast('Message copied');
+    } catch {
+      toast('Couldn’t copy. Select the message and copy it manually.');
+    }
+  };
   if (row.name!==me) {
-    const b=child(picker,'button','mute-action');
-    b.textContent='Mute';
-    b.title='Hide @'+row.name+' for me only';
-    b.setAttribute('aria-label','Mute @'+row.name);
+    const b=pickerAction('mute-action','silenced-person','Silence for yourself');
+    b.dataset.hint='Hide messages and mention alerts from @'+row.name;
     b.onclick=()=>{
       closePicker(true);
       enqueue({op:'mute',target:row.name});
     };
   }
   if (moderator) {
-    const b=child(picker,'button','remove');
-    b.textContent='Remove';
+    const b=pickerAction('remove','trash','Remove message');
+    b.setAttribute('aria-haspopup','dialog');
     b.onclick=()=>{
-      if (confirm('Remove this message from Home chat for everyone?')) {
-        closePicker();
-        enqueue({op:'remove',id:row.id});
-      }
+      closePicker();
+      btn.focus({preventScroll:true});
+      removeDialog.dataset.id=row.id;
+      $('remove-preview').textContent='@'+row.name+' · '+row.text;
+      removeDialog.showModal();
     };
   }
-  if (participating) ballot.addAction(picker,row);
+  if (participating) ballot.addAction(pickerAction,row);
   const rect=btn.getBoundingClientRect();
   picker.hidden=false;
   picker.style.left=Math.max(4,Math.min(innerWidth-4,rect.right)-picker.offsetWidth)+'px';
-  picker.style.top=(rect.top>picker.offsetHeight+6 ? rect.top-picker.offsetHeight-3 : rect.bottom+3)+'px';
+  const above=rect.top-picker.offsetHeight-3;
+  picker.style.top=Math.max(4,above>=4?above:Math.min(rect.bottom+3,innerHeight-picker.offsetHeight-4))+'px';
   picker.firstElementChild.focus({preventScroll:true});
 }
 
@@ -316,6 +383,7 @@ const folds=new ResizeObserver(entries=>{
 function remove(row) {
   folds.unobserve(row.el.querySelector('.wording'));
   if (selected?.row===row) closePicker();
+  if (removeDialog.dataset.id===row.id) removeDialog.close();
   replies.forget(row.id);
   rows.delete(row.id);
   row.el.remove();
@@ -323,49 +391,69 @@ function remove(row) {
 function timestamp(word,ts) {
   const time=child(word,'time');
   time.textContent=timeStr(ts);
-  time.title=timeStr(ts,true);
+  time.dataset.hint=timeStr(ts,true);
 }
-function insert(id,ts,name,text) {
+function insert(id,ts,details) {
   const el=document.createElement('div');
   el.className='line';
-  const word=child(el,'div','wording'),nick=child(word,'span','nick');
-  const row={el,id,ts,name,text};
+  const word=child(el,'div','wording');
+  const row={el,id,ts,...details};
   rows.set(id,row);
   // Most traffic is appended. Backfill and news can arrive out of order.
-  const seq=name ? Number(id.split('-')[1]) : 0;
+  const seq=row.news ? 0 : Number(id.split('-')[1]);
   let prev=log.lastElementChild;
   const first=edge.nextElementSibling;
   if (first && (first.ts>ts || first.ts===ts && first.seq>seq)) prev=edge;
   while (prev!==edge && (prev.ts>ts || prev.ts===ts && prev.seq>seq)) prev=prev.previousElementSibling;
   el.dataset.key=id; el.ts=ts; el.seq=seq; prev.after(el);
-  return {row,word,nick};
+  return {row,word};
 }
 function message(line,avatars) {
-  const id=line.ID, known=rows.get(id);
-  if (!line.Name) {if (known) remove(known);return;}
-  if (known) {counts(known,line);return;}
-  if (line.Change) return; // A reaction to history we haven't loaded yet.
-  const {row,word,nick}=insert(id,Number(id.split('-')[0]),line.Name,line.Text);
+  const id=line.ID, known=rows.get(id), ts=Number(id.split('-')[0]);
+  const removed=!!line.RemovedAuthor;
+  if (removed) {
+    if (known?.removed) return;
+    if (known) remove(known);
+    else replies.forget(id);
+    if (!known && line.Change) return; // Wait for this page of history.
+  } else {
+    if (!line.Name) {if (known) remove(known);return;}
+    if (known) {counts(known,line);return;}
+    if (line.Change) return; // A reaction to history we haven't loaded yet.
+  }
+  const {row,word}=insert(id,ts,{name:line.RemovedAuthor||line.Name,text:line.Text,removed});
   row.el.hidden=muted.has(row.name);
   // Only the site's avatar and Markdown renderers supply markup.
-  nick.innerHTML=avatars[line.Name];
-  child(nick,'b').textContent=line.Name;
   const passage=child(word,'span','passage');
   passage.id='message-'+id;
-  passage.append(nick);
+  const nick=child(passage,'span','nick');
+  nick.innerHTML=avatars[row.name];
+  const handle=child(nick,removed?'span':'button','handle');
+  handle.textContent=row.name;
+  if (!removed) handle.onclick=()=>replies.reply(row);
   const msg=child(passage,'span','message');
-  msg.innerHTML=line.HTML;
+  if (removed) {
+    row.el.classList.add('removed-line');
+    msg.textContent='Message removed by a moderator';
+    timestamp(word,ts);
+  } else {
+    msg.innerHTML=line.HTML;
+  }
+  replies.decorate(row,msg,line.Refs);
+  if (removed) return;
   for (const link of msg.querySelectorAll('a')) {
     link.target='_blank';
     link.rel='noopener noreferrer';
   }
-  replies.decorate(row,nick,msg,line.Refs);
   child(word,'span','counts');
   counts(row,line);
   timestamp(word,row.el.ts);
   const btn=child(child(word,'span','react-anchor'),'button','add');
+  btn.dataset.hint='Message actions';
+  btn.setAttribute('aria-label','Message actions for @'+row.name);
+  btn.setAttribute('aria-controls','picker');
   btn.setAttribute('aria-expanded','false');
-  btn.innerHTML='<svg aria-hidden="true"><use href="#add"/></svg>';
+  btn.innerHTML='<svg aria-hidden="true"><use href="#message-actions"/></svg>';
   btn.onclick=()=>choose(row,btn);
   permissions(row);
   folds.observe(word);
@@ -379,20 +467,21 @@ function announcements(stories) {
     const existing=rows.get(id);
     if (existing?.text===s.Title) continue;
     if (existing) remove(existing);
-    const {row,word,nick}=insert(id,s.Time,'',s.Title);
+    const {row,word}=insert(id,s.Time,{news:true,text:s.Title});
     row.el.classList.add('notice-line');
-    nick.innerHTML='<svg width="16" height="16" aria-hidden="true"><use href="#news"/></svg>On Home';
+    const nick=child(word,'span','nick');
+    nick.innerHTML='<svg width="16" height="16" aria-hidden="true"><use href="#news"/></svg>From Home';
     const link=child(word,'a');
     link.textContent=s.Title;
     link.href=s.URL;
     link.target='_blank';
     link.rel='noopener noreferrer';
-    link.title='Open discussion in a new tab';
+    link.dataset.hint='Open discussion in a new tab';
     child(link,'span','external').textContent='↗';
     timestamp(word,s.Time);
   }
   for (const row of rows.values()) {
-    if (!row.name && !present.has(row.id)) remove(row);
+    if (row.news && !present.has(row.id)) remove(row);
   }
 }
 // Stream IDs can share a millisecond. Compare the sequence as a number too.
@@ -408,7 +497,7 @@ function trimHistory(bound) {
   for (let el=edge.nextElementSibling; el;) {
     const row=rows.get(el.dataset.key);
     el=el.nextElementSibling;
-    if (!row.name) continue;
+    if (row.news) continue;
     if (bound && !earlier(row.id,bound)) break;
     remove(row);
   }
@@ -417,7 +506,7 @@ function trimHistory(bound) {
 }
 function updateLabels() {
   const floor=Number((older||oldest).split('-')[0]);
-  for (const row of rows.values()) if (!row.name) row.el.hidden=!news || row.ts<floor;
+  for (const row of rows.values()) if (row.news) row.el.hidden=!news || row.ts<floor;
   edge.textContent=older ? 'Scroll up for earlier messages' :
     edge.nextElementSibling ? 'Start of chat history' : 'No messages yet';
 }
@@ -428,7 +517,7 @@ function apply(page,op) {
   if (page.Balance!=null && balance.textContent!==String(page.Balance)) balance.textContent=page.Balance;
   $('active').textContent=page.Active+' active';
   if (page.Reset) {
-    for (const row of rows.values()) if (row.name) remove(row);
+    for (const row of rows.values()) if (!row.news) remove(row);
     cursor=older='';
     live=false;
   }
@@ -471,6 +560,8 @@ async function request(fields) {
       passUntil=0;
       $('composer').hidden=$('chat-access').hidden=true;
       $('join-confirm').close();
+      removeDialog.close();
+      $('toast').hidden=true;
       closePicker();
       ballot.reset();
       folds.disconnect();
@@ -642,8 +733,7 @@ async function save() {
 }
 $('bottom').onclick=()=>{replies.resetJump();follow();};
 $('ann').onclick=()=>keep(()=>{
-  news=!news;
-  $('ann').setAttribute('aria-checked',news);
+  setNews(!news);
   try {localStorage.setItem('chat-news',news?'on':'off');} catch {}
   updateLabels();
 });
@@ -670,7 +760,7 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('pointerdown',e=>{if (!e.target.closest('#picker,.add')) closePicker();});
 function clearTap() {log.querySelector('.tapped')?.classList.remove('tapped');}
 document.addEventListener('click',e=>{
-  const line=e.target.closest('#log .line:not(.notice-line)');
+  const line=e.target.closest('#log .line:not(.notice-line,.removed-line)');
   const reveal=line && !line.classList.contains('tapped') && !e.target.closest('button,a,.nick') &&
     (e.pointerType==='touch' || matchMedia('(hover:none)').matches) && getSelection().isCollapsed;
   clearTap();
