@@ -36,7 +36,7 @@
 <div id="chat-error" role="status" hidden></div>
 <div id="chat-access" hidden>
   <div><strong>Read only</strong> <span id="pass-note">Join for 8 hours to write, react and vote.</span></div>
-  <button id="join" aria-label="Join for 5 streetcred">Join for 5 {{template "coin"}}</button>
+  <button id="join" aria-label="Join for {{chatPassCost}} streetcred">Join for {{chatPassCost}} {{template "coin"}}</button>
 </div>
 <div id="composer" hidden>
 <div class="entry"><span id="self">{{avatar .User.Name .User.Avatar}}<span>{{.User.Name}}</span></span><textarea rows="1" maxlength="1600" id="draft" disabled aria-autocomplete="list" aria-controls="speakers" placeholder="Message #home…" aria-label="Message Home"></textarea><button type="button" id="send" aria-label="Send"><span>Send</span><b id="send-cost" hidden>3 {{template "coin"}}</b><svg><use href="#arrow"/></svg></button></div>
@@ -48,9 +48,9 @@
 </section>
 <dialog class="panel" id="join-confirm" aria-labelledby="join-title">
   <h2 id="join-title">Join Home chat for 8 hours?</h2>
-  <p>Pay <strong>5 streetcred</strong> to send messages, react and vote. After 8 hours you’ll return to read-only mode. There’s no automatic renewal.</p>
+  <p>Pay <strong>{{chatPassCost}} streetcred</strong> to send messages, react and vote. After 8 hours you’ll return to read-only mode. There’s no automatic renewal.</p>
   <p>Long messages cost 3 extra streetcred and each ban vote costs 1. Anyone in the room can save a copy of the chat.</p>
-  <div class="inline"><button class="secondary" id="join-cancel" autofocus>Keep reading</button><button id="join-yes" aria-label="Join for 5 streetcred">Join for 5 {{template "coin"}}</button></div>
+  <div class="inline"><button class="secondary" id="join-cancel" autofocus>Keep reading</button><button id="join-yes" value="{{chatPassCost}}" aria-label="Join for {{chatPassCost}} streetcred">Join for {{chatPassCost}} {{template "coin"}}</button></div>
 </dialog>
 <dialog class="panel" id="price-confirm" aria-labelledby="price-title">
   <h2 id="price-title">Send this message for 3 streetcred?</h2>

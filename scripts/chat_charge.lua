@@ -14,10 +14,10 @@ local pass = p..'chat-pass:'..name
 local active = call('EXISTS',pass)==1
 if op=='join' then
     if active then return tostring(balance) end
-    if balance<5 then return '!You need 5 streetcred to join. You can still read for free.' end
+    if balance < chatPassCost then return '!You need '..chatPassCost..' streetcred to join. You can still read for free.' end
     local duration = 8*60*60*1000
     call('SET',pass,now*1000+math.floor(clock[2]/1000)+duration,'PX',duration)
-    return tostring(change(p,now,name,-5,'chat-pass'))
+    return tostring(change(p,now,name,-chatPassCost,'chat-pass'))
 end
 if not active then return '!Your chat pass expired. Join again to send your message.' end
 local receipt = p..'chat-paid:'..ticket

@@ -148,6 +148,8 @@ func script(name string, helpers ...string) *redis.Script {
 		fmt.Fprintf(&src, "local founderLimit = %d\n", founderLimit)
 	case "moderate":
 		fmt.Fprintf(&src, "local deleteWindow = %d\n", deleteWindow)
+	case "chat_charge":
+		fmt.Fprintf(&src, "local chatPassCost = %d\n", chatPassCost)
 	case "story_subscription":
 		fmt.Fprintf(&src, "local subscriptionLimit = %d\n", storySubscriptionLimit)
 	}

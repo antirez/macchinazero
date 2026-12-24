@@ -554,7 +554,7 @@ counts one visit per account over a 45-second window. The existing game
 lobby check carries the five-minute activity indicator.
 
 Signed-in members can always read and save the room unless banned.
-Joining debits 5 streetcred and sets `chat-pass:<name>` on the main
+Joining debits 1 streetcred and sets `chat-pass:<name>` on the main
 database in one Lua call. The value is the expiry in Unix milliseconds.
 The eight-hour TTL never slides. Only an explicit purchase after expiry
 can start a new window. Sending, reacting and voting require this pass.

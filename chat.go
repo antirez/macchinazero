@@ -28,6 +28,8 @@ type chatRoom struct {
 
 func (a *app) ChatEnabled() bool { return a.room != nil }
 
+const chatPassCost = 1
+
 var (
 	chatAccessScript = script("chat_access")
 	chatVoteScript   = script("chat_vote", "ledger")
@@ -273,7 +275,7 @@ func slowChat() error {
 func chatPassRequired() error {
 	// Older open tabs can show this plain-text error and retain the draft,
 	// but have no purchase button or automatic version check.
-	return &problem{http.StatusPaymentRequired, "Reading is free. To participate for 8 hours, open /chat in a new tab and join for 5 streetcred. Then return here to send your draft."}
+	return &problem{http.StatusPaymentRequired, "Reading is free. To participate for 8 hours, open /chat in a new tab and join for " + num(chatPassCost) + " streetcred. Then return here to send your draft."}
 }
 
 func (q *request) chatSync(f url.Values) error {
@@ -290,8 +292,8 @@ func (q *request) chatSync(f url.Values) error {
 		if q.User == nil {
 			return &problem{http.StatusUnauthorized, "Sign in to join Home chat."}
 		}
-		if f.Get("cost") != "5" {
-			return bad("Confirm the 5 streetcred price before joining Home chat.")
+		if f.Get("cost") != num(chatPassCost) {
+			return bad("Reload the chat to confirm the current price of " + num(chatPassCost) + " streetcred.")
 		}
 		// Avoid taking payment when the separate chat server is offline.
 		c := q.room.pool.Get()

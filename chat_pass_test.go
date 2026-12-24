@@ -34,7 +34,7 @@ func TestHomeChatPass(t *testing.T) {
 	}
 	initialSpent, err := redis.Int(s.do("HGET", user, "spent"))
 	must(t, err)
-	setBalance(4)
+	setBalance(0)
 	readOnly := func() {
 		t.Helper()
 		v := roomRequest(t, a, "op", "read")
@@ -51,26 +51,26 @@ func TestHomeChatPass(t *testing.T) {
 		}
 	}
 	readOnly()
-	join := url.Values{"op": {"join"}, "cost": {"5"}}
+	join := url.Values{"op": {"join"}, "cost": {"1"}}
 	refused(t, a.chatSync(join))
-	balance(t, s, "alice", 4)
-	setBalance(10)
+	balance(t, s, "alice", 0)
+	setBalance(2)
 	// Model an action reaching the room after authorization on the site.
 	_, err = s.do("SET", key, time.Now().Add(-time.Second).UnixMilli(), "EX", 2)
 	must(t, err)
 	refused(t, a.chatSync(url.Values{"op": {"send"}, "text": {"too late"}}))
 	_, err = s.do("DEL", key)
 	must(t, err)
-	for _, cost := range []string{"", "0", "3"} {
+	for _, cost := range []string{"", "0", "3", "5"} {
 		refused(t, a.chatSync(url.Values{"op": {"join"}, "cost": {cost}}))
 	}
-	balance(t, s, "alice", 10)
+	balance(t, s, "alice", 2)
 	_, err = s.do("SET", s.prefix+"chat-ban:alice", now*1000+60000, "EX", 60)
 	must(t, err)
 	refused(t, a.chatSync(join))
 	_, err = s.do("DEL", s.prefix+"chat-ban:alice")
 	must(t, err)
-	balance(t, s, "alice", 10)
+	balance(t, s, "alice", 2)
 	// Simultaneous confirmations from several tabs must buy just one window.
 	before := time.Now().UnixMilli()
 	var wg sync.WaitGroup
@@ -86,7 +86,7 @@ func TestHomeChatPass(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	balance(t, s, "alice", 5)
+	balance(t, s, "alice", 1)
 	until, err := redis.Int64(s.do("PEXPIRETIME", key))
 	must(t, err)
 	if span := until - before; span < 28800000 || span > 28805000 {
@@ -94,12 +94,12 @@ func TestHomeChatPass(t *testing.T) {
 	}
 	spent, err := redis.Int(s.do("HGET", user, "spent"))
 	must(t, err)
-	if spent-initialSpent != 5 {
+	if spent-initialSpent != 1 {
 		t.Fatal("pass spending", spent-initialSpent)
 	}
 	tx, err := redis.String(s.do("LINDEX", s.prefix+"transactions:alice", 0))
 	must(t, err)
-	if !strings.HasSuffix(tx, ":-5:5:chat-pass:") {
+	if !strings.HasSuffix(tx, ":-1:1:chat-pass:") {
 		t.Fatal(tx)
 	}
 	other := authorRequest(t, s, "alice", now)
@@ -109,14 +109,14 @@ func TestHomeChatPass(t *testing.T) {
 	}
 	roomRequest(t, a, "op", "react", "id", line, "kind", "thanks")
 	roomRequest(t, a, "op", "send", "text", "ok")
-	if v := roomRequest(t, a, "op", "join", "cost", "5"); v.PassUntil != until || *v.Balance != 5 {
+	if v := roomRequest(t, a, "op", "join", "cost", "1"); v.PassUntil != until || *v.Balance != 1 {
 		t.Fatal(v)
 	}
 	_, err = s.do("PEXPIREAT", key, 1)
 	must(t, err)
 	readOnly()
-	balance(t, s, "alice", 5)
-	if v := roomRequest(t, a, "op", "join", "cost", "5"); v.PassUntil <= v.Now || *v.Balance != 0 {
+	balance(t, s, "alice", 1)
+	if v := roomRequest(t, a, "op", "join", "cost", "1"); v.PassUntil <= v.Now || *v.Balance != 0 {
 		t.Fatal(v)
 	}
 	roomRequest(t, a, "op", "send", "text", "still here")
@@ -135,11 +135,11 @@ func TestHomeChatPassVoters(t *testing.T) {
 	}
 	support := url.Values{"op": {"support-ban"}, "id": {vote.Ballot.ID}}
 	refused(t, u[3].chatSync(support))
-	if !roomRequest(t, u[3], "op", "join", "cost", "5").Ballot.Late {
+	if !roomRequest(t, u[3], "op", "join", "cost", "1").Ballot.Late {
 		t.Fatal("reader gained vote on an existing ballot")
 	}
 	refused(t, u[3].chatSync(support))
-	balance(t, s, "david", 5)
+	balance(t, s, "david", 9)
 	// Expiry after the room heartbeat must block the debit on the site.
 	_, err = s.do("DEL", s.prefix+"chat-pass:bruno")
 	must(t, err)

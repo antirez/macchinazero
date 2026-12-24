@@ -146,7 +146,7 @@ $('join').onclick=()=>$('join-confirm').showModal();
 $('join-cancel').onclick=()=>$('join-confirm').close();
 $('join-yes').onclick=()=>{
   $('join-confirm').close();
-  $('join').disabled=enqueue({op:'join',cost:5});
+  $('join').disabled=enqueue({op:'join',cost:$('join-yes').value});
 };
 
 function icon(btn,kind) {
