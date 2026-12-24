@@ -212,6 +212,85 @@ func TestMiningRetriesPayOnce(t *testing.T) {
 	balance(t, s, "reader", 10)
 }
 
+func TestMiningOneWaitPerAbsence(t *testing.T) {
+	s := testStore(t)
+	endWelcomeGifts(t, s)
+	now := time.Now().Unix()
+	_, err := s.run(accounts, "register", now, "reader", digest(token()), token(), "local", "local", 192)
+	must(t, err)
+	read := func(at int64, want string) {
+		t.Helper()
+		state, err := s.run(accounts, "reading", at, "reader")
+		must(t, err)
+		if state != want {
+			t.Fatalf("reading at +%d: got %s, want %s", at-now, state, want)
+		}
+	}
+	claim := func(at int64) {
+		t.Helper()
+		read(at, "ready")
+		_, err := s.run(accounts, "visit", at, "reader", at)
+		must(t, err)
+	}
+
+	// Start at signup, then return after increasingly long absences.
+	paid := now
+	for _, tc := range []struct{ gap, wait int64 }{
+		{0, 600}, {86399, 600}, {86400, 1200}, {2 * 86400, 2400}, {10 * 86400, 76800},
+	} {
+		back := paid + tc.gap
+		for i := int64(0); i < 600; i += 30 {
+			read(back+i, "wait")
+		}
+		due := back + tc.wait
+		if tc.wait > 600 {
+			read(back+600, "wait")
+			read(due-1, "wait")
+			_, err := s.run(accounts, "visit", due, "reader", due-1)
+			refused(t, err)
+		}
+		read(due, "ready")
+		// Leaving mid-proof must not restart a wait that was already served.
+		if tc.gap == 10*86400 {
+			due += 2 * 86400
+		}
+		claim(due)
+		// No posts, votes or comments between these rewards.
+		for i := int64(30); i < 600; i += 30 {
+			read(due+i, "wait")
+		}
+		paid = due + 600
+		claim(paid)
+	}
+}
+
+func TestMiningLegacyWaitAfterPayment(t *testing.T) {
+	s := testStore(t)
+	endWelcomeGifts(t, s)
+	now := time.Now().Unix()
+	for _, banked := range []int64{0, 300, 600} {
+		name := fmt.Sprintf("reader%d", banked)
+		_, err := s.run(accounts, "register", now-10*86400, name, digest(token()), token(), "local", "local", 192)
+		must(t, err)
+		// Old code paid the reader and immediately imposed 21h20m more.
+		_, err = s.do("HSET", s.prefix+"u:"+name, "balance", 5, "reading", banked,
+			"last", now+banked, "next", now+76800)
+		must(t, err)
+		for i := banked; i <= 600; i += 30 {
+			state, err := s.run(accounts, "reading", now+i, name)
+			must(t, err)
+			if (i < 600 && state != "wait") || (i == 600 && state != "ready") {
+				t.Fatalf("%s at +%d: %s", name, i, state)
+			}
+		}
+		_, err = s.run(accounts, "visit", now+600, name, now)
+		refused(t, err)
+		_, err = s.run(accounts, "visit", now+600, name, now+600)
+		must(t, err)
+		balance(t, s, name, 10)
+	}
+}
+
 func TestMiningTiers(t *testing.T) {
 	s := testStore(t)
 	founder(t, s, "reader")

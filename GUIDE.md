@@ -1101,7 +1101,15 @@ the remaining daily allowance. The browser shows the actual amount credited.
 The mining balance includes proposal holds and pending vote charges.
 The short-lived `voting:<name>` hash tracks pending IDs and their total
 so the reading checks never scan a member’s votes. Settlement and undo
-remove each charge. Only a settled vote resets the inactivity clock.
+remove each charge. Only settled votes count as activity.
+
+After at least one full day without reading, posting, commenting or settling
+a vote, the first reading signal sets a one-time wait of 10 minutes times
+2 raised to the number of full days away, capped at seven days (21h 20m).
+Reading time accumulates during the wait. The account’s `returning` flag
+keeps the `next` deadline fixed across tabs and interrupted visits until
+a proof pays out. The next reward needs just ten more minutes of active
+reading unless the reader goes away for another full day.
 
 An operator can grant a balance above the regular earning limit of 255
 without changing roles. Such a balance is spendable and vote refunds still

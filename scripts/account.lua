@@ -99,12 +99,29 @@ elseif op == 'reading' then
     -- Count time only between nearby signals. Parallel tabs share one clock.
     -- Neither a long absence nor a burst of requests adds reading time.
     if readingReward() == 0 or earnedToday(key,now) >= dailyLimit then return 'full' end
-    local last = tonumber(field('last') or now)
-    local elapsed = now - last
-    local seconds = tonumber(field('reading') or 0)
-    if elapsed > 0 and elapsed <= 45 then seconds = math.min(600,seconds+elapsed) end
-    if elapsed >= 0 then call('HSET',key,'last',now,'reading',seconds) end
-    if seconds < 600 or now < tonumber(field('next')) then return 'wait' end
+    local last,seconds,deadline,returning,active =
+        unpack(call('HMGET',key,'last','reading','next','returning','active'))
+    last,seconds,deadline = tonumber(last),tonumber(seconds or 0),tonumber(deadline)
+    local elapsed = now - (last or now)
+    if elapsed < 0 then return 'wait' end
+
+    -- Start one wait on return. Keep it until payment, even if the reader
+    -- goes away again or leaves while solving the proof.
+    if not returning then
+        local away = now - math.max(last or tonumber(created),tonumber(active or created))
+        if away >= 86400 then
+            deadline = now + 600 * 2^math.min(7,math.floor(away/86400))
+            call('HSET',key,'next',deadline,'returning',1)
+        elseif last and deadline > last-seconds+600 then
+            -- Older releases imposed another wait after paying. The last
+            -- signal minus banked reading is never earlier than that payout.
+            deadline = last-seconds+600
+            call('HSET',key,'next',deadline)
+        end
+    end
+    if elapsed <= 45 then seconds = math.min(600,seconds+elapsed) end
+    call('HSET',key,'last',now,'reading',seconds)
+    if seconds < 600 or now < deadline then return 'wait' end
     -- A page can disappear while solving. Leave the reading time available
     -- to every tab until one of them actually claims the reward.
     return 'ready'
@@ -116,15 +133,13 @@ elseif op == 'visit' then
     if points == 0 or tonumber(field('reading') or 0) < 600 or stamp < tonumber(field('next')) then
         return '!This reading credit is no longer available.'
     end
-    -- Read-only accounts replenish progressively more slowly.
-    local inactive = now - tonumber(field('active') or created)
-    local pause = 600 * 2^math.min(7,math.floor(inactive/86400))
     -- Report the actual award. The balance in a browser tab can be stale.
     local updated, earned = award(p,now,name,earnedToday(key,now),points,'mined')
     if not updated then return '!Daily earning limit reached. Try again after midnight UTC.' end
     -- Requests can reach Redis out of order. Never move the clock backwards.
     local last = math.max(now,tonumber(field('last') or now))
-    call('HSET',key,'next',last+pause,'reading',0,'last',last)
+    call('HSET',key,'next',last+600,'reading',0,'last',last)
+    call('HDEL',key,'returning')
     return updated..':'..earned
 elseif op == 'send' then
     local recipient, amount, nonce = ARGV[5], tonumber(ARGV[6]), ARGV[7]
