@@ -110,6 +110,24 @@ function child(parent, tag, cls) {
   return el;
 }
 const edge = child(log,'div','edge');
+// Keep the boundary in memory. Put it inside a line so history ordering,
+// keyboard completion and downloads still see only real rows.
+const divider=document.createElement('div');
+divider.className='edge new-messages';
+divider.textContent='New messages';
+let awaySince='';
+function markAway() {awaySince ||= cursor;}
+function clearDivider() {divider.remove();awaySince='';}
+function markNewMessages() {
+  let first;
+  for (let el=log.lastElementChild;el!==edge;el=el.previousElementSibling) {
+    const row=rows.get(el.dataset.key);
+    if (row.news) continue;
+    if (!earlier(awaySince,row.id)) break;
+    if (!el.hidden && !row.removed && row.name!==me) first=el;
+  }
+  if (first && divider.parentElement!==first) first.prepend(divider);
+}
 function timeStr(t, seconds=false) {
   return new Date(t).toTimeString().slice(0,seconds ? 8 : 5);
 }
@@ -555,10 +573,11 @@ function apply(page,op) {
   $('active').textContent=page.Active+' active';
   if (page.Reset) {
     for (const row of rows.values()) if (!row.news) remove(row);
-    cursor=older='';
+    cursor=older=awaySince='';
     live=false;
   }
   const initial=!cursor;
+  if (!initial && (!atEnd() || !document.hasFocus() || document.hidden)) markAway();
   if (op==='older') older=page.More?page.Cursor:'';
   else if (!cursor) {
     cursor=page.First;
@@ -577,6 +596,8 @@ function apply(page,op) {
     live=!document.hidden && (initial || !page.More);
   }
   trimHistory(page.Oldest);
+  if (op==='send') clearDivider();
+  else if (awaySince && (page.Lines || page.Muted)) markNewMessages();
   ballot.update(page,older,participating);
   if (page.News || page.Lines || op==='older') updateLabels();
 }
@@ -600,6 +621,7 @@ async function request(fields) {
       removeDialog.close();
       profile.close();
       $('toast').hidden=true;
+      clearDivider();
       closePicker();
       ballot.reset();
       folds.disconnect();
@@ -652,7 +674,18 @@ async function sync() {
   try {
     const catchingUp=!!cursor && !back;
     const page=await request({...data,cursor:back?older:cursor});
+    const following=!selected && atEnd();
+    const previousMark=divider.parentElement;
     keep(()=>apply(page,data.op));
+    if (awaySince && !back) {
+      // Stop at the first missed line on return, but never pull a reader
+      // back to a marker they've already scrolled past.
+      if (following && divider.isConnected && divider.parentElement!==previousMark &&
+          divider.getBoundingClientRect().top<log.getBoundingClientRect().top) {
+        divider.scrollIntoView({block:'start'});
+      }
+      if (!page.More && document.hasFocus() && !document.hidden && atEnd()) awaySince='';
+    }
     replies.refresh(older,back);
     if (action || $('chat-error').dataset.offline) error('');
     delete $('chat-error').dataset.offline;
@@ -774,7 +807,7 @@ async function save() {
   } catch (e) {error(e.message);}
   finally {saving=false;button.disabled=stopped;}
 }
-$('bottom').onclick=()=>{replies.resetJump();follow();};
+$('bottom').onclick=()=>{replies.resetJump();clearDivider();follow();};
 $('ann').onclick=()=>keep(()=>{
   setNews(!news);
   try {localStorage.setItem('chat-news',news?'on':'off');} catch {}
@@ -815,7 +848,12 @@ log.addEventListener('scroll',()=>{
   clearTap();
   if (older && log.scrollTop<80) schedule(30);
 },{passive:true});
-document.addEventListener('visibilitychange',()=>{live=false;replies.expire();schedule(0);});
+window.addEventListener('blur',markAway);
+window.addEventListener('focus',()=>schedule(0));
+document.addEventListener('visibilitychange',()=>{
+  if (document.hidden) markAway();
+  live=false;replies.expire();schedule(0);
+});
 window.addEventListener('offline',()=>{live=false;});
 window.addEventListener('pageshow',e=>{if(e.persisted) {replies.expire();schedule(0);}});
 window.addEventListener('online',()=>schedule(0));

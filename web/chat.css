@@ -49,6 +49,8 @@ header{flex:none}
 #log:focus:not(:focus-visible){outline:none}
 .edge{font:12px var(--mono);color:var(--hint);text-align:center;display:flex;align-items:center;gap:16px;padding:12px 24px}
 .edge:before,.edge:after{content:"";flex:1;border-top:1px dashed var(--border)}
+.new-messages{padding:9px 0 12px;color:var(--active);font-weight:700}
+.new-messages:before,.new-messages:after{border-top:1px solid currentColor}
 .line{position:relative}
 .line time{font:12px/20px var(--mono);color:var(--stamp)}
 .nick{font:700 14px var(--mono);color:var(--nick);min-width:0}
