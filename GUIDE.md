@@ -590,7 +590,9 @@ in the same tab. No message content is stored with payments or votes.
 
 The `mz:chat:history` stream keeps the latest 1,000 message IDs. A send
 atomically trims the oldest ID and deletes its hash, including reactions.
-Moderator removal deletes the hash immediately. A separate bounded stream,
+Moderator removal replaces the hash with just the author's username.
+The author's current avatar and name appear beside the notice in the
+same history slot. A separate bounded stream,
 `mz:chat:updates`, carries 4,096 message and change notifications so reaction
 traffic cannot displace history. A client that misses the entire update
 stream fetches a fresh page. The old timed stream contributes only IDs,

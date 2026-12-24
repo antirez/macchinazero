@@ -52,6 +52,8 @@ type chatLine struct {
 	Counts   [6]int
 	Mine     string `json:",omitempty"`
 	Refs     string `json:",omitempty"`
+	// Older tabs need an empty Name to discard the original message.
+	RemovedAuthor string `json:",omitempty"`
 }
 
 type chatBallot struct {
@@ -462,10 +464,12 @@ func (q *request) chatSync(f url.Values) error {
 		}
 		var line chatLine
 		v := &line.Counts
-		if _, err = redis.Scan(row, &line.ID, &line.Change, &line.Name, &line.Text, &line.Mine, &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &line.Refs); err != nil {
+		if _, err = redis.Scan(row, &line.ID, &line.Change, &line.Name, &line.Text, &line.Mine, &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &line.Refs, &line.RemovedAuthor); err != nil {
 			return err
 		}
-		if line.Name != "" {
+		if line.RemovedAuthor != "" {
+			page.Avatars[line.RemovedAuthor] = ""
+		} else if line.Name != "" {
 			if line.Change {
 				line.Text = ""
 			} else {

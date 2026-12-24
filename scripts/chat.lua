@@ -97,9 +97,18 @@ if op == 'send' or op == 'paid' then
     call('SET',p..'active',1,'EX',300)
 elseif op == 'react' or op == 'remove' then
     local msg = p..id
-    if not call('HGET',msg,'author') then return {'gone'} end
+    local author = call('HGET',msg,'author')
+    if not author then return {'gone'} end
     if op == 'remove' then
+        -- Keep the byline for display only. Links and actions require 'author'.
+        local entry = call('XRANGE',history,id,id)[1]
         call('DEL',msg)
+        if entry then
+            call('HSET',msg,'byline',author)
+            if entry[2][1]=='legacy' then
+                call('PEXPIREAT',msg,tonumber(string.match(id,'^%d+'))+3600000)
+            end
+        end
     else
         if not allowed('react',8,750) then return {'slow'} end
         local field = 'by:'..who
@@ -175,10 +184,10 @@ for i=1,math.min(#events,limit) do
     local mid = changed and e[2][2] or e[1]
     if not seen[mid] and not (backwards and changed) then
         seen[mid] = true
-        local data = call('HMGET',p..mid,'author','text','by:'..who,'love','fun','insightful','thanks','wtf','sad','refs')
+        local data = call('HMGET',p..mid,'author','text','by:'..who,'love','fun','insightful','thanks','wtf','sad','refs','byline')
         data[10] = not changed and references(data[10]) or false
-        -- Missing payloads are tombstones for clients already displaying it.
-        if data[1] or changed then
+        -- Expired or evicted messages have no marker.
+        if data[1] or data[11] or changed then
             rows[#rows+1] = {mid,changed and 1 or 0,unpack(data)}
         end
     end

@@ -141,14 +141,24 @@ func TestHomeChat(t *testing.T) {
 	for _, op := range []string{"read", "send", "react", "older"} {
 		refused(t, b.chatSync(url.Values{"op": {op}, "text": {"hello"}, "cursor": {l.ID}, "id": {l.ID}, "kind": {"thanks"}}))
 	}
+	roomRequest(t, a, "op", "react", "id", l.ID, "kind", "love")
 	roomRequest(t, mod, "op", "remove", "id", l.ID)
 	gone := roomRequest(t, a, "op", "read", "cursor", v.Cursor)
-	if len(gone.Lines) != 1 || gone.Lines[0].Name != "" || gone.Lines[0].ID != l.ID {
+	// An old client drops the original message only when Name is empty.
+	notice := chatLine{ID: l.ID, RemovedAuthor: l.Name, Change: true}
+	if len(gone.Lines) != 1 || gone.Lines[0] != notice || gone.Avatars[l.Name] != v.Avatars[l.Name] {
 		t.Fatal(gone)
 	}
-	if len(roomRequest(t, a, "op", "read").Lines) != 0 {
-		t.Fatal("removed message returned")
+	history := roomRequest(t, a, "op", "read")
+	notice.Change = false
+	if len(history.Lines) != 1 || history.Lines[0] != notice || history.Avatars[l.Name] != v.Avatars[l.Name] {
+		t.Fatal("expected a removal notice with the original byline", history)
 	}
+	if fields, err := redis.StringMap(volatile.do("HGETALL", msg)); err != nil || len(fields) != 1 || fields["byline"] != l.Name {
+		t.Fatal("expected only the byline", fields, err)
+	}
+	refused(t, a.chatSync(url.Values{"op": {"react"}, "id": {l.ID}, "kind": {"love"}}))
+	refused(t, mod.chatSync(url.Values{"op": {"remove"}, "id": {l.ID}}))
 	for range 3 {
 		roomRequest(t, a, "op", "send", "text", "hello")
 	}
@@ -248,6 +258,11 @@ func TestHomeChatHistory(t *testing.T) {
 	}
 	write("PEXPIREAT", p+last.Cursor, now-1)
 	refused(t, q.chatSync(url.Values{"op": {"react"}, "id": {last.Cursor}, "kind": {"love"}}))
+	for _, line := range roomRequest(t, q, "op", "read").Lines {
+		if line.ID == last.Cursor || line.RemovedAuthor != "" {
+			t.Fatal("expired message mistaken for moderator removal", line)
+		}
+	}
 	c := s.primary.Get()
 	defer c.Close()
 	_, err := chatScript.Do(c, p, "trim")
