@@ -36,6 +36,10 @@ func TestStoryLengths(t *testing.T) {
 	}
 	_, err = commentText(url.Values{"text": {strings.Repeat("x", 4001)}})
 	refused(t, err)
+	text, err = commentText(url.Values{"text": {strings.Repeat("x\r\n", 2000)}})
+	if err != nil || strings.Contains(text, "\r") {
+		t.Fatal("a comment line break should count once")
+	}
 }
 
 func TestStoryPriceAndEdits(t *testing.T) {

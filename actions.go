@@ -493,7 +493,7 @@ func (q *request) findDiscussion(sub string, f url.Values) error {
 }
 
 func commentText(f url.Values) (string, error) {
-	text := strings.Trim(f.Get("text"), "\r\n")
+	text := strings.Trim(strings.ReplaceAll(f.Get("text"), "\r\n", "\n"), "\r\n")
 	if strings.TrimSpace(text) == "" || !validText(text, 4000) {
 		return "", bad("Use 1–4,000 characters for your comment.")
 	}
