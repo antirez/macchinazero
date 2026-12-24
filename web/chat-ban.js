@@ -23,18 +23,16 @@ export function banVotes({rows,muted,enqueue,closePicker,replies,clock}) {
     vote.disabled=pending;
     stage=null;
   };
-  function addAction(picker,row) {
+  function addAction(pickerAction,row) {
     if (row.name===me || current || pending) return;
-    const b=document.createElement('button');
-    b.className='ban-action';
-    b.textContent='Ban…';
-    b.title='Request a one-hour Home chat ban for @'+row.name;
-    b.setAttribute('aria-label',b.title);
+    const b=pickerAction('ban-action','hammer','Propose Ban');
+    b.setAttribute('aria-haspopup','dialog');
+    b.setAttribute('aria-label','Propose Ban for @'+row.name);
+    b.dataset.hint='Propose a one-hour Home chat ban for @'+row.name;
     b.onclick=()=>{
       if (!current && rows.has(row.id)) confirmVote(row.name,'request-ban',row.id);
       closePicker();
     };
-    picker.append(b);
   }
   vote.onclick=()=>{
     if (current && !current.Passed && current.Ends>clock()) confirmVote(current.Target,'support-ban',current.ID);
@@ -54,7 +52,7 @@ export function banVotes({rows,muted,enqueue,closePicker,replies,clock}) {
   function update(page,older,participating) {
     const v=page.Ballot;
     if (dialog.open && (stage.op==='request-ban'
-        ? v || !rows.has(stage.id)
+        ? v || !rows.has(stage.id) || rows.get(stage.id).removed
         : !v || v.ID!==stage.id || v.Passed || v.Voted || v.Late)) dialog.close();
     if (!v) {if (current) reset();return;}
     if (current?.ID!==v.ID || current.Passed!==v.Passed) {
@@ -65,7 +63,8 @@ export function banVotes({rows,muted,enqueue,closePicker,replies,clock}) {
     current=v;
     box.hidden=false;
     box.querySelector('.ballot-progress').hidden=v.Passed;
-    source.hidden=v.Passed || muted.has(v.Target) || (!rows.has(v.Source) && (!older || Number(older.split('-')[0])<Number(v.Source.split('-')[0])));
+    source.hidden=v.Passed || muted.has(v.Target) || rows.get(v.Source)?.removed ||
+      (!rows.has(v.Source) && (!older || Number(older.split('-')[0])<Number(v.Source.split('-')[0])));
     if (v.Passed) return;
     source.dataset.source=v.Source;
     $('ballot-count').textContent=v.Yes+' / '+v.Need+' votes';

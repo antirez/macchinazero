@@ -53,6 +53,8 @@ type chatLine struct {
 	Counts   [6]int
 	Mine     string `json:",omitempty"`
 	Refs     string `json:",omitempty"`
+	// Older tabs need an empty Name to discard the original message.
+	Removed bool `json:",omitempty"`
 }
 
 type chatBallot struct {
@@ -291,6 +293,23 @@ func chatPassRequired() error {
 	return &problem{http.StatusPaymentRequired, "Reading is free. To participate for 8 hours, open /chat in a new tab and join for " + num(chatPassCost) + " streetcred. Then return here to send your draft."}
 }
 
+// Load the public summary only when a reader opens an avatar.
+func (q *request) chatProfile(name string) error {
+	if _, err := q.chatAccess("-", "profile", ""); err != nil {
+		return err
+	}
+	user, err := q.lookup(name)
+	if err != nil {
+		return err
+	}
+	q.w.Header().Set("Content-Type", "application/json")
+	q.w.Header().Set("Cache-Control", "no-store")
+	return json.NewEncoder(q.w).Encode(struct{ Joined, Bio string }{
+		Joined: time.Unix(user.Created, 0).UTC().Format("2 Jan 2006"),
+		Bio:    user.Bio,
+	})
+}
+
 func (q *request) chatSync(f url.Values) error {
 	op, cursor, id, value := f.Get("op"), f.Get("cursor"), f.Get("id"), ""
 	var refs string
@@ -302,6 +321,8 @@ func (q *request) chatSync(f url.Values) error {
 	var target string
 	switch op {
 	case "read":
+	case "profile":
+		return q.chatProfile(f.Get("target"))
 	case "mute", "unmute":
 		target = f.Get("target")
 		if !username.MatchString(target) || q.User == nil || target == q.User.Name {
@@ -456,6 +477,12 @@ func (q *request) chatSync(f url.Values) error {
 		v.Late = since == 0 || since > v.start
 	}
 	page.Avatars = make(map[string]template.HTML)
+	// Silenced users can outlast their messages in the room history.
+	if page.Muted != nil {
+		for _, name := range *page.Muted {
+			page.Avatars[name] = ""
+		}
+	}
 	for _, raw := range rows {
 		row, err := redis.Values(raw, nil)
 		if err != nil {
@@ -463,7 +490,7 @@ func (q *request) chatSync(f url.Values) error {
 		}
 		var line chatLine
 		v := &line.Counts
-		if _, err = redis.Scan(row, &line.ID, &line.Change, &line.Name, &line.Text, &line.Mine, &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &line.Refs); err != nil {
+		if _, err = redis.Scan(row, &line.ID, &line.Change, &line.Name, &line.Text, &line.Mine, &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &line.Refs, &line.Removed); err != nil {
 			return err
 		}
 		if line.Name != "" {

@@ -245,12 +245,9 @@ export function mentions({rows,earlier,muted,clock,resize,load}) {
 
   // Walk the site's rendered Markdown. Neither code nor links are interactive
   // mentions. A typed, unselected handle has color but no inferred parent.
-  function decorate(row,nick,msg,refs) {
+  function reply(row) {complete(row,draft.selectionStart);}
+  function decorate(row,msg,refs) {
     row.el.style.setProperty('--nick',color(row.name));
-    nick.onclick=()=>complete(row,draft.selectionStart);
-    nick.onkeydown=e=>{
-      if (e.key==='Enter'||e.key===' ') {e.preventDefault();nick.click();}
-    };
     // Bare Tab completion also uses the traditional IRC "nick: " prefix.
     if (row.name!==me && row.text.toLowerCase().startsWith(me+':')) row.el.classList.add('addressed');
     if (!row.text.includes('@')) return;
@@ -344,5 +341,5 @@ export function mentions({rows,earlier,muted,clock,resize,load}) {
     for (const id of links.keys()) if (!bound || earlier(id,bound)) forget(id);
   }
   function reset() {bindings=[];previous='';close();resetJump();}
-  return {decorate,refs,expire,trim,mutesChanged,forget,reset,resetJump,refresh,needHistory,key,jump};
+  return {decorate,reply,refs,expire,trim,mutesChanged,forget,reset,resetJump,refresh,needHistory,key,jump};
 }

@@ -141,18 +141,49 @@ func TestHomeChat(t *testing.T) {
 	for _, op := range []string{"read", "send", "react", "older"} {
 		refused(t, b.chatSync(url.Values{"op": {op}, "text": {"hello"}, "cursor": {l.ID}, "id": {l.ID}, "kind": {"thanks"}}))
 	}
+	roomRequest(t, a, "op", "react", "id", l.ID, "kind", "love")
 	roomRequest(t, mod, "op", "remove", "id", l.ID)
 	gone := roomRequest(t, a, "op", "read", "cursor", v.Cursor)
-	if len(gone.Lines) != 1 || gone.Lines[0].Name != "" || gone.Lines[0].ID != l.ID {
+	// An old client drops the original message only when Name is empty.
+	notice := chatLine{ID: l.ID, Removed: true, Change: true}
+	if len(gone.Lines) != 1 || gone.Lines[0] != notice || len(gone.Avatars) != 0 {
 		t.Fatal(gone)
 	}
-	if len(roomRequest(t, a, "op", "read").Lines) != 0 {
-		t.Fatal("removed message returned")
+	history := roomRequest(t, a, "op", "read")
+	notice.Change = false
+	if len(history.Lines) != 1 || history.Lines[0] != notice || len(history.Avatars) != 0 {
+		t.Fatal("expected an anonymous removal notice", history)
 	}
+	if fields, err := redis.StringMap(volatile.do("HGETALL", msg)); err != nil || len(fields) != 1 || fields["removed"] != "1" {
+		t.Fatal("expected only the removal marker", fields, err)
+	}
+	refused(t, a.chatSync(url.Values{"op": {"react"}, "id": {l.ID}, "kind": {"love"}}))
+	refused(t, mod.chatSync(url.Values{"op": {"remove"}, "id": {l.ID}}))
 	for range 3 {
 		roomRequest(t, a, "op", "send", "text", "hello")
 	}
 	refused(t, a.chatSync(url.Values{"op": {"send"}, "text": {"too fast"}}))
+}
+
+func TestChatProfile(t *testing.T) {
+	s, _, u := chatVoters(t, 2)
+	_, err := s.do("DEL", s.prefix+"chat-pass:alice")
+	must(t, err)
+	_, err = s.do("HSET", s.prefix+"u:bruno", "bio", "Hello", "created", 1700000000)
+	must(t, err)
+	a := u[0]
+	rec := httptest.NewRecorder()
+	a.w = rec
+	must(t, a.chatSync(url.Values{"op": {"profile"}, "target": {"bruno"}}))
+	var card map[string]string
+	must(t, json.Unmarshal(rec.Body.Bytes(), &card))
+	if len(card) != 2 || card["Bio"] != "Hello" || card["Joined"] != "14 Nov 2023" {
+		t.Fatal(card)
+	}
+	refused(t, a.chatSync(url.Values{"op": {"profile"}, "target": {"../alice"}}))
+	_, err = s.do("SET", s.prefix+"chat-ban:alice", time.Now().Add(time.Hour).UnixMilli())
+	must(t, err)
+	refused(t, a.chatSync(url.Values{"op": {"profile"}, "target": {"bruno"}}))
 }
 
 func TestHomeChatMute(t *testing.T) {
@@ -166,11 +197,20 @@ func TestHomeChatMute(t *testing.T) {
 	for _, target := range []string{"alice", "nobody", "../alice", "", "BOB"} {
 		refused(t, a.chatSync(url.Values{"op": {"mute"}, "target": {target}}))
 	}
+	art := defaultAvatar("custom")
+	_, err = s.do("HSET", s.prefix+"u:bruno", "avatar", art)
+	must(t, err)
 	m := roomRequest(t, a, "op", "mute", "target", "bruno", "revision", before.Revision)
 	if m.Muted == nil || len(*m.Muted) != 1 || (*m.Muted)[0] != "bruno" || m.PassUntil != 0 || m.Revision == before.Revision {
 		t.Fatal(m)
 	}
+	if m.Avatars["bruno"] != avatar("bruno", art) {
+		t.Fatal("missing custom avatar for silenced user without messages")
+	}
 	same := roomRequest(t, a, "op", "mute", "target", "bruno", "revision", m.Revision)
+	if len(same.Avatars) != 0 {
+		t.Fatal("unchanged list resent avatars")
+	}
 	if same.Muted != nil || same.Revision != m.Revision {
 		t.Fatal("non-idempotent mute", same)
 	}
@@ -248,6 +288,11 @@ func TestHomeChatHistory(t *testing.T) {
 	}
 	write("PEXPIREAT", p+last.Cursor, now-1)
 	refused(t, q.chatSync(url.Values{"op": {"react"}, "id": {last.Cursor}, "kind": {"love"}}))
+	for _, line := range roomRequest(t, q, "op", "read").Lines {
+		if line.ID == last.Cursor || line.Removed {
+			t.Fatal("expired message mistaken for moderator removal", line)
+		}
+	}
 	c := s.primary.Get()
 	defer c.Close()
 	_, err := chatScript.Do(c, p, "trim")
