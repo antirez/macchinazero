@@ -243,8 +243,16 @@ func TestHomeChatTimedHistoryTransition(t *testing.T) {
 	if n, err := redis.Int64(s.do("PEXPIRETIME", p+id)); err != nil || n != expiry {
 		t.Fatal("old expiry changed", n, err)
 	}
+	tab := roomRequest(t, q, "op", "read", "cursor", id)
+	if tab.Reset || tab.More || len(tab.Lines) != 0 || tab.Cursor != "0-0" {
+		t.Fatal("old tab replayed history", tab)
+	}
 	grantChatPass(t, s, "reader")
 	next := roomRequest(t, q, "op", "send", "text", "after upgrade", "cursor", old.First)
+	tab = roomRequest(t, q, "op", "read", "cursor", id)
+	if tab.Reset || len(tab.Lines) != 1 || tab.Lines[0].ID != next.Cursor {
+		t.Fatal("old tab missed the first new message", tab)
+	}
 	if len(next.Lines) != 1 || next.Lines[0].Text != "after upgrade" {
 		t.Fatal(next)
 	}

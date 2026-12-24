@@ -154,7 +154,13 @@ if not backwards then
     if events[1] and events[1][1]==cursor then
         table.remove(events,1)
     elseif cursor~='0-0' then
-        backwards,reset,cursor = true,1,''
+        -- An open tab may still be polling with the old stream's last
+        -- ID. Move it to the new feed without replaying a history page.
+        if call('XRANGE',p..'events',cursor,cursor,'COUNT',1)[1] then
+            cursor='0-0'
+        else
+            backwards,reset,cursor = true,1,''
+        end
     end
 end
 if backwards then
