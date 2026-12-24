@@ -11,7 +11,7 @@ export function banVotes({rows,enqueue,closePicker,replies,clock}) {
     stage={op,id};
     $('ban-title').textContent='Ban @'+target+' from Home chat for 1 hour?';
     $('ban-rule').textContent=op==='request-ban'
-      ?'This starts a two-minute vote. A majority of active members must agree, with at least two votes. Your vote counts immediately.'
+      ?'This starts a two-minute vote. A majority of active pass holders must agree, with at least two votes. Your vote counts immediately.'
       :'This affects Home chat only. Your vote counts immediately.';
     dialog.showModal();
   }
@@ -51,7 +51,7 @@ export function banVotes({rows,enqueue,closePicker,replies,clock}) {
     if (s<=0) {reset();return;}
     if (!current.Passed) $('ballot-clock').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
   }
-  function update(page,older) {
+  function update(page,older,participating) {
     const v=page.Ballot;
     if (dialog.open && (stage.op==='request-ban'
         ? v || !rows.has(stage.id)
@@ -69,7 +69,7 @@ export function banVotes({rows,enqueue,closePicker,replies,clock}) {
     if (v.Passed) return;
     source.dataset.source=v.Source;
     $('ballot-count').textContent=v.Yes+' / '+v.Need+' votes';
-    const note=v.Target===me?'You can’t vote on this':v.Voted?'You voted':v.Late?'For members present at the start':'';
+    const note=v.Target===me?'You can’t vote on this':v.Voted?'You voted':!participating?'Read only':v.Late?'For members present at the start':'';
     status.textContent=note;
     status.hidden=!note;
     vote.hidden=!!note;

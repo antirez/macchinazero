@@ -76,7 +76,8 @@ header{flex:none}
 /* Extend the hit area to 24px without changing the line box. */
 #log .counts button::after{content:"";position:absolute;inset:-4px -1px}
 #log .counts button[aria-pressed=true]{border-color:var(--accent);color:var(--active)}
-#log .counts button:hover{box-shadow:0 0 0 1px var(--accent)}
+#log .counts button:disabled{opacity:1;cursor:default}
+#log .counts button:enabled:hover{box-shadow:0 0 0 1px var(--accent)}
 #log .counts svg{height:16px;width:16px}
 #picker{position:fixed;max-width:calc(100vw - 8px);flex-wrap:wrap;display:flex;align-items:center;background:var(--paper);border:1px solid var(--border);z-index:5;box-shadow:3px 3px #100f2350;padding:4px}
 #picker button{height:40px;width:40px}
@@ -96,9 +97,16 @@ header{flex:none}
 #self:after{content:'>';color:var(--stamp)}
 #draft{background:none;resize:none;flex:1;font:15px/22px system-ui;min-width:0;min-height:24px;max-height:132px;padding:0;outline:none;border:none;color:var(--msg);box-shadow:none}
 #draft::placeholder{color:var(--stamp)}
-#chat #send{font:700 14px/1 var(--mono);background:var(--sun);color:#1f1b48;min-height:34px;padding:0 13px;gap:10px;box-shadow:2px 2px #ad7231}
-#chat #send:hover{background:#ffea9f}
-#chat #send:active{box-shadow:none;transform:translate(1px,1px)}
+#chat-access{display:flex;align-items:center;gap:14px;font-size:14px;color:var(--hint);line-height:1.4;padding-bottom:3px}
+#chat-access:not([hidden])+#composer {margin-top:8px}
+#chat-access:not([hidden])+#composer :is(.footnote,#price-hint) {display:none}
+#chat-access strong{color:var(--msg);font:700 14px var(--mono);margin-right:8px}
+#chat #join{margin-left:auto;white-space:nowrap}
+#chat #join .coin{width:17px;height:17px}
+#pass-time{font:600 12px var(--mono);white-space:nowrap;color:var(--active)}
+#chat :is(#send,#join){font:700 14px/1 var(--mono);background:var(--sun);color:#1f1b48;min-height:34px;padding:0 13px;gap:10px;box-shadow:2px 2px #ad7231}
+#chat :is(#send,#join):hover{background:#ffea9f}
+#chat :is(#send,#join):active{box-shadow:none;transform:translate(1px,1px)}
 #chat #send svg{width:14px;height:14px}
 .footnote{gap:20px;font-size:12px;margin-top:8px;color:var(--hint)}
 .footnote .privacy{margin-left:auto}
@@ -123,7 +131,11 @@ header{flex:none}
   .room-settings [role=switch][aria-checked=true] i:after{left:11px}
   .writing{padding:10px 11px max(8px,env(safe-area-inset-bottom))}
   .entry{padding-left:8px;gap:7px}
-  #chat #send{padding:0 12px;min-height:36px}
+  #chat-access{font-size:12px;gap:9px}
+  #chat-access strong{display:block;font-size:13px;margin:0 0 2px}
+  .footnote .privacy{display:none}
+  #pass-time{margin-left:auto;font-size:11px}
+  #chat :is(#send,#join){padding:0 12px;min-height:36px}
   #draft{font-size:16px}
   #self span,#self:after,.keys,#send span{display:none}
   .footnote{gap:5px;font-size:11px}
@@ -281,18 +293,18 @@ header{flex:none}
 #ballot-status {font:600 13px system-ui;color:var(--hint)}
 #chat #ballot-support {font:700 13px var(--mono);gap:5px;padding:8px 11px;background:var(--active);color:var(--paper);box-shadow:2px 2px var(--ink)}
 #chat #ballot-support:disabled {opacity:.65}
-:is(#ban-confirm,#price-confirm) .inline {display:flex;gap:12px;flex-wrap:wrap}
-dialog.panel:is(#ban-confirm,#price-confirm) {
+:is(#ban-confirm,#price-confirm,#join-confirm) .inline {display:flex;gap:12px;flex-wrap:wrap}
+dialog.panel:is(#ban-confirm,#price-confirm,#join-confirm) {
   margin:auto;color:var(--msg);background:var(--paper);width:min(460px,94vw);
   border:1px solid var(--border);padding:22px;box-shadow:4px 4px #11102055;
 }
 dialog.panel::backdrop {background:#0d092366}
-:is(#ban-confirm,#price-confirm) h2 {margin-top:0;overflow-wrap:anywhere;line-height:1.35}
-:is(#ban-confirm,#price-confirm) .inline {margin-bottom:0}
+:is(#ban-confirm,#price-confirm,#join-confirm) h2 {margin-top:0;overflow-wrap:anywhere;line-height:1.35}
+:is(#ban-confirm,#price-confirm,#join-confirm) .inline {margin-bottom:0}
 @media (max-width:770px) {
   #chat-ballot {padding:5px 12px 8px;gap:3px;font-size:13px}
   .ballot-progress,.ballot-topic {width:100%;gap:3px 8px;justify-content:space-between}
   .ballot-progress {font-size:12px}
   #chat #ballot-support {min-height:36px}
-  :is(#ban-confirm,#price-confirm) .inline button {padding:8px 10px;font-size:13px}
+  :is(#ban-confirm,#price-confirm,#join-confirm) .inline button {padding:8px 10px;font-size:13px}
 }

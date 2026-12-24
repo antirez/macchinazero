@@ -1,5 +1,5 @@
-import {mentions} from './chat-mentions.js?v=4';
-import {banVotes} from './chat-ban.js?v=1';
+import {mentions} from './chat-mentions.js?v=5';
+import {banVotes} from './chat-ban.js?v=2';
 
 // A single in-flight sync keeps history, reactions and sends in cursor order.
 // No transcript or draft is written to client storage.
@@ -7,6 +7,9 @@ const $ = id => document.getElementById(id);
 const room = $('chat'), log = $('log'), draft = $('draft'), picker = $('picker');
 const reactions = ['love','fun','insightful','thanks','wtf','sad'];
 const rows = new Map();
+const moderator=room.hasAttribute('data-moderator');
+let passUntil=0, participating;
+const passInfo=$('pass-note').textContent;
 let cursor = '', older = '', revision = '', offset = 0;
 let news = true, selected, timer, stopped = false, busy = false;
 const replies=mentions({rows,clock:()=>Date.now()+offset,resize:()=>keep(resize),
@@ -88,6 +91,64 @@ function error(text) {
   $('chat-error').hidden=!text;
 }
 
+// Reading never buys or renews a pass. Update existing lines only when
+// access changes, so normal polls leave selection and scroll state alone.
+function permissions(row) {
+  const nick=row.el.querySelector('.nick'), btn=row.el.querySelector('.add');
+  if (participating) {
+    nick.title='Reply to this line';
+    nick.tabIndex=0;
+    nick.setAttribute('role','button');
+  } else {
+    for (const attr of ['title','tabindex','role']) nick.removeAttribute(attr);
+  }
+  btn.hidden=!participating && !moderator;
+  btn.title=participating?'Free reactions and message actions':'Moderate message';
+  btn.setAttribute('aria-label',(participating?'React for free to ':'Moderate message by ')+row.name);
+  for (const b of row.el.querySelectorAll('.counts button')) b.disabled=!participating;
+}
+function access(until) {
+  passUntil=until;
+  const left=until-Date.now()-offset;
+  if (left>0) {
+    const min=Math.ceil(left/60000), label=(min>=60?Math.floor(min/60)+'h ':'')+(min%60?min%60+'m ':'')+'left';
+    const clock=$('pass-time');
+    if (clock.textContent!==label) {
+      clock.textContent=label;
+      clock.dateTime=new Date(until).toISOString();
+      clock.title='Chat pass ends at '+timeStr(until,true);
+    }
+  }
+  if (participating===(left>0)) return;
+  participating=left>0;
+  closePicker();
+  $('join-confirm').close();
+  $('chat-access').hidden=participating;
+  // Leave the unsent text selectable even if the user cannot renew yet.
+  draft.readOnly=!participating;
+  draft.disabled=false;
+  $('composer').hidden=!participating && !draft.value;
+  $('send').hidden=!participating;
+  if (participating) {
+    resize();
+  } else {
+    draft.blur();
+    $('ban-confirm').close();
+    $('ballot-support').hidden=true;
+    $('price-confirm').close();
+    $('format').setAttribute('aria-expanded','false');
+    $('help').hidden=true;
+    $('pass-note').textContent=draft.value?'Pass expired. Your draft is still here.':passInfo;
+  }
+  for (const row of rows.values()) if (row.name) permissions(row);
+}
+$('join').onclick=()=>$('join-confirm').showModal();
+$('join-cancel').onclick=()=>$('join-confirm').close();
+$('join-yes').onclick=()=>{
+  $('join-confirm').close();
+  $('join').disabled=enqueue({op:'join',cost:5});
+};
+
 function icon(btn,kind) {
   btn.innerHTML='<svg aria-hidden="true"><use href="/static/reactions.svg#'+kind+'"/></svg>';
 }
@@ -102,11 +163,13 @@ function counts(row,line) {
     btn.append(String(n));
     btn.setAttribute('aria-pressed',line.Mine===kind);
     btn.setAttribute('aria-label',kind+' '+n);
-    btn.title=kind+' · Free reaction';
+    btn.title=kind;
+    btn.disabled=!participating;
     btn.onclick=()=>react(row,kind);
   });
 }
 function react(row,kind) {
+  if (!participating) return;
   closePicker(true);
   enqueue({op:'react',id:row.id,kind:row.mine===kind?'':kind});
 }
@@ -124,14 +187,14 @@ function choose(row,btn) {
   selected={row,following:atEnd(),scrollTop:log.scrollTop};
   btn.setAttribute('aria-expanded','true');
   picker.replaceChildren();
-  for (const kind of reactions) {
+  for (const kind of participating?reactions:[]) {
     const b=child(picker,'button');
     icon(b,kind);
     b.title=kind+' · Free';
     b.setAttribute('aria-label',kind);
     b.onclick=()=>react(row,kind);
   }
-  if (room.hasAttribute('data-moderator')) {
+  if (moderator) {
     const b=child(picker,'button','remove');
     b.textContent='Remove';
     b.onclick=()=>{
@@ -141,7 +204,7 @@ function choose(row,btn) {
       }
     };
   }
-  ballot.addAction(picker,row);
+  if (participating) ballot.addAction(picker,row);
   const rect=btn.getBoundingClientRect();
   picker.hidden=false;
   picker.style.left=Math.max(4,rect.right-picker.offsetWidth)+'px';
@@ -243,11 +306,10 @@ function message(line,avatars) {
   counts(row,line);
   timestamp(word,row.el.ts);
   const btn=child(child(word,'span','react-anchor'),'button','add');
-  btn.title='Free reactions and message actions';
-  btn.setAttribute('aria-label','React for free to '+line.Name);
   btn.setAttribute('aria-expanded','false');
   btn.innerHTML='<svg aria-hidden="true"><use href="#add"/></svg>';
   btn.onclick=()=>choose(row,btn);
+  permissions(row);
   folds.observe(word);
   return row.el.classList.contains('addressed');
 }
@@ -293,7 +355,9 @@ function updateLabels() {
 }
 function apply(page,op) {
   offset=page.Now-Date.now();
-  if (page.Balance!=null) document.querySelector('[data-balance]').textContent=page.Balance;
+  access(page.PassUntil||0);
+  const balance=document.querySelector('[data-balance]');
+  if (page.Balance!=null && balance.textContent!==String(page.Balance)) balance.textContent=page.Balance;
   $('active').textContent=page.Active+' active';
   const initial=!cursor;
   if (op==='older') older=page.More?page.Cursor:'';
@@ -312,7 +376,7 @@ function apply(page,op) {
     if (live && mentioned) chime();
     live=!document.hidden && (initial || !page.More);
   }
-  ballot.update(page,older);
+  ballot.update(page,older,participating);
   expire();
   if (page.News || page.Lines || op==='older') updateLabels();
 }
@@ -323,8 +387,16 @@ async function request(fields) {
     signal:AbortSignal.timeout(10000)
   });
   if (!res.ok) {
+    if (res.status===402) {
+      keep(()=>access(0));
+      throw new Error('Your chat pass expired. Join again to participate.');
+    }
     if (res.status===401 || res.status===403) {
       stopped=true;
+      participating=undefined;
+      passUntil=0;
+      $('composer').hidden=$('chat-access').hidden=true;
+      $('join-confirm').close();
       closePicker();
       ballot.reset();
       folds.disconnect();
@@ -342,7 +414,7 @@ async function request(fields) {
         setTimeout(()=>{
           cursor=older=revision='';
           live=stopped=false;
-          $('send').disabled=draft.disabled=false;
+          $('send').disabled=false;
           error('');
           schedule(0);
         },wait*1000);
@@ -381,19 +453,31 @@ async function sync() {
     replies.refresh(older,back);
     if (action || $('chat-error').dataset.offline) error('');
     delete $('chat-error').dataset.offline;
+    if (data.op==='join' && participating) draft.focus({preventScroll:true});
     if (data.op==='send') {
       receipt=null;
-      if (draft.value===data.text) {draft.value='';replies.reset();resize();}
+      if (draft.value===data.text) {
+        draft.value='';
+        replies.reset();
+        resize();
+        if (!participating) {
+          $('composer').hidden=true;
+          $('pass-note').textContent=passInfo;
+        }
+      }
       follow();
     }
     if (replies.needHistory(older) || catchingUp && page.More || older && log.scrollHeight<=log.clientHeight+30) delay=80;
     if (!saving && !stopped) $('save').disabled=false;
   } catch (e) {
-    if (!action) {live=false;$('chat-error').dataset.offline='1';}
     const lost=data.cost && (e instanceof TypeError || e.name==='TimeoutError' || e.name==='SyntaxError');
-    error(lost?'No confirmation received. Retry this unchanged draft here within an hour to avoid a second charge.':e.message);
+    if (!action || lost && data.op==='join') {live=false;$('chat-error').dataset.offline='1';}
+    if (!lost) error(e.message);
+    else if (data.op==='join') error('No confirmation received. Checking your chat pass…');
+    else error('No confirmation received. Retry this unchanged draft here within an hour to avoid a second charge.');
     delay=5000;
   } finally {
+    if (data.op==='join') $('join').disabled=false;
     if (data.op==='send' && !stopped) $('send').disabled=false;
     if (data.op==='support-ban' || data.op==='request-ban') ballot.done();
     busy=false;
@@ -433,7 +517,7 @@ $('price-cancel').onclick=()=>price.close();
 $('price-yes').onclick=()=>{price.close();submit(true);};
 function submit(confirmed=false) {
   const text=draft.value;
-  if ($('send').disabled || !text.trim() || actions.length>=8) return;
+  if (!participating || $('send').disabled || !text.trim() || actions.length>=8) return;
   const action={op:'send',text,refs:replies.refs()};
   if (longMessage(text)) {
     if (!confirmed) {price.showModal();return;}
@@ -494,7 +578,7 @@ $('format').onclick=()=>{
 $('send').onclick=()=>submit();
 $('save').onclick=save;
 draft.onkeydown=e=>{
-  if (e.isComposing) return;
+  if (!participating || e.isComposing) return;
   if (replies.key(e)) {e.preventDefault();e.stopPropagation();return;}
   if (e.key==='Enter'&&!e.shiftKey) {e.preventDefault();submit();}
 };
@@ -526,5 +610,12 @@ document.addEventListener('visibilitychange',()=>{live=false;expire();schedule(0
 window.addEventListener('offline',()=>{live=false;});
 window.addEventListener('pageshow',e=>{if(e.persisted) {expire();schedule(0);}});
 window.addEventListener('online',()=>schedule(0));
-setInterval(()=>{expire();ballot.tick();},1000);
+setInterval(()=>{
+  expire();
+  ballot.tick();
+  if (participating) {
+    if (passUntil<=Date.now()+offset) keep(()=>access(0));
+    else access(passUntil);
+  }
+},1000);
 sync();

@@ -58,7 +58,7 @@ export function mentions({rows,clock,resize,load}) {
   function suggest() {
     const at=draft.selectionStart, before=draft.value.slice(0,at);
     const match=before.match(/(?:^|[\s([{,;:!?])(@[a-z0-9_]{0,16})$/i);
-    if (!match || at!==draft.selectionEnd || document.activeElement!==draft ||
+    if (draft.readOnly || !match || at!==draft.selectionEnd || document.activeElement!==draft ||
         /[a-z0-9_]/i.test(draft.value[at]||'') || before.split('`').length%2===0 ||
         /(?:^|\s)https?:\/\/\S*$/i.test(before)) {close();return;}
     start=at-match[1].length;
@@ -102,7 +102,7 @@ export function mentions({rows,clock,resize,load}) {
   }
   function complete(row,from,to=draft.selectionEnd) {
     close();
-    if (!rows.has(row.id)) return;
+    if (draft.readOnly || !rows.has(row.id)) return;
     const pad=from && !/[\s([{,;:!?]/.test(draft.value[from-1])?' ':'';
     const value=pad+'@'+row.name+(!/^[\s.,;:!?)]/.test(draft.value.slice(to))?' ':'');
     if (draft.value.length+value.length-(to-from)>draft.maxLength) return;
@@ -246,9 +246,6 @@ export function mentions({rows,clock,resize,load}) {
   // mentions. A typed, unselected handle has color but no inferred parent.
   function decorate(row,nick,msg,refs) {
     row.el.style.setProperty('--nick',color(row.name));
-    nick.title='Reply to this line';
-    nick.tabIndex=0;
-    nick.setAttribute('role','button');
     nick.onclick=()=>complete(row,draft.selectionStart);
     nick.onkeydown=e=>{
       if (e.key==='Enter'||e.key===' ') {e.preventDefault();nick.click();}

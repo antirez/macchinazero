@@ -21,6 +21,7 @@ func chatVoters(t *testing.T, n int) (*store, *store, []*request) {
 	for i, name := range []string{"alice", "bruno", "carol", "david", "elena", "operator"} {
 		_, err := s.do("HSET", s.prefix+"u:"+name, "balance", 10)
 		must(t, err)
+		grantChatPass(t, s, name)
 		q := authorRequest(t, s, name, now)
 		q.room = room
 		if i < n {
@@ -71,7 +72,7 @@ func TestHomeChatBan(t *testing.T) {
 		t.Fatal(step.Ballot)
 	}
 	// The same poll stays open at exactly half even after a departure.
-	_, err := volatile.do("ZREM", s.prefix+"chat:readers", "alice")
+	_, err := volatile.do("ZREM", s.prefix+"chat:participants", "alice")
 	must(t, err)
 	if roomRequest(t, target, "op", "read").Ballot.Need != 3 {
 		t.Fatal("moving majority")

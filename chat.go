@@ -64,7 +64,7 @@ type chatBallot struct {
 type chatUpdate struct {
 	Ballot                  *chatBallot `json:",omitempty"`
 	Balance                 *int64      `json:",omitempty"`
-	Now                     int64
+	Now, PassUntil          int64
 	Active                  int
 	Cursor, First, Revision string
 	More                    bool
@@ -123,7 +123,7 @@ func (q *request) chatAccess(rev string) (*chatUpdate, error) {
 		return nil, &problem{http.StatusForbidden, "Home chat participants voted to ban you from this room until " + time.UnixMilli(end).UTC().Format("15:04:05 UTC") + ". You can still use the rest of the site."}
 	}
 	var fields []any
-	rest, err = redis.Scan(rest, &fields)
+	rest, err = redis.Scan(rest, &page.PassUntil, &fields)
 	if err != nil {
 		return nil, err
 	}
@@ -183,7 +183,7 @@ func (q *request) chatVote(op, id string) (int64, error) {
 	}
 	switch proof[0] {
 	case "inactive":
-		return 0, bad("Rejoin Home chat before voting.")
+		return 0, bad("Join Home chat before voting. If you don’t see Join, open /chat in a new tab.")
 	case "gone":
 		return 0, bad("That message is no longer available.")
 	case "small":
@@ -258,7 +258,7 @@ func (q *request) payForChat(nonce string) (*int64, error) {
 		return nil, errors.New("invalid chat payment response")
 	}
 	ticket := q.sign("chat-long", q.User.Name, nonce)
-	amount, err := q.run(chatChargeScript, q.User.Name, ticket)
+	amount, err := q.run(chatChargeScript, q.User.Name, "long", ticket)
 	if err != nil {
 		return nil, err
 	}
@@ -268,6 +268,12 @@ func (q *request) payForChat(nonce string) (*int64, error) {
 
 func slowChat() error {
 	return &problem{http.StatusTooManyRequests, "Please wait a few seconds and try again."}
+}
+
+func chatPassRequired() error {
+	// Older open tabs can show this plain-text error and retain the draft,
+	// but have no purchase button or automatic version check.
+	return &problem{http.StatusPaymentRequired, "Reading is free. To participate for 8 hours, open /chat in a new tab and join for 5 streetcred. Then return here to send your draft."}
 }
 
 func (q *request) chatSync(f url.Values) error {
@@ -280,6 +286,30 @@ func (q *request) chatSync(f url.Values) error {
 	}
 	switch op {
 	case "read":
+	case "join":
+		if q.User == nil {
+			return &problem{http.StatusUnauthorized, "Sign in to join Home chat."}
+		}
+		if f.Get("cost") != "5" {
+			return bad("Confirm the 5 streetcred price before joining Home chat.")
+		}
+		// Avoid taking payment when the separate chat server is offline.
+		c := q.room.pool.Get()
+		_, err := c.Do("PING")
+		c.Close()
+		if err != nil {
+			return err
+		}
+		amount, err := q.run(chatChargeScript, q.User.Name, "join")
+		if err != nil {
+			return err
+		}
+		n, err := strconv.ParseInt(amount, 10, 64)
+		if err != nil {
+			return err
+		}
+		balance = &n
+		op = "read"
 	case "request-ban", "support-ban":
 		amount, err := q.chatVote(op, id)
 		if err != nil {
@@ -344,6 +374,9 @@ func (q *request) chatSync(f url.Values) error {
 	if err != nil {
 		return err
 	}
+	if page.PassUntil == 0 && (op == "send" || op == "react") {
+		return chatPassRequired()
+	}
 	var banned string
 	var start any
 	if paid {
@@ -358,15 +391,18 @@ func (q *request) chatSync(f url.Values) error {
 			op = "paid"
 		}
 	}
+	if balance == nil && op == "read" {
+		balance = &q.User.Balance
+	}
 	page.Balance = balance
 	if v := page.Ballot; v != nil {
 		start = v.start
-		if v.Passed && !paid && balance != nil {
+		if v.Passed && (f.Get("op") == "request-ban" || f.Get("op") == "support-ban") {
 			banned = v.Target
 		}
 	}
 	c := q.room.pool.Get()
-	result, err := redis.Values(chatScript.Do(c, q.prefix+"chat:", op, q.User.Name, cursor, id, value, refs, start, banned))
+	result, err := redis.Values(chatScript.Do(c, q.prefix+"chat:", op, q.User.Name, cursor, id, value, refs, start, banned, page.PassUntil))
 	c.Close()
 	if err != nil {
 		return err
@@ -377,6 +413,8 @@ func (q *request) chatSync(f url.Values) error {
 		return err
 	}
 	switch status {
+	case "expired":
+		return chatPassRequired()
 	case "gone":
 		return &problem{http.StatusGone, "This message has expired or been removed."}
 	case "slow":

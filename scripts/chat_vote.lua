@@ -10,6 +10,7 @@ local function banned(user) return call('EXISTS',p..'chat-ban:'..user)==1 end
 local function member(user) return call('HGET',p..'u:'..user,'created') and not barred(p,user,'',now) end
 local function field(key) return call('HGET',poll,key) end
 if not member(who) or banned(who) then return '!Home chat is unavailable.' end
+if call('EXISTS',p..'chat-pass:'..who)==0 then return '!Join Home chat before voting.' end
 local opening = op=='request-ban'
 if opening then
     if call('EXISTS',poll)==1 then return '!A chat vote is already in progress.' end

@@ -553,8 +553,18 @@ backward, reconnects resume after the newest observed event. The room
 counts one visit per account over a 45-second window. The existing game
 lobby check carries the five-minute activity indicator.
 
-The room checks who wrote the selected message, counts active readers and
-checks arrival times. The main database holds one two-minute ballot, with
+Signed-in members can always read and save the room unless banned.
+Joining debits 5 streetcred and sets `chat-pass:<name>` on the main
+database in one Lua call. The value is the expiry in Unix milliseconds.
+The eight-hour TTL never slides. Only an explicit purchase after expiry
+can start a new window. Sending, reacting and voting require this pass.
+Home moderators retain their removal tools without one.
+
+The room checks who wrote the selected message and counts active pass
+holders in `chat:participants`. Each score expires at the earlier of the
+heartbeat deadline and the end of the pass. Only accounts already
+participating at the start of a vote can support it. The main database
+holds one two-minute ballot, with
 a fixed threshold of half the initial active count rounded down plus one
 (minimum two). Each vote and its one-point charge are atomic. On passage,
 the voters are cleared, the room displays the result for eight seconds

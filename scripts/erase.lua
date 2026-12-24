@@ -107,7 +107,7 @@ if receipt and receipt ~= '' then
     call('SET',p..'receipt:'..receipt,id,'XX','EX',2592000)
 end
 call('ZREM',p..'erasing',name)
-call('DEL',job)
+call('DEL',job,p..'chat-pass:'..name)
 -- Retirement invalidated all bylines. Each item was invalidated when
 -- it was erased, and completing the private receipt changes no page.
 return 'done'

@@ -49,6 +49,7 @@ func TestHomeChat(t *testing.T) {
 	room := &chatRoom{pool: volatile.primary}
 	a, b, mod := authorRequest(t, s, "alice", now), authorRequest(t, s, "david", now), authorRequest(t, s, "operator", now)
 	a.room, b.room, mod.room = room, room, room
+	grantChatPass(t, s, "alice", "david")
 	must(t, a.login("alice", key))
 	cookie := a.w.(*httptest.ResponseRecorder).Result().Cookies()[0]
 	getPage(t, a.app, "/chat", 303, nil)
@@ -186,6 +187,7 @@ func TestHomeChatHistory(t *testing.T) {
 	if len(seen) != 110 {
 		t.Fatal("incomplete", len(seen))
 	}
+	grantChatPass(t, s, "reader")
 	last := roomRequest(t, q, "op", "send", "text", "catch up", "cursor", cursor)
 	if len(last.Lines) != 1 || last.Lines[0].Text != "catch up" {
 		t.Fatal(last)
@@ -230,6 +232,7 @@ func TestHomeChatMentions(t *testing.T) {
 	room := &chatRoom{pool: s.primary}
 	a, b, mod := authorRequest(t, s, "alice", now), authorRequest(t, s, "david", now), authorRequest(t, s, "operator", now)
 	a.room, b.room, mod.room = room, room, room
+	grantChatPass(t, s, "alice", "david")
 	first := roomRequest(t, a, "op", "send", "text", "original").Lines[0].ID
 	key := s.prefix + "chat:" + first
 	expires, err := redis.Int64(s.do("PEXPIRETIME", key))
