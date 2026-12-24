@@ -1,5 +1,5 @@
 {{define "layout"}}<!doctype html>
-<html lang="en">
+<html lang="en"{{if .Refreshable}} data-release="{{webRelease}}"{{end}}>
 <head>
 <meta charset="utf-8">
 <meta name="color-scheme" content="light">
@@ -31,21 +31,21 @@
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" sizes="any">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="manifest" href="/static/site.webmanifest">
-<link rel="stylesheet" href="/static/site.css?v=152">
+<link rel="stylesheet" href="/static/site.css?v={{webRelease}}">
 {{if eq .View "chat"}}
-<link rel="stylesheet" href="/static/chat.css?v=10">
-<script type="module" src="/static/chat.js?v=6"></script>
+<link rel="stylesheet" href="/static/chat.css?v={{webRelease}}">
+<script type="module" src="/static/chat.js?v={{webRelease}}"></script>
 {{end}}
 {{$earlyControls := or .Followed (eq .View "thread" "feed" "submit")}}
-{{if $earlyControls}}<link rel="preload" href="/static/controls.js?v=7" as="script">{{end}}
+{{if $earlyControls}}<link rel="preload" href="/static/controls.js?v={{webRelease}}" as="script">{{end}}
 {{range .Feeds}}<link rel="alternate" type="application/rss+xml" title="{{.Title}}" href="{{.URL}}">
 {{end}}
 {{if not .Offer}}
 <script src="/static/landscape.js?v=2"></script>
 <script src="/static/sky.js?v=5"></script>
 {{end}}
-{{if not $earlyControls}}<script src="/static/controls.js?v=7" defer></script>{{end}}
-<script src="/static/app.js?v=63" defer></script>
+{{if not $earlyControls}}<script src="/static/controls.js?v={{webRelease}}" defer></script>{{end}}
+<script src="/static/app.js?v={{webRelease}}" defer></script>
 {{if or (eq .View "submit") (eq .View "edit")}}<script src="/static/story.js?v=5" defer></script>{{end}}
 {{$writing := .WritingMode}}
 {{if $writing}}<link rel="stylesheet" href="/static/writer.css?v=2">{{end}}
@@ -142,7 +142,7 @@
   {{end}}
 </header>
 <main id="main">
-{{if $earlyControls}}<script src="/static/controls.js?v=7"></script>{{end}}
+{{if $earlyControls}}<script src="/static/controls.js?v={{webRelease}}"></script>{{end}}
 {{if and .ShowWelcome .User}}<div class="fresh">{{template "welcome" .}}</div>{{end}}
 {{if eq .View "chat"}}{{template "chat" .}}
 {{else if eq .View "feed"}}{{template "feed" .}}

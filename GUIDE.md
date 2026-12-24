@@ -91,6 +91,13 @@ commit and application SHA256. Use `make release OUT=/absolute/path` for
 a different destination. Generated binaries and private site configuration
 stay outside version control.
 
+The server fingerprints the embedded web files at startup. The existing
+header and chat polls carry this fingerprint in `X-MZ-Release`. Idle
+reading pages refresh when the header is visible and the version changes.
+Chat checks its own poll, including on phones. A draft, an open dialog
+or reading earlier lines defers the refresh. Editors and Miniere games
+stay on their current version until navigation.
+
     make demo
 
 Open http://127.0.0.1:8080 and use the temporary operator key printed in your

@@ -25,6 +25,7 @@ var justPostedInit string
 var homeFoldInit string
 
 var helpers = template.FuncMap{
+	"webRelease":        func() string { return webRelease },
 	"dailyEarningLimit": func() int { return dailyEarningLimit },
 	"themeInit":         func() template.JS { return template.JS(themeInit) },
 	"justPostedInit":    func() template.JS { return template.JS(justPostedInit) },

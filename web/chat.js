@@ -351,6 +351,9 @@ async function request(fields) {
     const message=await res.text();
     throw new Error(message.length<240 ? message.trim() : 'Chat unavailable. Reload to reconnect.');
   }
+  if (fields.op==='read' && !saving && !actions.length && !selected && !draft.value && atEnd()) {
+    window.refreshIfChanged?.(res);
+  }
   return res.json();
 }
 const actions=[];

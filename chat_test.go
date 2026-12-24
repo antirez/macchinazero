@@ -53,6 +53,9 @@ func TestHomeChat(t *testing.T) {
 	cookie := a.w.(*httptest.ResponseRecorder).Result().Cookies()[0]
 	getPage(t, a.app, "/chat", 303, nil)
 	html := getPage(t, a.app, "/chat", 200, cookie).Body.String()
+	if !strings.Contains(html, `data-release="`+webRelease+`"`) || !strings.Contains(html, "/static/chat.js?v="+webRelease) {
+		t.Fatal("missing chat release")
+	}
 	if !strings.Contains(html, `id="chat" data-csrf=`) || strings.Contains(html, "data-moderator") {
 		t.Fatal("wrong room or permissions")
 	}
@@ -65,6 +68,9 @@ func TestHomeChat(t *testing.T) {
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	a.ServeHTTP(rec, req)
+	if rec.Header().Get("X-MZ-Release") != webRelease {
+		t.Fatal("missing chat release on sync")
+	}
 	if rec.Code != http.StatusForbidden {
 		t.Fatal("CSRF", rec.Code)
 	}

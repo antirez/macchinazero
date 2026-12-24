@@ -18,6 +18,29 @@ import (
 
 const smallFormLimit = 32 << 10
 
+// All workers serving the same UI report the same release, even after a
+// restart. A deploy needs no version flag or per-request filesystem work.
+var webRelease = func() string {
+	h := sha256.New()
+	entries, err := files.ReadDir("web")
+	if err != nil {
+		panic(err)
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() {
+			continue
+		}
+		data, err := files.ReadFile("web/" + name)
+		if err != nil {
+			panic(err)
+		}
+		h.Write([]byte(name + "\x00"))
+		h.Write(data)
+	}
+	return base64.RawURLEncoding.EncodeToString(h.Sum(nil)[:12])
+}()
+
 type problem struct {
 	code    int
 	message string
@@ -196,6 +219,9 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if r.URL.Path == "/miniere/queues" || r.URL.Path == "/chat/sync" {
+		h.Set("X-MZ-Release", webRelease)
+	}
 	if r.Method == "GET" && r.URL.Path == "/miniere/queues" {
 		a.mineOccupancy(w, now)
 		return

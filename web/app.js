@@ -423,6 +423,29 @@ try {
   }
 } catch {} // Storage may be disabled.
 
+// Use the existing header and chat polls. Only inspect forms on a release
+// change, without adding any input handlers to the comment editor.
+function refreshIfChanged(res) {
+  const current=document.documentElement.dataset.release;
+  if (!current || !res.ok || document.hidden) return;
+  const next=res.headers.get('X-MZ-Release');
+  if (!next || next===current) return;
+  if ($('dialog[open],form[inert],[data-busy],input:focus,select:focus,[contenteditable=true]')) return;
+  if ($('textarea:focus:not(#draft)') || !window.getSelection()?.isCollapsed) return;
+  for (const field of document.querySelectorAll('textarea,input:not([type=hidden])')) {
+    if (field.type==='checkbox' || field.type==='radio') {
+      if (field.checked!==field.defaultChecked) return;
+    } else if (field.value!==field.defaultValue) return;
+  }
+  // A short-lived cached poll or two workers handing over must not loop.
+  try {
+    const last=Number(sessionStorage.getItem('mz:refreshed'));
+    if (Date.now()-last<60000) return;
+    sessionStorage.setItem('mz:refreshed',String(Date.now()));
+  } catch {} // No storage required for a normal reload.
+  location.reload();
+}
+
 // Only check for open games while the header is on screen.
 const arcade=$('.arcade');
 if(arcade&&'IntersectionObserver' in window){
@@ -433,6 +456,9 @@ if(arcade&&'IntersectionObserver' in window){
     timer=setTimeout(checkGames,15000);
     try{
       const res=await fetch('/miniere/queues',{credentials:'omit'});
+      // The queue response may be cached for two seconds. Chat also
+      // polls on phones where the header is hidden and knows about drafts.
+      if (performance.now()>2500 && !$('#chat')) refreshIfChanged(res);
       const chat=$('.chat-link');
       if(chat&&res.ok){
         const active=res.headers.get('X-Chat-Active')==='1';

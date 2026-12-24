@@ -71,6 +71,19 @@ type page struct {
 	Offer                    *keyOffer
 }
 
+// Only idle reading views may reload. Never replay a form submission or
+// interrupt an editor, account setup, moderation workflow or game.
+func (p *page) Refreshable() bool {
+	if p.request == nil || p.r == nil || p.r.Method != "GET" || p.Offer != nil || p.Retry != nil {
+		return false
+	}
+	switch p.View {
+	case "chat", "feed", "thread", "about", "privacy", "communities", "modlog", "streetcred":
+		return true
+	}
+	return false
+}
+
 func (q *request) read(path string) error {
 	args := q.r.URL.Query()
 	p := &page{request: q, Path: path, Return: localPath(q.r.URL.RequestURI()), View: "feed"}

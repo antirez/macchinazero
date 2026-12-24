@@ -798,6 +798,52 @@ async function click(choice) {
 	}
 }
 
+func TestIdleWebRefresh(t *testing.T) {
+	p := &page{request: &request{r: httptest.NewRequest("GET", "/", nil)}, View: "feed"}
+	if !p.Refreshable() {
+		t.Fatal("reading view cannot refresh")
+	}
+	for _, view := range []string{"submit", "edit", "account", "miniere"} {
+		p.View = view
+		if p.Refreshable() {
+			t.Fatal("unsafe refresh", view)
+		}
+	}
+	p.View, p.r.Method = "thread", "POST"
+	if p.Refreshable() {
+		t.Fatal("auto refresh would replay a POST")
+	}
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no JavaScript runtime")
+	}
+	const test = `
+const assert=require("node:assert/strict");
+let modal=false, count=0, last;
+const draft={value:"new comment",defaultValue:""};
+const document={
+  documentElement:{dataset:{release:"current"}},addEventListener(){},
+  querySelector:s=>s.includes("dialog[open]") && modal,querySelectorAll:()=>[]
+};
+const ctx={document,window:{getSelection:()=>({isCollapsed:true}),addEventListener(){}},
+  sessionStorage:{getItem:()=>last,setItem:(key,v)=>{last=v}},
+  location:{reload(){count++;}},setInterval(){}};
+require("node:vm").runInNewContext(["controls","app"].map(name => require("node:fs").readFileSync("web/"+name+".js","utf8")).join("\n"),ctx);
+document.querySelectorAll=()=>[draft];
+function poll(release) {ctx.refreshIfChanged({ok:true,headers:{get:()=>release}});}
+poll("next");
+draft.value="";
+modal=true;poll("next");
+modal=false;poll("current");poll(null);
+document.hidden=true;poll("next");
+assert.equal(count,0);
+document.hidden=false;poll("next");poll("next");
+assert.equal(count,1);
+`
+	if out, err := exec.Command("node", "-e", test).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+}
+
 func TestNativeCommentTyping(t *testing.T) {
 	if _, err := exec.LookPath("node"); err != nil {
 		t.Skip("no JavaScript runtime")
