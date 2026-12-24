@@ -165,6 +165,27 @@ func TestHomeChat(t *testing.T) {
 	refused(t, a.chatSync(url.Values{"op": {"send"}, "text": {"too fast"}}))
 }
 
+func TestChatProfile(t *testing.T) {
+	s, _, u := chatVoters(t, 2)
+	_, err := s.do("DEL", s.prefix+"chat-pass:alice")
+	must(t, err)
+	_, err = s.do("HSET", s.prefix+"u:bruno", "bio", "Hello", "created", 1700000000)
+	must(t, err)
+	a := u[0]
+	rec := httptest.NewRecorder()
+	a.w = rec
+	must(t, a.chatSync(url.Values{"op": {"profile"}, "target": {"bruno"}}))
+	var card map[string]string
+	must(t, json.Unmarshal(rec.Body.Bytes(), &card))
+	if len(card) != 2 || card["Bio"] != "Hello" || card["Joined"] != "14 Nov 2023" {
+		t.Fatal(card)
+	}
+	refused(t, a.chatSync(url.Values{"op": {"profile"}, "target": {"../alice"}}))
+	_, err = s.do("SET", s.prefix+"chat-ban:alice", time.Now().Add(time.Hour).UnixMilli())
+	must(t, err)
+	refused(t, a.chatSync(url.Values{"op": {"profile"}, "target": {"bruno"}}))
+}
+
 func TestHomeChatMute(t *testing.T) {
 	s, _, u := chatVoters(t, 3)
 	a, b := u[0], u[1]

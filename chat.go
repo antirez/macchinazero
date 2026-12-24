@@ -292,6 +292,23 @@ func chatPassRequired() error {
 	return &problem{http.StatusPaymentRequired, "Reading is free. To participate for 8 hours, open /chat in a new tab and join for " + num(chatPassCost) + " streetcred. Then return here to send your draft."}
 }
 
+// Load the public summary only when a reader opens an avatar.
+func (q *request) chatProfile(name string) error {
+	if _, err := q.chatAccess("-", "profile", ""); err != nil {
+		return err
+	}
+	user, err := q.lookup(name)
+	if err != nil {
+		return err
+	}
+	q.w.Header().Set("Content-Type", "application/json")
+	q.w.Header().Set("Cache-Control", "no-store")
+	return json.NewEncoder(q.w).Encode(struct{ Joined, Bio string }{
+		Joined: time.Unix(user.Created, 0).UTC().Format("2 Jan 2006"),
+		Bio:    user.Bio,
+	})
+}
+
 func (q *request) chatSync(f url.Values) error {
 	op, cursor, id, value := f.Get("op"), f.Get("cursor"), f.Get("id"), ""
 	var refs string
@@ -303,6 +320,8 @@ func (q *request) chatSync(f url.Values) error {
 	var target string
 	switch op {
 	case "read":
+	case "profile":
+		return q.chatProfile(f.Get("target"))
 	case "mute", "unmute":
 		target = f.Get("target")
 		if !username.MatchString(target) || q.User == nil || target == q.User.Name {

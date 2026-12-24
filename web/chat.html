@@ -58,6 +58,15 @@
 </div>
 </div>
 </section>
+<dialog class="panel" id="chat-profile" aria-labelledby="profile-name">
+  <div class="profile-heading">
+    <div id="profile-avatar"></div>
+    <div><h2 id="profile-name"></h2><span id="profile-since"></span></div>
+    <button id="profile-close" aria-label="Close profile" autofocus>×</button>
+  </div>
+  <p id="profile-bio" dir="auto" hidden></p>
+  <a id="profile-link" target="_blank" rel="noopener noreferrer">View full profile ↗</a>
+</dialog>
 <dialog class="panel" id="mute-panel" aria-labelledby="mute-title">
   <h2 id="mute-title"><svg aria-hidden="true"><use href="#silenced-person"/></svg>Silenced Users<span id="mute-total"></span></h2>
   <p id="mute-info" hidden>Only you see this list. Silencing hides messages and mention alerts on all your devices.</p>

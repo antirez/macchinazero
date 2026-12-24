@@ -152,6 +152,28 @@ function error(text) {
 }
 
 const mutePanel=$('mute-panel');
+const profile=$('chat-profile');
+$('profile-close').onclick=()=>profile.close();
+async function openProfile(row) {
+  closePicker();
+  profile.dataset.id=row.id;
+  $('profile-name').textContent='@'+row.name;
+  $('profile-avatar').replaceChildren(row.el.querySelector('.avatar').cloneNode(true));
+  $('profile-link').href='/u/'+encodeURIComponent(row.name);
+  const bio=$('profile-bio'), since=$('profile-since');
+  bio.hidden=true;
+  since.textContent='Loading profile…';
+  profile.showModal();
+  try {
+    const data=await request({op:'profile',target:row.name});
+    if (!profile.open || profile.dataset.id!==row.id) return;
+    since.textContent='Joined '+data.Joined;
+    bio.textContent=data.Bio;
+    bio.hidden=!data.Bio;
+  } catch {
+    if (profile.dataset.id===row.id) since.textContent='Profile unavailable';
+  }
+}
 $('muted').onclick=()=>{
   closePicker();
   mutePanel.showModal();
@@ -182,6 +204,7 @@ function updateMutes(names,avatars) {
     (next?.querySelector('button') || $('mute-close')).focus();
   }
   if (selected && muted.has(selected.row.name)) closePicker();
+  if (profile.open && muted.has(rows.get(profile.dataset.id)?.name)) profile.close();
   for (const row of rows.values()) if (row.name) row.el.hidden=muted.has(row.name);
   replies.mutesChanged();
 }
@@ -392,6 +415,7 @@ function remove(row) {
   folds.unobserve(row.el.querySelector('.wording'));
   if (selected?.row===row) closePicker();
   if (removeDialog.dataset.id===row.id) removeDialog.close();
+  if (profile.dataset.id===row.id) profile.close();
   replies.forget(row.id);
   rows.delete(row.id);
   row.el.remove();
@@ -435,7 +459,12 @@ function message(line,avatars) {
   const passage=child(word,'span','passage');
   passage.id='message-'+id;
   const nick=child(passage,'span','nick');
-  nick.innerHTML=avatars[row.name];
+  const avatar=child(nick,'button','profile-button');
+  avatar.innerHTML=avatars[row.name];
+  avatar.setAttribute('aria-label','View profile of @'+row.name);
+  avatar.setAttribute('aria-haspopup','dialog');
+  avatar.dataset.hint='View profile';
+  avatar.onclick=()=>openProfile(row);
   const handle=child(nick,removed?'span':'button','handle');
   handle.textContent=row.name;
   if (!removed) handle.onclick=()=>replies.reply(row);
@@ -569,6 +598,7 @@ async function request(fields) {
       $('composer').hidden=$('chat-access').hidden=true;
       $('join-confirm').close();
       removeDialog.close();
+      profile.close();
       $('toast').hidden=true;
       closePicker();
       ballot.reset();

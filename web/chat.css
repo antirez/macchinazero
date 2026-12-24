@@ -208,9 +208,11 @@ header{flex:none}
 }
 #log .handle:disabled {opacity:1;cursor:default}
 #log .handle:enabled:hover {text-decoration:underline;text-underline-offset:3px}
-#log .nick .avatar {
-  position:absolute;left:calc(-1 * var(--indent));top:50%;transform:translateY(-50%);
+#log .profile-button {
+  position:absolute;left:calc(-1 * var(--indent) - 2px);top:50%;transform:translateY(-50%);
+  width:25px;height:24px;border-radius:50%;
 }
+#log .profile-button:hover .avatar {outline:1px solid var(--nick);outline-offset:1px}
 #log .notice-line .nick svg {position:absolute;left:2px;top:2px;width:16px}
 #self span {text-box:trim-both cap alphabetic}
 #log .line:not(.notice-line,.removed-line) .wording {padding-right:33px}
@@ -327,6 +329,17 @@ header{flex:none}
 #mute-list button {flex:none;margin-left:auto;padding:8px 10px;font-size:13px;box-shadow:none;background:transparent;color:var(--active)}
 #mute-list button:hover {background:var(--react);border-color:var(--active)}
 #mute-close {align-self:flex-end;margin-top:18px}
+
+dialog.panel#chat-profile {width:min(380px,94vw);max-height:90dvh;padding:20px}
+.profile-heading {display:flex;align-items:center;gap:12px}
+#profile-avatar .avatar {width:48px;height:48px}
+#profile-name {font:700 17px var(--mono)}
+#profile-since {font-size:13px;color:var(--hint)}
+#profile-close {align-self:flex-start;margin:-8px -8px 0 auto;min-width:36px;min-height:36px;padding:0;box-shadow:none;background:none;font:24px system-ui;color:var(--hint)}
+#profile-close:hover {color:var(--active)}
+#profile-bio {white-space:pre-wrap;max-height:32dvh;overflow:auto}
+#profile-link {display:inline-block;margin-top:12px;font-size:14px;font-weight:600}
+#profile-bio:not([hidden])+#profile-link {margin-top:0}
 
 /* Room votes stay outside the transcript and its text export. */
 #chat button.mention:disabled {pointer-events:none;opacity:1;text-decoration:none}
