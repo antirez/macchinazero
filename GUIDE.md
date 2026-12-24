@@ -562,6 +562,13 @@ The eight-hour TTL never slides. Only an explicit purchase after expiry
 can start a new window. Sending, reacting and voting require this pass.
 Home moderators retain their removal tools without one.
 
+Personal mutes are free, including in read-only mode. The site stores up to
+256 names per member in `chat-muted:<name>`. The member’s own revision
+travels with the news revision so ordinary polls need no list scan. The
+client hides muted messages, skips alerts and completion, and excludes them
+from text downloads. The room still counts muted members in presence and
+votes. Account export includes the list and account closure clears it.
+
 The room checks who wrote the selected message and counts active pass
 holders in `chat:participants`. Each score expires at the earlier of the
 heartbeat deadline and the end of the pass. Only accounts already

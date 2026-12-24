@@ -86,6 +86,9 @@ for i=1,#members,2 do
         call('HSET',job,'member',members[i-1])
         return 'more'
     end
+    if call('SREM',p..'chat-muted:'..other,name)==1 then
+        call('HINCRBY',p..'u:'..other,'chat-mute-rev',1)
+    end
     budget = budget - count
     local rows = call('LRANGE',key,0,-1)
     for j,row in ipairs(rows) do

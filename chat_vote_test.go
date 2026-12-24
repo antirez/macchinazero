@@ -114,7 +114,7 @@ func TestHomeChatBan(t *testing.T) {
 		}
 		refused(t, target.chatSync(url.Values{"op": {op}, "id": {id}, "text": {"hello"}, "cursor": {line}, "kind": {"love"}}))
 	}
-	if _, err := target.chatAccess("-"); err == nil || target.w.Header().Get("Retry-After") == "" {
+	if _, err := target.chatAccess("-", "", ""); err == nil || target.w.Header().Get("Retry-After") == "" {
 		t.Fatal("room still accessible", err)
 	}
 	if got, _ := redis.String(s.do("HGET", s.prefix+"u:david", "blocked:")); got != "" {

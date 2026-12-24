@@ -19,7 +19,7 @@ function excerpt(el,row) {
   el.append(row.el.querySelector('.avatar').cloneNode(true),name,text,row.el.querySelector('time').cloneNode(true));
 }
 
-export function mentions({rows,earlier,clock,resize,load}) {
+export function mentions({rows,earlier,muted,clock,resize,load}) {
   $('chat').style.setProperty('--me',color(me));
   let searching=false, choices=[], index=0, start=0, previous='', bindings=[];
   let pending, origin, lit, trigger, glow;
@@ -34,7 +34,7 @@ export function mentions({rows,earlier,clock,resize,load}) {
     const cutoff=clock()-recent;
     for (let el=log.lastElementChild;el && el.ts>cutoff;el=el.previousElementSibling) {
       const row=rows.get(el.dataset.key);
-      if (!row?.name || names.has(row.name) || !row.name.startsWith(prefix)) continue;
+      if (!row?.name || el.hidden || names.has(row.name) || !row.name.startsWith(prefix)) continue;
       names.add(row.name);
       matches.push(row);
       if (matches.length===5) break;
@@ -216,6 +216,7 @@ export function mentions({rows,earlier,clock,resize,load}) {
     if (!pending) return;
     const target=rows.get(pending.dataset.source);
     if (!target) return;
+    if (target.el.hidden) {resetJump();return;}
     back.hidden=true;
     origin=pending;
     pending=null;
@@ -273,9 +274,11 @@ export function mentions({rows,earlier,clock,resize,load}) {
         el.style.setProperty('--nick',color(name));
         if (source) {
           el.dataset.source=source;
+          el.dataset.speaker=name;
+          el.disabled=muted.has(name);
           el.setAttribute('aria-label','Go to the message by '+name);
           el.innerHTML=arrow;
-          el.onpointerenter=e=>{if (e.pointerType==='mouse') show(el);};
+          el.onpointerenter=e=>{if (!el.disabled && e.pointerType==='mouse') show(el);};
           el.onpointerleave=e=>{
             if (trigger!==el || e.pointerType!=='mouse') return;
             if (preview.hidden) clearLight();
@@ -295,6 +298,13 @@ export function mentions({rows,earlier,clock,resize,load}) {
         last=match.index+match[0].length;
       }
       if (last) {part.append(text.data.slice(last));text.replaceWith(part);}
+    }
+  }
+  function mutesChanged() {
+    resetJump();
+    if (searching) suggest();
+    for (const group of links.values()) {
+      for (const link of group) link.disabled=muted.has(link.dataset.speaker);
     }
   }
   function forget(id) {
@@ -334,5 +344,5 @@ export function mentions({rows,earlier,clock,resize,load}) {
     for (const id of links.keys()) if (!bound || earlier(id,bound)) forget(id);
   }
   function reset() {bindings=[];previous='';close();resetJump();}
-  return {decorate,refs,expire,trim,forget,reset,resetJump,refresh,needHistory,key,jump};
+  return {decorate,refs,expire,trim,mutesChanged,forget,reset,resetJump,refresh,needHistory,key,jump};
 }

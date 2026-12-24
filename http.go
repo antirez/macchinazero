@@ -413,7 +413,7 @@ func (q *request) handle() error {
 		if q.User == nil {
 			return q.loginRedirect()
 		}
-		if _, err := q.chatAccess("-"); err != nil {
+		if _, err := q.chatAccess("-", "", ""); err != nil {
 			return err
 		}
 		return q.render(http.StatusOK, &page{request: q, View: "chat", Path: path, Title: "Home chat"})

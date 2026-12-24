@@ -155,6 +155,45 @@ func TestHomeChat(t *testing.T) {
 	refused(t, a.chatSync(url.Values{"op": {"send"}, "text": {"too fast"}}))
 }
 
+func TestHomeChatMute(t *testing.T) {
+	s, _, u := chatVoters(t, 3)
+	a, b := u[0], u[1]
+	_, err := s.do("DEL", s.prefix+"chat-pass:alice")
+	must(t, err)
+	_, err = s.do("HSET", s.prefix+"u:alice", "balance", 0)
+	must(t, err)
+	before := roomRequest(t, a, "op", "read")
+	for _, target := range []string{"alice", "nobody", "../alice", "", "BOB"} {
+		refused(t, a.chatSync(url.Values{"op": {"mute"}, "target": {target}}))
+	}
+	m := roomRequest(t, a, "op", "mute", "target", "bruno", "revision", before.Revision)
+	if m.Muted == nil || len(*m.Muted) != 1 || (*m.Muted)[0] != "bruno" || m.PassUntil != 0 || m.Revision == before.Revision {
+		t.Fatal(m)
+	}
+	same := roomRequest(t, a, "op", "mute", "target", "bruno", "revision", m.Revision)
+	if same.Muted != nil || same.Revision != m.Revision {
+		t.Fatal("non-idempotent mute", same)
+	}
+	if other := roomRequest(t, b, "op", "read"); other.Muted == nil || len(*other.Muted) != 0 {
+		t.Fatal("mute leaked to target", other)
+	}
+	roomRequest(t, b, "op", "send", "text", "hello")
+	otherTab := authorRequest(t, s, "alice", time.Now().Unix())
+	otherTab.room = a.room
+	if v := roomRequest(t, otherTab, "op", "read", "revision", before.Revision); v.Muted == nil || len(*v.Muted) != 1 {
+		t.Fatal("second tab missed mute")
+	}
+	unmuted := roomRequest(t, otherTab, "op", "unmute", "target", "bruno", "revision", m.Revision)
+	if unmuted.Muted == nil || len(*unmuted.Muted) != 0 || unmuted.Revision == m.Revision {
+		t.Fatal("failed to clear last mute", unmuted)
+	}
+	if v := roomRequest(t, a, "op", "read", "revision", m.Revision); v.Muted == nil || len(*v.Muted) != 0 {
+		t.Fatal("missed unmute")
+	}
+	balance(t, s, "alice", 0)
+	refused(t, a.chatSync(url.Values{"op": {"send"}, "text": {"no"}}))
+}
+
 func TestHomeChatHistory(t *testing.T) {
 	s := testStore(t)
 	founder(t, s, "reader")

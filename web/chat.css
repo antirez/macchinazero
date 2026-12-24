@@ -22,7 +22,7 @@ header{flex:none}
   #mention-sound span span {display:none}
   #mention-sound>span::first-letter {text-transform:uppercase}
 }
-@media (max-width:900px) {.lifetime {display:none}}
+@media (max-width:1050px) {.lifetime {display:none}}
 @media (max-width:350px) {#save span span {display:none}}
 #chat #save{color:var(--active)}
 #save:hover{text-decoration:underline}
@@ -275,6 +275,28 @@ header{flex:none}
 }
 
 /* Room votes stay outside the transcript and its text export. */
+#chat #muted {gap:5px}
+#mute-count:empty {display:none}
+#mute-count {color:var(--active);font-weight:750}
+#mute-panel {max-height:85dvh}
+#mute-panel p {font:15px/1.5 system-ui;color:var(--hint)}
+#mute-list {list-style:none;padding:0;max-height:42dvh;overflow-y:auto;overscroll-behavior:contain}
+#mute-list li {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--rule)}
+#mute-list b {font:700 14px var(--mono);color:var(--active)}
+#mute-list button {padding:8px;font-size:13px}
+#chat button.mention:disabled {pointer-events:none;opacity:1;text-decoration:none}
+#chat button.mention:disabled svg {display:none}
+#picker button.mute-action {width:auto;padding:0 10px;color:var(--active);font:700 13px var(--mono)}
+@media(max-width:470px) {
+  #picker {max-width:min(100vw - 8px,256px);justify-content:space-evenly}
+  #chat .room-settings {gap:6px;padding:0 9px}
+  #chat .room-settings button {gap:5px}
+  .room-settings #save span span {display:none}
+}
+@media(max-width:370px) {
+  #chat #muted svg {display:none}
+  #chat .room-settings button {gap:3px}
+}
 #picker button.ban-action {
   width:auto;padding:0 10px;margin-left:4px;border-left:1px solid var(--border);
   color:var(--c0);font:700 13px var(--mono);
@@ -293,18 +315,18 @@ header{flex:none}
 #ballot-status {font:600 13px system-ui;color:var(--hint)}
 #chat #ballot-support {font:700 13px var(--mono);gap:5px;padding:8px 11px;background:var(--active);color:var(--paper);box-shadow:2px 2px var(--ink)}
 #chat #ballot-support:disabled {opacity:.65}
-:is(#ban-confirm,#price-confirm,#join-confirm) .inline {display:flex;gap:12px;flex-wrap:wrap}
-dialog.panel:is(#ban-confirm,#price-confirm,#join-confirm) {
+:is(#ban-confirm,#price-confirm,#join-confirm,#mute-panel) .inline {display:flex;gap:12px;flex-wrap:wrap}
+dialog.panel:is(#ban-confirm,#price-confirm,#join-confirm,#mute-panel) {
   margin:auto;color:var(--msg);background:var(--paper);width:min(460px,94vw);
   border:1px solid var(--border);padding:22px;box-shadow:4px 4px #11102055;
 }
 dialog.panel::backdrop {background:#0d092366}
-:is(#ban-confirm,#price-confirm,#join-confirm) h2 {margin-top:0;overflow-wrap:anywhere;line-height:1.35}
-:is(#ban-confirm,#price-confirm,#join-confirm) .inline {margin-bottom:0}
+:is(#ban-confirm,#price-confirm,#join-confirm,#mute-panel) h2 {margin-top:0;overflow-wrap:anywhere;line-height:1.35}
+:is(#ban-confirm,#price-confirm,#join-confirm,#mute-panel) .inline {margin-bottom:0}
 @media (max-width:770px) {
   #chat-ballot {padding:5px 12px 8px;gap:3px;font-size:13px}
   .ballot-progress,.ballot-topic {width:100%;gap:3px 8px;justify-content:space-between}
   .ballot-progress {font-size:12px}
   #chat #ballot-support {min-height:36px}
-  :is(#ban-confirm,#price-confirm,#join-confirm) .inline button {padding:8px 10px;font-size:13px}
+  :is(#ban-confirm,#price-confirm,#join-confirm,#mute-panel) .inline button {padding:8px 10px;font-size:13px}
 }

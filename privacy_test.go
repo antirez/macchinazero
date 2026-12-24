@@ -162,6 +162,10 @@ func TestAccountErasure(t *testing.T) {
 		_, err := s.do("SET", s.prefix+name, "alice")
 		must(t, err)
 	}
+	_, err = s.do("SADD", s.prefix+"chat-muted:alice", "bob")
+	must(t, err)
+	_, err = s.do("SADD", s.prefix+"chat-muted:bob", "alice")
+	must(t, err)
 	getPage(t, q.app, "/", 200, nil)
 	page := getPage(t, q.app, "/account/delete", 200, session).Body.String()
 	if !strings.Contains(page, "Permanently delete my account") {
@@ -173,7 +177,7 @@ func TestAccountErasure(t *testing.T) {
 	q.w = httptest.NewRecorder()
 	must(t, q.exportAccount(url.Values{"key": {key}}))
 	data := q.w.(*httptest.ResponseRecorder).Body.String()
-	if !json.Valid([]byte(data)) || !strings.Contains(data, "Private edit") || strings.Contains(data, "Another member") || strings.Contains(data, u.keyHash) || strings.Contains(data, key) {
+	if !json.Valid([]byte(data)) || !strings.Contains(data, `"MutedInChat":["bob"]`) || !strings.Contains(data, "Private edit") || strings.Contains(data, "Another member") || strings.Contains(data, u.keyHash) || strings.Contains(data, key) {
 		t.Fatal("invalid or unsafe data export")
 	}
 	f := url.Values{"key": {"wrong"}, "confirmation": {q.issue("delete-account", q.deletionOwner(), now)}, "decision": {"delete"}}
@@ -243,7 +247,7 @@ func TestAccountErasure(t *testing.T) {
 	if strings.Contains(getPage(t, q.app, "/s/design", 200, nil).Body.String(), "/u/alice") {
 		t.Fatal("founder still linked")
 	}
-	for _, k := range []string{"u:alice", "sessions:alice", "alerts:alice", "direct:alice", "direct:bob", "transactions:alice", "voting:alice", "saved:alice", "backup:chat:alice", "tg:owner:chat", "tg:recover:alice", "founders:music", "erasing", "erase:alice", "due", "by:alice", "by-stories:alice", "by-comments:alice", "activity:alice", "answers:2", "answers:3", "i:2:votes", "i:4:reactions"} {
+	for _, k := range []string{"u:alice", "sessions:alice", "chat-muted:alice", "chat-muted:bob", "alerts:alice", "direct:alice", "direct:bob", "transactions:alice", "voting:alice", "saved:alice", "backup:chat:alice", "tg:owner:chat", "tg:recover:alice", "founders:music", "erasing", "erase:alice", "due", "by:alice", "by-stories:alice", "by-comments:alice", "activity:alice", "answers:2", "answers:3", "i:2:votes", "i:4:reactions"} {
 		exists, err := redis.Bool(s.do("EXISTS", s.prefix+k))
 		must(t, err)
 		if exists {

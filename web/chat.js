@@ -10,16 +10,17 @@ const [{mentions}, {banVotes}] = await Promise.all([
 const $ = id => document.getElementById(id);
 const room = $('chat'), log = $('log'), draft = $('draft'), picker = $('picker');
 const reactions = ['love','fun','insightful','thanks','wtf','sad'];
-const rows = new Map();
+const rows = new Map(), muted = new Set();
+const me=$('self').querySelector('span').textContent;
 const moderator=room.hasAttribute('data-moderator');
 let passUntil=0, participating;
 const passInfo=$('pass-note').textContent;
 let cursor = '', older = '', revision = '', offset = 0;
 let news = true, selected, timer, stopped = false, busy = false;
-const replies=mentions({rows,earlier,clock:()=>Date.now()+offset,resize:()=>keep(resize),
+const replies=mentions({rows,earlier,muted,clock:()=>Date.now()+offset,resize:()=>keep(resize),
   load:()=>{if (replies.needHistory(older)) schedule(0);}
 });
-const ballot=banVotes({rows,enqueue,closePicker,replies,clock:()=>Date.now()+offset});
+const ballot=banVotes({rows,muted,enqueue,closePicker,replies,clock:()=>Date.now()+offset});
 try { news = localStorage.getItem('chat-news') !== 'off'; } catch {}
 $('ann').setAttribute('aria-checked',news);
 
@@ -95,6 +96,33 @@ function error(text) {
   $('chat-error').hidden=!text;
 }
 
+const mutePanel=$('mute-panel');
+$('muted').onclick=()=>{
+  closePicker();
+  mutePanel.showModal();
+};
+$('mute-close').onclick=()=>mutePanel.close();
+function updateMutes(names) {
+  if (names.length===muted.size && names.every(name=>muted.has(name))) return;
+  muted.clear();
+  const list=$('mute-list');
+  list.replaceChildren();
+  for (const name of names.sort()) {
+    muted.add(name);
+    const li=child(list,'li');
+    child(li,'b').textContent='@'+name;
+    const b=child(li,'button','secondary');
+    b.textContent='Unmute';
+    b.setAttribute('aria-label','Unmute @'+name);
+    b.onclick=()=>enqueue({op:'unmute',target:name});
+  }
+  $('mute-empty').hidden=muted.size!==0;
+  $('mute-count').textContent=muted.size || '';
+  if (selected && muted.has(selected.row.name)) closePicker();
+  for (const row of rows.values()) if (row.name) row.el.hidden=muted.has(row.name);
+  replies.mutesChanged();
+}
+
 // Reading never buys or renews a pass. Update existing lines only when
 // access changes, so normal polls leave selection and scroll state alone.
 function permissions(row) {
@@ -106,9 +134,10 @@ function permissions(row) {
   } else {
     for (const attr of ['title','tabindex','role']) nick.removeAttribute(attr);
   }
-  btn.hidden=!participating && !moderator;
-  btn.title=participating?'Free reactions and message actions':'Moderate message';
-  btn.setAttribute('aria-label',(participating?'React for free to ':'Moderate message by ')+row.name);
+  btn.hidden=!participating && !moderator && row.name===me;
+  btn.title=participating?'Free reactions and message actions':'Message actions';
+  btn.setAttribute('aria-label',(participating?'React for free to ':'Message actions for ')+row.name);
+  btn.querySelector('use').setAttribute('href',participating || row.name===me?'#add':'#mute');
   for (const b of row.el.querySelectorAll('.counts button')) b.disabled=!participating;
 }
 function access(until) {
@@ -198,6 +227,16 @@ function choose(row,btn) {
     b.setAttribute('aria-label',kind);
     b.onclick=()=>react(row,kind);
   }
+  if (row.name!==me) {
+    const b=child(picker,'button','mute-action');
+    b.textContent='Mute';
+    b.title='Hide @'+row.name+' for me only';
+    b.setAttribute('aria-label','Mute @'+row.name);
+    b.onclick=()=>{
+      closePicker(true);
+      enqueue({op:'mute',target:row.name});
+    };
+  }
   if (moderator) {
     const b=child(picker,'button','remove');
     b.textContent='Remove';
@@ -211,7 +250,7 @@ function choose(row,btn) {
   if (participating) ballot.addAction(picker,row);
   const rect=btn.getBoundingClientRect();
   picker.hidden=false;
-  picker.style.left=Math.max(4,rect.right-picker.offsetWidth)+'px';
+  picker.style.left=Math.max(4,Math.min(innerWidth-4,rect.right)-picker.offsetWidth)+'px';
   picker.style.top=(rect.top>picker.offsetHeight+6 ? rect.top-picker.offsetHeight-3 : rect.bottom+3)+'px';
   picker.firstElementChild.focus({preventScroll:true});
 }
@@ -293,6 +332,7 @@ function message(line,avatars) {
   if (known) {counts(known,line);return;}
   if (line.Change) return; // A reaction to history we haven't loaded yet.
   const {row,word,nick}=insert(id,Number(id.split('-')[0]),line.Name,line.Text);
+  row.el.hidden=muted.has(row.name);
   // Only the site's avatar and Markdown renderers supply markup.
   nick.innerHTML=avatars[line.Name];
   child(nick,'b').textContent=line.Name;
@@ -315,7 +355,7 @@ function message(line,avatars) {
   btn.onclick=()=>choose(row,btn);
   permissions(row);
   folds.observe(word);
-  return row.el.classList.contains('addressed');
+  return !row.el.hidden && row.el.classList.contains('addressed');
 }
 function announcements(stories) {
   const present=new Set();
@@ -385,6 +425,7 @@ function apply(page,op) {
     older=page.More?page.Cursor:'';
   } else cursor=page.Cursor;
   revision=page.Revision;
+  if (page.Muted) updateMutes(page.Muted);
   if (page.News) announcements(page.News);
   // One chime per live batch. History, reactions and reconnects are silent.
   let mentioned=false;
@@ -489,6 +530,7 @@ async function sync() {
     if (replies.needHistory(older) || catchingUp && page.More || older && log.scrollHeight<=log.clientHeight+30) delay=80;
     if (!saving && !stopped) $('save').disabled=false;
   } catch (e) {
+    if (data.op==='unmute') mutePanel.close();
     const lost=data.cost && (e instanceof TypeError || e.name==='TimeoutError' || e.name==='SyntaxError');
     if (!action || lost && data.op==='join') {live=false;$('chat-error').dataset.offline='1';}
     if (!lost) error(e.message);
@@ -558,12 +600,13 @@ async function save() {
   const lines=[];
   try {
     let page=await request({op:'read',revision:''});
+    const excluded=new Set(page.Muted||muted);
     if (includeNews) for (const story of page.News||[]) {
       lines.push({ts:story.Time,prefix:'*** Home: ',text:story.Title+' · '+location.origin+story.URL});
     }
     for (;;) {
       for (const l of page.Lines||[]) {
-        if (l.Name) lines.push({id:l.ID,ts:Number(l.ID.split('-')[0]),prefix:'<'+l.Name+'> ',text:l.Text});
+        if (l.Name && !excluded.has(l.Name)) lines.push({id:l.ID,ts:Number(l.ID.split('-')[0]),prefix:'<'+l.Name+'> ',text:l.Text});
       }
       if (!page.More) break;
       page=await request({op:'older',cursor:page.Cursor,revision:page.Revision});

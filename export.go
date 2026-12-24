@@ -40,7 +40,7 @@ type accountExport struct {
 	TelegramLinked, Moderator, Founder                     bool
 	StoryTitles                                            string
 	NewTab                                                 bool
-	Following                                              []string
+	Following, MutedInChat                                 []string
 	Moderates, Founds                                      []string
 	Bookmarks, UnreadReplies, SubscribedStories            []int64
 	Streetcred                                             []transaction
@@ -80,6 +80,10 @@ func (q *request) exportAccount(f url.Values) error {
 		StoryTitles: u.Headline, NewTab: u.NewTab, Following: p.Followed, Streetcred: p.Transactions}
 	if data.StoryTitles == "" {
 		data.StoryTitles = "external"
+	}
+	data.MutedInChat, err = redis.Strings(q.do("SMEMBERS", q.prefix+"chat-muted:"+u.Name))
+	if err != nil {
+		return err
 	}
 	data.Bookmarks, err = redis.Int64s(q.do("ZREVRANGE", q.prefix+"saved:"+u.Name, 0, 999))
 	if err != nil {

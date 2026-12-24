@@ -74,6 +74,7 @@ type chatUpdate struct {
 	Lines                   []chatLine
 	Avatars                 map[string]template.HTML
 	News                    *[]chatStory `json:",omitempty"`
+	Muted                   *[]string    `json:",omitempty"`
 }
 
 // Don't add a Redis query to ordinary page views. The existing header poll
@@ -99,12 +100,12 @@ func (a *app) maintainChat(ctx context.Context) {
 
 // Resolve the current title and visibility, including edits and moderation.
 // Pass the revision back so quiet polls don't fetch story bodies.
-func (q *request) chatAccess(rev string) (*chatUpdate, error) {
+func (q *request) chatAccess(rev, op, target string) (*chatUpdate, error) {
 	if q.User == nil {
 		return nil, &problem{http.StatusUnauthorized, "Sign in to join Home chat."}
 	}
 	c := q.primary.Get()
-	result, err := redis.Values(chatAccessScript.Do(c, q.prefix, q.User.Name, rev))
+	result, err := redis.Values(chatAccessScript.Do(c, q.prefix, q.User.Name, rev, op, target))
 	c.Close()
 	if err != nil {
 		return nil, err
@@ -117,7 +118,12 @@ func (q *request) chatAccess(rev string) (*chatUpdate, error) {
 	if err != nil {
 		return nil, err
 	}
-	if page.Revision == "banned" {
+	switch page.Revision {
+	case "limit":
+		return nil, bad("You can mute up to 256 people. Unmute someone to add another.")
+	case "unavailable":
+		return nil, bad("You can only mute another chat member.")
+	case "banned":
 		end, err := redis.Int64(rest[0], nil)
 		if err != nil {
 			return nil, err
@@ -140,6 +146,11 @@ func (q *request) chatAccess(rev string) (*chatUpdate, error) {
 	if len(rest) == 0 {
 		return page, nil
 	}
+	muted, err := redis.Strings(rest[1], nil)
+	if err != nil {
+		return nil, err
+	}
+	page.Muted = &muted
 	news := []chatStory{}
 	page.News = &news
 	entries, err := redis.Int64s(rest[0], nil)
@@ -287,8 +298,14 @@ func (q *request) chatSync(f url.Values) error {
 	if cursor != "" && !chatID.MatchString(cursor) {
 		return bad("Invalid chat cursor.")
 	}
+	var target string
 	switch op {
 	case "read":
+	case "mute", "unmute":
+		target = f.Get("target")
+		if !username.MatchString(target) || q.User == nil || target == q.User.Name {
+			return bad("Choose another chat member.")
+		}
 	case "join":
 		if q.User == nil {
 			return &problem{http.StatusUnauthorized, "Sign in to join Home chat."}
@@ -373,9 +390,12 @@ func (q *request) chatSync(f url.Values) error {
 	default:
 		return bad("Unknown chat action.")
 	}
-	page, err := q.chatAccess(f.Get("revision"))
+	page, err := q.chatAccess(f.Get("revision"), op, target)
 	if err != nil {
 		return err
+	}
+	if op == "mute" || op == "unmute" {
+		op = "read"
 	}
 	if page.PassUntil == 0 && (op == "send" || op == "react") {
 		return chatPassRequired()

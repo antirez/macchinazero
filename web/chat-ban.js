@@ -1,6 +1,6 @@
 // The server sends a tally and the viewer's own status, never a voter list.
 const $=id=>document.getElementById(id);
-export function banVotes({rows,enqueue,closePicker,replies,clock}) {
+export function banVotes({rows,muted,enqueue,closePicker,replies,clock}) {
   const box=$('chat-ballot'), dialog=$('ban-confirm'), vote=$('ballot-support');
   const source=$('ballot-line'), title=$('ballot-title'), status=$('ballot-status');
   const me=$('self').querySelector('span').textContent;
@@ -65,7 +65,7 @@ export function banVotes({rows,enqueue,closePicker,replies,clock}) {
     current=v;
     box.hidden=false;
     box.querySelector('.ballot-progress').hidden=v.Passed;
-    source.hidden=v.Passed || (!rows.has(v.Source) && (!older || Number(older.split('-')[0])<Number(v.Source.split('-')[0])));
+    source.hidden=v.Passed || muted.has(v.Target) || (!rows.has(v.Source) && (!older || Number(older.split('-')[0])<Number(v.Source.split('-')[0])));
     if (v.Passed) return;
     source.dataset.source=v.Source;
     $('ballot-count').textContent=v.Yes+' / '+v.Need+' votes';
