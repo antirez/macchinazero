@@ -1,5 +1,9 @@
-import {mentions} from './chat-mentions.js?v=5';
-import {banVotes} from './chat-ban.js?v=2';
+// Relative imports don't inherit the entry module's release query.
+const version = new URL(import.meta.url).search;
+const [{mentions}, {banVotes}] = await Promise.all([
+  import('./chat-mentions.js'+version),
+  import('./chat-ban.js'+version)
+]);
 
 // A single in-flight sync keeps history, reactions and sends in cursor order.
 // No transcript or draft is written to client storage.

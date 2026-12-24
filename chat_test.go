@@ -54,8 +54,13 @@ func TestHomeChat(t *testing.T) {
 	cookie := a.w.(*httptest.ResponseRecorder).Result().Cookies()[0]
 	getPage(t, a.app, "/chat", 303, nil)
 	html := getPage(t, a.app, "/chat", 200, cookie).Body.String()
-	if !strings.Contains(html, `data-release="`+webRelease+`"`) || !strings.Contains(html, "/static/chat.js?v="+webRelease) {
+	if !strings.Contains(html, `data-release="`+webRelease+`"`) {
 		t.Fatal("missing chat release")
+	}
+	for _, asset := range []string{"chat.js", "chat.css", "chat-mentions.js", "chat-ban.js", "app.js", "controls.js"} {
+		if !strings.Contains(html, "/static/"+asset+"?v="+webRelease+`"`) {
+			t.Errorf("%s does not use the current release", asset)
+		}
 	}
 	if !strings.Contains(html, `id="chat" data-csrf=`) || strings.Contains(html, "data-moderator") {
 		t.Fatal("wrong room or permissions")

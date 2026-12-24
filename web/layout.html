@@ -34,6 +34,8 @@
 <link rel="stylesheet" href="/static/site.css?v={{webRelease}}">
 {{if eq .View "chat"}}
 <link rel="stylesheet" href="/static/chat.css?v={{webRelease}}">
+<link rel="modulepreload" href="/static/chat-mentions.js?v={{webRelease}}">
+<link rel="modulepreload" href="/static/chat-ban.js?v={{webRelease}}">
 <script type="module" src="/static/chat.js?v={{webRelease}}"></script>
 {{end}}
 {{$earlyControls := or .Followed (eq .View "thread" "feed" "submit")}}

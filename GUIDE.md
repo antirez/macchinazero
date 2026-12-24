@@ -94,8 +94,10 @@ stay outside version control.
 The server fingerprints the embedded web files at startup. The existing
 header and chat polls carry this fingerprint in `X-MZ-Release`. Idle
 reading pages refresh when the header is visible and the version changes.
-Chat checks its own poll, including on phones. A draft, an open dialog
-or reading earlier lines defers the refresh. Editors and Miniere games
+Chat checks its own poll, including when the installed app resumes.
+A draft, an open dialog or reading earlier lines defers the refresh.
+Chat and its imported modules use the same release in their URLs so the
+browser can cache them without mixing versions. Editors and Miniere games
 stay on their current version until navigation.
 
     make demo
