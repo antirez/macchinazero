@@ -116,8 +116,11 @@ const edge = child(log,'div','edge');
 const divider=document.createElement('div');
 divider.className='edge new-messages';
 divider.textContent='New messages';
-let awaySince='';
-function markAway() {awaySince ||= cursor;}
+let awaySince='', historyHead='0-0';
+function markAway() {
+  // Imported messages can predate the first event in the live stream.
+  awaySince ||= cursor==='0-0' ? historyHead : cursor;
+}
 function clearDivider() {divider.remove();awaySince='';}
 function markNewMessages() {
   let first;
@@ -127,7 +130,8 @@ function markNewMessages() {
     if (!earlier(awaySince,row.id)) break;
     if (!el.hidden && !row.removed && row.name!==me) first=el;
   }
-  if (first && divider.parentElement!==first) first.prepend(divider);
+  if (!first) divider.remove();
+  else if (divider.parentElement!==first) first.prepend(divider);
 }
 function timeStr(t, seconds=false) {
   return new Date(t).toTimeString().slice(0,seconds ? 8 : 5);
@@ -578,6 +582,7 @@ function apply(page,op) {
   if (op==='older') older=page.More?page.Cursor:'';
   else if (!cursor) {
     cursor=page.First;
+    historyHead=page.Lines?.[0]?.ID || '0-0';
     older=page.More?page.Cursor:'';
   } else cursor=page.Cursor;
   revision=page.Revision;
