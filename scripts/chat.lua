@@ -1,15 +1,33 @@
--- Volatile chat database. The stream orders inserts, reaction changes and
--- removals. Only the expiring message hash contains text, author or reactions.
+-- History counts only messages. The shorter-lived update feed also carries
+-- reactions and removals. Neither stream contains text or member names.
 local p,op,who,cursor,id,value,refs = unpack(ARGV)
 local call = redis.call
 local clock = call('TIME')
 local now = clock[1]*1000 + math.floor(clock[2]/1000)
-local first = tostring(now-3600000+1)..'-0'
-local stream, readers = p..'events', p..'readers'
-local participants = p..'participants'
+local history,stream = p..'history', p..'updates'
+local readers,participants = p..'readers', p..'participants'
+local capacity = 1000
+-- Import only IDs on the first request after switching from timed history.
+-- The old hashes keep their original one-hour deadlines. The old stream
+-- expires by itself. A new message always gets a fresh, untimed hash.
+if call('EXISTS',history)==0 and call('EXISTS',p..'events')==1 then
+    local old = call('XREVRANGE',p..'events','+','-','COUNT',4096)
+    local ids = {}
+    for _,e in ipairs(old) do
+        if e[2][1]=='msg' and call('EXISTS',p..e[1])==1 then
+            ids[#ids+1]=e[1]
+            if #ids==capacity then break end
+        end
+    end
+    for i=#ids,1,-1 do call('XADD',history,ids[i],'legacy',now) end
+end
 local function trim()
     call('ZREMRANGEBYSCORE',participants,'-inf',now)
-    call('XTRIM',stream,'MINID',first)
+    local head = call('XRANGE',history,'-','+','COUNT',1)[1]
+    if head and head[2][1]=='legacy' then
+        local cutoff = math.min(now-3600000+1,tonumber(head[2][2]))
+        call('XTRIM',history,'MINID',tostring(cutoff)..'-0')
+    end
     call('ZREMRANGEBYSCORE',readers,'-inf',now-45000)
 end
 if op == 'trim' then trim(); return call('EXISTS',p..'active') end
@@ -33,9 +51,7 @@ end
 local pass = tonumber(ARGV[10]) or 0
 if (op=='send' or op=='react') and pass<=now then return {'expired'} end
 local function append(kind,target)
-    local seq = call('XADD',stream,'*',kind,target)
-    call('EXPIRE',stream,3600)
-    return seq
+    return call('XADD',stream,'MAXLEN',4096,'*',kind,target)
 end
 local function allowed(kind,burst,interval)
     local key = p..kind..':'..who
@@ -70,10 +86,13 @@ end
 if op == 'send' or op == 'paid' then
     if op=='send' and not allowed('say',4,2500) then return {'slow'} end
     local links = references(refs)
-    local msg = p..append('msg','')
+    local mid = append('msg','')
+    local msg = p..mid
     call('HSET',msg,'author',who,'text',value)
     if links and links~='' then call('HSET',msg,'refs',links) end
-    call('PEXPIREAT',msg,now+3600000)
+    local oldest = call('XRANGE',history,'-','+','COUNT',1)[1]
+    call('XADD',history,mid,'msg','')
+    if call('XTRIM',history,'MAXLEN',capacity)>0 then call('DEL',p..oldest[1]) end
     if op=='paid' then call('SET',p..'send:'..who..':'..id,'sent','EX',3600) end
     call('SET',p..'active',1,'EX',300)
 elseif op == 'react' or op == 'remove' then
@@ -126,14 +145,23 @@ if op ~= 'older' then
 end
 local since = ARGV[8] and ARGV[8]~='' and call('GET',arrival) or false
 local backwards = op == 'older' or cursor == ''
-local events
+local events,latest,reset = nil,nil,0
 local limit = 48
-if backwards then
-    events = call('XREVRANGE',stream,cursor == '' and '+' or '('..cursor,first,'COUNT',limit+1)
-else
-    local start = tonumber(string.match(cursor,'^%d+')) <= now-3600000 and first or '('..cursor
-    events = call('XRANGE',stream,start,'+','COUNT',limit+1)
+if not backwards then
+    -- Include the cursor to detect a client that slept through the entire
+    -- change log. Rebuild that view so it cannot retain removed messages.
+    events = call('XRANGE',stream,cursor,'+','COUNT',limit+2)
+    if events[1] and events[1][1]==cursor then
+        table.remove(events,1)
+    elseif cursor~='0-0' then
+        backwards,reset,cursor = true,1,''
+    end
 end
+if backwards then
+    events = call('XREVRANGE',history,cursor=='' and '+' or '('..cursor,'-','COUNT',limit+1)
+    latest = call('XREVRANGE',stream,'+','-','COUNT',1)[1]
+end
+local oldest = call('XRANGE',history,'-','+','COUNT',1)[1]
 local rows, seen = {},{}
 for i=1,math.min(#events,limit) do
     local e = events[i]
@@ -151,4 +179,5 @@ for i=1,math.min(#events,limit) do
 end
 local last = events[math.min(#events,limit)]
 return {'ok',now,call('ZCARD',readers),last and last[1] or cursor,
-        events[1] and events[1][1] or '0-0',#events>limit and 1 or 0,rows,since}
+        latest and latest[1] or '0-0',#events>limit and 1 or 0,rows,since,
+        oldest and oldest[1] or '',reset}

@@ -12,4 +12,4 @@ if revision~='-' and call('EXISTS',poll)==1 then
     ballot = call('HMGET',poll,'id','target','source','start','ends','yes','need','passed','v:'..name)
 end
 if revision == '-' or revision == rev then return {rev,pass,ballot} end
-return {rev,pass,ballot,call('ZRANGEBYSCORE',p..'chat:news','('..(now-3600),'+inf','WITHSCORES')}
+return {rev,pass,ballot,call('ZRANGE',p..'chat:news',-32,-1,'WITHSCORES')}

@@ -22,7 +22,7 @@ header{flex:none}
   #mention-sound span span {display:none}
   #mention-sound>span::first-letter {text-transform:uppercase}
 }
-@media (max-width:398px) {.lifetime span {display:none}}
+@media (max-width:900px) {.lifetime {display:none}}
 @media (max-width:350px) {#save span span {display:none}}
 #chat #save{color:var(--active)}
 #save:hover{text-decoration:underline}

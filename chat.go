@@ -69,7 +69,8 @@ type chatUpdate struct {
 	Now, PassUntil          int64
 	Active                  int
 	Cursor, First, Revision string
-	More                    bool
+	Oldest                  string
+	More, Reset             bool
 	Lines                   []chatLine
 	Avatars                 map[string]template.HTML
 	News                    *[]chatStory `json:",omitempty"`
@@ -427,7 +428,7 @@ func (q *request) chatSync(f url.Values) error {
 	}
 	var rows []any
 	var since int64
-	if _, err = redis.Scan(result, &page.Now, &page.Active, &page.Cursor, &page.First, &page.More, &rows, &since); err != nil {
+	if _, err = redis.Scan(result, &page.Now, &page.Active, &page.Cursor, &page.First, &page.More, &rows, &since, &page.Oldest, &page.Reset); err != nil {
 		return err
 	}
 	if v := page.Ballot; v != nil {

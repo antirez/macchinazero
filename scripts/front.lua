@@ -140,10 +140,9 @@ local function recordFront(p, feed, changed, now)
                 if now and feed == 'top' then
                     -- Only IDs on the site database. Startup seeding has no now.
                     local key = p..'chat:news'
-                    local old = call('ZRANGEBYSCORE',key,'-inf',now-3600,'LIMIT',0,32)
-                    if #old > 0 then call('ZREM',key,unpack(old)) end
                     call('ZADD',key,now,id)
-                    call('EXPIRE',key,3600)
+                    call('ZREMRANGEBYRANK',key,0,-33)
+                    call('PERSIST',key)
                     invalidateFeed(p,'chat')
                 end
                 added = true

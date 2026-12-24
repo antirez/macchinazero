@@ -16,7 +16,7 @@ let passUntil=0, participating;
 const passInfo=$('pass-note').textContent;
 let cursor = '', older = '', revision = '', offset = 0;
 let news = true, selected, timer, stopped = false, busy = false;
-const replies=mentions({rows,clock:()=>Date.now()+offset,resize:()=>keep(resize),
+const replies=mentions({rows,earlier,clock:()=>Date.now()+offset,resize:()=>keep(resize),
   load:()=>{if (replies.needHistory(older)) schedule(0);}
 });
 const ballot=banVotes({rows,enqueue,closePicker,replies,clock:()=>Date.now()+offset});
@@ -341,21 +341,31 @@ function announcements(stories) {
     if (!row.name && !present.has(row.id)) remove(row);
   }
 }
-function expire() {
-  replies.expire();
-  const cutoff=Date.now()+offset-3600000;
-  if (!edge.nextElementSibling || edge.nextElementSibling.ts>cutoff) return;
-  while (edge.nextElementSibling?.ts<=cutoff) {
-    const first=edge.nextElementSibling;
-    remove(rows.get(first.dataset.key));
+// Stream IDs can share a millisecond. Compare the sequence as a number too.
+function earlier(id,bound) {
+  const [time,seq]=id.split('-'), [start,index]=bound.split('-');
+  return +time<+start || (+time===+start && +seq<+index);
+}
+let oldest='';
+function trimHistory(bound) {
+  if (oldest===bound) return;
+  oldest=bound;
+  if (older && (!bound || !earlier(bound,older))) older='';
+  for (let el=edge.nextElementSibling; el;) {
+    const row=rows.get(el.dataset.key);
+    el=el.nextElementSibling;
+    if (!row.name) continue;
+    if (bound && !earlier(row.id,bound)) break;
+    remove(row);
   }
+  replies.trim(bound);
   updateLabels();
 }
 function updateLabels() {
-  const floor=older ? Number(older.split('-')[0]) : 0;
+  const floor=Number((older||oldest).split('-')[0]);
   for (const row of rows.values()) if (!row.name) row.el.hidden=!news || row.ts<floor;
   edge.textContent=older ? 'Scroll up for earlier messages' :
-    edge.nextElementSibling ? 'Start of the last hour' : 'No messages in the last hour';
+    edge.nextElementSibling ? 'Start of chat history' : 'No messages yet';
 }
 function apply(page,op) {
   offset=page.Now-Date.now();
@@ -363,6 +373,11 @@ function apply(page,op) {
   const balance=document.querySelector('[data-balance]');
   if (page.Balance!=null && balance.textContent!==String(page.Balance)) balance.textContent=page.Balance;
   $('active').textContent=page.Active+' active';
+  if (page.Reset) {
+    for (const row of rows.values()) if (row.name) remove(row);
+    cursor=older='';
+    live=false;
+  }
   const initial=!cursor;
   if (op==='older') older=page.More?page.Cursor:'';
   else if (!cursor) {
@@ -380,8 +395,8 @@ function apply(page,op) {
     if (live && mentioned) chime();
     live=!document.hidden && (initial || !page.More);
   }
+  trimHistory(page.Oldest);
   ballot.update(page,older,participating);
-  expire();
   if (page.News || page.Lines || op==='older') updateLabels();
 }
 
@@ -548,7 +563,7 @@ async function save() {
     }
     for (;;) {
       for (const l of page.Lines||[]) {
-        if (l.Name) lines.push({ts:Number(l.ID.split('-')[0]),prefix:'<'+l.Name+'> ',text:l.Text});
+        if (l.Name) lines.push({id:l.ID,ts:Number(l.ID.split('-')[0]),prefix:'<'+l.Name+'> ',text:l.Text});
       }
       if (!page.More) break;
       page=await request({op:'older',cursor:page.Cursor,revision:page.Revision});
@@ -556,7 +571,7 @@ async function save() {
     if (stopped) return;
     const out=[];
     for (const l of lines.reverse().sort((a,b)=>a.ts-b.ts)) {
-      if (l.ts<=page.Now-3600000) continue;
+      if (l.id ? !page.Oldest || earlier(l.id,page.Oldest) : l.ts<Number(page.Oldest.split('-')[0])) continue;
       for (const line of l.text.replace(/[\u0000-\u0009\u000b-\u001f\u007f\u0085\u2028\u2029]/g,' ').split('\n')) {
         out.push('['+timeStr(l.ts,true)+'] '+l.prefix+line);
       }
@@ -610,12 +625,12 @@ log.addEventListener('scroll',()=>{
   clearTap();
   if (older && log.scrollTop<80) schedule(30);
 },{passive:true});
-document.addEventListener('visibilitychange',()=>{live=false;expire();schedule(0);});
+document.addEventListener('visibilitychange',()=>{live=false;replies.expire();schedule(0);});
 window.addEventListener('offline',()=>{live=false;});
-window.addEventListener('pageshow',e=>{if(e.persisted) {expire();schedule(0);}});
+window.addEventListener('pageshow',e=>{if(e.persisted) {replies.expire();schedule(0);}});
 window.addEventListener('online',()=>schedule(0));
 setInterval(()=>{
-  expire();
+  replies.expire();
   ballot.tick();
   if (participating) {
     if (passUntil<=Date.now()+offset) keep(()=>access(0));

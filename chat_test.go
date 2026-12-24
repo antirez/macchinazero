@@ -103,7 +103,7 @@ func TestHomeChat(t *testing.T) {
 	msg := s.prefix + "chat:" + l.ID
 	deadline, err := redis.Int64(volatile.do("PEXPIRETIME", msg))
 	must(t, err)
-	if deadline != number(strings.Split(l.ID, "-")[0])+3600000 {
+	if deadline != -1 {
 		t.Fatal("message expiry", deadline)
 	}
 	for i, k := range []string{"love", "thanks", ""} {
@@ -163,12 +163,10 @@ func TestHomeChatHistory(t *testing.T) {
 	p := s.prefix + "chat:"
 	now := time.Now().UnixMilli()
 	write := func(cmd string, args ...any) { _, err := s.do(cmd, args...); must(t, err) }
-	for i := -1; i < 110; i++ {
-		id := num(now-100000+int64(i)) + "-0"
-		if i < 0 {
-			id = num(now-3600010) + "-0"
-		}
-		write("XADD", p+"events", id, "msg", "")
+	for i := 0; i < 1000; i++ {
+		id := num(now-7200000) + "-" + strconv.Itoa(i)
+		write("XADD", p+"updates", id, "msg", "")
+		write("XADD", p+"history", id, "msg", "")
 		write("HSET", p+id, "author", "reader", "text", strconv.Itoa(i))
 	}
 	v := roomRequest(t, q, "op", "read")
@@ -179,7 +177,7 @@ func TestHomeChatHistory(t *testing.T) {
 			t.Fatal("oversized page")
 		}
 		for _, l := range v.Lines {
-			if seen[l.Text] || l.Text == "-1" {
+			if seen[l.Text] {
 				t.Fatal("repeated or expired", l)
 			}
 			seen[l.Text] = true
@@ -189,11 +187,23 @@ func TestHomeChatHistory(t *testing.T) {
 		}
 		v = roomRequest(t, q, "op", "older", "cursor", v.Cursor)
 	}
-	if len(seen) != 110 {
+	if len(seen) != 1000 {
 		t.Fatal("incomplete", len(seen))
 	}
 	grantChatPass(t, s, "reader")
+	head := num(now-7200000) + "-"
+	for i := 0; i < 3; i++ {
+		react := roomRequest(t, q, "op", "react", "id", head+"0", "kind", "love", "cursor", cursor)
+		if len(react.Lines) != 1 || react.Oldest != head+"0" {
+			t.Fatal("reaction displaced a message")
+		}
+		cursor = react.Cursor
+	}
 	last := roomRequest(t, q, "op", "send", "text", "catch up", "cursor", cursor)
+	if exists, err := redis.Bool(s.do("EXISTS", p+head+"0")); err != nil || exists || last.Oldest != head+"1" {
+		t.Fatal("oldest message or its reactions survived rollover", err)
+	}
+	refused(t, q.chatSync(url.Values{"op": {"react"}, "id": {head + "0"}, "kind": {"love"}}))
 	if len(last.Lines) != 1 || last.Lines[0].Text != "catch up" {
 		t.Fatal(last)
 	}
@@ -203,8 +213,43 @@ func TestHomeChatHistory(t *testing.T) {
 	defer c.Close()
 	_, err := chatScript.Do(c, p, "trim")
 	must(t, err)
-	if n, _ := redis.Int(c.Do("XLEN", p+"events")); n != 111 {
+	if n, _ := redis.Int(c.Do("XLEN", p+"history")); n != 1000 {
 		t.Fatal("stream trim", n)
+	}
+	write("XTRIM", p+"updates", "MAXLEN", 1)
+	if stale := roomRequest(t, q, "op", "read", "cursor", cursor); !stale.Reset || stale.First != last.Cursor || !stale.More {
+		t.Fatal("stale live cursor did not resync")
+	}
+}
+
+func TestHomeChatTimedHistoryTransition(t *testing.T) {
+	s := testStore(t)
+	founder(t, s, "reader")
+	q := authorRequest(t, s, "reader", time.Now().Unix())
+	q.room = &chatRoom{pool: s.primary}
+	p := s.prefix + "chat:"
+	id := num(time.Now().UnixMilli()-3500000) + "-0"
+	_, err := s.do("XADD", p+"events", id, "msg", "")
+	must(t, err)
+	_, err = s.do("HSET", p+id, "author", "reader", "text", "before upgrade")
+	must(t, err)
+	expiry := time.Now().UnixMilli() + 100000
+	_, err = s.do("PEXPIREAT", p+id, expiry)
+	must(t, err)
+	old := roomRequest(t, q, "op", "read")
+	if len(old.Lines) != 1 || old.Lines[0].ID != id {
+		t.Fatal(old)
+	}
+	if n, err := redis.Int64(s.do("PEXPIRETIME", p+id)); err != nil || n != expiry {
+		t.Fatal("old expiry changed", n, err)
+	}
+	grantChatPass(t, s, "reader")
+	next := roomRequest(t, q, "op", "send", "text", "after upgrade", "cursor", old.First)
+	if len(next.Lines) != 1 || next.Lines[0].Text != "after upgrade" {
+		t.Fatal(next)
+	}
+	if n, err := redis.Int64(s.do("PEXPIRETIME", p+next.Cursor)); err != nil || n != -1 {
+		t.Fatal("new message inherited expiry", n, err)
 	}
 }
 

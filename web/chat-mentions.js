@@ -19,7 +19,7 @@ function excerpt(el,row) {
   el.append(row.el.querySelector('.avatar').cloneNode(true),name,text,row.el.querySelector('time').cloneNode(true));
 }
 
-export function mentions({rows,clock,resize,load}) {
+export function mentions({rows,earlier,clock,resize,load}) {
   $('chat').style.setProperty('--me',color(me));
   let searching=false, choices=[], index=0, start=0, previous='', bindings=[];
   let pending, origin, lit, trigger, glow;
@@ -329,8 +329,10 @@ export function mentions({rows,clock,resize,load}) {
   function expire() {
     const now=clock();
     if (choices.some(row=>row.ts<=now-recent)) suggest();
-    for (const id of links.keys()) if (Number(id.split('-')[0])<=now-3600000) forget(id);
+  }
+  function trim(bound) {
+    for (const id of links.keys()) if (!bound || earlier(id,bound)) forget(id);
   }
   function reset() {bindings=[];previous='';close();resetJump();}
-  return {decorate,refs,expire,forget,reset,resetJump,refresh,needHistory,key,jump};
+  return {decorate,refs,expire,trim,forget,reset,resetJump,refresh,needHistory,key,jump};
 }

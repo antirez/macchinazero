@@ -543,7 +543,7 @@ slowlog-max-len 0
 user default reset on nopass ~mz:chat:* -@all +ping +time +eval +evalsha +exists +expire +pexpireat +set +get +del +hget +hmget +hincrby +hset +hdel +zcard +zremrangebyscore +zscore +zadd +xrange +xrevrange +xadd +xtrim
 ```
 
-The main database indexes recent public story IDs in `chat:news`.
+The main database indexes up to 32 recent public story IDs in `chat:news`.
 The first Home Top appearance is recorded along with the RSS marker.
 Seeding and community feeds are excluded. The client sends the last news
 revision so the titles are resolved only when the index or stories change.
@@ -580,17 +580,20 @@ deduplicates charges by an opaque payment identifier for one hour.
 These are independent writes. If a response is lost, retry the same draft
 in the same tab. No message content is stored with payments or votes.
 
-Each entry in `mz:chat:events` references a message hash with an absolute
-one-hour deadline. Reactions share that deadline. Removal deletes the
-hash immediately and appends a notification. Stream reads enforce the
-cutoff even between trims. A chat Redis restart empties the room. A site
-process update preserves the room and pending games.
+The `mz:chat:history` stream keeps the latest 1,000 message IDs. A send
+atomically trims the oldest ID and deletes its hash, including reactions.
+Moderator removal deletes the hash immediately. A separate bounded stream,
+`mz:chat:updates`, carries 4,096 message and change notifications so reaction
+traffic cannot displace history. A client that misses the entire update
+stream fetches a fresh page. The old timed stream contributes only IDs,
+and its hashes retain their original deadlines. A chat Redis restart empties
+the room. A site process update preserves the room and pending games.
 
 The @ picker uses the last ten minutes of messages, fetching earlier pages
 as needed. Selecting a speaker or clicking a nickname links that mention
 to one message ID. Each message can point to up to eight earlier lines.
 The chat script checks authorship on write and read. Removing a source
-or reaching its deadline leaves a plain mention. No quote is stored.
+or dropping it from history leaves a plain mention. No quote is stored.
 
 ## Reading and syndication
 
