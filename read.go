@@ -71,10 +71,14 @@ type page struct {
 	Offer                    *keyOffer
 }
 
-// Only idle reading views may reload. Never replay a form submission or
-// interrupt an editor, account setup, moderation workflow or game.
+// Neither manual nor automatic refresh should replay a form submission.
+func (p *page) CanReload() bool {
+	return p.request != nil && p.r != nil && p.r.Method == "GET" && p.Offer == nil && p.Retry == nil
+}
+
+// Only idle reading views may reload automatically.
 func (p *page) Refreshable() bool {
-	if p.request == nil || p.r == nil || p.r.Method != "GET" || p.Offer != nil || p.Retry != nil {
+	if !p.CanReload() {
 		return false
 	}
 	switch p.View {

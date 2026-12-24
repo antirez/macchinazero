@@ -423,8 +423,28 @@ try {
   }
 } catch {} // Storage may be disabled.
 
-// Use the existing header and chat polls. Only inspect forms on a release
-// change, without adding any input handlers to the comment editor.
+// Inspect fields only when refreshing. No input listeners in comment threads.
+function hasFormChanges() {
+  for (const field of document.querySelectorAll('textarea,input:not([type=hidden])')) {
+    if (field.type==='checkbox' || field.type==='radio') {
+      if (field.checked!==field.defaultChecked) return true;
+    } else if (field.value!==field.defaultValue) return true;
+  }
+  return false;
+}
+
+const refreshApp = $('#refresh-app');
+if (refreshApp) {
+  const standalone = window.matchMedia('(display-mode: standalone)');
+  const showRefresh = () => { refreshApp.hidden = !(standalone.matches || navigator.standalone); };
+  showRefresh();
+  standalone.addEventListener?.('change',showRefresh);
+  refreshApp.onclick = () => {
+    if (!hasFormChanges() || confirm('Refresh app and discard unsaved changes?')) location.reload();
+  };
+}
+
+// Use the existing header and chat polls to detect new releases.
 function refreshIfChanged(res) {
   const current=document.documentElement.dataset.release;
   if (!current || !res.ok || document.hidden) return;
@@ -432,11 +452,7 @@ function refreshIfChanged(res) {
   if (!next || next===current) return;
   if ($('dialog[open],form[inert],[data-busy],input:focus,select:focus,[contenteditable=true]')) return;
   if ($('textarea:focus:not(#draft)') || !window.getSelection()?.isCollapsed) return;
-  for (const field of document.querySelectorAll('textarea,input:not([type=hidden])')) {
-    if (field.type==='checkbox' || field.type==='radio') {
-      if (field.checked!==field.defaultChecked) return;
-    } else if (field.value!==field.defaultValue) return;
-  }
+  if (hasFormChanges()) return;
   // A short-lived cached poll or two workers handing over must not loop.
   try {
     const last=Number(sessionStorage.getItem('mz:refreshed'));

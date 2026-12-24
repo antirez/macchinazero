@@ -243,6 +243,7 @@
   </div>
   <div class="footer-controls">
     {{template "theme-picker" "footer"}}
+    {{if .CanReload}}<button type="button" class="link" id="refresh-app" hidden>Refresh app</button>{{end}}
     <a href="#">Back to top ↑</a>
   </div>
 </footer>

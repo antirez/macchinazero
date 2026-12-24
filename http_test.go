@@ -800,7 +800,7 @@ async function click(choice) {
 
 func TestIdleWebRefresh(t *testing.T) {
 	p := &page{request: &request{r: httptest.NewRequest("GET", "/", nil)}, View: "feed"}
-	if !p.Refreshable() {
+	if !p.CanReload() || !p.Refreshable() {
 		t.Fatal("reading view cannot refresh")
 	}
 	for _, view := range []string{"submit", "edit", "account", "miniere"} {
@@ -810,21 +810,24 @@ func TestIdleWebRefresh(t *testing.T) {
 		}
 	}
 	p.View, p.r.Method = "thread", "POST"
-	if p.Refreshable() {
-		t.Fatal("auto refresh would replay a POST")
+	if p.CanReload() || p.Refreshable() {
+		t.Fatal("refresh would replay a POST")
 	}
 	if _, err := exec.LookPath("node"); err != nil {
 		t.Skip("no JavaScript runtime")
 	}
 	const test = `
 const assert=require("node:assert/strict");
-let modal=false, count=0, last;
+let modal=false, count=0, last, change, allowed=false;
+const refresh={hidden:true};
+const display={matches:false,addEventListener(type,fn){assert.equal(type,"change");change=fn;}};
 const draft={value:"new comment",defaultValue:""};
 const document={
   documentElement:{dataset:{release:"current"}},addEventListener(){},
-  querySelector:s=>s.includes("dialog[open]") && modal,querySelectorAll:()=>[]
+  querySelector:s=>s==="#refresh-app" ? refresh : s.includes("dialog[open]") && modal,querySelectorAll:()=>[]
 };
-const ctx={document,window:{getSelection:()=>({isCollapsed:true}),addEventListener(){}},
+const ctx={document,navigator:{},confirm:()=>allowed,window:{getSelection:()=>({isCollapsed:true}),addEventListener(){},
+  matchMedia(q){assert.equal(q,"(display-mode: standalone)");return display;}},
   sessionStorage:{getItem:()=>last,setItem:(key,v)=>{last=v}},
   location:{reload(){count++;}},setInterval(){}};
 require("node:vm").runInNewContext(["controls","app"].map(name => require("node:fs").readFileSync("web/"+name+".js","utf8")).join("\n"),ctx);
@@ -838,6 +841,15 @@ document.hidden=true;poll("next");
 assert.equal(count,0);
 document.hidden=false;poll("next");poll("next");
 assert.equal(count,1);
+assert.equal(refresh.hidden,true);
+display.matches=true;change();
+assert.equal(refresh.hidden,false);
+refresh.onclick();assert.equal(count,2);
+draft.value="keep this";
+refresh.onclick();assert.equal(count,2);
+allowed=true;refresh.onclick();assert.equal(count,3);
+display.matches=false;change();assert.equal(refresh.hidden,true);
+ctx.navigator.standalone=true;change();assert.equal(refresh.hidden,false);
 `
 	if out, err := exec.Command("node", "-e", test).CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, out)

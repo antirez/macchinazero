@@ -52,7 +52,8 @@ standard library. Go embeds the checked-in files directly.
 Use the browser’s install or Add to Home Screen command. The manifest
 starts a standalone window at Home and offers New, Replies, Following and
 Submit shortcuts on supporting platforms. The browser controls the launch
-screen.
+screen. In the installed app, **Refresh app** in the footer reloads the
+current page without signing you out. It asks before discarding a draft.
 
 After an online visit, supported browsers install `/sw.js`. It includes
 the offline page and its artwork. When a page navigation fails to reach

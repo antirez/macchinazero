@@ -18,6 +18,9 @@ func TestInstallAssets(t *testing.T) {
 		!strings.Contains(home.Body.String(), `rel="manifest" href="/static/site.webmanifest"`) {
 		t.Fatal("missing or blocked manifest")
 	}
+	if !strings.Contains(home.Body.String(), `id="refresh-app" hidden>Refresh app</button>`) {
+		t.Fatal("missing or initially visible app refresh control")
+	}
 	w := getPage(t, a, "/static/site.webmanifest", 200, nil)
 	if w.Header().Get("Content-Type") != "application/manifest+json" {
 		t.Fatal("manifest MIME type")
