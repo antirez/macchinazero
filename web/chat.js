@@ -677,6 +677,7 @@ async function sync() {
     const catchingUp=!!cursor && !back;
     const page=await request({...data,cursor:back?older:cursor});
     const following=!selected && atEnd();
+    const reloaded=!cursor && performance.getEntriesByType('navigation')[0]?.type==='reload';
     const previousMark=divider.parentElement;
     keep(()=>apply(page,data.op));
     if (awaySince && !back) {
@@ -691,7 +692,10 @@ async function sync() {
     replies.refresh(older,back);
     if (action || $('chat-error').dataset.offline) error('');
     delete $('chat-error').dataset.offline;
-    if (data.op==='join' && participating) draft.focus({preventScroll:true});
+    // A reader may already have focused a control while the first sync ran.
+    if (participating && (data.op==='join' || (reloaded && document.activeElement===document.body))) {
+      draft.focus({preventScroll:true});
+    }
     if (data.op==='mute' && muted.has(data.target)) {
       const undo=$('mute-list').querySelector('button[value="'+CSS.escape(data.target)+'"]');
       toast('@'+data.target+' silenced',undo);
