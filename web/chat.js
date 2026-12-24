@@ -157,22 +157,30 @@ $('muted').onclick=()=>{
   mutePanel.showModal();
 };
 $('mute-close').onclick=()=>mutePanel.close();
-function updateMutes(names) {
+function updateMutes(names,avatars) {
   if (names.length===muted.size && names.every(name=>muted.has(name))) return;
   muted.clear();
   const list=$('mute-list');
+  const focused=Array.from(list.children).indexOf(document.activeElement.parentElement);
   list.replaceChildren();
   for (const name of names.sort()) {
     muted.add(name);
     const li=child(list,'li');
+    li.innerHTML=avatars[name];
     child(li,'b').textContent='@'+name;
     const b=child(li,'button','secondary');
+    b.value=name;
     b.textContent='Unsilence';
     b.setAttribute('aria-label','Unsilence @'+name);
     b.onclick=()=>enqueue({op:'unmute',target:name});
   }
   $('mute-empty').hidden=muted.size!==0;
-  $('mute-count').textContent=muted.size || '';
+  $('mute-info').hidden=muted.size===0;
+  $('mute-total').textContent=$('mute-count').textContent=muted.size || '';
+  if (focused>=0) {
+    const next=list.children[focused] || list.lastElementChild;
+    (next?.querySelector('button') || $('mute-close')).focus();
+  }
   if (selected && muted.has(selected.row.name)) closePicker();
   for (const row of rows.values()) if (row.name) row.el.hidden=muted.has(row.name);
   replies.mutesChanged();
@@ -528,7 +536,7 @@ function apply(page,op) {
     older=page.More?page.Cursor:'';
   } else cursor=page.Cursor;
   revision=page.Revision;
-  if (page.Muted) updateMutes(page.Muted);
+  if (page.Muted) updateMutes(page.Muted,page.Avatars);
   if (page.News) announcements(page.News);
   // One chime per live batch. History, reactions and reconnects are silent.
   let mentioned=false;
@@ -619,6 +627,11 @@ async function sync() {
     if (action || $('chat-error').dataset.offline) error('');
     delete $('chat-error').dataset.offline;
     if (data.op==='join' && participating) draft.focus({preventScroll:true});
+    if (data.op==='mute' && muted.has(data.target)) {
+      const undo=$('mute-list').querySelector('button[value="'+CSS.escape(data.target)+'"]');
+      toast('@'+data.target+' silenced',undo);
+    }
+    if (data.op==='unmute') $('toast').hidden=true;
     if (data.op==='send') {
       receipt=null;
       if (draft.value===data.text) {

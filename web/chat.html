@@ -59,9 +59,12 @@
 </div>
 </section>
 <dialog class="panel" id="mute-panel" aria-labelledby="mute-title">
-  <h2 id="mute-title">Silenced Users</h2>
-  <p>Only you see this list. Silencing hides messages and silences mentions on all your devices. It’s free.</p>
-  <p id="mute-empty">No one silenced. Open the menu beside a message and choose <strong>Silence for yourself</strong>.</p>
+  <h2 id="mute-title"><svg aria-hidden="true"><use href="#silenced-person"/></svg>Silenced Users<span id="mute-total"></span></h2>
+  <p id="mute-info" hidden>Only you see this list. Silencing hides messages and mention alerts on all your devices.</p>
+  <div id="mute-empty">
+    <strong>You haven’t silenced anyone.</strong>
+    <p>Open the three-dot menu beside a message and choose <strong>Silence for yourself</strong>.</p>
+  </div>
   <ul id="mute-list"></ul>
   <button id="mute-close" autofocus>Done</button>
 </dialog>

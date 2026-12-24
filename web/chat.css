@@ -309,14 +309,25 @@ header{flex:none}
 }
 
 #chat #muted {gap:5px}
-#mute-count:empty {display:none}
+#mute-count:empty,#mute-total:empty {display:none}
 #mute-count {color:var(--active);font-weight:750}
-#mute-panel {max-height:85dvh}
-#mute-panel p {font:15px/1.5 system-ui;color:var(--hint)}
-#mute-list {list-style:none;padding:0;max-height:42dvh;overflow-y:auto;overscroll-behavior:contain}
-#mute-list li {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--rule)}
-#mute-list b {font:700 14px var(--mono);color:var(--active)}
-#mute-list button {padding:8px;font-size:13px}
+#mute-panel[open] {display:flex;flex-direction:column;gap:0;max-height:90dvh}
+#mute-title {display:flex;align-items:center;gap:10px}
+#mute-title svg {width:24px;height:24px;fill:var(--active);shape-rendering:crispEdges}
+#mute-total {padding:3px 7px;background:var(--react);color:var(--active);font:700 13px var(--mono)}
+#mute-panel p {font:14px/1.5 system-ui;color:var(--hint)}
+#mute-empty {margin-top:18px;padding:18px;background:var(--slate);text-align:center}
+#mute-empty p {margin:6px 0 0;text-wrap:pretty}
+#mute-list {list-style:none;padding:0;margin:0;max-height:48dvh;overflow-y:auto;overscroll-behavior:contain}
+#mute-list:not(:empty) {min-height:64px;border-block:1px solid var(--rule)}
+#mute-list li {display:flex;align-items:center;gap:10px;padding:10px 4px}
+#mute-list li+li {border-top:1px solid var(--rule)}
+#mute-list .avatar {width:32px;height:32px}
+#mute-list b {font:700 14px var(--mono)}
+#mute-list button {flex:none;margin-left:auto;padding:8px 10px;font-size:13px;box-shadow:none;background:transparent;color:var(--active)}
+#mute-list button:hover {background:var(--react);border-color:var(--active)}
+#mute-close {align-self:flex-end;margin-top:18px}
+
 /* Room votes stay outside the transcript and its text export. */
 #chat button.mention:disabled {pointer-events:none;opacity:1;text-decoration:none}
 #chat button.mention:disabled svg {display:none}
@@ -347,9 +358,17 @@ dialog.panel::backdrop {background:#0d092366}
 :is(#ban-confirm,#remove-confirm,#price-confirm,#join-confirm,#mute-panel) h2 {margin-top:0;overflow-wrap:anywhere;line-height:1.35}
 :is(#ban-confirm,#remove-confirm,#price-confirm,#join-confirm,#mute-panel) .inline {margin-bottom:0}
 @media (max-width:770px) {
+  dialog.panel#mute-panel {padding:16px}
+  #mute-list li {gap:8px;padding:8px 3px}
+  #mute-list button {padding:8px}
   #chat-ballot {padding:5px 12px 8px;gap:3px;font-size:13px}
   .ballot-progress,.ballot-topic {width:100%;gap:3px 8px;justify-content:space-between}
   .ballot-progress {font-size:12px}
   #chat #ballot-support {min-height:36px}
   :is(#ban-confirm,#remove-confirm,#price-confirm,#join-confirm,#mute-panel) .inline button {padding:8px 10px;font-size:13px}
+}
+@media (max-width:350px) {
+  #mute-list li {gap:6px}
+  #mute-list .avatar {width:26px;height:26px}
+  #mute-list b,#mute-list button {font-size:12px}
 }

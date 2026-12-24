@@ -457,6 +457,12 @@ func (q *request) chatSync(f url.Values) error {
 		v.Late = since == 0 || since > v.start
 	}
 	page.Avatars = make(map[string]template.HTML)
+	// Silenced users can outlast their messages in the room history.
+	if page.Muted != nil {
+		for _, name := range *page.Muted {
+			page.Avatars[name] = ""
+		}
+	}
 	for _, raw := range rows {
 		row, err := redis.Values(raw, nil)
 		if err != nil {

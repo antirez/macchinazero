@@ -176,11 +176,20 @@ func TestHomeChatMute(t *testing.T) {
 	for _, target := range []string{"alice", "nobody", "../alice", "", "BOB"} {
 		refused(t, a.chatSync(url.Values{"op": {"mute"}, "target": {target}}))
 	}
+	art := defaultAvatar("custom")
+	_, err = s.do("HSET", s.prefix+"u:bruno", "avatar", art)
+	must(t, err)
 	m := roomRequest(t, a, "op", "mute", "target", "bruno", "revision", before.Revision)
 	if m.Muted == nil || len(*m.Muted) != 1 || (*m.Muted)[0] != "bruno" || m.PassUntil != 0 || m.Revision == before.Revision {
 		t.Fatal(m)
 	}
+	if m.Avatars["bruno"] != avatar("bruno", art) {
+		t.Fatal("missing custom avatar for silenced user without messages")
+	}
 	same := roomRequest(t, a, "op", "mute", "target", "bruno", "revision", m.Revision)
+	if len(same.Avatars) != 0 {
+		t.Fatal("unchanged list resent avatars")
+	}
 	if same.Muted != nil || same.Revision != m.Revision {
 		t.Fatal("non-idempotent mute", same)
 	}
