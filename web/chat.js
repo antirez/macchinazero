@@ -9,6 +9,7 @@ const [{mentions}, {banVotes}] = await Promise.all([
 // No transcript or draft is written to client storage.
 const $ = id => document.getElementById(id);
 const room = $('chat'), log = $('log'), draft = $('draft'), picker = $('picker');
+const includedChars = Number(draft.dataset.includedChars);
 const reactions = ['love','fun','insightful','thanks','wtf','sad'];
 const rows = new Map(), muted = new Set();
 const me=$('self').querySelector('span').textContent;
@@ -563,7 +564,7 @@ async function sync() {
 // Use source characters and nonempty lines so the price is the same on
 // every screen. The server independently normalizes and checks the price.
 function longMessage(text) {
-  if (text.length<=240 && !/[\n\u2028\u2029]/.test(text)) return false;
+  if (text.length<=includedChars && !/[\n\u2028\u2029]/.test(text)) return false;
   const lines=text.replace(/^\p{White_Space}+|\p{White_Space}+$/gu,'').split(/[\n\u2028\u2029]/u);
   const parts=[];
   let blank=false, visible=0;
@@ -574,7 +575,7 @@ function longMessage(text) {
     parts.push(line);
     blank=false;
   }
-  return [...parts.join('\n')].length>240;
+  return [...parts.join('\n')].length>includedChars;
 }
 function resize() {
   const paid=longMessage(draft.value);

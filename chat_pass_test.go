@@ -43,7 +43,7 @@ func TestHomeChatPass(t *testing.T) {
 		}
 		for _, f := range []url.Values{
 			{"op": {"send"}, "text": {"no"}, "PassUntil": {"9999999999999"}},
-			{"op": {"send"}, "text": {strings.Repeat("x", 241)}, "cost": {"3"}, "nonce": {strings.Repeat("a", 32)}},
+			{"op": {"send"}, "text": {strings.Repeat("x", 481)}, "cost": {"3"}, "nonce": {strings.Repeat("a", 32)}},
 			{"op": {"react"}, "id": {line}, "kind": {"thanks"}},
 			{"op": {"request-ban"}, "id": {line}},
 		} {

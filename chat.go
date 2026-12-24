@@ -29,6 +29,7 @@ type chatRoom struct {
 func (a *app) ChatEnabled() bool { return a.room != nil }
 
 const chatPassCost = 1
+const chatIncludedChars = 480
 
 var (
 	chatAccessScript = script("chat_access")
@@ -240,7 +241,7 @@ func compactChatText(text string) string {
 
 // Price the normalized source, independently of screen width and Markdown.
 func longChatText(text string) bool {
-	if utf8.RuneCountInString(text) > 240 {
+	if utf8.RuneCountInString(text) > chatIncludedChars {
 		return true
 	}
 	n := 0

@@ -28,6 +28,7 @@ var helpers = template.FuncMap{
 	"webRelease":        func() string { return webRelease },
 	"dailyEarningLimit": func() int { return dailyEarningLimit },
 	"chatPassCost":      func() int { return chatPassCost },
+	"chatIncludedChars": func() int { return chatIncludedChars },
 	"themeInit":         func() template.JS { return template.JS(themeInit) },
 	"justPostedInit":    func() template.JS { return template.JS(justPostedInit) },
 	"homeFoldInit":      func() template.JS { return template.JS(homeFoldInit) },

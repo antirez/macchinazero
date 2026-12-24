@@ -48,7 +48,7 @@ func TestHomeChatSpacing(t *testing.T) {
 func TestHomeChatPrice(t *testing.T) {
 	s, room, u := chatVoters(t, 2)
 	q := u[0]
-	free := strings.Repeat("ø", 240)
+	free := strings.Repeat("ø", 480)
 	nonce := strings.Repeat("a", 32)
 	roomRequest(t, q, "op", "send", "text", free, "nonce", nonce, "cost", "3")
 	roomRequest(t, q, "op", "send", "text", "one\n\ntwo\nthree")
@@ -89,7 +89,7 @@ func TestHomeChatPaidRetry(t *testing.T) {
 	s, room, u := chatVoters(t, 2)
 	q := u[0]
 	nonce := strings.Repeat("c", 32)
-	text := strings.Repeat("🙂", 241)
+	text := strings.Repeat("🙂", 481)
 	before, err := redis.Int(s.do("HGET", s.prefix+"u:alice", "spent"))
 	must(t, err)
 	// Interrupt between debit and delivery, even losing the room's reservation.
