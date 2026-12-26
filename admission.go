@@ -8,8 +8,10 @@ import (
 	"time"
 )
 
-// Keep exact identities for one minute. After the cap, new sources
-// share an anonymous fallback. Never attribute its traffic to a caller.
+// Exact identities are kept for one minute, capped so a flood of distinct
+// addresses can't grow the process without bound. Sources beyond the cap
+// share a fallback counter that is never enforced: otherwise whoever filled
+// the map could drain it and lock everyone else out.
 const admissionCap = 16384
 
 type admission struct {
@@ -69,20 +71,28 @@ func (a *app) allow(source string, r *http.Request, now int64) bool {
 	l.Lock()
 	l.reset(now / 60)
 	b := l.sources[source]
-	if b == nil {
+	hasBucket := b != nil
+	if !hasBucket {
 		if len(l.sources) < admissionCap {
 			b = &bucket{}
 			l.sources[source] = b
+			hasBucket = true
 		} else {
 			b = &l.overflow
 		}
 	}
 	allowed, alert := b.count(r)
 	l.Unlock()
-	if alert != "" && b != &l.overflow {
-		log.Printf("abuse threshold=%s source=%s", alert, source)
+	if alert != "" {
+		if hasBucket {
+			log.Printf("abuse threshold=%s source=%s", alert, source)
+		} else {
+			// Shared counter traffic must not be attributed to a caller.
+			log.Printf("abuse threshold=%s source=overflow", alert)
+		}
 	}
-	return allowed
+	// Sources without their own bucket are never denied; see admissionCap.
+	return !hasBucket || allowed
 }
 
 // Emit an alert once at each threshold, even if the client keeps trying.
