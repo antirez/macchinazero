@@ -94,6 +94,7 @@ if op == 'send' or op == 'paid' then
     call('HSET',msg,'author',who,'text',value)
     if upload then
         call('HSET',msg,'width',ARGV[11],'height',ARGV[12],'image',ARGV[13],'thumb',ARGV[14])
+        if ARGV[15]=='1' then call('HSET',msg,'sensitive',1) end
         if op=='send' then call('SET',upload,1,'EX',3600) end
     end
     if links and links~='' then call('HSET',msg,'refs',links) end
@@ -190,7 +191,7 @@ for i=1,math.min(#events,limit) do
     local mid = changed and e[2][2] or e[1]
     if not seen[mid] and not (backwards and changed) then
         seen[mid] = true
-        local data = call('HMGET',p..mid,'author','text','by:'..who,'love','fun','insightful','thanks','wtf','sad','refs','removed','width','height')
+        local data = call('HMGET',p..mid,'author','text','by:'..who,'love','fun','insightful','thanks','wtf','sad','refs','removed','width','height','sensitive')
         data[10] = not changed and references(data[10]) or false
         -- Expired or evicted messages have no marker.
         if data[1] or data[11] or changed then

@@ -410,6 +410,12 @@ dialog.panel::backdrop {background:#0d092366}
   outline:1px solid var(--border);background:var(--slate);min-width:28px;min-height:28px}
 #log .chat-photo img {display:block;object-fit:contain;font-size:12px;color:var(--hint)}
 #log .chat-photo:is(:hover,:focus-visible) {outline:2px solid var(--active)}
+#log .chat-photo.sensitive {align-items:center;justify-content:center;overflow:hidden;min-width:132px;min-height:72px;cursor:pointer}
+#log .chat-photo.sensitive img {filter:blur(16px)}
+#log .chat-photo .cover {position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
+  font:600 12px/1.2 var(--mono);text-align:center;color:#fffefa}
+#log .chat-photo .cover span {padding:3px 6px;background:#211e3bd9}
+#log .chat-photo .cover b {padding:5px 11px;font-size:13px;background:#211e3b;border:1px solid #8c86ab}
 #photo-viewer {padding:0;border:1px solid #676183;color:#fffefa;background:#211e3b;
   max-width:calc(100vw - 20px);max-height:calc(100dvh - 20px);box-shadow:4px 4px #0e0c21}
 #photo-viewer::backdrop {background:#0d0923cf}

@@ -4,6 +4,7 @@ export function chatImages({keep,error,canAttach}) {
   const $=id=>document.getElementById(id);
   const input=$('image-file'), tray=$('attachment'), canvas=tray.querySelector('canvas');
   const viewer=$('photo-viewer'), photo=viewer.querySelector('img');
+  const revealed=new Set(); // Survives a rebuilt history, not a reload.
   let file=null, preparing=false;
 
   function clear() {
@@ -85,7 +86,8 @@ export function chatImages({keep,error,canAttach}) {
   document.addEventListener('drop',e=>accept(e,e.dataTransfer));
 
   // Reserve the thumbnail's space before loading. The full URL is only
-  // requested by an explicit click or keyboard activation.
+  // requested by an explicit click or keyboard activation. A sensitive picture
+  // starts blurred, and its first activation only reveals it.
   function show(row,line) {
     const button=document.createElement('button');
     button.className='chat-photo';
@@ -100,7 +102,24 @@ export function chatImages({keep,error,canAttach}) {
     thumb.src='/chat/image/'+line.ID;
     button.append(thumb);
     button.setAttribute('aria-label',thumb.alt);
+    if (line.Sensitive && !revealed.has(line.ID)) {
+      const cover=document.createElement('span'), note=document.createElement('span'), action=document.createElement('b');
+      cover.className='cover';
+      note.textContent=/*t:chat_maybe_sensitive*/'Maybe sensitive';
+      action.textContent=/*t:chat_show*/'Show';
+      cover.append(note,action);
+      button.append(cover);
+      button.classList.add('sensitive');
+      button.setAttribute('aria-label',/*t:chat_show_sensitive*/'Maybe sensitive. Show image from @'+row.name);
+    }
     button.onclick=()=>{
+      if (button.classList.contains('sensitive')) {
+        revealed.add(line.ID);
+        button.classList.remove('sensitive');
+        button.lastChild.remove();
+        button.setAttribute('aria-label',thumb.alt);
+        return;
+      }
       viewer.dataset.id=row.id;
       $('photo-author').textContent='@'+row.name;
       $('photo-size').textContent=line.Width+' × '+line.Height;
