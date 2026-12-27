@@ -24,6 +24,7 @@ import (
 // The news index, accounting, votes and bans use the site database.
 type chatRoom struct {
 	pool   *redis.Pool
+	filter *chatFilter
 	active atomic.Bool
 }
 
@@ -52,6 +53,7 @@ type chatLine struct {
 	HTML          template.HTML `json:",omitempty"`
 	Change        bool          `json:",omitempty"`
 	Width, Height int           `json:",omitempty"`
+	Sensitive     bool          `json:",omitempty"`
 	Counts        [6]int
 	Mine          string `json:",omitempty"`
 	Refs          string `json:",omitempty"`
@@ -438,7 +440,7 @@ func (q *request) chatSync(f url.Values) error {
 	}
 	var pic chatPicture
 	if file != nil {
-		pic, err = readChatImage(file)
+		pic, err = readChatImage(file, q.room.filter)
 		if err != nil {
 			return err
 		}
@@ -482,7 +484,7 @@ func (q *request) chatSync(f url.Values) error {
 	c := q.room.pool.Get()
 	args := []any{q.prefix + "chat:", op, q.User.Name, cursor, id, value, refs, start, banned, page.PassUntil}
 	if file != nil && op != "read" {
-		args = append(args, pic.width, pic.height, pic.full, pic.thumb)
+		args = append(args, pic.width, pic.height, pic.full, pic.thumb, pic.sensitive)
 	}
 	result, err := redis.Values(chatScript.Do(c, args...))
 	c.Close()
@@ -527,7 +529,7 @@ func (q *request) chatSync(f url.Values) error {
 		}
 		var line chatLine
 		v := &line.Counts
-		if _, err = redis.Scan(row, &line.ID, &line.Change, &line.Name, &line.Text, &line.Mine, &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &line.Refs, &line.Removed, &line.Width, &line.Height); err != nil {
+		if _, err = redis.Scan(row, &line.ID, &line.Change, &line.Name, &line.Text, &line.Mine, &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &line.Refs, &line.Removed, &line.Width, &line.Height, &line.Sensitive); err != nil {
 			return err
 		}
 		if line.Name != "" {

@@ -198,6 +198,12 @@ func main() {
 	} else if *demo {
 		a.room = &chatRoom{pool: db.primary}
 	}
+	if a.room != nil {
+		a.room.filter, err = newChatFilter(os.Getenv("MZ_CHAT_MODEL"))
+		if err != nil {
+			log.Fatalf("MZ_CHAT_MODEL: %v", err)
+		}
+	}
 	a.proxy = *proxy
 	a.Required = *required
 	a.Reports = *reports

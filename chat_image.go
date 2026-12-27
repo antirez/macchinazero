@@ -5,16 +5,80 @@ import (
 	"image"
 	"image/color"
 	"image/jpeg"
+	"log"
 	"mime/multipart"
+	"time"
 
 	"github.com/gomodule/redigo/redis"
+
+	"macchinazero.com/internal/nsfw"
 )
 
-const chatUploadLimit = 512 << 10 // Entire multipart body, including the caption.
+const (
+	chatUploadLimit    = 512 << 10 // Entire multipart body, including the caption.
+	chatSensitiveScore = 0.60      // Porn + hentai + sexy.
+	chatFilterSlots    = 4
+	chatFilterWait     = 2 * time.Second
+)
 
 type chatPicture struct {
 	width, height int
+	sensitive     bool
 	full, thumb   []byte
+}
+
+// Nil without a model: no picture starts blurred.
+type chatFilter struct {
+	score func(image.Image) float32
+	slots chan struct{}
+	wait  time.Duration
+}
+
+func newChatFilter(path string) (*chatFilter, error) {
+	if path == "" {
+		return nil, nil
+	}
+	detector, err := nsfw.New(path)
+	if err != nil {
+		return nil, err
+	}
+	return &chatFilter{slots: make(chan struct{}, chatFilterSlots), wait: chatFilterWait,
+		score: func(img image.Image) float32 {
+			v := detector.Classify(img)
+			return v.Porn + v.Hentai + v.Sexy
+		}}, nil
+}
+
+// When in doubt, blur. A late classification keeps its slot until it ends,
+// so timeouts cannot pile up work.
+func (f *chatFilter) sensitive(img image.Image) bool {
+	if f == nil {
+		return false
+	}
+	timeout := time.After(f.wait)
+	select {
+	case f.slots <- struct{}{}:
+	case <-timeout:
+		return true
+	}
+	result := make(chan bool, 1)
+	go func() {
+		blur := true
+		defer func() {
+			if err := recover(); err != nil {
+				log.Printf("Chat picture filter: %v", err)
+			}
+			<-f.slots
+			result <- blur
+		}()
+		blur = !(f.score(img) < chatSensitiveScore) // NaN too.
+	}()
+	select {
+	case blur := <-result:
+		return blur
+	case <-timeout:
+		return true
+	}
 }
 
 func invalidChatImage() error {
@@ -23,7 +87,7 @@ func invalidChatImage() error {
 
 // The browser has already scaled and oriented the picture. Check the header
 // before allocating pixels, then encode from pixels only (no EXIF or filename).
-func readChatImage(file *multipart.FileHeader) (chatPicture, error) {
+func readChatImage(file *multipart.FileHeader, filter *chatFilter) (chatPicture, error) {
 	var pic chatPicture
 	src, err := file.Open()
 	if err != nil {
@@ -42,6 +106,7 @@ func readChatImage(file *multipart.FileHeader) (chatPicture, error) {
 		return pic, invalidChatImage()
 	}
 	pic.width, pic.height = cfg.Width, cfg.Height
+	pic.sensitive = filter.sensitive(img)
 	// Bound the worst case even if all 1,000 messages contain photos.
 	pic.full = chatJPEG(img, 126<<10, 88)
 	if len(pic.full) == 0 {

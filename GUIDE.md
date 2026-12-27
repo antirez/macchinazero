@@ -632,8 +632,20 @@ and shrinks it to at most 1024 pixels on its longest side before sending it.
 The server checks the JPEG dimensions before decoding and encodes a clean
 JPEG and a thumbnail from pixels. Their combined limit is 141 KiB per
 message, under 138 MiB of image payload for a full room. Polls carry only
-dimensions. The two sizes are served on demand after checking room access.
+dimensions and a blur flag. The two sizes are served on demand after checking
+room access.
 The ordinary pass, caption pricing, send limits and moderation rules apply.
+
+Set `MZ_CHAT_MODEL` to the path of the weights file to mark pictures that may
+be sensitive. Without it no picture is marked. The server does not start if
+the file is missing or damaged. Marked pictures start blurred in the browser.
+The first click reveals them, the second enlarges them. The mark never blocks
+a message and is often wrong, so it is not evidence for moderation.
+`chatSensitiveScore` sets the threshold. A failure or a two-second timeout
+also blurs the picture. Redis stores only the flag. The 10 MB file is
+converted from a
+[MobileNetV4 by taufiqdp](https://huggingface.co/taufiqdp/mobilenetv4_conv_small.e2400_r224_in1k_nsfw_classifier),
+under the Apache 2.0 license. It is not in this repository.
 
 Moderator removal deletes the message hash and stores only a removal flag
 in its place. The room shows “Message removed” without a name or avatar
