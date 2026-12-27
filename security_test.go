@@ -368,14 +368,21 @@ func TestSourceIsolation(t *testing.T) {
 			t.Fatal("unrelated sources shared a bucket")
 		}
 	}
-	for i := range 5 {
-		if a.allow("extra"+num(int64(i)), r, now) != (i < 4) {
-			t.Fatal("unbounded overflow budget")
+	// Filling the map must not give whoever did it a counter to drain:
+	// sources beyond the cap keep being served, and the map stays at its
+	// cap, while saturation is reported without naming any of them.
+	for i := range 8 {
+		if !a.allow("extra"+num(int64(i)), r, now) {
+			t.Fatal("admission map saturation locked out a new source")
 		}
 	}
-	if out.Len() != 0 || len(a.limit.sources) != admissionCap {
-		t.Fatal("shared counter identified a bystander or grew beyond the limit")
+	if len(a.limit.sources) != admissionCap {
+		t.Fatal("shared counter grew beyond the limit")
 	}
+	if !strings.Contains(out.String(), "threshold=signups source=overflow") || strings.Contains(out.String(), "extra") {
+		t.Fatal("shared counter was not reported, or identified a bystander")
+	}
+	out.Reset()
 	for range 5 {
 		a.allow("fresh", r, now+60)
 	}
