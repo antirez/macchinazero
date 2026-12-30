@@ -490,6 +490,14 @@ func TestVoteMiningBackoff(t *testing.T) {
 		t.Helper()
 		state, err := s.run(accounts, "reading", at, voter)
 		must(t, err)
+		if want > 0 {
+			if state != "wait" {
+				t.Fatalf("%s vote skipped the return wait", voter)
+			}
+			at += want
+			state, err = s.run(accounts, "reading", at, voter)
+			must(t, err)
+		}
 		if state != "ready" {
 			t.Fatal("expected a mining challenge", state)
 		}
@@ -497,8 +505,8 @@ func TestVoteMiningBackoff(t *testing.T) {
 		must(t, err)
 		next, err := redis.Int64(s.do("HGET", s.prefix+"u:"+voter, "next"))
 		must(t, err)
-		if next-at != want {
-			t.Errorf("%s vote: next mining wait %d, want %d", voter, next-at, want)
+		if next-at != 600 {
+			t.Errorf("%s vote: next mining wait %d, want 600", voter, next-at)
 		}
 	}
 	const idle = 600 << 7
@@ -514,7 +522,7 @@ func TestVoteMiningBackoff(t *testing.T) {
 	vote("down", "paid")
 	_, err = s.run(votes, "settle", now+60)
 	must(t, err)
-	checkWait("paid", now+61, 600)
+	checkWait("paid", now+61, 0)
 	balance(t, s, "paid", 12) // 7 + 5 after settlement
 
 	// A vote refunded because the story disappeared also costs nothing.

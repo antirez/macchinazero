@@ -52,6 +52,62 @@ func TestPublicProfile(t *testing.T) {
 	}
 }
 
+func TestDeletedProfileVisibility(t *testing.T) {
+	s, now, key := moderatorFixture(t)
+	ownerKey := founder(t, s, "owner")
+	_, err := s.do("HSET", s.prefix+"u:elena", "mod:", "admin")
+	must(t, err)
+	login := func(name, password string) *http.Cookie {
+		t.Helper()
+		q := authorRequest(t, s, name, now)
+		must(t, q.login(name, password))
+		return q.w.(*httptest.ResponseRecorder).Result().Cookies()[0]
+	}
+	owner, admin, local := login("owner", ownerKey), login("elena", key), login("alice", key)
+	_, err = s.run(accounts, "register", now, "reader", digest(key), token(), "reader", "reader", 192)
+	must(t, err)
+	reader := login("reader", key)
+	q := authorRequest(t, s, "david", now)
+	getPage(t, q.app, "/u/david", 200, admin)
+	must(t, s.retireAccount(q.User, now, ""))
+	check := func(path string, cookie *http.Cookie, deleted bool) {
+		t.Helper()
+		w := getPage(t, q.app, path, http.StatusNotFound, cookie)
+		body := w.Body.String()
+		if w.Header().Get("Cache-Control") != "private, no-store" || !strings.Contains(body, `name="robots" content="noindex"`) {
+			t.Fatal("profile error must remain private and unindexed")
+		}
+		const badge = `<span class="mod-badge">PRIVATE</span>`
+		const audience = "Only Home admins and founders see this notice."
+		if strings.Contains(body, badge) != deleted || strings.Contains(body, audience) != deleted {
+			t.Fatal("private moderation label must appear only on the Home admin and founder view")
+		}
+		if deleted {
+			for _, text := range []string{"<h1>Deleted user</h1>", "The account for david was deleted.", "No deletion date was recorded.", "Everyone else sees “Page not found.”"} {
+				if !strings.Contains(body, text) {
+					t.Fatalf("missing %q in Home moderation notice", text)
+				}
+			}
+		} else if !strings.Contains(body, "Page not found.") || strings.Contains(body, "Deleted user") || strings.Contains(body, "was deleted.") {
+			t.Fatal("expected an ordinary 404")
+		}
+	}
+	check("/u/david", admin, true)
+	drainDeletion(t, s, now)
+	for _, c := range []*http.Cookie{owner, admin} {
+		check("/u/david", c, true)
+		check("/u/david?show=comments", c, true)
+		check("/u/neverregistered", c, false)
+	}
+	for _, c := range []*http.Cookie{nil, reader, local} {
+		check("/u/david", c, false)
+	}
+	getPage(t, q.app, "/card/u/david.png", 404, admin)
+	_, err = s.do("HDEL", s.prefix+"u:elena", "mod:")
+	must(t, err)
+	check("/u/david", admin, false)
+}
+
 func drainDeletion(t *testing.T, s *store, now int64) {
 	t.Helper()
 	for range 500 {
@@ -67,7 +123,7 @@ func drainDeletion(t *testing.T, s *store, now int64) {
 func TestAccountErasure(t *testing.T) {
 	s := testStore(t)
 	now := time.Now().Unix()
-	key := founder(t, s, "alice")
+	key := legacyFounder(t, s, "alice")
 	founder(t, s, "bob")
 	founder(t, s, "carol")
 	q := authorRequest(t, s, "alice", now)
@@ -82,6 +138,7 @@ func TestAccountErasure(t *testing.T) {
 	root := post("alice", 0, 0, "Obscure original title", "Private story")
 	parent := post("bob", root.ID, root.ID, "", "Another member")
 	comment := post("alice", root.ID, parent.ID, "", "Private comment")
+	earlierComment(t, s, comment)
 	reply := post("carol", root.ID, comment.ID, "", "Keep this reply")
 	lone := post("alice", 0, 0, "No comments", "Also private")
 	run := func(sc *redis.Script, args ...any) { t.Helper(); _, err := s.run(sc, args...); must(t, err) }
@@ -105,6 +162,10 @@ func TestAccountErasure(t *testing.T) {
 		_, err := s.do("SET", s.prefix+name, "alice")
 		must(t, err)
 	}
+	_, err = s.do("SADD", s.prefix+"chat-muted:alice", "bob")
+	must(t, err)
+	_, err = s.do("SADD", s.prefix+"chat-muted:bob", "alice")
+	must(t, err)
 	getPage(t, q.app, "/", 200, nil)
 	page := getPage(t, q.app, "/account/delete", 200, session).Body.String()
 	if !strings.Contains(page, "Permanently delete my account") {
@@ -116,13 +177,16 @@ func TestAccountErasure(t *testing.T) {
 	q.w = httptest.NewRecorder()
 	must(t, q.exportAccount(url.Values{"key": {key}}))
 	data := q.w.(*httptest.ResponseRecorder).Body.String()
-	if !json.Valid([]byte(data)) || !strings.Contains(data, "Private edit") || strings.Contains(data, "Another member") || strings.Contains(data, u.keyHash) || strings.Contains(data, key) {
+	if !json.Valid([]byte(data)) || !strings.Contains(data, `"MutedInChat":["bob"]`) || !strings.Contains(data, "Private edit") || strings.Contains(data, "Another member") || strings.Contains(data, u.keyHash) || strings.Contains(data, key) {
 		t.Fatal("invalid or unsafe data export")
 	}
 	f := url.Values{"key": {"wrong"}, "confirmation": {q.issue("delete-account", q.deletionOwner(), now)}, "decision": {"delete"}}
 	refused(t, q.deleteAccount(f))
 	f.Set("key", key)
 	f.Set("confirmation", q.issue("delete-account", q.deletionOwner(), now-601))
+	refused(t, q.deleteAccount(f))
+	// A tab opened before this release promised to erase the story.
+	f.Set("confirmation", q.issue("delete-account", strings.TrimPrefix(q.deletionOwner(), "retain-stories."), now))
 	refused(t, q.deleteAccount(f))
 	f.Set("confirmation", q.issue("delete-account", q.deletionOwner(), now))
 	q.w = httptest.NewRecorder()
@@ -140,9 +204,10 @@ func TestAccountErasure(t *testing.T) {
 	getPage(t, q.app, "/account", 303, session)
 	getPage(t, q.app, "/u/alice", 404, nil)
 	getPage(t, q.app, "/card/u/alice.png", 404, nil)
-	getPage(t, q.app, "/card"+root.Link()+".png", 404, nil)
-	if strings.Contains(getPage(t, q.app, "/", 200, nil).Body.String(), "Obscure") {
-		t.Fatal("cache retained the story")
+	getPage(t, q.app, "/card"+root.Link()+".png", 200, nil)
+	home := getPage(t, q.app, "/", 200, nil).Body.String()
+	if !strings.Contains(home, "Obscure") || strings.Contains(home, "/u/alice") {
+		t.Fatal("cached feed lost the story or retained the author")
 	}
 	_, err = s.createFounder("alice")
 	refused(t, err)
@@ -157,35 +222,32 @@ func TestAccountErasure(t *testing.T) {
 	_, err = s.eraseStep(now)
 	must(t, err)
 	drainDeletion(t, s, now)
-	for _, it := range []*item{root, lone, comment} {
-		checkBodyGone(t, s, it)
+	checkBodyGone(t, s, comment)
+	for _, original := range []*item{root, lone} {
+		got, err := s.get(original.ID, "")
+		must(t, err)
+		if got.Status != "live" || !got.Anonymous() || got.content != original.content {
+			t.Fatal("missing story before comment acceptance")
+		}
 	}
-	getPage(t, q.app, lone.Link(), 404, nil)
-	getPage(t, q.app, lone.Permalink(), 404, nil)
-	if w := getPage(t, q.app, root.Permalink(), 302, nil); w.Header().Get("Location") != root.Link() {
-		t.Fatal("erased story title survived in the discussion URL")
-	}
-	html := getPage(t, q.app, root.Link(), 200, nil).Body.String()
-	head, _, _ := strings.Cut(html, "</head>")
-	if !strings.Contains(head, `name="robots" content="noindex"`) || strings.Contains(head, "og:") || strings.Contains(head, "ld+json") {
-		t.Fatal("deleted story still advertises a public preview")
-	}
-	for _, want := range []string{"Discussion of a deleted story", "this comment was deleted", "Another member", "Keep this reply"} {
+	getPage(t, q.app, lone.Permalink(), 200, nil)
+	html := getPage(t, q.app, root.Permalink(), 200, nil).Body.String()
+	for _, want := range []string{"Obscure original title", "Private story", "this comment was deleted", "Another member", "Keep this reply"} {
 		if !strings.Contains(html, want) {
 			t.Fatal("lost thread", want)
 		}
 	}
-	for _, gone := range []string{"Private", "alice", "Obscure", "data-composer"} {
+	for _, gone := range []string{"Private comment", "alice", "Private edit"} {
 		if strings.Contains(html, gone) {
-			t.Fatal("closed discussion leaked", gone)
+			t.Fatal("discussion leaked", gone)
 		}
 	}
 	readRSS(t, q.app, root.Link()+"/rss", 2)
-	readRSS(t, q.app, "/rss", 0)
+	readRSS(t, q.app, "/rss", 2)
 	if strings.Contains(getPage(t, q.app, "/s/design", 200, nil).Body.String(), "/u/alice") {
 		t.Fatal("founder still linked")
 	}
-	for _, k := range []string{"u:alice", "sessions:alice", "alerts:alice", "direct:alice", "direct:bob", "transactions:alice", "voting:alice", "saved:alice", "backup:chat:alice", "tg:owner:chat", "tg:recover:alice", "pins", "word:obscure", "founders:music", "erasing", "erase:alice", "due", "by:alice", "by-stories:alice", "by-comments:alice", "activity:alice", "answers:2", "answers:3", "i:2:votes", "i:4:reactions"} {
+	for _, k := range []string{"u:alice", "sessions:alice", "chat-muted:alice", "chat-muted:bob", "alerts:alice", "direct:alice", "direct:bob", "transactions:alice", "voting:alice", "saved:alice", "backup:chat:alice", "tg:owner:chat", "tg:recover:alice", "founders:music", "erasing", "erase:alice", "due", "by:alice", "by-stories:alice", "by-comments:alice", "activity:alice", "answers:2", "answers:3", "i:2:votes", "i:4:reactions"} {
 		exists, err := redis.Bool(s.do("EXISTS", s.prefix+k))
 		must(t, err)
 		if exists {
@@ -206,7 +268,7 @@ func TestAccountErasure(t *testing.T) {
 	if !strings.Contains(status(), "Deletion in progress") {
 		t.Fatal("confirmed before durable receipts")
 	}
-	_, err = s.do("SET", s.prefix+"retired-synced", 1)
+	_, err = s.do("SET", s.prefix+"retired-synced", 2)
 	must(t, err)
 	if !strings.Contains(status(), "Account deleted") {
 		t.Fatal("did not confirm after durable receipts")
@@ -281,7 +343,7 @@ func TestErasureAcrossShards(t *testing.T) {
 	defer s.close()
 	now := time.Now().Unix()
 	founder(t, s, "first")
-	founder(t, s, "second")
+	legacyFounder(t, s, "second")
 	one, two := &item{content: content{Title: "First"}}, &item{content: content{Title: "Second"}}
 	for _, it := range []*item{one, two} {
 		_, err = s.insert(it, "first", "", "", now)
@@ -290,6 +352,7 @@ func TestErasureAcrossShards(t *testing.T) {
 	comment := &item{Root: two.ID, Parent: two.ID, content: content{Text: "Original reply"}}
 	_, err = s.insert(comment, "second", "", "", now)
 	must(t, err)
+	earlierComment(t, s, comment)
 	_, err = s.run(moderate, "merge", now, "first", two.ID, "second", one.ID)
 	must(t, err)
 	user, err := s.lookup("second")

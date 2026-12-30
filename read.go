@@ -18,6 +18,10 @@ const (
 )
 
 type page struct {
+	Cards          *cardPage
+	CardSummary    *profileCards
+	AppealScopes   []string
+	OpenAppeals    int
 	Board          *moderatorList
 	Election       *founderElection
 	RoleNotices    []roleNotice
@@ -26,6 +30,7 @@ type page struct {
 	Originals      []string
 	Server         *serverInfo
 	Submission     *content
+	Incoming       bool
 	Duplicate      *duplicateStory
 	Decisions      []moderationEntry
 	ScopedReview   bool
@@ -43,6 +48,7 @@ type page struct {
 	*request
 	View, Title, Message     string
 	Draft                    string
+	Retry                    *postRetry
 	Path, Next, Prev, Return string
 	Secret, Sub, Mode, Query string
 	Items                    []*item
@@ -66,6 +72,23 @@ type page struct {
 	Offer                    *keyOffer
 }
 
+// Neither manual nor automatic refresh should replay a form submission.
+func (p *page) CanReload() bool {
+	return p.request != nil && p.r != nil && p.r.Method == "GET" && p.Offer == nil && p.Retry == nil
+}
+
+// Only idle reading views may reload automatically.
+func (p *page) Refreshable() bool {
+	if !p.CanReload() {
+		return false
+	}
+	switch p.View {
+	case "chat", "feed", "thread", "about", "privacy", "communities", "modlog", "streetcred":
+		return true
+	}
+	return false
+}
+
 func (q *request) read(path string) error {
 	args := q.r.URL.Query()
 	p := &page{request: q, Path: path, Return: localPath(q.r.URL.RequestURI()), View: "feed"}
@@ -79,12 +102,12 @@ func (q *request) read(path string) error {
 	key := ""
 	switch path {
 	case "/":
-		p.Title, key = "Top", "top"
+		p.Title, key = q.lang.text("title.top"), "top"
 	case "/following":
 		if q.User == nil {
 			return q.loginRedirect()
 		}
-		p.Title = "Following"
+		p.Title = q.lang.text("title.following")
 		if err := p.subscriptions(); err != nil {
 			return err
 		}
@@ -92,21 +115,28 @@ func (q *request) read(path string) error {
 			return err
 		}
 	case "/new":
-		p.Title, key = "New", "new"
+		p.Title, key = q.lang.text("title.new"), "new"
 	case "/comments":
-		p.Title, key = "Comments", "comments"
+		p.Title, key = q.lang.text("title.comments"), "comments"
+	case "/cards", "/account/cards":
+		if q.User == nil {
+			return q.loginRedirect()
+		}
+		if err := p.cardPage(args, pageNo); err != nil {
+			return err
+		}
 	case "/modlog":
 		if err := p.moderationLog(pageNo); err != nil {
 			return err
 		}
 	case "/search":
-		p.Title, p.Query = "Search stories", strings.TrimSpace(args.Get("q"))
+		p.Title, p.Query = q.lang.text("title.search_stories"), strings.TrimSpace(args.Get("q"))
 		if p.Query != "" {
 			var err error
 			key, err = searchKey(p.Query)
 			if refusal, ok := err.(*problem); ok && refusal.code == http.StatusBadRequest {
 				// Leave the query editable so the reader can correct the filter.
-				p.Message = refusal.message
+				p.Message = q.lang.problem(refusal.message)
 				if q.User != nil {
 					if err := p.navigation(); err != nil {
 						return err
@@ -118,7 +148,7 @@ func (q *request) read(path string) error {
 				return err
 			}
 		}
-	case "/edit", "/delete":
+	case "/edit", "/delete", "/anonymize":
 		if q.User == nil {
 			return q.loginRedirect()
 		}
@@ -126,7 +156,7 @@ func (q *request) read(path string) error {
 			return err
 		}
 		if p.View == "edit-comment" && args.Get("saved") == num(p.Target.Version) {
-			p.Message = "Saved"
+			p.Message = q.lang.text("notice.saved")
 		}
 	case "/privacy", "/privacy/requests":
 		if err := p.privacyPage(); err != nil {
@@ -138,7 +168,7 @@ func (q *request) read(path string) error {
 		if q.User == nil {
 			return q.loginRedirect()
 		}
-		p.Title, p.View = "Delete your account?", "delete-account"
+		p.Title, p.View = q.lang.text("title.delete_your_account"), "delete-account"
 		p.Secret = q.issue("delete-account", q.deletionOwner(), q.Now)
 		if err := p.accountCounts(); err != nil {
 			return err
@@ -148,7 +178,7 @@ func (q *request) read(path string) error {
 			return err
 		}
 	case "/about":
-		p.View, p.Title = "about", "About"
+		p.View, p.Title = "about", q.lang.text("title.about")
 	case "/recover":
 		if q.User != nil {
 			return q.redirect("/account")
@@ -156,15 +186,15 @@ func (q *request) read(path string) error {
 		if q.BotName() == "" {
 			return missing()
 		}
-		p.Title, p.View = "Recover your account", "recover"
+		p.Title, p.View = q.lang.text("title.recover_your_account"), "recover"
 	case "/join", "/login":
 		if q.User != nil {
 			return q.redirect("/account")
 		}
-		p.View, p.Title = "login", "Log in"
+		p.View, p.Title = "login", q.lang.text("title.log_in")
 		p.Return = localPath(args.Get("next"))
 		if path == "/join" {
-			p.View, p.Title = "join", "Create an account"
+			p.View, p.Title = "join", q.lang.text("title.create_an_account")
 			gifts, err := redis.Int(q.do("GET", q.prefix+"welcome:count"))
 			if err != nil && err != redis.ErrNil {
 				return err
@@ -178,7 +208,7 @@ func (q *request) read(path string) error {
 			q.Work = &work
 		}
 	case "/communities":
-		p.View, p.Title = "communities", "Communities"
+		p.View, p.Title = "communities", q.lang.text("title.communities")
 		p.Query = strings.TrimSpace(args.Get("q"))
 		if p.Query != "" {
 			if err := p.searchCommunities(pageNo); err != nil {
@@ -197,24 +227,24 @@ func (q *request) read(path string) error {
 		if err := p.anonymousComment(args.Get("parent")); err != nil {
 			return err
 		}
-	case "/submit", "/anonymous":
-		sub, err := q.postingCommunity(nil)
-		if err != nil {
-			return err
+	case "/submit", "/anonymous", "/share":
+		var sub string
+		if path == "/share" {
+			p.sharedLink(args)
+		} else {
+			var err error
+			sub, err = q.postingCommunity(nil)
+			if err != nil {
+				return err
+			}
 		}
 		p.View, p.Sub = "submit", sub
 		where := communityLabel(sub)
-		p.Title = "Submit to " + where
+		p.Title = q.lang.text("title.submit_to", where)
 		if path == "/anonymous" {
-			p.Title = "Submit anonymously to " + where
+			p.Title = q.lang.text("title.submit_anonymously_to", where)
 		} else if q.User == nil {
-			p.View, p.Title = "login", "Log in to submit to "+where
-		} else if q.User.Balance < 4 {
-			// A member can still recover or download a local draft.
-			p.Message = "Stories start at 4 streetcred. You can earn more by reading and participating."
-			if q.DailyLimitReached() {
-				p.Message = "Stories start at 4 streetcred. You can earn more after midnight UTC."
-			}
+			p.View, p.Title = "login", q.lang.text("title.log_in_to_submit_to", where)
 		}
 	case "/moderators":
 		target := url.URL{Path: "/admins", RawQuery: q.r.URL.RawQuery}
@@ -226,7 +256,7 @@ func (q *request) read(path string) error {
 		}
 		switch path {
 		case "/account":
-			p.View, p.Title = "account", "Account"
+			p.View, p.Title = "account", q.lang.text("title.account")
 			p.Query = args.Get("saved")
 			if q.PrivacyOperator() {
 				count, err := redis.Int(q.do("ZCARD", q.prefix+"privacy"))
@@ -236,7 +266,7 @@ func (q *request) read(path string) error {
 				p.RequestCount = count
 			}
 			if args.Get("saved") == "links" && q.User.Headline != "" {
-				p.Message = "Saved"
+				p.Message = q.lang.text("notice.saved")
 			}
 			if err := p.loadTransactions(3); err != nil {
 				return err
@@ -245,9 +275,9 @@ func (q *request) read(path string) error {
 				p.Secret = q.issue("transfer", q.User.Name, q.Now)
 			}
 		case "/saved":
-			p.Title, key = "Saved", "saved:"+q.viewer()
+			p.Title, key = q.lang.text("title.saved"), "saved:"+q.viewer()
 		case "/replies":
-			p.Title = "Replies"
+			p.Title = q.lang.text("title.replies")
 			if err := p.replies(pageNo, args); err != nil {
 				return err
 			}
@@ -258,7 +288,7 @@ func (q *request) read(path string) error {
 				return q.redirect("/replies?show=" + p.Mode)
 			}
 		case "/account/streetcred":
-			p.View, p.Title = "streetcred", "Streetcred history"
+			p.View, p.Title = "streetcred", q.lang.text("title.streetcred_history")
 			if err := p.transactionPage(number(args.Get("from"))); err != nil {
 				return err
 			}
@@ -267,7 +297,7 @@ func (q *request) read(path string) error {
 				return q.redirect(path)
 			}
 		case "/activity":
-			p.Title, key = "Your posts", "by:"+q.viewer()
+			p.Title, key = q.lang.text("account.contributions"), "by:"+q.viewer()
 		case "/admins":
 			if err := p.moderatorPage(args); err != nil {
 				return p.roleError(err)
@@ -280,7 +310,7 @@ func (q *request) read(path string) error {
 			if !q.User.Reviewer() {
 				return missing()
 			}
-			p.View, p.Title, key = "review", "Review reports", "check"
+			p.View, p.Title, key = "review", q.lang.text("title.review_reports"), "check"
 			if args.Has("id") {
 				if err := p.moderationPreview(args); err != nil {
 					if p.View == "moderate" && p.Story.Story() && args.Has("target") {
@@ -289,7 +319,7 @@ func (q *request) read(path string) error {
 					return err
 				}
 				key = ""
-			} else if !q.User.Mod || args.Has("sub") {
+			} else if !q.User.HomeModerator() || args.Has("sub") {
 				p.ScopedReview = true
 				p.Sub = args.Get("sub")
 				if !args.Has("sub") {
@@ -341,9 +371,9 @@ func (q *request) read(path string) error {
 			}
 			switch args.Get("show") {
 			case "new":
-				p.Mode, p.Title, key = "new", "New · "+p.Title, "new:"+p.Sub
+				p.Mode, p.Title, key = "new", q.lang.text("title.community_new", p.Title), "new:"+p.Sub
 			case "comments":
-				p.Mode, p.Title, key = "comments", "Comments · "+p.Title, "comments:"+p.Sub
+				p.Mode, p.Title, key = "comments", q.lang.text("title.community_comments", p.Title), "comments:"+p.Sub
 			default:
 				key = "top:" + p.Sub
 			}
@@ -351,14 +381,29 @@ func (q *request) read(path string) error {
 			name := strings.TrimPrefix(path, "/u/")
 			user, err := q.lookup(name)
 			if err != nil {
-				return err
+				if e, ok := err.(*problem); !ok || e.code != http.StatusNotFound || !q.User.HomeModerator() || !username.MatchString(name) {
+					return err
+				}
+				retired, lookupErr := q.retiredUsername(name)
+				if lookupErr != nil {
+					return lookupErr
+				}
+				if !retired {
+					return err
+				}
+				p.View, p.Title = "deleted-profile", q.lang.text("title.deleted_profile")
+				p.Message = q.lang.text("profile.deleted_notice", name)
+				return q.render(http.StatusNotFound, p)
 			}
 			p.Profile, p.Title, key = user, name, "by:"+name
+			if err := p.profileCards(args); err != nil {
+				return err
+			}
 			switch args.Get("show") {
 			case "stories":
-				p.Mode, p.Title, key = "stories", "Stories by "+name, "by-stories:"+name
+				p.Mode, p.Title, key = "stories", q.lang.text("title.stories_by", name), "by-stories:"+name
 			case "comments":
-				p.Mode, p.Title, key = "comments", "Comments by "+name, "by-comments:"+name
+				p.Mode, p.Title, key = "comments", q.lang.text("title.comments_by", name), "by-comments:"+name
 			}
 		default:
 			return missing()
@@ -562,10 +607,10 @@ func (p *page) anonymousComment(raw string) error {
 	if parent.Status != "live" {
 		return missing()
 	}
-	p.View, p.Title, p.Target = "anonymous-comment", "Anonymous comment", parent
+	p.View, p.Title, p.Target = "anonymous-comment", p.lang.text("title.anonymous_comment"), parent
 	root := parent
 	if !parent.Story() {
-		p.Title = "Anonymous reply"
+		p.Title = p.lang.text("title.anonymous_reply")
 		root, err = p.get(parent.Root, "")
 		if err != nil {
 			return err
@@ -596,7 +641,7 @@ func (p *page) thread(root *item, args url.Values) error {
 	if err := p.communityHeader(root.Sub); err != nil {
 		return err
 	}
-	p.View, p.Title = "thread", root.Title
+	p.View, p.Title = "thread", p.lang.storyTitle(root)
 	if err := p.discussion(root); err != nil {
 		return err
 	}

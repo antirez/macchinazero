@@ -1,12 +1,12 @@
 {{define "transactions"}}
-<p>Earned today <strong>{{.EarnedToday}} / {{dailyEarningLimit}}</strong> {{template "coin"}} · {{if .DailyLimitReached}}Daily limit reached. {{end}}Resets at midnight UTC.</p>
+<p>{{t "transactions.earned_today"}} <strong>{{.EarnedToday}} / {{dailyEarningLimit}}</strong> {{template "coin"}} · {{if .DailyLimitReached}}{{t "transactions.daily_limit_reached"}} {{end}}{{t "transactions.resets_at_midnight_utc"}}</p>
 {{if .Transactions}}
-<table class="ledger" aria-label="Private streetcred transactions">
-  <thead><tr><th>When</th><th>Activity</th><th>Change</th><th>After</th></tr></thead>
+<table class="ledger" aria-label="{{t "transactions.private_streetcred_transactions"}}">
+  <thead><tr><th>{{t "transactions.when"}}</th><th>{{t "transactions.activity"}}</th><th>{{t "transactions.change"}}</th><th>{{t "transactions.after"}}</th></tr></thead>
   <tbody>
   {{range .Transactions}}
     <tr>
-      {{if .DayOnly}}<td title="UTC date only">{{day .Time}}</td>{{else}}<td title="{{date .Time}}">{{age $.Now .Time}}</td>{{end}}
+      {{if .DayOnly}}<td title="{{t "transactions.utc_date_only"}}">{{day .Time}}</td>{{else}}<td title="{{date .Time}}">{{age $.Now .Time}}</td>{{end}}
       <td>{{.Reason}} {{if .Link}}<a href="{{.Link}}">{{.Label}}</a>{{else}}{{.Label}}{{end}}</td>
       <td>{{if gt .Amount 0}}<b class="gain">+{{.Amount}}</b>{{else if lt .Amount 0}}<b class="spent">{{.Amount}}</b>{{else}}0{{end}}</td>
       <td>{{.Balance}}</td>
@@ -14,5 +14,5 @@
   {{end}}
   </tbody>
 </table>
-{{else}}<p>No transactions recorded yet.</p>{{end}}
+{{else}}<p>{{t "transactions.no_transactions_recorded_yet"}}</p>{{end}}
 {{end}}

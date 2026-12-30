@@ -239,10 +239,10 @@ if (editor) {
     const restored = dirty && !changed;
     if (changed !== dirty) {
       dirty = changed;
-      heading.textContent = changed ? 'Live preview' : 'Saved';
-      save.textContent = changed ? 'Save' : 'Saved';
+      heading.textContent = changed ? /*t:live_preview*/'Live preview' : /*t:saved*/'Saved';
+      save.textContent = changed ? /*t:save*/'Save' : /*t:saved*/'Saved';
       save.disabled = !changed;
-      status.textContent = changed ? 'Unsaved changes' : '';
+      status.textContent = changed ? /*t:unsaved_changes*/'Unsaved changes' : '';
     }
     if (!changed) {
       window.removeEventListener('beforeunload',warn);
@@ -323,4 +323,4 @@ function storyPreview(container) {
 }
 
 const writing = document.getElementById('writing');
-if (writing) import('./writer.js?v=4').then(module => module.setup(writing,storyPreview));
+if (writing) import('./writer.js?v=5').then(module => module.setup(writing,storyPreview));

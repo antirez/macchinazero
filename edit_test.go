@@ -68,6 +68,8 @@ func TestAuthorStoryChanges(t *testing.T) {
 	form.Set("version", "1")
 	q.Now++
 	refused(t, q.post("/edit", form))
+	must(t, (&page{request: q}).authorForm("/delete", "1"))
+	q.Now = now + deleteWindow
 	refused(t, q.post("/delete", form))
 	got, err := s.get(1, "moderator")
 	must(t, err)
@@ -76,7 +78,7 @@ func TestAuthorStoryChanges(t *testing.T) {
 		t.Fatal("an edit changed the URL, votes or publication details")
 	}
 	r := row{&page{request: q}, got}
-	if r.CanEdit() || r.CanDelete() {
+	if r.CanEdit() || r.CanDelete() || !r.CanAnonymize() {
 		t.Fatal("expired story controls")
 	}
 	index := func(key string, want int) {
@@ -101,7 +103,7 @@ func TestAuthorStoryChanges(t *testing.T) {
 		index(key, 0)
 	}
 	balance(t, s, "writer", 38)
-	_, err = s.insert(&item{content: post.content}, "moderator", duplicate, "", now+editWindow)
+	_, err = s.insert(&item{content: post.content}, "moderator", duplicate, "", now+deleteWindow)
 	must(t, err)
 }
 
@@ -109,7 +111,7 @@ func TestAuthorCommentDeletion(t *testing.T) {
 	s := testStore(t)
 	now := time.Now().Unix()
 	founder(t, s, "poster")
-	founder(t, s, "commenter")
+	legacyFounder(t, s, "commenter")
 	q := authorRequest(t, s, "commenter", now)
 	story := authorRequest(t, s, "poster", now)
 	_, err := s.insert(&item{content: content{Title: "A story"}}, "poster", "", "", now)
@@ -121,6 +123,7 @@ func TestAuthorCommentDeletion(t *testing.T) {
 	parent := &item{Root: 1, Parent: 1, content: content{Text: "Private original"}}
 	_, err = s.insert(parent, "commenter", "", "", now)
 	must(t, err)
+	earlierComment(t, s, parent)
 	refused(t, story.post("/delete", deletion))
 	refused(t, p.authorForm("/delete", "1"))
 	_, err = s.insert(&item{Root: 1, Parent: 2, content: content{Text: "Surviving child"}}, "poster", "", "", now)

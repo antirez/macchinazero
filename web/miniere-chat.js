@@ -96,14 +96,14 @@ export class MatchChat {
       log.inert=locked;
       form.hidden=input.disabled=locked;
       $('chatPaused').hidden=!locked;
-      $('chatPaused').lastElementChild.textContent=disconnected?'Reconnecting…':
-        input.value?'Your turn · Draft kept':'Chat paused for your turn';
+      $('chatPaused').lastElementChild.textContent=disconnected?/*t:mine_reconnect*/'Reconnecting…':
+        input.value?/*t:mine_chat_draft*/'Your turn · Draft kept':/*t:mine_chat_paused*/'Chat paused for your turn';
       this.button();
       this.visibility();
     }
     if(fresh||!!end!==this.ended){
       this.ended=!!end;
-      $('chatPolicy').textContent=end?'Auto-delete in':'Deleted 2 min after the match';
+      $('chatPolicy').textContent=end?/*t:mine_chat_countdown*/'Auto-delete in':/*t:mine_chat_policy*/'Deleted 2 min after the match';
       for(const clock of document.querySelectorAll('.chatClock'))clock.hidden=!end;
       if(end)this.countdown();
     }
@@ -200,12 +200,12 @@ export class MatchChat {
         this.wanted=Math.max(page.Seq,this.wanted);
       }else{
         this.nextRead=performance.now()+1500;
-        if(text&&!this.locked)this.error(page.Status==='slow'?'Wait a few seconds.':page.Status==='paused'?'Your turn · Draft kept':'Chat closed.');
+        if(text&&!this.locked)this.error(page.Status==='slow'?/*t:mine_chat_slow*/'Wait a few seconds.':page.Status==='paused'?/*t:mine_chat_draft*/'Your turn · Draft kept':/*t:mine_chat_closed*/'Chat closed.');
       }
     }catch{
       if(this[slot]!==controller)return;
       this.nextRead=performance.now()+3000;
-      if(text)this.error('Could not confirm delivery. Check the chat.');
+      if(text)this.error(/*t:mine_chat_delivery*/'Could not confirm delivery. Check the chat.');
     }finally{
       clearTimeout(timeout);
       if(this[slot]===controller){
@@ -224,7 +224,11 @@ export class MatchChat {
       const own=seat===this.state.Seat;
       row.className=seat%2?'chatBlue':'chatGold';
       name.textContent=this.state.Players[seat];
-      if(own)name.className='mine';
+      if(own){
+        const you=document.createElement('small');
+        you.textContent=/*t:mine_you*/' (you)';
+        name.append(you);
+      }
       msg.textContent=text;
       row.append(this.avatars[seat].cloneNode(true),name,msg);
       log.append(row);

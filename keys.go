@@ -15,9 +15,9 @@ type keyOffer struct {
 func (q *request) offerKey(action, name, key, proof string) error {
 	data := name + "." + digest(key) + "." + proof
 	confirmation := data + "." + q.issue(action+"-confirm", q.CSRF+"."+data, q.Now)
-	title := "Save your new access key"
+	title := q.lang.text("title.save_your_new_access_key")
 	if action == "join" {
-		title = "Save your access key"
+		title = q.lang.text("title.save_your_access_key")
 	}
 	return q.render(200, &page{request: q, Title: title,
 		Offer: &keyOffer{Action: action, Name: name, Key: key, Confirmation: confirmation}})
@@ -42,6 +42,9 @@ func (q *request) confirmKey(action string, f url.Values) error {
 	next := "/account"
 	switch action {
 	case "join":
+		if len(f["accept"]) != 1 || f.Get("accept") != "v2" {
+			return bad("Review and accept the posting rules to join.")
+		}
 		if reservedUsername(name) {
 			return bad("That username is reserved.")
 		}

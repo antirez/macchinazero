@@ -31,7 +31,7 @@ type telegram struct {
 	endpoint string
 	client   http.Client
 	name     atomic.Value
-	help     map[string]int64 // Private chat digests, owned by the poll loop.
+	notices  []telegramNotice // Private chat digests, owned by the poll loop.
 	operator string           // Optional account allowed to subscribe to backup alerts.
 }
 
@@ -156,27 +156,34 @@ func (a *app) telegramBatch(ctx context.Context, updates []telegramUpdate) {
 	sends.Wait()
 }
 
-// A plain Start has no account binding. Offer instructions only, at most
-// once per chat and twelve times in total in a rolling minute. The map is
-// bounded and independent of the code delivery and verification budgets.
-func (a *app) telegramHelp(id int64, chat string, now int64) map[string]any {
-	b := a.bot
-	if b.help == nil {
-		b.help = make(map[string]int64)
+// Allow follow-up questions while bounding replies to unsolicited input.
+// Only informational messages count. Never suppress a code or confirmation.
+type telegramNotice struct {
+	chat string
+	sent int64
+}
+
+func (b *telegram) notice(id int64, chat string, now int64, lang locale, text string) map[string]any {
+	const perChat, total = 8, 60
+	for len(b.notices) > 0 && now-b.notices[0].sent >= 60 {
+		b.notices = b.notices[1:]
 	}
-	for key, sent := range b.help {
-		if now-sent >= 60 {
-			delete(b.help, key)
-		}
-	}
-	if _, seen := b.help[chat]; seen || len(b.help) >= 12 {
+	if len(b.notices) >= total {
 		return nil
 	}
-	b.help[chat] = now
-	text := "To link Telegram, open " + a.origin + "/account in your browser. Choose Set up Telegram recovery → Link Telegram. " +
-		"Copy the full command from the page and send it here. Return to the same tab to confirm.\n\n" +
-		"Already linked and lost your key? Send /recover and enter the code at " + a.origin + "/recover.\n\n" +
-		"Never send your access key in this chat."
+	count := 0
+	for _, n := range b.notices {
+		if n.chat == chat {
+			count++
+		}
+	}
+	if count >= perChat {
+		return nil
+	}
+	if count == perChat-1 {
+		text += "\n\n" + lang.text("telegram.pause")
+	}
+	b.notices = append(b.notices, telegramNotice{chat, now})
 	return map[string]any{"chat_id": id, "text": text}
 }
 
@@ -188,42 +195,60 @@ func (a *app) telegramReply(update telegramUpdate) (map[string]any, error) {
 		return nil, nil
 	}
 	fields := strings.Fields(msg.Text)
-	if len(fields) == 0 || len(fields) > 2 {
+	if len(fields) == 0 {
 		return nil, nil
 	}
 	command, bot, addressed := strings.Cut(fields[0], "@")
-	if addressed && !strings.EqualFold(bot, a.BotName()) {
+	if strings.HasPrefix(command, "/") && addressed && !strings.EqualFold(bot, a.BotName()) {
 		return nil, nil
 	}
-	arg := ""
-	if len(fields) == 2 {
-		arg = fields[1]
-	}
 	chat := a.sign("telegram-chat", "", num(msg.Chat.ID))
+	lang, err := a.siteLanguage()
+	notice := func(key string, args ...any) map[string]any {
+		return a.bot.notice(msg.Chat.ID, chat, now, lang, lang.text(key, args...))
+	}
+	if err != nil {
+		return notice("telegram.failed"), err
+	}
+	command = strings.ToLower(command)
+	arg := strings.Join(fields[1:], " ")
 	var op, secret string
 	switch {
-	case command == "/start" && arg == "":
-		return a.telegramHelp(msg.Chat.ID, chat, now), nil
-	case command == "/backupalerts" && a.bot.operator != "" && (arg == "" || arg == "off"):
+	case (command == "/start" || command == "/help") && arg == "":
+		return notice("telegram.help", a.origin, a.origin), nil
+	case command == "/recover" && arg == "", command == "/start" && arg == "recover":
+		op = "recover"
+	case command == "/start" && invitation.MatchString(arg):
+		op, secret = "pair", digest(arg)
+	case command == "/recover":
+		return notice("telegram.recover_only"), nil
+	case command == "/start":
+		return notice("telegram.invalid_setup", a.origin), nil
+	case command == "/backupalerts":
+		if arg != "" && arg != "off" {
+			return notice("telegram.backup_help"), nil
+		}
+		if a.bot.operator == "" {
+			return notice("telegram.denied"), nil
+		}
 		// Delivery needs a real chat ID. Only the configured operator can
 		// opt in, from their previously verified private recovery chat.
 		id := num(msg.Chat.ID)
-		text := "Backup alerts enabled. This saves your chat ID for delivery. Send /backupalerts off to stop."
+		text := "telegram.enabled"
 		if arg == "off" {
 			id = ""
-			text = "Backup alerts disabled."
+			text = "telegram.disabled"
 		}
 		result, err := a.run(recovery, "alerts", a.bot.operator, chat, id)
-		if err != nil || result != "ok" {
-			return nil, err
+		if err != nil {
+			return notice("telegram.failed"), err
 		}
-		return map[string]any{"chat_id": msg.Chat.ID, "text": text}, nil
-	case command == "/start" && invitation.MatchString(arg):
-		op, secret = "pair", digest(arg)
-	case command == "/recover" && arg == "", command == "/start" && arg == "recover":
-		op = "recover"
+		if result != "ok" {
+			return notice("telegram.denied"), nil
+		}
+		return map[string]any{"chat_id": msg.Chat.ID, "text": lang.text(text)}, nil
 	default:
-		return nil, nil
+		return notice("telegram.unknown"), nil
 	}
 	// A reset is public, so use a copyable 132-bit secret. There is no
 	// username-wide attempt counter an attacker could exhaust. Pairing
@@ -234,23 +259,36 @@ func (a *app) telegramReply(update telegramUpdate) (map[string]any, error) {
 	} else {
 		n, err := rand.Int(rand.Reader, big.NewInt(100000000))
 		if err != nil {
-			return nil, err
+			return notice("telegram.failed"), err
 		}
 		code = fmt.Sprintf("%08d", n.Int64())
 	}
 	result, err := a.run(recovery, op, chat, a.sign("telegram-code", op, code), secret)
 	if err != nil {
-		return nil, err
+		return notice("telegram.failed"), err
 	}
-	if result != "sent" {
-		return nil, nil
+	switch result {
+	case "sent":
+		// Send the code below, independently of the notice budget.
+	case "linked":
+		return notice("telegram.linked"), nil
+	case "invalid":
+		if op == "recover" {
+			return notice("telegram.unlinked", a.origin), nil
+		}
+		return notice("telegram.invalid_link", a.origin), nil
+	default:
+		if seconds, ok := strings.CutPrefix(result, "wait:"); ok {
+			return notice("telegram.wait", a.origin, seconds), nil
+		}
+		return notice("telegram.failed"), errors.New("unexpected Telegram recovery result")
 	}
-	instructions := "Enter this code at " + a.origin + "/recover with your Macchina Zero username to replace your access key."
+	instructions := lang.text("telegram.recover", a.origin)
 	if op == "pair" {
-		instructions = "Return to the original browser tab and enter this code to link Telegram."
+		instructions = lang.text("telegram.pair")
 	}
-	text := code + "\n\n" + instructions + "\n\nExpires in five minutes. Never share this code or send your access key in chat."
-	button := map[string]any{"text": "Copy code", "copy_text": map[string]string{"text": code}}
+	text := code + "\n\n" + instructions + "\n\n" + lang.text("telegram.expiry")
+	button := map[string]any{"text": lang.text("telegram.copy"), "copy_text": map[string]string{"text": code}}
 	return map[string]any{
 		"chat_id": msg.Chat.ID, "text": text, "protect_content": true,
 		"reply_markup": map[string]any{"inline_keyboard": [][]any{{button}}},
@@ -294,7 +332,7 @@ func (q *request) telegramAction(path string, f url.Values) error {
 		if _, err := q.run(recovery, "begin", name, digest(nonce), "", binding); err != nil {
 			return err
 		}
-		return q.render(200, &page{request: q, View: "link", Title: "Link Telegram", Secret: nonce})
+		return q.render(200, &page{request: q, View: "link", Title: q.lang.text("title.link_telegram"), Secret: nonce})
 	case "/telegram/confirm":
 		if !q.User.accepts(strings.TrimSpace(f.Get("key"))) {
 			return bad("Incorrect access key.")

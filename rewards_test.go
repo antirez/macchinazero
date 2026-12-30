@@ -54,7 +54,7 @@ func TestStoryRewardTiers(t *testing.T) {
 	}
 	var payments int
 	for _, tx := range history(t, writer) {
-		if tx.Reason == transactionNames["reward"] && tx.Amount == 1 {
+		if tx.Reason == "Upvote received on" && tx.Amount == 1 {
 			payments++
 		}
 	}
@@ -212,12 +212,91 @@ func TestMiningRetriesPayOnce(t *testing.T) {
 	balance(t, s, "reader", 10)
 }
 
+func TestMiningOneWaitPerAbsence(t *testing.T) {
+	s := testStore(t)
+	endWelcomeGifts(t, s)
+	now := time.Now().Unix()
+	_, err := s.run(accounts, "register", now, "reader", digest(token()), token(), "local", "local", 192)
+	must(t, err)
+	read := func(at int64, want string) {
+		t.Helper()
+		state, err := s.run(accounts, "reading", at, "reader")
+		must(t, err)
+		if state != want {
+			t.Fatalf("reading at +%d: got %s, want %s", at-now, state, want)
+		}
+	}
+	claim := func(at int64) {
+		t.Helper()
+		read(at, "ready")
+		_, err := s.run(accounts, "visit", at, "reader", at)
+		must(t, err)
+	}
+
+	// Start at signup, then return after increasingly long absences.
+	paid := now
+	for _, tc := range []struct{ gap, wait int64 }{
+		{0, 600}, {86399, 600}, {86400, 1200}, {2 * 86400, 2400}, {10 * 86400, 76800},
+	} {
+		back := paid + tc.gap
+		for i := int64(0); i < 600; i += 30 {
+			read(back+i, "wait")
+		}
+		due := back + tc.wait
+		if tc.wait > 600 {
+			read(back+600, "wait")
+			read(due-1, "wait")
+			_, err := s.run(accounts, "visit", due, "reader", due-1)
+			refused(t, err)
+		}
+		read(due, "ready")
+		// Leaving mid-proof must not restart a wait that was already served.
+		if tc.gap == 10*86400 {
+			due += 2 * 86400
+		}
+		claim(due)
+		// No posts, votes or comments between these rewards.
+		for i := int64(30); i < 600; i += 30 {
+			read(due+i, "wait")
+		}
+		paid = due + 600
+		claim(paid)
+	}
+}
+
+func TestMiningLegacyWaitAfterPayment(t *testing.T) {
+	s := testStore(t)
+	endWelcomeGifts(t, s)
+	now := time.Now().Unix()
+	for _, banked := range []int64{0, 300, 600} {
+		name := fmt.Sprintf("reader%d", banked)
+		_, err := s.run(accounts, "register", now-10*86400, name, digest(token()), token(), "local", "local", 192)
+		must(t, err)
+		// Old code paid the reader and immediately imposed 21h20m more.
+		_, err = s.do("HSET", s.prefix+"u:"+name, "balance", 5, "reading", banked,
+			"last", now+banked, "next", now+76800)
+		must(t, err)
+		for i := banked; i <= 600; i += 30 {
+			state, err := s.run(accounts, "reading", now+i, name)
+			must(t, err)
+			if (i < 600 && state != "wait") || (i == 600 && state != "ready") {
+				t.Fatalf("%s at +%d: %s", name, i, state)
+			}
+		}
+		_, err = s.run(accounts, "visit", now+600, name, now)
+		refused(t, err)
+		_, err = s.run(accounts, "visit", now+600, name, now+600)
+		must(t, err)
+		balance(t, s, name, 10)
+	}
+}
+
 func TestMiningTiers(t *testing.T) {
 	s := testStore(t)
 	founder(t, s, "reader")
 	now := (time.Now().Unix()/86400 + 1) * 86400
 	key := s.prefix + "u:reader"
-	for _, trial := range []struct{ start, used, want int }{
+	for i, trial := range []struct{ start, used, want int }{
 		{0, 0, 5}, {5, 0, 5}, {9, 0, 5},
 		{10, 0, 2}, {42, 0, 2}, {49, 0, 2},
 		{50, 0, 1}, {99, 0, 1},
@@ -234,7 +313,7 @@ func TestMiningTiers(t *testing.T) {
 		}
 		got, err := s.run(accounts, "visit", now, "reader", now)
 		must(t, err)
-		if want := fmt.Sprintf("%d:%d", trial.start+trial.want, trial.want); got != want {
+		if want := fmt.Sprintf("%d:%d:%d:0", trial.start+trial.want, trial.want, i+2); got != want {
 			t.Errorf("balance %d, earned %d today: got %s, want %s", trial.start, trial.used, got, want)
 		}
 	}
@@ -273,7 +352,7 @@ func TestMiningLimit(t *testing.T) {
 	}
 	result, err := s.run(accounts, "visit", now+1200, "reader", now+1200)
 	must(t, err)
-	if result != "100:1" {
+	if result != "100:1:2:0" {
 		t.Fatalf("expected a final one-point reward, got %q", result)
 	}
 	balance(t, s, "reader", 100)
@@ -299,7 +378,7 @@ func TestMiningAwardWithHold(t *testing.T) {
 	must(t, err)
 	result, err := s.run(accounts, "visit", now+601, "reader", now+600)
 	must(t, err)
-	if result != "43:1" {
+	if result != "43:1:3:8" {
 		t.Fatalf("expected a one-point reward, got %q", result)
 	}
 	checkFunds(t, s, "reader", 43, 8)
@@ -403,7 +482,7 @@ func TestSharedDailyEarnings(t *testing.T) {
 	run(votes, "up", now+541, "reader", story.ID)
 	run(votes, "up", now+541, "reader", reply.ID)
 	run(votes, "settle", now+601)
-	if got := run(accounts, "visit", now+602, writer, now+600); got != "41:2" {
+	if got := run(accounts, "visit", now+602, writer, now+600); got != "41:2:6:0" {
 		t.Fatalf("expected the final two points of today's allowance, got %s", got)
 	}
 	// Simulated time has passed the story cooldown. Redis uses wall time.

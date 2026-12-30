@@ -19,7 +19,7 @@ var (
 	accounts      = script("account", "ledger", "earnings", "revoke")
 	sessions      = script("session", "revoke")
 	publish       = script("publish", "front", "ledger", "inbox", "visible")
-	moderate      = script("moderate", "front", "ledger", "inbox", "authority", "modlog")
+	moderate      = script("moderate", "front", "ledger", "inbox", "authority", "modlog", "detach")
 	mergeBatch    = script("merge", "front")
 	votes         = script("vote", "front", "ledger", "earnings", "visible", "cast_vote")
 	username      = regexp.MustCompile("^[a-z0-9][a-z0-9_]{2,15}$")
@@ -27,6 +27,8 @@ var (
 )
 
 type account struct {
+	CommentChoice                    string
+	CardNotice                       string
 	earnedDay, earned                int64
 	Serial                           int64
 	Bio, Website                     string
@@ -37,6 +39,7 @@ type account struct {
 	keyHash                          string
 	Name                             string
 	Balance, Held, Created, Accepted int64
+	BalanceSeq                       int64
 	Stories                          int64
 	Spent                            int64
 	SpentPartial                     bool
@@ -45,6 +48,15 @@ type account struct {
 	Headline                         string
 	NewTab                           bool
 	Welcome, WelcomePending          bool
+}
+
+func (u *account) needsCommentRules() bool {
+	return u != nil && u.CommentChoice != "accepted-v2"
+}
+
+// Existing v1 extensions still govern a closure before the member returns.
+func (u *account) CoversEarlier() bool {
+	return u.CommentChoice == "accepted-v2" || u.CommentChoice == "extend"
 }
 
 func (s *store) lookup(name string) (*account, error) {
@@ -60,8 +72,9 @@ func (s *store) lookup(name string) (*account, error) {
 	}
 	moderates, founds := communityRoles(m)
 	return &account{Name: name, Serial: number(m["serial"]), Bio: m["bio"], Website: m["website"], ProfileLocked: m["profile_locked"] == "1", ProfileVersion: number(m["profile_version"]),
+		CommentChoice: m["comment_choice_v1"], CardNotice: m["card_notice"],
 		Avatar: m["avatar"], AvatarLocked: m["avatar_locked"] == "1", keyHash: m["key"], Created: number(m["created"]),
-		Balance: number(m["balance"]), Held: number(m["held"]), Accepted: number(m["accepted"]),
+		Balance: number(m["balance"]), Held: number(m["held"]), BalanceSeq: number(m["tx"]), Accepted: number(m["accepted"]),
 		Stories:   number(m["stories"]),
 		earnedDay: number(m["earned_day"]), earned: number(m["earned"]),
 		Spent: number(m["spent"]), SpentPartial: m["spent_partial"] == "1",
@@ -69,6 +82,22 @@ func (s *store) lookup(name string) (*account, error) {
 		Headline: m["headline"], NewTab: m["tab"] == "new",
 		Mod: m["founder"] == "1" && m["mod"] == "1", Moderates: moderates, Founds: founds,
 		Founder: m["founder"] == "1", Linked: m["telegram"] != ""}, nil
+}
+
+// The ledger sequence orders snapshots even when concurrent replies arrive
+// in reverse order. Include holds because they count towards the mining cap.
+func (q *request) balanceHeader(u *account) {
+	q.w.Header().Set("X-Streetcred", num(u.Balance)+":"+num(u.BalanceSeq)+":"+num(u.Held))
+}
+
+// Mining and transfers return the account snapshot from the same atomic
+// operation as the charge. The amount is the award or the recipient's net.
+func (u *account) applyReceipt(receipt string) string {
+	balance, rest, _ := strings.Cut(receipt, ":")
+	amount, rest, _ := strings.Cut(rest, ":")
+	seq, held, _ := strings.Cut(rest, ":")
+	u.Balance, u.BalanceSeq, u.Held = number(balance), number(seq), number(held)
+	return amount
 }
 
 // A short fingerprint binds sessions to the key that authorized them. A
@@ -137,11 +166,10 @@ func (q *request) prepareSignup(f url.Values) error {
 		return err
 	}
 	if !taken {
-		_, err = redis.String(q.do("ZSCORE", q.prefix+"retired", q.retiredID(name)))
-		if err != nil && err != redis.ErrNil {
+		taken, err = q.retiredUsername(name)
+		if err != nil {
 			return err
 		}
-		taken = err == nil
 	}
 	if taken {
 		return bad("That username is taken.")
@@ -169,7 +197,7 @@ func (q *request) post(path string, f url.Values) error {
 		// A mistyped or spent pass shouldn't cost the writer their draft.
 		// Redisplay only for the same, still-open discussion. Never echo the pass.
 		if refusal, ok := err.(*problem); ok && refusal.code == 400 {
-			p := &page{request: q, Path: path, Message: refusal.message, Draft: f.Get("text")}
+			p := &page{request: q, Path: path, Message: q.lang.problem(refusal.message), Draft: f.Get("text")}
 			if p.anonymousComment(f.Get("parent")) == nil && num(p.Story.ID) == f.Get("root") {
 				return q.render(refusal.code, p)
 			}
@@ -200,6 +228,16 @@ func (q *request) post(path string, f url.Values) error {
 		return q.exportAccount(f)
 	case "/account/profile":
 		return q.changeProfile(f)
+	case "/account/comments":
+		if len(f["accept"]) != 1 || f.Get("accept") != "v2" || f.Has("choice") || f.Has("previous") {
+			return bad("Reload the page to review the posting rules.")
+		}
+		if _, err := q.run(accounts, "accept-comments", q.Now, name, q.User.keyHash); err != nil {
+			return err
+		}
+		return q.redirect(localPath(f.Get("next")))
+	case "/account/language":
+		return q.setLanguage(locale(f.Get("language")))
 	case "/account/links":
 		headline, tab := f.Get("headline"), f.Get("tab")
 		if (headline != "external" && headline != "comments") || (tab != "same" && tab != "new") {
@@ -237,6 +275,7 @@ func (q *request) post(path string, f url.Values) error {
 		if err != nil {
 			return err
 		}
+		q.balanceHeader(q.User)
 		if state != "ready" {
 			q.w.WriteHeader(http.StatusNoContent)
 			return nil
@@ -252,17 +291,18 @@ func (q *request) post(path string, f url.Values) error {
 		if err != nil {
 			return err
 		}
-		// Already open tabs expect just the new balance in the response body.
-		balance, earned, _ := strings.Cut(result, ":")
+		earned := q.User.applyReceipt(result)
+		q.balanceHeader(q.User)
 		q.w.Header().Set("X-Streetcred-Earned", earned)
 		q.w.Header().Set("Content-Type", "text/plain")
-		fmt.Fprint(q.w, balance)
+		// Already open tabs expect just the new balance in the response body.
+		fmt.Fprint(q.w, q.User.Balance)
 		return nil
 	case "/submit":
 		return q.submit(f, false)
 	case "/comment":
 		return q.comment(f, false)
-	case "/edit", "/delete", "/edit/preview":
+	case "/edit", "/delete", "/anonymize", "/edit/preview":
 		return q.changeItem(path, f)
 	case "/replies/read":
 		return q.readReplies(f)
@@ -297,6 +337,8 @@ func (q *request) post(path string, f url.Values) error {
 		return q.redirect(communityReturn(f))
 	case "/propose", "/back", "/withdraw":
 		return q.founding(path, f)
+	case "/cards", "/account/cards":
+		return q.cardAction(path, f)
 	case "/review":
 		return q.decide(f)
 	case "/admins", "/moderators": // Also accept forms opened before the rename.
@@ -395,7 +437,7 @@ func (q *request) submit(f url.Values, prepaid bool) error {
 	err = q.submitStory(sub, f, prepaid)
 	// Writing mode keeps its own draft and displays errors inline. Give
 	// ordinary forms the same chance to correct a link without losing text.
-	if prepaid || q.storyRequest() || (!f.Has("lookup") && f.Get("url") == "") {
+	if prepaid || q.postRequest() || (!f.Has("lookup") && f.Get("url") == "") {
 		return err
 	}
 	if refusal, ok := err.(*problem); ok && refusal.code == 400 {
@@ -406,7 +448,7 @@ func (q *request) submit(f url.Values, prepaid bool) error {
 
 func (q *request) returnDraft(sub string, f url.Values, code int, message string) error {
 	return q.render(code, &page{request: q, View: "submit", Path: "/submit", Sub: sub,
-		Title: "Submit to " + communityLabel(sub), Message: message,
+		Title: q.lang.text("title.submit_to", communityLabel(sub)), Message: q.lang.problem(message),
 		Submission: &content{Title: f.Get("title"), URL: f.Get("url"), Text: f.Get("text")}})
 }
 
@@ -465,7 +507,7 @@ func (q *request) findDiscussion(sub string, f url.Values) error {
 		return q.existingStory(result, content{Title: title, URL: link, Text: text}, false)
 	}
 	const message = "No one posted this link here in the last 24 hours. A new story costs 4 streetcred."
-	if q.storyRequest() {
+	if q.postRequest() {
 		return bad(message)
 	}
 	return q.returnDraft(sub, f, http.StatusOK, message)
@@ -496,6 +538,29 @@ func (q *request) comment(f url.Values, prepaid bool) error {
 	return q.publishItem(it, "", f, prepaid)
 }
 
+// A cooldown is a definitive refusal, so insert can discard the provisional
+// body. Carry the remaining Redis lifetime through to the HTTP response.
+type postCooldown int64
+
+func (wait postCooldown) message(lang locale) string {
+	if wait == 1 {
+		return lang.text("retry.one_second")
+	}
+	return lang.text("retry.seconds", wait)
+}
+
+func (wait postCooldown) Error() string { return wait.message(english) }
+
+func (wait postCooldown) Unwrap() error {
+	return &problem{http.StatusTooManyRequests, wait.Error()}
+}
+
+type postRetry struct {
+	After              int64
+	Price              int
+	Reviewed, Separate string
+}
+
 // An invalid anonymous request must never fall back to publishing by name.
 // Only the legacy redemption routes accept an already paid, unexpired pass.
 func (q *request) publishItem(it *item, duplicate string, f url.Values, prepaid bool) error {
@@ -517,16 +582,40 @@ func (q *request) publishItem(it *item, duplicate string, f url.Values, prepaid 
 		}
 	}
 	if prepaid || byline == "anonymous" {
-		it.Author = "ghost-" + digest(token())[:10]
+		it.Author = anonymousAuthor()
+	} else if !it.Story() && f.Get("comment_policy") != "1" {
+		return bad("The comment rules have changed. Copy your draft and reload to review them before posting.")
 	}
 	result, err := q.insert(it, q.viewer(), duplicate, pass, q.Now)
+	if wait, ok := err.(postCooldown); ok {
+		q.w.Header().Set("Retry-After", num(int64(wait)))
+		if q.postRequest() {
+			return &problem{http.StatusTooManyRequests, wait.message(q.lang)}
+		} else {
+			// Native submissions (including tabs opened before the JS update)
+			// must retain the exact draft, destination and chosen byline.
+			retry := &postRetry{After: int64(wait), Price: 1}
+			if it.Story() {
+				retry.Price = storyPrice(it.Text)
+				retry.Reviewed, retry.Separate = it.reviewed, f.Get("separate")
+			}
+			if byline == "anonymous" {
+				retry.Price = 12
+			}
+			return q.render(http.StatusTooManyRequests, &page{
+				request: q, View: "post-retry", Path: q.r.URL.Path, Sub: it.Sub,
+				Title: q.lang.text("retry.draft"), Message: wait.message(q.lang), Target: it, Mode: byline,
+				Draft: f.Get("text"), Retry: retry,
+			})
+		}
+	}
 	if err != nil {
 		return err
 	}
 	if strings.HasPrefix(result, "duplicate:") {
 		return q.existingStory(result, it.content, prepaid || byline == "anonymous")
 	}
-	return q.storySaved(it, http.StatusCreated)
+	return q.postSaved(it, http.StatusCreated)
 }
 
 func (q *request) unreadReplies() (int, error) {
@@ -584,7 +673,7 @@ func (q *request) vote(f url.Values) error {
 			if it.Status != "live" {
 				return missing()
 			}
-			return q.render(200, &page{request: q, View: "downvote", Title: "Are you sure?",
+			return q.render(200, &page{request: q, View: "downvote", Title: q.lang.text("title.are_you_sure"),
 				Return: localPath(f.Get("next")), Target: it})
 		}
 		result, err = q.run(votes, op, q.Now, name, id, f.Get("cost"))
@@ -601,9 +690,9 @@ func (q *request) vote(f url.Values) error {
 			if it.Status != "live" || it.Author == name {
 				return bad("You can only report another member’s story or comment.")
 			}
-			title := "Report comment"
+			title := q.lang.text("title.report_comment")
 			if it.Story() {
-				title = "Report story"
+				title = q.lang.text("title.report_story")
 			}
 			return q.render(200, &page{request: q, View: "report", Title: title,
 				Return: localPath(f.Get("next")), Target: it})
@@ -621,7 +710,7 @@ func (q *request) vote(f url.Values) error {
 	if cost, short := strings.CutPrefix(result, "insufficient:"); short {
 		// Use the price Redis checked, even if this tab has an old balance.
 		return q.render(http.StatusBadRequest, &page{request: q, View: "vote-credit",
-			Title: "Vote not recorded", Message: cost, Return: localPath(f.Get("next"))})
+			Title: q.lang.text("notice.vote_not_recorded"), Message: cost, Return: localPath(f.Get("next"))})
 	}
 	if result == "absent" {
 		if q.r.Header.Get("X-Fragment") == "vote" {
@@ -643,8 +732,9 @@ func (q *request) vote(f url.Values) error {
 			return err
 		}
 		p := &page{request: q, Return: localPath(f.Get("next")), Message: result}
+		q.balanceHeader(q.User)
 		q.w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		return q.pages.ExecuteTemplate(q.w, "vote-result", row{p, it})
+		return q.templates().ExecuteTemplate(q.w, "vote-result", row{p, it})
 	}
 	return q.redirect(localPath(f.Get("next")))
 }
@@ -666,11 +756,11 @@ func (q *request) transfer(f url.Values) error {
 	if !username.MatchString(to) || amount < 2 || amount > 4096 {
 		return bad("Check the username and amount.")
 	}
-	net, err := q.run(accounts, "send", q.Now, name, to, amount, digest(nonce))
+	receipt, err := q.run(accounts, "send", q.Now, name, to, amount, digest(nonce))
 	if err != nil {
 		return err
 	}
-	q.User.Balance -= amount
-	return q.render(200, &page{request: q, View: "message", Title: "Transfer sent",
-		Message: fmt.Sprintf("%s received %s streetcred. The fee was %d.", to, net, amount-number(net))})
+	net := q.User.applyReceipt(receipt)
+	return q.render(200, &page{request: q, View: "message", Title: q.lang.text("title.transfer_sent"),
+		Message: q.lang.text("notice.s_received_s_streetcred_the_fee_was", to, net, amount-number(net))})
 }

@@ -4,6 +4,8 @@ local p, op, now, user, id = ARGV[1], ARGV[2], tonumber(ARGV[3]), ARGV[4], ARGV[
 local call = redis.call
 local function get(k,f) return call('HGET',k,f) end
 
+if op ~= 'settle' and op ~= 'save' and op ~= 'undo'
+    and barred(p,user,get(p..'i:'..id,'sub'),now) then return restriction end
 if op == 'up' or op == 'down' then
     return castVote(p,now,user,id,op,ARGV[6])
 end
@@ -93,7 +95,7 @@ local function settle(tag)
         call('HSET',account,'active',now)
     end
     local author = get(item,'author')
-    if direction ~= 'up' or string.match(author,'^ghost%-') then return end
+    if direction ~= 'up' or string.match(author,'^ghost%-') or not get(p..'u:'..author,'created') then return end
     local pair = p..'pair:'..voter..':'..author..':'..math.floor(now/86400)
     if tonumber(call('GET',pair) or 0) >= 2 then return end
     -- A capped author still gets the score. Do not consume a payment

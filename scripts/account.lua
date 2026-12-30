@@ -61,12 +61,18 @@ if op == 'register' or op == 'founder' then
     local serial = call('INCR',p..'member-seq')
     call('ZADD',p..'members',serial,name)
     call('HSET',key,'created',now,'key',ARGV[5],'next',now+600,'serial',serial,'spent',0)
+    if op == 'register' then
+        call('HSET',key,'comment_choice_v1','accepted-v2','comment_choice_at',now)
+    end
     return 'ok'
 end
 
 local created = field('created')
 if not created then return '!Sign in first.' end
 local balance = tonumber(field('balance'))
+local function receipt(updated,amount)
+    return table.concat({updated,amount,field('tx'),field('held') or 0},':')
+end
 -- Evaluate the tier again at payout. Neither a proposal hold nor a vote
 -- that can still be undone should move a reader into a higher-paying tier.
 local function readingReward()
@@ -78,7 +84,13 @@ local function readingReward()
     return 0
 end
 local founder = field('founder') == '1'
-if op == 'links' then
+if (op == 'reading' or op == 'visit' or op == 'send') and barred(p,name,'',now) then return restriction end
+if op == 'accept-comments' then
+    if field('key') ~= ARGV[5] then return '!Your access key changed. Sign in again.' end
+    if field('comment_choice_v1') ~= 'accepted-v2' then
+        call('HSET',key,'comment_choice_v1','accepted-v2','comment_choice_at',now)
+    end
+elseif op == 'links' then
     call('HSET',key,'headline',ARGV[5],'tab',ARGV[6])
 elseif op == 'rotate' then
     if field('key') ~= ARGV[5] then return '!Your access key changed. Sign in again.' end
@@ -90,12 +102,29 @@ elseif op == 'reading' then
     -- Count time only between nearby signals. Parallel tabs share one clock.
     -- Neither a long absence nor a burst of requests adds reading time.
     if readingReward() == 0 or earnedToday(key,now) >= dailyLimit then return 'full' end
-    local last = tonumber(field('last') or now)
-    local elapsed = now - last
-    local seconds = tonumber(field('reading') or 0)
-    if elapsed > 0 and elapsed <= 45 then seconds = math.min(600,seconds+elapsed) end
-    if elapsed >= 0 then call('HSET',key,'last',now,'reading',seconds) end
-    if seconds < 600 or now < tonumber(field('next')) then return 'wait' end
+    local last,seconds,deadline,returning,active =
+        unpack(call('HMGET',key,'last','reading','next','returning','active'))
+    last,seconds,deadline = tonumber(last),tonumber(seconds or 0),tonumber(deadline)
+    local elapsed = now - (last or now)
+    if elapsed < 0 then return 'wait' end
+
+    -- Start one wait on return. Keep it until payment, even if the reader
+    -- goes away again or leaves while solving the proof.
+    if not returning then
+        local away = now - math.max(last or tonumber(created),tonumber(active or created))
+        if away >= 86400 then
+            deadline = now + 600 * 2^math.min(7,math.floor(away/86400))
+            call('HSET',key,'next',deadline,'returning',1)
+        elseif last and deadline > last-seconds+600 then
+            -- Older releases imposed another wait after paying. The last
+            -- signal minus banked reading is never earlier than that payout.
+            deadline = last-seconds+600
+            call('HSET',key,'next',deadline)
+        end
+    end
+    if elapsed <= 45 then seconds = math.min(600,seconds+elapsed) end
+    call('HSET',key,'last',now,'reading',seconds)
+    if seconds < 600 or now < deadline then return 'wait' end
     -- A page can disappear while solving. Leave the reading time available
     -- to every tab until one of them actually claims the reward.
     return 'ready'
@@ -107,19 +136,17 @@ elseif op == 'visit' then
     if points == 0 or tonumber(field('reading') or 0) < 600 or stamp < tonumber(field('next')) then
         return '!This reading credit is no longer available.'
     end
-    -- Read-only accounts replenish progressively more slowly.
-    local inactive = now - tonumber(field('active') or created)
-    local pause = 600 * 2^math.min(7,math.floor(inactive/86400))
     -- Report the actual award. The balance in a browser tab can be stale.
     local updated, earned = award(p,now,name,earnedToday(key,now),points,'mined')
     if not updated then return '!Daily earning limit reached. Try again after midnight UTC.' end
     -- Requests can reach Redis out of order. Never move the clock backwards.
     local last = math.max(now,tonumber(field('last') or now))
-    call('HSET',key,'next',last+pause,'reading',0,'last',last)
-    return updated..':'..earned
+    call('HSET',key,'next',last+600,'reading',0,'last',last)
+    call('HDEL',key,'returning')
+    return receipt(updated,earned)
 elseif op == 'send' then
     local recipient, amount, nonce = ARGV[5], tonumber(ARGV[6]), ARGV[7]
-    if not founder then return '!Only founders can send streetcred.' end
+    if not founder then return '!Only Home founders can send streetcred.' end
     local to = p..'u:'..recipient
     if recipient == name or call('EXISTS',to) == 0 then return '!Choose another member.' end
     if amount < 2 or amount > balance or amount ~= math.floor(amount) then return '!Check the amount and your balance.' end
@@ -127,9 +154,9 @@ elseif op == 'send' then
     local cap = call('HGET',to,'founder') == '1' and 4096 or 255
     if tonumber(call('HGET',to,'balance')) + tonumber(call('HGET',to,'held') or 0) + net > cap then return '!This would exceed their balance limit.' end
     if not call('SET',p..'sent:'..nonce,1,'NX','EX',3600) then return '!Already sent.' end
-    change(p,now,name,-amount,'sent',recipient)
+    local remaining = change(p,now,name,-amount,'sent',recipient)
     change(p,now,recipient,net,'received',name)
-    return tostring(net)
+    return receipt(remaining,net)
 else
     return '!Unknown operation.'
 end

@@ -18,6 +18,31 @@ import (
 
 const smallFormLimit = 32 << 10
 
+// All workers serving the same UI report the same release, even after a
+// restart. A deploy needs no version flag or per-request filesystem work.
+var webRelease = func() string {
+	h := sha256.New()
+	for _, dir := range []string{"web", "locales"} {
+		entries, err := files.ReadDir(dir)
+		if err != nil {
+			panic(err)
+		}
+		for _, entry := range entries {
+			name := entry.Name()
+			if entry.IsDir() {
+				continue
+			}
+			data, err := files.ReadFile(dir + "/" + name)
+			if err != nil {
+				panic(err)
+			}
+			h.Write([]byte(name + "\x00"))
+			h.Write(data)
+		}
+	}
+	return base64.RawURLEncoding.EncodeToString(h.Sum(nil)[:12])
+}()
+
 type problem struct {
 	code    int
 	message string
@@ -37,6 +62,7 @@ type request struct {
 	renew  bool
 	Work   *challenge
 	public cacheRead
+	lang   locale
 	ip     net.IP
 	source string
 }
@@ -160,7 +186,14 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Please slow down.", 429)
 		return
 	}
-	if len(r.RequestURI) > 2048 {
+	// A percent-encoded share can contain a full 2048-byte URL and title.
+	uriLimit := 2048
+	if r.Method == "GET" && r.URL.Path == "/share" {
+		uriLimit = 8192
+		// Keep the shared query out of referrers while preserving the login POST origin.
+		h.Set("Referrer-Policy", "strict-origin")
+	}
+	if len(r.RequestURI) > uriLimit {
 		http.Error(w, "Address too long", 414)
 		return
 	}
@@ -168,8 +201,9 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// its own pixel buffer and PNG encoder. HEAD only checks visibility.
 	var gate *requestGate
 	switch {
-	case r.Method == "POST" && (r.ContentLength < 0 || r.ContentLength > smallFormLimit):
-		// Parsing a large URL-encoded draft holds several copies in memory.
+	case r.Method == "POST" && (r.ContentLength < 0 || r.ContentLength > smallFormLimit ||
+		r.URL.Path == "/chat/sync" && !strings.HasPrefix(r.Header.Get("Content-Type"), "application/x-www-form-urlencoded")):
+		// Bound concurrent draft parsing and chat image decoding.
 		gate = &a.drafts
 	case r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/card/"):
 		gate = &a.cards
@@ -196,16 +230,30 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if r.URL.Path == "/miniere/queues" || r.URL.Path == "/chat/sync" {
+		h.Set("X-MZ-Release", webRelease)
+	}
 	if r.Method == "GET" && r.URL.Path == "/miniere/queues" {
 		a.mineOccupancy(w, now)
 		return
 	}
 
 	// A worker at the root can handle navigation throughout the site.
-	if r.Method != "POST" && r.URL.Path == "/sw.js" {
-		h.Set("Content-Type", "text/javascript; charset=utf-8")
+	if r.Method != "POST" && (r.URL.Path == "/sw.js" || r.URL.Path == "/static/site.webmanifest") {
+		lang, err := a.siteLanguage()
+		if err != nil {
+			http.Error(w, "Service unavailable", 503)
+			return
+		}
+		h.Set("Content-Language", lang.code())
 		h.Set("Cache-Control", "no-cache")
-		w.Write(a.worker)
+		if r.URL.Path == "/static/site.webmanifest" {
+			h.Set("Content-Type", "application/manifest+json")
+			w.Write(a.resources(lang).manifest)
+			return
+		}
+		h.Set("Content-Type", "text/javascript; charset=utf-8")
+		w.Write(a.resources(lang).worker)
 		return
 	}
 	if r.Method != "POST" && r.URL.Path == "/robots.txt" {
@@ -227,17 +275,22 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" && strings.HasPrefix(r.URL.Path, "/static/") {
 		name := strings.TrimPrefix(r.URL.Path, "/static/")
 		switch name {
-		case "app.js", "controls.js", "story.js", "preview.js", "writer.js", "writer.css", "proof.js", "avatar.js", "portraits.js", "pixel.js", "sky.js", "landscape.js",
+		case "chat.css", "chat.js", "chat-mentions.js", "chat-ban.js", "chat-images.js", "app.js", "controls.js", "story.js", "preview.js", "writer.js", "writer.css", "proof.js", "avatar.js", "portraits.js", "pixel.js", "sky.js", "landscape.js",
 			"miniere.ttf", "miniere.js", "miniere-art.js", "miniere-rope.js", "miniere-live.js", "miniere-chat.js", "miniere.css", "miniere.svg",
 			"avatar.css", "site.css", "sky.svg", "logo.svg", "computer.svg", "reactions.svg", "coin.svg", "deleted.svg",
-			"site.webmanifest", "favicon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png",
+			"favicon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png",
 			"maskable.png", "monochrome.png", "rss.png", "social.png":
-			b, _ := files.ReadFile("web/" + name)
 			h.Set("Cache-Control", "public, max-age=3600")
-			if name == "site.webmanifest" {
-				h.Set("Content-Type", "application/manifest+json")
+			h.Set("Content-Type", mime.TypeByExtension(name[strings.LastIndexByte(name, '.'):]))
+			lang := english
+			if r.URL.Query().Get("lang") == "it" {
+				lang = italian
+			}
+			b, localized := a.resources(lang).scripts[name]
+			if localized {
+				h.Set("Content-Language", lang.code())
 			} else {
-				h.Set("Content-Type", mime.TypeByExtension(name[strings.LastIndexByte(name, '.'):]))
+				b, _ = files.ReadFile("web/" + name)
 			}
 			w.Write(b)
 		default:
@@ -261,11 +314,12 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		q.public.path = ""
 		q.Work = nil
-		if q.storyRequest() {
-			http.Error(w, p.message, p.code)
+		message := q.lang.problem(p.message)
+		if q.postRequest() || r.URL.Path == "/chat/sync" || strings.HasPrefix(r.URL.Path, "/chat/image/") {
+			http.Error(w, message, p.code)
 			return
 		}
-		q.render(p.code, &page{request: q, Title: http.StatusText(p.code), View: "error", Message: p.message})
+		q.render(p.code, &page{request: q, Title: q.lang.problem(http.StatusText(p.code)), View: "error", Message: message})
 	}
 }
 
@@ -340,7 +394,11 @@ func (q *request) handle() error {
 			return &problem{403, "Invalid request origin."}
 		}
 		media, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
-		if media != "application/x-www-form-urlencoded" {
+		upload := media == "multipart/form-data" && path == "/chat/sync" && q.room != nil
+		if upload && q.User == nil {
+			return &problem{http.StatusUnauthorized, "Sign in to join Home chat."}
+		}
+		if !upload && media != "application/x-www-form-urlencoded" {
 			return &problem{415, "Use the site form."}
 		}
 		// One four-byte Unicode character can take twelve bytes on the
@@ -349,12 +407,22 @@ func (q *request) handle() error {
 		if (q.User != nil && (path == "/submit" || path == "/edit")) || path == "/anonymous" {
 			limit += 12 * storyTextLimit
 		}
-		r.Body = http.MaxBytesReader(q.w, r.Body, limit)
-		if err := r.ParseForm(); err != nil {
+		var err error
+		if upload {
+			r.Body = http.MaxBytesReader(q.w, r.Body, chatUploadLimit)
+			err = r.ParseMultipartForm(chatUploadLimit)
+		} else {
+			r.Body = http.MaxBytesReader(q.w, r.Body, limit)
+			err = r.ParseForm()
+		}
+		if err != nil {
 			return bad("Invalid or oversized form.")
 		}
 		if q.CSRF == "" || !hmac.Equal([]byte(q.CSRF), []byte(r.PostForm.Get("csrf"))) {
 			return &problem{403, "Your form has expired. Reload the page."}
+		}
+		if q.User.needsCommentRules() && !allowedBeforeAcceptance(r) {
+			return &problem{403, "Please open Home and accept the posting rules to continue."}
 		}
 		// A slow body must not extend an undo window or a signed ticket.
 		q.Now = time.Now().Unix()
@@ -365,6 +433,9 @@ func (q *request) handle() error {
 		if path == "/miniere/move" || path == "/miniere/watch" {
 			return q.mineLive(r.PostForm, path == "/miniere/watch")
 		}
+		if path == "/chat/sync" && q.room != nil {
+			return q.chatSync(r.PostForm)
+		}
 		if path == "/miniere/chat" {
 			return q.mineChat(r.PostForm)
 		}
@@ -373,6 +444,22 @@ func (q *request) handle() error {
 		}
 		return q.post(path, r.PostForm)
 	}
+	if q.User.needsCommentRules() && !allowedBeforeAcceptance(r) {
+		return q.render(http.StatusOK, &page{request: q, View: "comment-policy",
+			Title: q.lang.text("title.posting_rules"), Path: "/account/comments", Return: localPath(r.URL.RequestURI())})
+	}
+	if id, ok := strings.CutPrefix(path, "/chat/image/"); ok && q.room != nil {
+		return q.chatImage(id)
+	}
+	if path == "/chat" && q.room != nil {
+		if q.User == nil {
+			return q.loginRedirect()
+		}
+		if _, err := q.chatAccess("-", "", ""); err != nil {
+			return err
+		}
+		return q.render(http.StatusOK, &page{request: q, View: "chat", Path: path, Title: q.lang.text("layout.home_chat")})
+	}
 	if path == "/miniere" {
 		return q.minePage()
 	}
@@ -380,6 +467,22 @@ func (q *request) handle() error {
 		return q.mineLeaderboard()
 	}
 	return q.read(path)
+}
+
+// Keep access to the rules, privacy requests and account closure independent
+// of acceptance. A page left open before the change cannot bypass the gate.
+func allowedBeforeAcceptance(r *http.Request) bool {
+	switch r.URL.Path {
+	case "/account/cards", "/privacy", "/privacy/contact", "/privacy/requests", "/about", "/activity",
+		"/account/export", "/account/delete", "/account/deleted", "/delete", "/anonymize", "/logout":
+		return true
+	case "/account/comments":
+		return r.Method == "POST"
+	case "/miniere/move", "/miniere/watch", "/miniere/chat", "/miniere/poll", "/miniere":
+		// Let existing matches finish, without allowing new ones.
+		return r.Method == "POST" && r.PostForm.Get("op") != "join" && r.PostForm.Get("op") != "practice"
+	}
+	return false
 }
 
 func (q *request) render(code int, p *page) error {
@@ -405,7 +508,7 @@ func (q *request) render(code int, p *page) error {
 			return out.err
 		}
 		log.Printf("template error: %v", err)
-		http.Error(q.w, "Rendering error", 500)
+		http.Error(q.w, q.lang.problem("Rendering error"), 500)
 		return nil
 	}
 	if out.started {

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -79,15 +78,17 @@ func (s *store) loadArticle(it *item) error {
 	return err
 }
 
-func (q *request) storyRequest() bool {
+func (q *request) postRequest() bool {
 	path := q.r.URL.Path
-	return q.r.Method == "POST" && (path == "/submit" || path == "/edit") && q.r.Header.Get("X-Fragment") == "story"
+	fragment := q.r.Header.Get("X-Fragment")
+	return q.r.Method == "POST" && (path == "/comment" && fragment == "comment" ||
+		(path == "/submit" || path == "/edit") && fragment == "story")
 }
 
-// The expanded editor clears a draft only after the server confirms the
-// write. A normal form submission still redirects to the discussion.
-func (q *request) storySaved(it *item, status int) error {
-	if !q.storyRequest() {
+// In-place submissions navigate only after a confirmed write or duplicate.
+// Native forms still redirect to the discussion.
+func (q *request) postSaved(it *item, status int) error {
+	if !q.postRequest() {
 		return q.redirect(it.Permalink())
 	}
 	q.w.Header().Set("Location", it.Permalink())
@@ -139,28 +140,62 @@ func (q *request) confirmStoryPrice(f url.Values, it *item, draft content) (bool
 	if it.ID != 0 && (f.Get("version") != num(it.Version) || q.Now-it.Time >= editWindow) {
 		return true, bad("This draft is out of date. Reload the story before editing.")
 	}
-	p := &page{request: q, Submission: &draft, Path: "/submit", View: "submit", Sub: it.Sub, Title: "Submit to " + communityLabel(it.Sub)}
+	p := &page{request: q, Submission: &draft, Path: "/submit", View: "submit", Sub: it.Sub, Title: q.lang.text("title.submit_to", communityLabel(it.Sub))}
 	editing := it.ID != 0
 	if editing {
-		p.Path, p.View, p.Title, p.Target = "/edit", "edit", "Edit story", it
+		p.Path, p.View, p.Title, p.Target = "/edit", "edit", q.lang.text("title.edit_story"), it
 	}
 	cost := p.StoryForm().Charge
 	confirmed := len(f["price"]) == 1 && f.Get("price") == num(int64(cost))
 	if cost == 0 || (!editing && cost == baseStoryPrice) || (confirmed && q.User.Balance >= int64(cost)) {
 		return false, nil
 	}
-	p.Message = fmt.Sprintf("This length costs %d streetcred. Check the price below and submit again to confirm.", cost)
+	p.Message = q.lang.text("notice.this_length_costs_d_streetcred_check_the", cost)
 	if editing {
-		p.Message = fmt.Sprintf("This edit costs %d extra streetcred for the longer text. Save again to confirm.", cost)
+		p.Message = q.lang.text("notice.this_edit_costs_d_extra_streetcred_for", cost)
 		if err := p.loadPins(it, false); err != nil {
 			return true, err
 		}
 	}
 	if q.User.Balance < int64(cost) {
-		p.Message = fmt.Sprintf("You need %d streetcred for this length. Your draft is still here.", cost)
+		p.Message = q.lang.text("notice.you_need_d_streetcred_for_this_length", cost)
 	}
-	if q.storyRequest() {
+	if q.postRequest() {
 		return true, bad(p.Message)
 	}
 	return true, q.render(http.StatusOK, p)
+}
+
+// A share is untrusted input, never a submission. Some senders put the
+// link in text instead of url. Ignore prose and ambiguous multi-link text.
+func (p *page) sharedLink(args url.Values) {
+	p.Path, p.Return = "/submit", "/submit"
+	link := strings.TrimSpace(args.Get("url"))
+	if link == "" {
+		for _, word := range strings.Fields(args.Get("text")) {
+			if _, err := linkKey(word); err != nil {
+				continue
+			}
+			if link != "" && link != word {
+				link = ""
+				break
+			}
+			link = word
+		}
+	}
+	if _, err := linkKey(link); err != nil {
+		p.Message = p.lang.text("story_form.invalid_share")
+		return
+	}
+	title := strings.Join(strings.Fields(args.Get("title")), " ")
+	if title == link || !validText(title, 140) {
+		title = ""
+	}
+	if p.User == nil {
+		// Only carry the two validated fields through login.
+		p.Return = "/share?" + url.Values{"url": {link}, "title": {title}}.Encode()
+		return
+	}
+	p.Incoming = true
+	p.Submission = &content{URL: link, Title: title}
 }

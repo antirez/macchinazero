@@ -4,6 +4,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
@@ -21,13 +22,13 @@ type admission struct {
 }
 
 type bucket struct {
-	chats                                    int
+	chats, room                              int
 	requests, posts, signups, logins, votes  int
 	pulses, previews, games, motion, streams int
 }
 
 type readerBudget struct {
-	chats                                    int
+	chats, room                              int
 	pulses, previews, games, motion, streams int
 }
 
@@ -56,7 +57,7 @@ func (a *app) sourceID(ip net.IP, now int64) string {
 
 func background(r *http.Request) bool {
 	switch r.URL.Path {
-	case "/reading", "/visit", "/replies/read", "/edit/preview", "/miniere/poll", "/miniere/move", "/miniere/watch", "/miniere/chat":
+	case "/chat/sync", "/reading", "/visit", "/replies/read", "/edit/preview", "/miniere/poll", "/miniere/move", "/miniere/watch", "/miniere/chat":
 		return r.Method == "POST"
 	}
 	return false
@@ -90,6 +91,10 @@ func (b *bucket) count(r *http.Request) (bool, string) {
 	if r.Method == "GET" && r.URL.Path == "/miniere/queues" {
 		b.pulses++
 		return threshold(b.pulses, 600, "background")
+	}
+	if r.URL.Path == "/chat/sync" && r.Method == "POST" || r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/chat/image/") {
+		b.room++
+		return threshold(b.room, 1800, "home-chat")
 	}
 	if background(r) {
 		if r.URL.Path == "/miniere/chat" {
@@ -161,6 +166,10 @@ func (a *app) allowReader(name, path string, now int64) bool {
 		}
 		b = &readerBudget{}
 		l.readers[name] = b
+	}
+	if path == "/chat/sync" {
+		b.room++
+		return b.room <= 180
 	}
 	if path == "/miniere/move" {
 		b.motion++

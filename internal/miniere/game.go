@@ -27,6 +27,8 @@ const (
 	Rail
 	Meteors
 	Weapons
+	// Utility slots follow the projectile inventory. Keep the rope at 8.
+	Teleport
 )
 
 type Miner struct {
@@ -41,7 +43,8 @@ type Board struct {
 	Walk                     []int
 	Miners                   [2 * Crew]Miner // Gold, then blue.
 	Ammo                     [2][Weapons]int
-	Next                     [2]int // Next miner in each crew’s rotation.
+	Teleported               [2]bool // One trip per crew. Older rooms start with both available.
+	Next                     [2]int  // Next miner in each crew’s rotation.
 	Turn, Active, Wind, Lava int
 	Played                   int64 // Completed turns only, capped at SuddenDeath.
 	Left, Right              int   // Inclusive walking range of the active miner.
@@ -52,6 +55,7 @@ type Board struct {
 
 type Move struct {
 	X, Angle, Power, Weapon, Target int
+	TargetY                         int `json:",omitempty"` // Teleport destination at the miner's feet.
 	Approach                        int `json:",omitempty"` // Meteor travel direction, -1 or +1.
 	Jump                            int // -1 or +1 for a jump instead of firing.
 	Fuse                            int // Grenade seconds. Zero selects the two-second default.
@@ -131,6 +135,9 @@ func (b *Board) begin() {
 }
 
 func (b *Board) Available(w int) bool {
+	if w == Teleport {
+		return !b.Teleported[b.Side()]
+	}
 	return w >= Rocket && w < Weapons && b.Ammo[b.Side()][w] != 0 &&
 		(b.Turn >= AirTurn || w != Drill && w != Meteors)
 }
@@ -152,6 +159,12 @@ func (b *Board) Legal(m Move) bool {
 	} else if m.Approach != 0 {
 		return false
 	}
+	if m.Weapon == Teleport {
+		same := m.Target == m.X && m.TargetY == b.Walk[m.X-b.Left]
+		if same || !b.CanTeleport(m.Target, m.TargetY) {
+			return false
+		}
+	}
 	return b.Available(m.Weapon) &&
 		m.Angle >= -90 && m.Angle <= 270 && m.Power >= 10 && m.Power <= 100 &&
 		m.Target >= 0 && m.Target < Width
@@ -167,6 +180,18 @@ func (b *Board) Play(m Move) Shot {
 		miner.X, miner.Y = landing[0], landing[1]
 		b.Jumped = true
 		b.paths()
+		return s
+	}
+	if m.Weapon == Teleport {
+		before := b.Miners
+		b.Teleported[b.Side()] = true
+		miner.X, miner.Y = m.Target, m.TargetY
+		// Move between the two pulses. No projectile travels through the rock.
+		s.Frames = 48
+		s.Flights = []Flight{}
+		s.Tracks[b.Active] = [][4]int{{s.Frames / 2, miner.X, miner.Y, miner.HP}}
+		b.next()
+		s.tally(before, b.Miners)
 		return s
 	}
 	return b.shoot(m, s.Route, true)
@@ -270,6 +295,20 @@ func (b *Board) Skip() { b.next() }
 // The cave bot uses the same shot simulator and ammo rules. A small aiming
 // error keeps its shots fallible, and it won't spend a limited weapon on air.
 func (b Board) CPU() Move {
+	// Spend the turn escaping a flood only when this miner would drown.
+	if b.Played >= SuddenDeath && b.Miners[b.Active].Y >= b.Lava-lavaStep && b.Available(Teleport) {
+		best := b.Lava - lavaStep
+		var escape Move
+		for x, col := range b.Rock {
+			if len(col) > 0 && col[0] < best && b.CanTeleport(x, col[0]) {
+				best = col[0]
+				escape = Move{X: b.Miners[b.Active].X, Weapon: Teleport, Target: x, TargetY: best, Power: 100}
+			}
+		}
+		if escape.Weapon == Teleport {
+			return escape
+		}
+	}
 	choice, best := b.bestShot(80)
 	if !b.Jumped {
 		// Try the current spot and both ends of the walk. Each trial

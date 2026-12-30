@@ -23,13 +23,17 @@ if op == 'pair' or op == 'recover' then
     local name, session
     if op == 'pair' then
         local invite = call('GETDEL',p..'tg:start:'..value)
-        if not invite or call('EXISTS',owner(who)) == 1 then return 'invalid' end
+        if call('EXISTS',owner(who)) == 1 then return 'linked' end
+        if not invite then return 'invalid' end
         name,session = string.match(invite,'^([a-z0-9_]+):(.+)$')
         if not name or call('HEXISTS',account(name),'telegram') == 1 then return 'invalid' end
     else
         name = call('GET',owner(who))
         if not name or call('HGET',account(name),'telegram') ~= who then return 'invalid' end
-        if not call('SET',p..'tg:cool:'..who,1,'NX','EX',60) then return 'wait' end
+        local cooldown = p..'tg:cool:'..who
+        if not call('SET',cooldown,1,'NX','EX',60) then
+            return 'wait:'..math.max(1,math.min(60,call('TTL',cooldown)+1))
+        end
     end
     local challenge = p..'tg:'..op..':'..name
     call('HSET',challenge,'chat',who,'code',proof,'tries',0,'session',session or '')

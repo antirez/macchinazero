@@ -142,6 +142,57 @@ func TestWeaponEffects(t *testing.T) {
 	}
 }
 
+func TestTeleport(t *testing.T) {
+	b := firingRange()
+	// A covered ledge beneath a solid shelf.
+	for i := 170; i <= 192; i++ {
+		b.Rock[i] = column{42, 70, 90, Height}
+	}
+	b.Rock[190] = column{42, 84, 90, Height}
+	m := Move{Weapon: Teleport, Power: 100, X: 62, Target: 180, TargetY: 90}
+	for _, p := range []Point{{-1, 140}, {Width, 140}, {180, -1}, {180, Height}, {180, 89}, {180, 91}, {190, 90}, {106, 140}, {60, 140}, {62, 140}} {
+		bad := m
+		bad.Target, bad.TargetY = p[0], p[1]
+		if b.Legal(bad) {
+			t.Fatalf("unsafe or empty teleport to %v", p)
+		}
+	}
+	if !b.Legal(m) || !b.CanTeleport(180, 42) {
+		t.Fatal("expected both floors to be reachable")
+	}
+	before := b
+	s := b.Play(m)
+	if b.Miners[0] != (Miner{180, 90, 100}) || b.Turn != 1 || b.Side() != 1 || b.Ammo != before.Ammo ||
+		!b.Teleported[0] || !b.Available(Teleport) || len(s.Impacts) != 0 || len(s.Tracks[0]) != 1 || s.End <= s.Frames {
+		t.Fatal("teleport did not move one miner and end the turn")
+	}
+	b.Skip()
+	if b.Available(Teleport) {
+		t.Fatal("a second miner in the crew got another teleport")
+	}
+}
+
+func TestTeleportFlood(t *testing.T) {
+	b := firingRange()
+	b.Skip()
+	b.Lava = 144
+	b.Played = SuddenDeath
+	for i := 230; i <= 250; i++ {
+		b.Rock[i] = column{90, Height}
+	}
+	if b.CanTeleport(150, 140) {
+		t.Fatal("should reject the next lava line")
+	}
+	move := b.CPU()
+	if move.Weapon != Teleport || !b.Legal(move) {
+		t.Fatalf("expected a safe escape, got %+v", move)
+	}
+	s := b.Play(move)
+	if b.Lava != 139 || b.Miners[Crew].HP != 100 || b.Miners[0].HP != 0 || len(s.Tally) != 1 || b.Reason != "Lava" {
+		t.Fatal("teleport bypassed the normal end-of-turn flood")
+	}
+}
+
 func TestInvalidShots(t *testing.T) {
 	b := New(3, true)
 	m := Move{X: b.Miners[0].X, Power: 85}

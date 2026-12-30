@@ -61,7 +61,7 @@ func (p *page) loadPins(story *item, preview bool) error {
 	if !preview {
 		return nil
 	}
-	p.Pin = &pinSlot{Feed: feed, Label: "Top"}
+	p.Pin = &pinSlot{Feed: feed, Label: p.lang.text("title.top")}
 	if story.Sub != "" {
 		p.Pin.Label = communityLabel(story.Sub)
 	}

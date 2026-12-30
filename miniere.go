@@ -39,6 +39,7 @@ type mineRound struct {
 
 	// Private room metadata. Positive values are last contact times. Once
 	// offline, -1 and -2 count missed turns until the next contact.
+	kicks    uint8 // Pending administrative forfeits, checked again at commit.
 	presence [8]int64
 	missed   [][2]int64 // (seat, observed presence), checked again when saving
 }
@@ -65,6 +66,7 @@ type mineView struct {
 	Queues                      []int `json:",omitempty"`
 	Now, Balance                int64
 	Misses                      [8]int             // Always zero. Already-open v31 clients index this field.
+	BalanceSeq, Held            int64
 	Elo                         *mineElo           `json:",omitempty"`
 	Landings                    [][2]miniere.Point `json:",omitempty"`
 	Original                    *miniere.Terrain   `json:",omitempty"`
@@ -87,7 +89,7 @@ func (q *request) mineHTML(template string, data any) error {
 	}
 	q.w.Header().Set("Content-Security-Policy", contentSecurityPolicy+"; font-src 'self'")
 	q.w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	return q.pages.ExecuteTemplate(q.w, template, data)
+	return q.templates().ExecuteTemplate(q.w, template, data)
 }
 
 func (q *request) minePage() error {
@@ -145,6 +147,28 @@ func (r *mineRound) actor() int {
 }
 
 func (q *request) mineMatch(op, id string, round *mineRound, rev, size int) (*mineView, error) {
+	// A suspension can land between a shot and its commit. Whichever client
+	// sees the pending seats first settles them using the regular revision gate.
+	v, err := q.mineStep(op, id, round, rev, size)
+	for err == nil && v.Status == "play" && v.kicks != 0 && v.Board.Reason == "" {
+		for seat := range v.Size {
+			if v.kicks&(1<<seat) == 0 || v.Out&(1<<seat) != 0 || v.Board.Reason != "" {
+				continue
+			}
+			v.Seat = seat
+			_, err = v.advance("leave", url.Values{"id": {v.ID}})
+			if err != nil {
+				return nil, err
+			}
+			v.Actor = v.actor()
+		}
+		v, err = q.mineStep("save", v.ID, v.mineRound, v.Rev, v.Size)
+	}
+	return v, err
+}
+
+func (q *request) mineStep(op, id string, round *mineRound, rev, size int) (*mineView, error) {
+	var kicks uint8
 	var raw, missed []byte
 	var out uint8
 	var order string
@@ -160,6 +184,7 @@ func (q *request) mineMatch(op, id string, round *mineRound, rev, size int) (*mi
 			previous = round.LastSeat
 		}
 		out = round.Out
+		kicks = round.kicks
 		if op == "ready" && size > 2 {
 			for _, i := range random.Perm(size) {
 				order += strconv.Itoa(i + 1)
@@ -184,7 +209,7 @@ func (q *request) mineMatch(op, id string, round *mineRound, rev, size int) (*mi
 	player := q.minePlayer()
 	c := q.primary.Get()
 	defer c.Close()
-	row, err := redis.Strings(mines.Do(c, q.prefix, op, player, id, q.Now, minePrice, raw, rev, result, mineShare, size, order, int(out), reason, turns, seed, actor, previous, ready, missed))
+	row, err := redis.Strings(mines.Do(c, q.prefix, op, player, id, q.Now, minePrice, raw, rev, result, mineShare, size, order, int(out), reason, turns, seed, actor, previous, ready, missed, int(kicks)))
 	if err != nil {
 		return nil, err
 	}
@@ -193,10 +218,13 @@ func (q *request) mineMatch(op, id string, round *mineRound, rev, size int) (*mi
 	}
 	v := &mineView{Status: row[0], Now: q.Now}
 	if q.User != nil {
-		v.Balance = q.User.Balance
+		v.Balance, v.BalanceSeq, v.Held = q.User.Balance, q.User.BalanceSeq, q.User.Held
 		if (op == "ready" || op == "save") && v.Status == "play" {
-			v.Balance, err = redis.Int64(c.Do("HGET", q.prefix+"u:"+player, "balance"))
+			fields, err := redis.Values(c.Do("HMGET", q.prefix+"u:"+player, "balance", "tx", "held"))
 			if err != nil {
+				return nil, err
+			}
+			if _, err := redis.Scan(fields, &v.Balance, &v.BalanceSeq, &v.Held); err != nil {
 				return nil, err
 			}
 		}
@@ -222,7 +250,7 @@ func (q *request) mineMatch(op, id string, round *mineRound, rev, size int) (*mi
 		v.You = v.Seat % 2
 		if v.Size == 1 {
 			v.Practice = true
-			v.Players = []string{"You", "CPU"}
+			v.Players = []string{q.lang.text("miniere.you"), "CPU"}
 		}
 		v.Rev, err = strconv.Atoi(row[3])
 		if err != nil {
@@ -252,7 +280,8 @@ func (q *request) mineMatch(op, id string, round *mineRound, rev, size int) (*mi
 			return nil, err
 		}
 		v.Actor = v.actor()
-		for i, value := range row[8:] {
+		v.kicks = uint8(number(row[8]))
+		for i, value := range row[9:] {
 			v.presence[i], err = strconv.ParseInt(value, 10, 64)
 			if err != nil {
 				return nil, err
@@ -290,6 +319,13 @@ func mineMove(f url.Values) (miniere.Move, error) {
 			return m, bad("Invalid shot.")
 		}
 		*dst = n
+	}
+	if m.Weapon == miniere.Teleport {
+		y, err := strconv.Atoi(f.Get("targetY"))
+		if err != nil {
+			return m, bad("Invalid landing.")
+		}
+		m.TargetY = y
 	}
 	return m, nil
 }
@@ -483,6 +519,9 @@ func (v *mineView) act(op string, f url.Values) (bool, error) {
 				}
 			}
 			if err != nil || !b.Legal(m) {
+				if m.Weapon == miniere.Teleport {
+					return false, bad("Choose an open ledge above the lava.")
+				}
 				return false, bad("Invalid shot.")
 			}
 		}
@@ -523,7 +562,7 @@ func (v *mineView) act(op string, f url.Values) (bool, error) {
 		}
 	}
 	v.Ready = v.Now + int64(frames+59)/60
-	if b.Reason == "" && b.Miners[shooter].HP == hp && (!practice || side == 0) {
+	if m.Weapon != miniere.Teleport && b.Reason == "" && b.Miners[shooter].HP == hp && (!practice || side == 0) {
 		left, walk := b.RetreatRange(shooter)
 		if len(walk) > 1 {
 			v.Retreat = &mineRetreat{left, walk, v.Now + int64(shot.End)/60, v.Ready}
@@ -646,6 +685,13 @@ func (q *request) playMine(f url.Values) error {
 	}
 	if view.Status == "play" && view.Actor == view.Seat {
 		view.Landings = view.Board.Landings()
+	}
+	// Older tabs index the weapon palette during replay. Give those tabs
+	// the settled board when the move uses a slot they cannot draw.
+	if view.Status == "play" && view.Last != nil && view.Last.Weapon == miniere.Teleport {
+		if slots, _ := strconv.Atoi(f.Get("slots")); slots <= miniere.Teleport {
+			view.Last = nil
+		}
 	}
 	if view.Status == "play" && view.Size > 2 && (op == "ready" || f.Get("rev") == "-1" || f.Get("id") != view.ID) {
 		// Portraits are cosmetic. A failed read must not undo a paid seat.

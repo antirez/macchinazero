@@ -7,10 +7,9 @@
 #avatar-editor button:hover:enabled {background:var(--tint)}
 #avatar-editor button:disabled {opacity:.45;cursor:default}
 #avatar-editor button[aria-pressed=true] {color:var(--ink);background:var(--highlight);box-shadow:inset 0 -3px var(--sun)}
-.paint-tools,.paint-history,.palettes,.art-actions,.examples {display:flex;align-items:center}
+.paint-tools,.paint-history,.palettes,.art-actions,.art-actions>div,.examples {display:flex;align-items:center}
 .paint-tools,.palettes {margin-bottom:10px;border-bottom:1px solid var(--line)}
-.paint-tools {justify-content:space-between}
-.paint-tools button {display:flex;align-items:center;gap:4px}
+.paint-tools button {flex:auto;display:flex;flex-direction:column;align-items:center;gap:4px}
 .paint-tools svg {width:15px;height:15px;fill:currentColor}
 #pixel-grid,#photo-crop {display:block;width:100%;height:auto;touch-action:none;cursor:crosshair;outline:1px solid var(--border)}
 #pixel-grid:focus-visible,#photo-crop:focus-visible {outline:3px solid #e27546;outline-offset:2px}
@@ -35,7 +34,9 @@
 .creatures canvas {image-rendering:pixelated;display:block;width:38px;height:38px;border-radius:50%}
 #avatar-editor .import {display:block;width:100%;border:1px dashed var(--active);padding:10px}
 .import~small {display:block;margin:6px 0 0}
-.art-actions {gap:12px;justify-content:flex-end;border-top:1px solid var(--line);padding:12px 18px;background:var(--tint)}
+.art-actions,.art-actions>div {flex-wrap:wrap;justify-content:flex-end}
+.art-actions>div {gap:inherit}
+.art-actions {gap:12px;border-top:1px solid var(--line);padding:12px 18px;background:var(--tint)}
 #avatar-editor :is([data-default],[data-discard]) {margin-right:auto;padding-left:0}
 #avatar-editor [type=submit] {background:var(--active);color:var(--paper);box-shadow:2px 2px var(--ink);padding:10px 14px}
 #avatar-editor [type=submit]:hover:enabled {background:var(--ink)}
@@ -69,6 +70,5 @@
   .paint-tools svg {width:12px;height:12px}
   .paint-tools button {gap:2px}
   #avatar-editor .creatures button {font-size:10px}
-  #avatar-editor .art-actions button {font-size:11px}
   .art-actions {padding-inline:6px;gap:3px}
 }

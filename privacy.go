@@ -25,12 +25,12 @@ func (q *request) PrivacyOperator() bool {
 }
 
 func (p *page) privacyPage() error {
-	p.Title, p.View = "Privacy", "privacy"
+	p.Title, p.View = p.lang.text("title.privacy"), "privacy"
 	if p.Path == "/privacy/requests" {
 		if !p.PrivacyOperator() {
 			return missing()
 		}
-		p.Title, p.View = "Privacy requests", "privacy-requests"
+		p.Title, p.View = p.lang.text("title.privacy_requests"), "privacy-requests"
 		c := p.primary.Get()
 		defer c.Close()
 		rows, err := redis.Values(privacyMail.Do(c, p.prefix, "list", p.Now, p.operator, p.viewer()))
@@ -69,5 +69,5 @@ func (q *request) privacyAction(path string, f url.Values) error {
 	if _, err := q.run(privacyMail, "send", q.Now, q.operator, q.source, token(), contact, text); err != nil {
 		return err
 	}
-	return q.render(200, &page{request: q, View: "message", Title: "Request received", Message: "Your message was delivered to the site operator’s private inbox."})
+	return q.render(200, &page{request: q, View: "message", Title: q.lang.text("notice.request_received"), Message: q.lang.text("notice.your_message_was_delivered_to_the_site")})
 }

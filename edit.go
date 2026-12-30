@@ -7,6 +7,13 @@ import (
 )
 
 const editWindow = 24 * 60 * 60
+const deleteWindow = 7 * editWindow
+
+func anonymousAuthor() string { return "ghost-" + digest(token())[:16] }
+
+func (r row) CanAnonymize() bool {
+	return r.ownsItem() && r.Now-r.Item.Time >= deleteWindow
+}
 
 // These predicates control the links and forms. Redis repeats the checks
 // at commit time, including the case where a first reply just arrived.
@@ -19,10 +26,13 @@ func (r row) CanEdit() bool {
 }
 
 func (r row) CanDelete() bool {
-	if !r.Item.Story() {
-		return r.ownsItem()
+	if !r.ownsItem() {
+		return false
 	}
-	return r.CanEdit() && !r.Item.HasComments
+	if r.Item.Story() {
+		return !r.Item.HasComments && r.Now-r.Item.Time < deleteWindow
+	}
+	return r.Now-r.Item.Time < deleteWindow || !r.Item.archive && !r.User.CoversEarlier()
 }
 
 func (p *page) authorForm(path, rawID string) error {
@@ -42,18 +52,26 @@ func (p *page) authorForm(path, rawID string) error {
 		if !r.CanEdit() {
 			return bad("You can edit for 24 hours after posting.")
 		}
-		p.View, p.Title = "edit-comment", "Edit comment"
+		p.View, p.Title = "edit-comment", p.lang.text("title.edit_comment")
 		if p.Target.Story() {
-			p.View, p.Title = "edit", "Edit story"
+			p.View, p.Title = "edit", p.lang.text("title.edit_story")
 			return p.loadPins(p.Target, false)
 		}
+	} else if path == "/anonymize" {
+		if !r.CanAnonymize() {
+			return bad("You can remove your name after seven days.")
+		}
+		p.View, p.Title = "anonymize", "Remove your name?"
 	} else {
 		if !r.CanDelete() {
-			return bad("You can delete a story within 24 hours and only before its first comment.")
+			if r.CanAnonymize() {
+				return bad("After seven days you can remove your name. For privacy requests, contact the operator through Privacy.")
+			}
+			return bad("You can delete a story within seven days and only before its first comment.")
 		}
-		p.View, p.Title = "delete", "Delete comment"
+		p.View, p.Title = "delete", p.lang.text("title.delete_comment")
 		if p.Target.Story() {
-			p.Title = "Delete story"
+			p.Title = p.lang.text("title.delete_story")
 		}
 	}
 	return nil
@@ -61,7 +79,7 @@ func (p *page) authorForm(path, rawID string) error {
 
 func (q *request) afterEdit(it *item) error {
 	if it.Story() {
-		return q.storySaved(it, http.StatusNoContent)
+		return q.postSaved(it, http.StatusNoContent)
 	}
 	return q.redirect("/edit?id=" + num(it.ID) + "&saved=" + num(it.Version))
 }
@@ -93,10 +111,10 @@ func (q *request) changeItem(path string, f url.Values) error {
 		}
 		if path == "/edit/preview" {
 			q.w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			return q.pages.ExecuteTemplate(q.w, "comment-preview", text)
+			return q.templates().ExecuteTemplate(q.w, "comment-preview", text)
 		}
 		return q.render(200, &page{request: q, Target: it, View: "edit-comment",
-			Title: "Edit comment", Draft: text, Message: "Unsaved changes"})
+			Title: q.lang.text("notice.edit_comment"), Draft: text, Message: q.lang.text("notice.unsaved_changes")})
 	}
 	args := []any{path[1:], q.Now, q.viewer(), id, strings.Join(terms(it.Title), " "), f.Get("version")}
 	if path == "/edit" {
@@ -137,8 +155,17 @@ func (q *request) changeItem(path string, f url.Values) error {
 		if unchanged && f.Get("version") == num(it.Version) && q.Now-it.Time < editWindow {
 			return q.afterEdit(it)
 		}
+	} else if path == "/anonymize" {
+		if f.Get("confirm") != "anonymize" {
+			return bad("Confirm that you want to remove your name.")
+		}
+		args = append(args, anonymousAuthor(), q.detachedID(it.ID, it.Time))
 	} else if f.Get("confirm") != "yes" {
 		return bad("Confirm deletion first.")
+	} else if it.Story() {
+		args = append(args, q.deletedStoryID(it.ID, it.Time))
+	} else {
+		args = append(args, q.deletedCommentID(it.ID, it.Time))
 	}
 	result, err := q.run(moderate, args...)
 	if err != nil {
@@ -149,6 +176,9 @@ func (q *request) changeItem(path string, f url.Values) error {
 			it.Version++
 		}
 		return q.afterEdit(it)
+	}
+	if path == "/anonymize" {
+		return q.redirect(it.Permalink())
 	}
 	if err := q.purgeBody(id); err != nil {
 		return err

@@ -77,8 +77,12 @@ func BenchmarkDiscussion(b *testing.B) {
 	for _, n := range []int{200, 300} {
 		b.Run(num(int64(n)), func(b *testing.B) {
 			a, story, now := discussionFixture(b, n)
-			for _, who := range []string{"guest", "member"} {
-				b.Run(who, func(b *testing.B) { benchmarkRead(b, a, story, now, who, n) })
+			for _, lang := range []locale{english, italian} {
+				_, err := a.do("SET", a.prefix+"language", lang.code())
+				must(b, err)
+				for _, who := range []string{"guest", "member"} {
+					b.Run(who+"/"+lang.code(), func(b *testing.B) { benchmarkRead(b, a, story, now, who, n, lang) })
+				}
 			}
 		})
 	}
@@ -93,9 +97,11 @@ func discussionFixture(b *testing.B, n int) (*app, *item, int64) {
 	story := &item{content: content{Title: "Una discussione"}}
 	_, err = db.insert(story, "reader", "", "", now)
 	must(b, err)
+	// The reader occupies one of the available founder slots.
+	const authors = founderLimit - 1
 	for i := range n {
-		name := "user" + num(int64(i%100))
-		if i < 100 {
+		name := "user" + num(int64(i%authors))
+		if i < authors {
 			founder(b, db, name)
 		}
 		it := &item{Root: story.ID, Parent: story.ID}
@@ -112,11 +118,11 @@ func discussionFixture(b *testing.B, n int) (*app, *item, int64) {
 	return a, story, now
 }
 
-func benchmarkRead(b *testing.B, a *app, story *item, now int64, who string, n int) {
+func benchmarkRead(b *testing.B, a *app, story *item, now int64, who string, n int, lang locale) {
 	path := story.Permalink()
 	out := httptest.NewRecorder()
 	out.Body = nil // Discard the response without another large copy.
-	q := &request{app: a, w: out, r: httptest.NewRequest("GET", path, nil), Now: now}
+	q := &request{lang: lang, app: a, w: out, r: httptest.NewRequest("GET", path, nil), Now: now}
 	if who == "member" {
 		var err error
 		q.User, err = a.lookup("reader")

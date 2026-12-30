@@ -11,8 +11,10 @@ same three choices. System follows the device as it changes between light
 and dark. Light and Dark override it for this browser. Returning to System
 removes the override. Changes apply to open tabs without reloading them.
 
-The site and offline page run `web/theme.js` before the stylesheet to apply
-the colors before the first paint. The skyline keeps its own Rome clock.
+The site and offline page follow the device color scheme even without
+JavaScript. When scripts are enabled, `web/theme.js` applies any saved
+override to the page and browser theme color before the stylesheet loads.
+Miniere always uses its own dark theme. The skyline follows the Rome clock.
 
 ## Header artwork
 
@@ -47,12 +49,45 @@ social image and card background. Add `--check` to compare the generated
 files byte for byte without writing them. The generator uses the Python
 standard library. Go embeds the checked-in files directly.
 
+## Site language
+
+Use `-lang it` on first startup or when creating the first founder for
+Italian. The default is English (`-lang en`). The first server startup
+stores the selection in Redis. A later startup flag never overrides a
+saved language. Home founders can change it under Account → Site settings
+for all readers. Changes are recorded in the Home moderation log.
+A request uses one language for the entire response, including streamed
+comments. Changing it invalidates cached listings, discussions and RSS
+across workers. An installed app picks up the translated offline page
+when the browser activates the updated service worker.
+
+The server embeds `locales/en.json` and `locales/it.json`. Use a key that
+identifies the context, for example `{{t "feed.replies"}}` in HTML or
+`q.lang.text("title.submit_to", where)` in Go. Prefer whole phrases, keep
+format arguments in the same order and give singular and plural forms
+separate keys where needed. English is the fallback. Only translate site
+text. Keep user content, identifiers, commands and URLs intact.
+
+For browser messages, mark an English string literal with a comment such
+as `/*t:copy_link*/'Copy link'`. The server checks the matching
+`script.copy_link` entry and quotes the chosen text as JSON when building
+the scripts at startup. Bump affected asset versions for changes to those
+messages. Go and Lua validation errors use the English text of an `error.*`
+entry as their lookup value. Run `make test` to check both catalogs.
+
 ## Installation and link previews
 
 Use the browser’s install or Add to Home Screen command. The manifest
 starts a standalone window at Home and offers New, Replies, Following and
 Submit shortcuts on supporting platforms. The browser controls the launch
-screen.
+screen. In the installed app, **Refresh app** in the footer reloads the
+current page without signing you out. It asks before discarding a draft.
+
+On platforms that support incoming web shares, choose Macchina Zero in
+the system share sheet. A read-only GET to `/share` fills the Home submission
+form with a link and optional title. The shared text may contain the URL.
+It never becomes the story body. Review the fields and submit explicitly.
+The app does not fetch the link or replace a stored draft.
 
 After an online visit, supported browsers install `/sw.js`. It includes
 the offline page and its artwork. When a page navigation fails to reach
@@ -90,6 +125,15 @@ the isolated server test binary under `dist/`. The target prints the exact
 commit and application SHA256. Use `make release OUT=/absolute/path` for
 a different destination. Generated binaries and private site configuration
 stay outside version control.
+
+The server fingerprints the embedded web files at startup. The existing
+header and chat polls carry this fingerprint in `X-MZ-Release`. Idle
+reading pages refresh when the header is visible and the version changes.
+Chat checks its own poll, including when the installed app resumes.
+A draft, an open dialog or reading earlier lines defers the refresh.
+Chat and its imported modules use the same release in their URLs so the
+browser can cache them without mixing versions. Editors and Miniere games
+stay on their current version until navigation.
 
     make demo
 
@@ -148,7 +192,9 @@ timeouts and traffic filtering at the proxy. The in-process limiter, short
 guest cache and bounded request sizes cannot absorb an upstream bandwidth flood.
 
 Allow up to 1,204 KiB of URL-encoded POST data at the proxy on `/submit`,
-`/edit` and `/anonymous` only. Keep other routes at 32 KiB. Each four-byte
+`/edit` and `/anonymous`. Allow 512 KiB on `/chat/sync` for multipart image
+messages. Keep chat request bodies in memory at the proxy and disable
+response caching for `/chat/image/`. Keep other routes at 32 KiB. Each four-byte
 Unicode character can require twelve bytes on the wire. The server accepts
 four large or chunked form requests at once, with eight waiting slots.
 The normal 4,000-character comment limit also applies to comment edits.
@@ -187,7 +233,7 @@ five seconds. Moderator grants and removals, avatar locks and account
 retirements invalidate all pages. Update all workers together when moving
 from the old single revision. Missing counters start at zero.
 
-Home moderators and site administrators can open **Server info** in the
+Home admins and Home founders can open **Server info** in the
 footer at `/server`. The user and community counts come from the site
 indexes. Redis memory covers the entire primary. To enable it on a
 restricted Redis account, grant `+memory|stats` on the primary. Without
@@ -250,7 +296,8 @@ stays off. Normal access keys work during Telegram outages.
    that chat. Only the latest link or command works, once.
 2. Enter the eight-digit code and current access key in the original browser
    session. Each private chat can be linked to one account.
-3. For a lost key, send /recover to that bot, then open /recover on the site.
+3. For a lost key, open /recover on the site. Follow the bot link and press
+   Start or send /recover from the Telegram account you linked.
    Enter your site username and the code. Save and confirm the new key. All
    earlier sessions and the old key stop working.
 4. To change chats, disconnect the current chat in Account using the current
@@ -260,10 +307,11 @@ Codes expire in five minutes and are consumed atomically with the change.
 Pairing allows five guesses in the original session with the current key.
 Recovery uses a random 22-character code with 132 bits of entropy. Failed
 guesses cannot invalidate it. Only the linked chat can request a replacement,
-at most once a minute. An unlinked chat cannot request a code with
-/recover. A bare /start returns instructions without claiming a link.
-Help replies are limited to one per chat and twelve overall per rolling
-minute. These short-lived counters stay in memory and never gate codes.
+at most once a minute. A repeat request shows the remaining wait and leaves
+the current code intact. An unlinked chat gets setup instructions. A bare
+/start or /help returns instructions without claiming a link.
+Informational replies are limited to eight per chat and sixty overall per
+rolling minute. These in-memory limits never gate codes or confirmations.
 Both code messages have a Copy code button and remain protected.
 Each poll batch can deliver four replies concurrently with five-second timeouts.
 The web form cannot trigger a message. The bot never asks for an access key.
@@ -273,8 +321,8 @@ private numeric chat ID, not a username or phone number. The signing secret
 also lives in Redis, so protect backups as sensitive data.
 
 An optional external backup monitor can send alerts to one operator.
-Set MZ_BACKUP_OPERATOR to the lowercase name of a moderator. Only that
-moderator's linked private chat can opt in with `/backupalerts`. This
+Set MZ_BACKUP_OPERATOR to the lowercase name of a Home founder. Only that
+founder's linked private chat can opt in with `/backupalerts`. This
 explicitly stores the numeric chat ID for delivery, separately from
 recovery. The linked operator can still remove the destination after
 demotion with `/backupalerts off` or by unlinking.
@@ -283,18 +331,19 @@ demotion with `/backupalerts off` or by unlinking.
 
 Public profiles open on **Show all**, with signed contributions listed
 newest first. Choose **Stories** or **Comments** to filter the list.
-**Your posts** in Account keeps the combined history. On the first startup
+**Your contributions** in Account keeps the combined history. On the first startup
 after upgrading, the server builds the two profile indexes in resumable
 batches of up to 128 contributions, using IDs and publication order without
 copying bodies.
 
 Account lets a member publish a 160-character plain-text bio and one HTTPS
 link. Website labels show the destination host. The server never contacts
-that host. Owners can remove either field. A moderator can clear and lock
-the profile, or unlock the empty profile. Updates compare the saved version.
+that host. Owners can remove either field. Only a Home founder can clear
+another member's bio and website together and lock both fields. Unlocking
+them lets the member edit them again. It leaves both fields empty.
 
 The Privacy link opens `/privacy`. Set MZ_PRIVACY_OPERATOR to the lowercase
-username of the moderator responsible for private requests. The contact
+username of the Home founder responsible for private requests. The contact
 form works without a login. Only this operator can open `/privacy/requests`
 from Account. Review the inbox regularly. Verify identity independently
 before responding. Never ask for an access key or a recovery code. Close
@@ -331,14 +380,16 @@ Deletion requires the current key and a ten-minute confirmation bound to
 the member, key generation and session. A Redis script immediately retires
 the name, revokes access, closes pending proposals and queues cleanup.
 The worker uses bounded batches and a durable cursor. It redacts ledger
-counterparties, founders, vote and moderation associations, unlists
-contributions and deletes original bodies on their own shards. Other
-members keep their replies in a read-only discussion. A random receipt
+counterparties, founders, vote and moderation associations. New closures
+retain all live stories and the comments covered by the seven-day rules,
+including posts less than seven days old. Each gets a separate random
+byline. Older jobs retain their recorded scope. A random receipt
 opens `/account/deleted` for 30 days without identifying the former member.
 
 For deployments with backups, mirror the ordered `retired` sorted set
 independently of snapshots and authenticate it. Its entries are permanent
-HMACs for name reservation. Do not copy the signing secret to receivers.
+domain-separated HMACs for name reservations, the scope of each retirement
+and individual story and comment removals. Receivers never need the signing secret.
 MZ_ERASURE_MIRROR=1 makes confirmation wait for the highest contiguous
 sequence acknowledged by both receivers, stored in `retired-synced`.
 Without a mirror the local development setup only checks cleanup.
@@ -348,9 +399,11 @@ Load the snapshot into an isolated Redis with a private Unix socket, no
 TCP listener, no web traffic and no bot. Set REDIS_URL to that socket and
 pipe the verified payload to a trusted current build with
 `-replay-retirements`. The first line is the site HMAC, followed by one
-reservation HMAC per line in sequence order. Only the offline process
-needs SCAN. It rejects stale or divergent history, reserves names newer
-than the backup and finishes interrupted erasures. Require a successful
+marker per line in sequence order. Only the offline process needs SCAN.
+It rejects stale or divergent history, replays individual removals, reserves
+names newer than the backup and finishes interrupted erasures. Always use
+a version that supports story recovery. Older builds ignore the additional
+markers and can restore bylines or erase retained posts. Require a successful
 exit and SAVE before rebuilding persistence. Test recovery from an older
 snapshot before enabling deletion in production.
 
@@ -395,6 +448,14 @@ last 15 minutes after the last committed move. Online results last two
 minutes and practice results last 90 seconds. A revision
 check protects turn changes and prize payments against retries. The public
 queue endpoint returns only the three occupancy counts.
+
+For compatible binary updates, restart only the web service. Keep the
+systemd socket, Redis and the signing secret in place. SIGTERM ends the
+disposable movement streams promptly while ordinary requests finish.
+The browser reconnects and reads the current turn revision and chat cursor.
+Seats, deadlines, queues and entry charges stay in Redis. No lobby pause
+is needed. Changes to the match format must still read in-flight rooms
+and accept requests from already-open tabs.
 
 Existing game requests update each seat's last contact time in the room.
 At handoff, a player silent for at least ten seconds can be replaced for
@@ -497,6 +558,98 @@ recover. A trailing `+` marks a lower bound on profiles with incomplete
 history. The upgrade never changes balances or attributes anonymous posts
 to members.
 
+## Home chat
+
+Set `MZ_CHAT_REDIS` to a separate, private Redis socket to enable
+`/chat` and the Home speech bubble. The site and Miniere do not depend
+on the chat instance. Only `-demo` falls back to the main database.
+Use a dedicated memory-only instance with no TCP listener, no replication,
+no snapshots or AOF, no slow log and no backups. For example, with a
+private runtime directory readable by the site service group:
+
+```
+port 0
+unixsocket /run/mzchat/redis.sock
+unixsocketperm 660
+dir /run/mzchat
+save ""
+appendonly no
+maxmemory 256mb
+maxmemory-policy noeviction
+slowlog-log-slower-than -1
+slowlog-max-len 0
+user default reset on nopass ~mz:chat:* -@all +ping +time +eval +evalsha +exists +expire +pexpireat +set +get +del +hget +hmget +hincrby +hset +hdel +zcard +zremrangebyscore +zscore +zadd +xrange +xrevrange +xadd +xtrim
+```
+
+The main database indexes up to 32 recent public story IDs in `chat:news`.
+The first Home Top appearance is recorded along with the RSS marker.
+Seeding and community feeds are excluded. The client sends the last news
+revision so the titles are resolved only when the index or stories change.
+
+Signed-in readers poll `POST /chat/sync` every two seconds while visible.
+Each operation checks the session, CSRF token and Home ban. One request
+returns at most 48 stream events. The initial page and older pages read
+backward, reconnects resume after the newest observed event. The room
+counts one visit per account over a 45-second window. The existing game
+lobby check carries the five-minute activity indicator.
+
+Signed-in members can always read and save the room unless banned.
+Joining debits 1 streetcred and sets `chat-pass:<name>` on the main
+database in one Lua call. The value is the expiry in Unix milliseconds.
+The eight-hour TTL never slides. Only an explicit purchase after expiry
+can start a new window. Sending, reacting and voting require this pass.
+Home moderators retain their removal tools without one.
+
+Personal mutes are free, including in read-only mode. The site stores up to
+256 names per member in `chat-muted:<name>`. The member’s own revision
+travels with the news revision so ordinary polls need no list scan. The
+client hides muted messages, skips alerts and completion, and excludes them
+from text downloads. The room still counts muted members in presence and
+votes. Account export includes the list and account closure clears it.
+
+The room checks who wrote the selected message and counts active pass
+holders in `chat:participants`. Each score expires at the earlier of the
+heartbeat deadline and the end of the pass. Only accounts already
+participating at the start of a vote can support it. The main database
+holds one two-minute ballot, with
+a fixed threshold of half the initial active count rounded down plus one
+(minimum two). Each vote and its one-point charge are atomic. On passage,
+the voters are cleared, the room displays the result for eight seconds
+and the account loses Home chat access for one hour. The initiator and
+target each have a ten-minute cooldown in that role.
+
+Long messages cost three points above 480 characters or three nonempty
+lines after whitespace normalization. Rate limiting precedes charging.
+The room deduplicates sends by account and nonce. The main database
+deduplicates charges by an opaque payment identifier for one hour.
+These are independent writes. If a response is lost, retry the same draft
+in the same tab. No message content is stored with payments or votes.
+
+The `mz:chat:history` stream keeps the latest 1,000 message IDs. A send
+atomically trims the oldest ID and deletes its hash, including reactions
+and any attached picture. The browser orients one image (up to 20 MiB)
+and shrinks it to at most 1024 pixels on its longest side before sending it.
+The server checks the JPEG dimensions before decoding and encodes a clean
+JPEG and a thumbnail from pixels. Their combined limit is 141 KiB per
+message, under 138 MiB of image payload for a full room. Polls carry only
+dimensions. The two sizes are served on demand after checking room access.
+The ordinary pass, caption pricing, send limits and moderation rules apply.
+
+Moderator removal deletes the message hash and stores only a removal flag
+in its place. The room shows “Message removed” without a name or avatar
+until that slot leaves history. A separate bounded stream,
+`mz:chat:updates`, carries 4,096 message and change notifications so reaction
+traffic cannot displace history. A client that misses the entire update
+stream fetches a fresh page. The old timed stream contributes only IDs,
+and its hashes retain their original deadlines. A chat Redis restart empties
+the room. A site process update preserves the room and pending games.
+
+The @ picker uses the last ten minutes of messages, fetching earlier pages
+as needed. Selecting a speaker or clicking a nickname links that mention
+to one message ID. Each message can point to up to eight earlier lines.
+The chat script checks authorship on write and read. Removing a source
+or dropping it from history leaves a plain mention. No quote is stored.
+
 ## Reading and syndication
 
 Search accepts a single title word. Focus the empty field to choose a filter,
@@ -590,8 +743,9 @@ integer coordinates. It never accepts a photo, SVG file or custom color.
 The default remains username-derived. Restoring it deletes the user hash's
 `avatar` field. Anonymous stories and comments use generated aliases.
 
-A moderator can use **Moderate avatar** on a profile to remove the drawing
-and lock editing, or later unlock it. Redis checks roles, locks and the
+Only a Home founder can use **Moderate avatar** on another member's profile
+to remove the drawing and lock editing, or later unlock it. This lock is
+independent of the bio and website lock. Redis checks roles, locks and the
 previous drawing together and invalidates the guest cache on change.
 The size limit reduces detail but cannot prevent abusive pixel art.
 
@@ -601,8 +755,21 @@ For 24 hours after publication, authors can edit the title and text of
 a story, or the text of a comment. A story keeps its submitted URL and community.
 A link may have an empty body. Text-only stories require some text.
 There is no edit quota. Unchanged text leaves the guest cache intact.
-Story deletion has the same deadline and requires an empty
-thread, including hidden or deleted comments. Comment deletion has no deadline.
+Authors can delete comments for seven days and stories for seven days
+only before the first comment. A hidden or deleted comment still counts.
+After seven days **Remove my name** detaches a story or comment for free.
+Each gets a separate random byline. Existing links, scores, reactions,
+text and replies remain. Author controls, future rewards, profile and inbox
+links go away. This cannot anonymize details in the text itself. Anyone
+can request removal of personal data via the private form on **Privacy**.
+
+The existing seven-day agreement covers earlier comments. There is no
+additional acceptance step for stories. Before acceptance, older comments
+without the archive flag retain their previous deletion rights unless the
+member already extended the rules to them. Privacy requests, export and
+account closure remain available. The retirement journal records the
+applicable scope for restores.
+
 Deleted comments disappear from the thread unless a reply needs a
 placeholder. It shows a shared ghost avatar, the label `deleted comment`,
 the original posting time and the settled score with voting disabled.
@@ -663,9 +830,10 @@ link in its footer. For Home, choose **Account → Moderation → Home founders*
 The header, forms, alerts and log identify the community.
 
 A community's creator and backers become its initial founders. Founders
-can moderate and vote on roles in their own community. Home founders
-can also moderate everywhere and transfer streetcred. Home gives no
-extra vote in another community. Election grants no streetcred, access
+can moderate and vote on roles in their own community. Home founders and
+Home admins moderate everywhere. Only Home founders can transfer streetcred
+and vote on roles in Home. A Home role gives no extra vote in another
+community. Election grants no streetcred, access
 to the named operator’s privacy inbox or access to the host.
 
 Each community can have one open founder ballot at a time. The candidate
@@ -711,9 +879,11 @@ writes. The live ballot is deleted at closure.
 
 ## Moderation
 
-Appointed admins have the regular moderator powers of a single community,
-including Home. They can review reports, edit the local description and
-moderate content. An admin appointment gives no say over roles.
+Home moderators (Home founders and Home admins) can moderate Home and every
+community. A community appointment applies only in that community. Both
+admins and founders can moderate stories and comments, edit community
+descriptions, review reports and appeals, and issue warnings and bans
+where they moderate. An admin appointment gives no vote on roles.
 
 When signed in, choose **Admins** in the Home footer to see the Home team.
 In a community, open **[info] → Admins**. Admins and founders also have an
@@ -728,18 +898,52 @@ A change to the electorate closes pending proposals. Each community can
 have up to 16 simultaneous admin proposals (three per founder) and 64
 appointed admins.
 
-Bylines show MOD only where the author can moderate. Profiles list the
-communities a member moderates. **Review reports** and individual report details
-are restricted to the same scope. Even moderators of two communities
-cannot move discussions between them. Home founders retain oversight of
-all queues, cross-community merges, profiles and avatars. Only the named
-operators can use the separate privacy and backup features.
+Bylines show MOD where the author has a moderation role. Profiles distinguish
+site-wide moderation from direct community appointments. Home moderators
+can review all report queues. Other moderators can see reports only in their
+own communities. Only Home founders can merge stories across communities,
+lock another member's bio, website or avatar, or change the site language
+and time zone. The privacy inbox and backup alerts each require a separately
+designated Home founder.
 
 Home and each community have a public **Moderation log**. From the
 introduction of the log, the latest 500 decisions per community include
 the actor, time, action and affected item or moderator. Cross-community
 merges appear in both logs. Reports, nominations and removed text stay
 private. Names are resolved by member ID and disappear on account deletion.
+
+Under Account → Moderation → Moderate users, select a scope and search for
+an exact username. An empty scope means Home, distinct from /home. Alternatively
+open Moderate on a story or comment and choose Moderate user. Contributions
+without a named author cannot be used to identify an account. The private
+Banned users list is ordered by the latest ban, 25 members per page.
+
+On another member’s profile, local moderators see warning counts, ban
+status and history links for their communities. Home moderators see Home
+and communities with retained cases. Reasons and appeals stay on the
+private case page. Only Home moderators can distinguish a deleted profile
+from an unknown username at `/u/<name>`. The retirement journal has no
+deletion dates. Account closure removes the member from the banned list
+and deletes their private cases. Public card entries omit the recipient.
+
+Yellow cards expire individually after 90 days. Three in one scope become an
+automatic seven-day ban. A direct red can be timed or permanent. Home bans
+cover every community and Miniere. Staff cannot sanction themselves. Refer
+local staff conduct to Home moderators and Home admin conduct to Home
+founders. Remove a Home founder through the existing governance process.
+Confirmation expires in ten minutes. A different moderator reviews appeals.
+Even a permanent ban allows reading, account management, privacy reports
+and appeals under **Account → My moderation notices**. A Home ban stops
+streetcred mining, removes waiting Miniere seats and forfeits active ones.
+
+The public log records the moderator, hour, category, action and duration.
+Keep personal details out of custom reasons. Only the member and authorized
+moderators see those. The cleanup worker removes private cases 190 days
+after expiry, revocation or a later appeal. Permanent bans remain until
+revoked or the account closes. Expiry is enforced within each write even
+when the cleanup worker is stopped. At startup a resumable pass over card
+IDs indexes communities with retained cases in batches of 64. The last
+case removed from a community also removes its entry for that member.
 
 The user hash stores local moderation rights in `mod:<community>`,
 with an empty suffix for Home. Local founders have value `founder`.
@@ -848,11 +1052,13 @@ upgrading and keep all processes on the same inbox format.
 
 Report opens a reason picker on stories and comments. Only an explicit
 confirmation for the displayed version counts. Cancel sends nothing.
-Moderators see reason totals without reporter names. Each accepted report
-costs 1 streetcred. The limit of 10 reports per member per UTC day covers
+Moderators see reason totals without reporter names. A privacy report is free and goes
+straight to the human queue. It cancels pending automatic screening. A
+previous report may already have started screening. Other reports cost
+1 streetcred. The limit of 10 reports per member per UTC day covers
 stories and comments together.
 
-Reports from three different members put a story or comment in **Review reports**
+For other reasons, reports from three different members put a story or comment in **Review reports**
 at /review. A header bar links moderators to their communities’ pending
 items. Home founders can switch between **All communities**, Home and
 each community with pending items. **View in context** opens the original discussion.
@@ -964,7 +1170,15 @@ the remaining daily allowance. The browser shows the actual amount credited.
 The mining balance includes proposal holds and pending vote charges.
 The short-lived `voting:<name>` hash tracks pending IDs and their total
 so the reading checks never scan a member’s votes. Settlement and undo
-remove each charge. Only a settled vote resets the inactivity clock.
+remove each charge. Only settled votes count as activity.
+
+After at least one full day without reading, posting, commenting or settling
+a vote, the first reading signal sets a one-time wait of 10 minutes times
+2 raised to the number of full days away, capped at seven days (21h 20m).
+Reading time accumulates during the wait. The account’s `returning` flag
+keeps the `next` deadline fixed across tabs and interrupted visits until
+a proof pays out. The next reward needs just ten more minutes of active
+reading unless the reader goes away for another full day.
 
 An operator can grant a balance above the regular earning limit of 255
 without changing roles. Such a balance is spendable and vote refunds still

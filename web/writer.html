@@ -1,13 +1,13 @@
 {{define "writer-head"}}
   <div id="draft-offer" hidden>
-    <div><strong>Draft on this device</strong> <small></small></div>
-    <button type="button" class="link" id="resume-draft">Resume</button>
-    <button type="button" class="link" id="discard-offer">Discard</button>
+    <div><strong>{{t "writer_head.draft_on_this_device"}}</strong> <small></small></div>
+    <button type="button" class="link" id="resume-draft">{{t "writer_head.resume"}}</button>
+    <button type="button" class="link" id="discard-offer">{{t "writer_head.discard"}}</button>
   </div>
   <div class="writer-bar expanded">
     <img src="/static/computer.svg" width="30" height="27" alt="">
-    <span>{{if eq .View "edit"}}Editing in{{else}}Writing in{{end}} <b>{{scope .CurrentSub}}</b></span>
-    <button type="button" class="link" id="leave-writer">Compact view ↙</button>
+    <span>{{if eq .View "edit"}}{{t "writer_head.editing_in"}}{{else}}{{t "writer_head.writing_in"}}{{end}} <b>{{scope .CurrentSub}}</b></span>
+    <button type="button" class="link" id="leave-writer">{{t "writer_head.compact_view"}}</button>
   </div>
 {{end}}
 
@@ -16,38 +16,38 @@
   <div class="draft-bar" hidden>
     <div class="draft-state">
       <small id="draft-status" role="status"></small>
-      <button type="button" class="link" id="draft-options">Draft options ▾</button>
+      <button type="button" class="link" id="draft-options">{{t "writer_foot.draft_options"}}</button>
     </div>
     <small data-review-count></small>
     {{if eq .View "edit"}}
-      <button type="button" class="expanded" id="review-story">Review changes{{template "edit-charge" .StoryForm}}</button>
+      <button type="button" class="expanded" id="review-story">{{t "writer_foot.review_changes"}}{{template "edit-charge" .StoryForm}}</button>
     {{else if lt .User.Balance 4}}
-      <button type="button" class="expanded" id="review-story">Review</button>
+      <button type="button" class="expanded" id="review-story">{{t "writer_foot.review"}}</button>
     {{else}}
-      <button type="button" class="expanded" id="review-story">Review post · <span data-review-price></span> {{template "coin"}}<span data-review-extra hidden></span></button>
+      <button type="button" class="expanded" id="review-story">{{t "writer_foot.review_post"}} <span data-review-price></span> {{template "coin"}}<span data-review-extra hidden></span></button>
     {{end}}
   </div>
 {{end}}
 
 {{define "writer-dialogs"}}
 <dialog class="panel" id="writing-help" aria-labelledby="help-title">
-  <h2 id="help-title">Formatting a story</h2>
+  <h2 id="help-title">{{t "writer_dialogs.formatting_a_story"}}</h2>
   <p>{{template "inline-help"}}</p>
-  <p><code>## Heading</code> or <code>### Subheading</code> on a new line. Use <code>---</code> on its own for a divider.</p>
-  <p>Start list items with <code>1.</code>, <code>-</code>, <code>*</code> or <code>+</code> and a space. Indent a sublist by one to three spaces.</p>
-  <p>Write <code>[label](https://example.com)</code> or paste a URL. Up to 128 links are clickable.</p>
-  <p>Start a line with <code>&gt;</code> to quote or four spaces for code. Use three backticks on a line before and after a code block. Add a language such as <code>go</code>, <code>c</code> or <code>python</code> after the opening backticks for highlighting.</p>
-  <form method="dialog" class="inline"><button>Close</button></form>
+  <p><code>{{t "example.heading"}}</code> {{t "writer_dialogs.or"}} <code>{{t "example.subheading"}}</code> {{t "writer_dialogs.on_a_new_line_use"}} <code>---</code> {{t "writer_dialogs.on_its_own_for_a_divider"}}</p>
+  <p>{{t "writer_dialogs.start_list_items_with"}} <code>1.</code>, <code>-</code>, <code>*</code> {{t "writer_dialogs.or"}} <code>+</code> {{t "writer_dialogs.and_a_space_indent_a_sublist"}}</p>
+  <p>{{t "writer_dialogs.write"}} <code>{{t "example.link"}}</code> {{t "writer_dialogs.or_paste_a_url_up_to"}}</p>
+  <p>{{t "writer_dialogs.start_a_line_with"}} <code>&gt;</code> {{t "writer_dialogs.to_quote_or_four_spaces_for"}} <code>go</code>, <code>c</code> {{t "writer_dialogs.or"}} <code>python</code> {{t "writer_dialogs.after_the_opening_backticks_for_highlighting"}}</p>
+  <form method="dialog" class="inline"><button>{{t "writer_dialogs.close"}}</button></form>
 </dialog>
 <dialog class="panel" id="draft-menu" aria-labelledby="draft-title">
-  <h2 id="draft-title">Draft in {{scope .CurrentSub}}</h2>
-  <p>{{if eq .View "edit"}}Edits are saved separately for this story. You can reopen the editor for 24 hours after posting.{{else}}This browser can keep one new draft per community for 30 days.{{end}} Anyone using this browser may be able to read it. Logging out removes drafts on this device.</p>
-  <p>Turning off autosave removes this copy and keeps the editor open. Download a copy before leaving or clearing browser data.</p>
+  <h2 id="draft-title">{{t "writer_dialogs.draft_in"}} {{scope .CurrentSub}}</h2>
+  <p>{{if eq .View "edit"}}{{t "writer_dialogs.edits_are_saved_separately_for_this"}}{{else}}{{t "writer_dialogs.this_browser_can_keep_one_new"}}{{end}} {{t "writer_dialogs.anyone_using_this_browser_may_be"}}</p>
+  <p>{{t "writer_dialogs.turning_off_autosave_removes_this_copy"}}</p>
   <form method="dialog" class="inline">
-    <button value="download">Download Markdown</button>
-    <button value="autosave" class="secondary">Disable autosave</button>
-    <button value="discard" class="danger">{{if eq .View "edit"}}Discard changes{{else}}Discard draft{{end}}</button>
-    <button value="cancel">Close</button>
+    <button value="download">{{t "writer_dialogs.download_markdown"}}</button>
+    <button value="autosave" class="secondary">{{t "writer_dialogs.disable_autosave"}}</button>
+    <button value="discard" class="danger">{{if eq .View "edit"}}{{t "writer_dialogs.discard_changes"}}{{else}}{{t "writer_dialogs.discard_draft"}}{{end}}</button>
+    <button value="cancel">{{t "writer_dialogs.close"}}</button>
   </form>
 </dialog>
 {{end}}

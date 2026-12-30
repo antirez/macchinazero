@@ -7,6 +7,14 @@ if not id then return 'done' end
 -- Drain merges first. They move replies and can change their parents.
 if call('ZCARD',p..'merges') > 0 then return 'wait' end
 local function get(field) return tonumber(call('HGET',job,field) or 0) end
+local cards = call('ZRANGE',p..'cards:'..name,0,15)
+if #cards > 0 then
+    for _,cid in ipairs(cards) do
+        local c = cardRead(p,cid)
+        if c then cardErase(p,c) else call('ZREM',p..'cards:'..name,cid) end
+    end
+    return 'more'
+end
 local cursor = get('cursor')
 local last = get('last')
 if cursor < last then
@@ -78,6 +86,9 @@ for i=1,#members,2 do
         call('HSET',job,'member',members[i-1])
         return 'more'
     end
+    if call('SREM',p..'chat-muted:'..other,name)==1 then
+        call('HINCRBY',p..'u:'..other,'chat-mute-rev',1)
+    end
     budget = budget - count
     local rows = call('LRANGE',key,0,-1)
     for j,row in ipairs(rows) do
@@ -99,7 +110,7 @@ if receipt and receipt ~= '' then
     call('SET',p..'receipt:'..receipt,id,'XX','EX',2592000)
 end
 call('ZREM',p..'erasing',name)
-call('DEL',job)
+call('DEL',job,p..'chat-pass:'..name)
 -- Retirement invalidated all bylines. Each item was invalidated when
 -- it was erased, and completing the private receipt changes no page.
 return 'done'

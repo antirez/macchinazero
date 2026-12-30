@@ -21,20 +21,20 @@ function dimensions(data) {
 }
 
 export async function decode(file) {
-  if (file.size>12*1024*1024) throw Error('Choose a file smaller than 12 MB.');
-  if (file.size<24) throw Error('Choose a valid PNG or JPEG.');
+  if (file.size>12*1024*1024) throw Error(/*t:choose_a_file_smaller_than_12_mb*/'Choose a file smaller than 12 MB.');
+  if (file.size<24) throw Error(/*t:choose_a_valid_png_or_jpeg*/'Choose a valid PNG or JPEG.');
   const [w,h,type] = dimensions(await file.slice(0,1024*1024).arrayBuffer());
-  if (!w || !h) throw Error('Choose a valid PNG or JPEG.');
-  if (w*h>25e6 || Math.max(w,h)>16384) throw Error('Choose a smaller photo, up to 25 megapixels.');
+  if (!w || !h) throw Error(/*t:choose_a_valid_png_or_jpeg*/'Choose a valid PNG or JPEG.');
+  if (w*h>25e6 || Math.max(w,h)>16384) throw Error(/*t:choose_a_smaller_photo_up_to_25*/'Choose a smaller photo, up to 25 megapixels.');
   try {
     const bitmap=await createImageBitmap(file.slice(0,file.size,type),{imageOrientation:'from-image'});
     if (bitmap.width*bitmap.height!==w*h) {
       bitmap.close();
-      throw Error('Inconsistent dimensions');
+      throw Error(/*t:inconsistent_dimensions*/'Inconsistent dimensions');
     }
     return bitmap;
   } catch {
-    throw Error('Could not read that photo. Try a different PNG or JPEG.');
+    throw Error(/*t:could_not_read_that_photo_try_a*/'Could not read that photo. Try a different PNG or JPEG.');
   }
 }
 

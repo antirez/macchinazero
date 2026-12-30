@@ -15,6 +15,11 @@
     {"src": "/static/maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
     {"src": "/static/monochrome.png", "sizes": "512x512", "type": "image/png", "purpose": "monochrome"}
   ],
+  "share_target": {
+    "action": "/share",
+    "method": "GET",
+    "params": {"title": "title", "text": "text", "url": "url"}
+  },
   "shortcuts": [
     {"name": "New", "url": "/new"},
     {"name": "Replies", "url": "/replies"},

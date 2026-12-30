@@ -8,6 +8,9 @@ if (globalThis.navigator && 'serviceWorker' in navigator && !$('[data-clear-devi
     } catch { /* The browser may block storage. */ }
   });
 }
+// The server has populated Submit (or its login return path). Do not
+// leave an incoming share in the address bar or the current history slot.
+if (globalThis.location?.pathname === '/share') history.replaceState(history.state,'','/submit');
 
 // The header picker may already be in use while a long thread streams.
 initThemePicker($('footer .theme-picker'));
@@ -16,7 +19,7 @@ initThemePicker($('footer .theme-picker'));
 // draft intact, but require it to fit before its first submission.
 const longDraft = $('textarea[data-shorten]');
 if (longDraft) {
-  longDraft.setCustomValidity('Shorten this comment to 4,000 characters before posting.');
+  longDraft.setCustomValidity(/*t:shorten_comment*/'Shorten this comment to 4,000 characters before posting.');
   longDraft.addEventListener('input', function checkLength() {
     if (Array.from(longDraft.value).length <= 4000) {
       longDraft.setCustomValidity('');
@@ -42,8 +45,8 @@ if (searchQuery) {
     token.hidden = !tag || editing;
     hint.hidden = !empty || editing;
     const site = tag.toLowerCase() === 'site:';
-    if (empty) hint.textContent = site ? 'domain.com' : 'username';
-    input.setCustomValidity(empty ? (site ? 'Enter a domain such as example.com.' : 'Enter a username.') : '');
+    if (empty) hint.textContent = site ? /*t:domain_hint*/'domain.com' : /*t:username_hint*/'username';
+    input.setCustomValidity(empty ? (site ? /*t:enter_a_domain_such_as_example_com*/'Enter a domain such as example.com.' : /*t:enter_username*/'Enter a username.') : '');
   }
 
   // Keep focus and the mobile keyboard on the input while picking a filter.
@@ -125,8 +128,8 @@ if (copy) {
     $('#secret').select();
     try {
       await navigator.clipboard.writeText($('#secret').value);
-      copy.textContent = 'Copied';
-    } catch { copy.textContent = 'Select and copy manually'; }
+      copy.textContent = /*t:copied*/'Copied';
+    } catch { copy.textContent = /*t:select_and_copy_manually*/'Select and copy manually'; }
   };
 }
 
@@ -149,7 +152,7 @@ if (inbox) {
       if (!res.ok) throw new Error();
       const count = Number(await res.text());
       if (!Number.isSafeInteger(count) || count < 0) throw new Error();
-      const label = count === 0 ? 'Replies' : count === 1 ? '1 unread reply' : count+' unread replies';
+      const label = count === 0 ? /*t:replies*/'Replies' : count === 1 ? /*t:1_unread_reply*/'1 unread reply' : count+/*t:unread_replies*/' unread replies';
       inbox.classList.toggle('unread',count > 0);
       inbox.title = label;
       inbox.setAttribute('aria-label',label);
@@ -245,7 +248,8 @@ function markReplies(bar) {
   // Only live comments from other readers have a publication marker.
   const fresh = [...document.querySelectorAll('.comment[data-seq]')].filter(el => +el.dataset.seq > start);
   if (!fresh.length) return;
-  fresh.forEach(el => el.classList.add('new-reply'));
+  const label = bar.dataset.newLabel;
+  for (const el of fresh) $('.comment-heading',el).dataset.newLabel = label;
   const jump = $('[data-jump]');
   jump.hidden = false;
   jump.onclick = () => {
@@ -278,7 +282,7 @@ function work(form,done,fail) {
   worker.onmessage = ({data}) => {
     // Keep live announcements sparse, even for the longest signup puzzle.
     if (progress && data.round && data.round % (job.rounds/8) === 0) {
-      progress.textContent = 'Solving puzzle… ' + Math.round(100*data.round/job.rounds) + '%';
+      progress.textContent = /*t:solving_puzzle*/'Solving puzzle… ' + Math.round(100*data.round/job.rounds) + '%';
     }
     if (data.proof) {
       worker.terminate();
@@ -294,17 +298,16 @@ const join = $('#join');
 if (join) join.onsubmit = e => {
   e.preventDefault();
   $('button',join).disabled = true;
-  $('output',join).textContent = 'Solving puzzle…';
+  $('output',join).textContent = /*t:solving_puzzle_progress*/'Solving puzzle…';
   work(join,() => join.submit(),() => {
     $('button',join).disabled = false;
-    $('output',join).textContent = 'Puzzle failed. Reload the page and try again.';
+    $('output',join).textContent = /*t:puzzle_failed_reload_the_page_and_try*/'Puzzle failed. Reload the page and try again.';
   });
 };
 // Send no page identifiers or reading history. Long idle gaps do not count.
 const visit = $('#visit');
 if (visit) {
-  // An inline vote can bring the balance back below the limit without a reload.
-  const limit = Number(visit.dataset.limit) - Number(visit.dataset.held || 0);
+  const limit = Number(visit.dataset.limit);
   const status = $('#mining-status');
   let activity = Date.now(), busy = false, lastLength = 0;
   for (const event of ['pointerdown','focusin','scroll']) {
@@ -340,24 +343,25 @@ if (visit) {
     if (length && length !== lastLength) activity = Date.now();
     lastLength = length;
     if (Date.now()-activity > 90000) return;
-    if (+$('[data-balance]').textContent >= limit) return;
+    if (Number(balanceCounter.textContent) + Number(balanceCounter.dataset.held) >= limit) return;
     busy = true;
     try {
       const body = new URLSearchParams({csrf:visit.elements.csrf.value});
       const res = await fetch('/reading',{method:'POST',body});
+      showBalance(res);
       if (res.status !== 200 || document.hidden) return finish();
       const challenge = await res.json();
       const ticket = visit.elements.ticket;
       ticket.value = challenge.Ticket;
       Object.assign(ticket.dataset,{seed:challenge.Seed,bits:challenge.Bits,rounds:challenge.Rounds});
-      status.textContent = 'Mining…';
+      status.textContent = /*t:mining*/'Mining…';
       work(visit,async () => {
         let earned;
         try {
           const body = new URLSearchParams(new FormData(visit));
           const credit = await fetch('/visit',{method:'POST',body});
           if (credit.ok) {
-            showBalance(await credit.text());
+            showBalance(credit);
             earned = credit.headers.get('X-Streetcred-Earned');
           }
         } catch { /* No retry of an ambiguous payment. */ }
@@ -378,7 +382,7 @@ if (profileForm) {
     const text = bio.value.trim().replace(/\s+/gu,' ');
     const length = Array.from(text).length;
     $('[data-bio-count]',profileForm).textContent = length + ' / 160';
-    bio.setCustomValidity(length > 160 ? 'Use at most 160 characters.' : '');
+    bio.setCustomValidity(length > 160 ? /*t:use_at_most_160_characters*/'Use at most 160 characters.' : '');
     let label = '';
     try {
       const url = new URL(website.value.trim());
@@ -423,6 +427,45 @@ try {
   }
 } catch {} // Storage may be disabled.
 
+// Inspect fields only when refreshing. No input listeners in comment threads.
+function hasFormChanges() {
+  for (const field of document.querySelectorAll('textarea,input:not([type=hidden])')) {
+    if (field.type==='checkbox' || field.type==='radio') {
+      if (field.checked!==field.defaultChecked) return true;
+    } else if (field.value!==field.defaultValue) return true;
+  }
+  return false;
+}
+
+const refreshApp = $('#refresh-app');
+if (refreshApp) {
+  const standalone = window.matchMedia('(display-mode: standalone)');
+  const showRefresh = () => { refreshApp.hidden = !(standalone.matches || navigator.standalone); };
+  showRefresh();
+  standalone.addEventListener?.('change',showRefresh);
+  refreshApp.onclick = () => {
+    if (!hasFormChanges() || confirm(/*t:refresh_confirm*/'Refresh app and discard unsaved changes?')) location.reload();
+  };
+}
+
+// Use the existing header and chat polls to detect new releases.
+function refreshIfChanged(res) {
+  const current=document.documentElement.dataset.release;
+  if (!current || !res.ok || document.hidden) return;
+  const next=res.headers.get('X-MZ-Release');
+  if (!next || next===current) return;
+  if ($('dialog[open],form[inert],[data-busy],input:focus,select:focus,[contenteditable=true]')) return;
+  if ($('textarea:focus:not(#draft)') || !window.getSelection()?.isCollapsed) return;
+  if (hasFormChanges()) return;
+  // A short-lived cached poll or two workers handing over must not loop.
+  try {
+    const last=Number(sessionStorage.getItem('mz:refreshed'));
+    if (Date.now()-last<60000) return;
+    sessionStorage.setItem('mz:refreshed',String(Date.now()));
+  } catch {} // No storage required for a normal reload.
+  location.reload();
+}
+
 // Only check for open games while the header is on screen.
 const arcade=$('.arcade');
 if(arcade&&'IntersectionObserver' in window){
@@ -433,9 +476,19 @@ if(arcade&&'IntersectionObserver' in window){
     timer=setTimeout(checkGames,15000);
     try{
       const res=await fetch('/miniere/queues',{credentials:'omit'});
+      // The queue response may be cached for two seconds. Chat also
+      // polls on phones where the header is hidden and knows about drafts.
+      if (performance.now()>2500 && !$('#chat')) refreshIfChanged(res);
+      const chat=$('.chat-link');
+      if(chat&&res.ok){
+        const active=res.headers.get('X-Chat-Active')==='1';
+        chat.classList.toggle('active',active);
+        chat.title=active?/*t:chat_active*/'Home chat · active':/*t:chat_link*/'Home chat';
+        chat.setAttribute('aria-label',chat.title);
+      }
       const open=res.ok&&(await res.json()).some(Boolean);
       arcade.classList.toggle('waiting',open);
-      arcade.title=open?'Miniere · Players waiting':'Play Miniere';
+      arcade.title=open?/*t:miniere_waiting*/'Miniere · Players waiting':/*t:play_miniere*/'Play Miniere';
       arcade.setAttribute('aria-label',arcade.title);
     }catch{}
   }

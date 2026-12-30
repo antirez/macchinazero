@@ -165,6 +165,24 @@ func TestGuestCacheMergeBatches(t *testing.T) {
 	}
 }
 
+func TestGuestCacheLanguage(t *testing.T) {
+	s := testStore(t)
+	a, err := newApp(s, "https://example.test")
+	must(t, err)
+	// Model readers with the same revision and different language reads
+	// during a switch. Keep all other inputs, including expiry, fixed.
+	for _, code := range []string{"en", "it", "en"} {
+		_, err := s.do("SET", s.prefix+"language", code)
+		must(t, err)
+		w := httptest.NewRecorder()
+		q := &request{app: a, r: httptest.NewRequest("GET", "/", nil), w: w, Now: 42, source: "reader"}
+		must(t, q.handle())
+		if w.Header().Get("Content-Language") != code || !strings.Contains(w.Body.String(), `<html lang="`+code+`"`) {
+			t.Fatalf("cached response in the wrong language for %s", code)
+		}
+	}
+}
+
 func TestGuestCacheOrdering(t *testing.T) {
 	var pc pageCache
 	old := cacheRead{path: "/new"}

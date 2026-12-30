@@ -8,14 +8,13 @@ import (
 	"github.com/gomodule/redigo/redis"
 )
 
-type accountStats struct{ Posts, Saved, Following, SubscribedStories int64 }
+type accountStats struct{ Saved, Following, SubscribedStories int64 }
 
 func (p *page) accountCounts() error {
 	for _, v := range []struct {
 		cmd, key string
 		dst      *int64
 	}{
-		{"ZCARD", "by:", &p.Counts.Posts},
 		{"ZCARD", "saved:", &p.Counts.Saved},
 		{"SCARD", "following:", &p.Counts.Following},
 		{"ZCARD", "subscriptions:", &p.Counts.SubscribedStories},
@@ -32,6 +31,8 @@ func (p *page) accountCounts() error {
 // Export an explicit allowlist. In particular, never serialize a Redis
 // account hash, another member's text, login secrets or recovery digests.
 type accountExport struct {
+	EarlierCommentsV1                                      string
+	CommentChoiceAt                                        int64
 	Name, Bio, Website, Avatar                             string
 	Created, Balance, Held, ReadingSeconds, NextMiningTime int64
 	Spent, EarnedToday                                     int64
@@ -39,7 +40,7 @@ type accountExport struct {
 	TelegramLinked, Moderator, Founder                     bool
 	StoryTitles                                            string
 	NewTab                                                 bool
-	Following                                              []string
+	Following, MutedInChat                                 []string
 	Moderates, Founds                                      []string
 	Bookmarks, UnreadReplies, SubscribedStories            []int64
 	Streetcred                                             []transaction
@@ -71,13 +72,18 @@ func (q *request) exportAccount(f url.Values) error {
 	if err = p.loadTransactions(ledgerLimit); err != nil {
 		return err
 	}
-	data := accountExport{Name: u.Name, Bio: u.Bio, Website: u.Website, Avatar: u.Avatar,
+	data := accountExport{EarlierCommentsV1: fields["comment_choice_v1"], CommentChoiceAt: number(fields["comment_choice_at"]),
+		Name: u.Name, Bio: u.Bio, Website: u.Website, Avatar: u.Avatar,
 		Created: u.Created, Balance: u.Balance, Held: u.Held, ReadingSeconds: number(fields["reading"]), NextMiningTime: number(fields["next"]),
 		Spent: u.Spent, SpentPartial: u.SpentPartial, EarnedToday: q.EarnedToday(),
 		TelegramLinked: u.Linked, Moderator: u.Reviewer(), Moderates: u.Moderates, Founds: u.Founds, Founder: u.Founder,
 		StoryTitles: u.Headline, NewTab: u.NewTab, Following: p.Followed, Streetcred: p.Transactions}
 	if data.StoryTitles == "" {
 		data.StoryTitles = "external"
+	}
+	data.MutedInChat, err = redis.Strings(q.do("SMEMBERS", q.prefix+"chat-muted:"+u.Name))
+	if err != nil {
+		return err
 	}
 	data.Bookmarks, err = redis.Int64s(q.do("ZREVRANGE", q.prefix+"saved:"+u.Name, 0, 999))
 	if err != nil {
@@ -138,6 +144,37 @@ func (q *request) exportAccount(f url.Values) error {
 			if err = enc.Encode(exportedPost{it.ID, it.Root, it.Parent, it.Time, it.Sub, it.Title, it.URL, it.Text}); err != nil {
 				return err
 			}
+		}
+	}
+	if _, err = q.w.Write([]byte(`],"moderation":[`)); err != nil {
+		return err
+	}
+	first = true
+	for start := 0; ; start += feedSize {
+		raw, err := q.run(cards, "mine", q.Now, u.Name, "", u.Name, start, feedSize)
+		if err != nil {
+			return err
+		}
+		var page cardPage
+		if err = json.Unmarshal([]byte(raw), &page); err != nil {
+			return err
+		}
+		for _, c := range page.Rows {
+			if !first {
+				if _, err = q.w.Write([]byte(",")); err != nil {
+					return err
+				}
+			}
+			first = false
+			if err = enc.Encode(struct {
+				ID, Time, Item, Expires, Revoked, Submitted, Reviewed         int64
+				Scope, Action, Reason, Explanation, Appeal, Outcome, Response string
+			}{c.ID, c.Time, c.Item, c.Expires, c.Revoked, c.Submitted, c.Reviewed, communityLabel(c.Sub), english.cardLabel(c.Kind), english.cardReason(c.Reason), c.Note, c.Appeal, c.Outcome, c.Reply}); err != nil {
+				return err
+			}
+		}
+		if !page.More {
+			break
 		}
 	}
 	_, err = q.w.Write([]byte("]}\n"))

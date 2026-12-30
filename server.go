@@ -149,6 +149,6 @@ func (p *page) serverInfo() error {
 	info.Queued = len(p.threads.waiters)
 	info.Uptime = time.Since(p.started).Truncate(time.Second).String()
 	info.Cache = p.cache.report()
-	p.View, p.Title, p.Server = "server", "Server info", info
+	p.View, p.Title, p.Server = "server", p.lang.text("title.server_info"), info
 	return nil
 }

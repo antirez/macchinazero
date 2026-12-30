@@ -36,7 +36,9 @@ export class Live {
       while(this.stream===controller&&id===this.id){
         const {value,done}=await reader.read();
         if(done){
-          if(performance.now()-start>8000)delay=50;
+          // A deploy ends a healthy stream early. Reopen it without
+          // resetting input or the board. Errors keep the longer backoff.
+          if(this.connected)delay=performance.now()-start>8000?50:150;
           break;
         }
         buffer+=decoder.decode(value,{stream:true});
@@ -75,10 +77,11 @@ export class Live {
     const {ride,exit}=aim;
     if(ride?.sent||exit?.sent)return;
     const [ax,ay]=ride?.attached?ride.hook.anchor:[0,0];
-    const target=aim.weapon===3||aim.weapon===7?aim.target:0;
+    const target=aim.weapon===3||aim.weapon===7||aim.weapon===9?aim.target:0;
     // Meteor strikes and rope rides never share a frame.
     const u=aim.weapon===7?aim.approach:ride?.x||0;
-    const pose=[exit?.x??aim.x,aim.angle,aim.weapon,target,power,exit?2:ride?1:0,u,ride?.y||0,ax,ay].join(',');
+    const v=aim.weapon===9&&target>=0?aim.targetY:ride?.y||0;
+    const pose=[exit?.x??aim.x,aim.angle,aim.weapon,target,power,exit?2:ride?1:0,u,v,ax,ay].join(',');
     this.next=now+80;
     if(this.last===pose&&now<this.until)return;
     this.last=pose;this.until=now+1250;
@@ -109,8 +112,9 @@ export class Live {
     }
     if(aim.exit)return null;
     const ride=a.mode===1?{x:mix('u'),y:mix('v'),dir:angle===90?(Math.sign(b.u-a.u)||aim.dir):(angle>90?-1:1),attached:!!a.ax,hook:{anchor:[a.ax,a.ay]}}:null;
-    const target=a.weapon===b.weapon&&a.target>=0&&b.target>=0?mix('target'):a.target;
-    return {x,angle,ride,weapon:a.weapon,target,approach:a.u,power:mix('power'),dir:angle>90?-1:1,
+    // A landing is a discrete ledge. Never slide its marker through a wall.
+    const target=a.weapon!==9&&a.weapon===b.weapon&&a.target>=0&&b.target>=0?mix('target'):a.target;
+    return {x,angle,ride,weapon:a.weapon,target,targetY:a.v,approach:a.u,power:mix('power'),dir:angle>90?-1:1,
       striding:a.x!==b.x,walk:Math.floor(t/32)};
   }
 }

@@ -106,8 +106,7 @@ else
     -- A stale reply form may arrive while a retired author's work is
     -- queued for cleanup. Never re-create that member's inbox.
     for _,target in ipairs({root,parent}) do
-        local by = get(p..'i:'..target,'author')
-        if not by or not (string.match(by,'^ghost%-') or get(p..'u:'..by,'created')) then
+        if not visibleAuthor(p,p..'i:'..target) then
             return '!The parent is unavailable.'
         end
     end
@@ -120,6 +119,7 @@ else
     end
 end
 
+if user ~= '' and barred(p,user,sub,now) then return restriction end
 if ticket ~= '' then
     -- Honor outstanding passes once, without a second charge.
     if user ~= '' or not anonymous then return '!Invalid anonymous submission.' end
@@ -136,8 +136,12 @@ else
         local kind = story and 'story:' or 'comment:'
         local daily = p..kind..user..':'..math.floor(now/86400)
         if tonumber(call('GET', daily) or 0) >= limit then return '!Daily posting limit reached. Try again tomorrow.' end
-        if not call('SET', p..'cool:'..kind..user, 1, 'NX', 'EX', story and 600 or 30) then
-            return '!Give others a moment before posting again.'
+        local cooldown, seconds = p..'cool:'..kind..user, story and 600 or 30
+        if not call('SET',cooldown,1,'NX','EX',seconds) then
+            -- TTL rounds to the nearest second. Allow for the fractional
+            -- remainder without ever extending the actual posting window.
+            local wait = math.min(seconds,call('TTL',cooldown)+1)
+            return 'cooldown:'..math.max(1,wait)
         end
         call('INCR', daily)
         call('EXPIRE', daily, 86400)
@@ -158,6 +162,9 @@ end
 if duplicate ~= '' then
     call('HSET', item, 'duplicate', duplicate)
 end
+-- Mark at publication. Absence means the earlier deletion promise still
+-- applies, even for an old comment edited or moved after the change.
+if not story and not anonymous then call('HSET',item,'archive',1) end
 call('HSET', item, 'root', root, 'parent', parent, 'author', author, 'sub', sub, 'time', now)
 if story then
     call('HSET', item, 'terms', ARGV[12])

@@ -66,7 +66,7 @@ func TestStoryPriceAndEdits(t *testing.T) {
 	read(0, text)
 	rows, err := s.items([]int64{1}, "")
 	must(t, err)
-	if utf8.RuneCountInString(rows[0].Text) > 1001 || !strings.Contains(rssEntry(q.origin, rows[0], now).Description, "Read the full story") {
+	if utf8.RuneCountInString(rows[0].Text) > 1001 || !strings.Contains(q.lang.rssEntry(q.origin, rows[0], now).Description, "Read the full story") {
 		t.Fatal("list or feed read an entire long story")
 	}
 	long := text + strings.Repeat("z", 94000)
@@ -157,14 +157,18 @@ func TestAnonymousArticleAndRemoval(t *testing.T) {
 	must(t, err)
 	checkNoArticle(t, s, 1)
 	founder(t, s, "author")
-	it = &item{content: content{Title: "Remove me", Text: text}}
+	it = &item{content: content{Title: "Public article", Text: text}}
 	_, err = s.insert(it, "author", "", "", now)
 	must(t, err)
 	u, err = s.lookup("author")
 	must(t, err)
 	must(t, s.retireAccount(u, now, ""))
 	drainDeletion(t, s, now)
-	checkNoArticle(t, s, it.ID)
+	got, err := s.get(it.ID, "")
+	must(t, err)
+	if got.Status != "live" || !got.Anonymous() || got.Title != it.Title || got.Text != text {
+		t.Fatal("account closure lost a long article")
+	}
 }
 
 func TestDuplicateLinkSubmission(t *testing.T) {

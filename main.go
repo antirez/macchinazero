@@ -6,7 +6,6 @@ import (
 	"embed"
 	"flag"
 	"fmt"
-	"html/template"
 	"log"
 	"net"
 	"net/http"
@@ -18,7 +17,7 @@ import (
 	"time"
 )
 
-//go:embed web/* scripts/*.lua
+//go:embed web/* scripts/*.lua locales/*.json
 var files embed.FS
 
 type app struct {
@@ -31,11 +30,12 @@ type app struct {
 	host        string
 	secure      bool
 	proxy       bool
-	pages       *template.Template
-	worker      []byte
+	en, it      *siteResources
 	slots       chan struct{}
 	mineStreams chan struct{}
+	watchCtx    context.Context
 	mineLobby   mineLobby
+	room        *chatRoom
 	threads     requestGate
 	cards       requestGate
 	drafts      requestGate
@@ -63,18 +63,19 @@ func newApp(db *store, origin string) (*app, error) {
 	if u.Scheme != "https" && !(u.Scheme == "http" && (ip.IsLoopback() || u.Hostname() == "localhost")) {
 		return nil, fmt.Errorf("HTTP is allowed only on loopback")
 	}
-	pages, err := template.New("site").Funcs(helpers).ParseFS(files, "web/*.html")
+	en, err := englishSite()
 	if err != nil {
 		return nil, err
 	}
-	worker, err := serviceWorker(pages)
+	it, err := italianSite()
 	if err != nil {
 		return nil, err
 	}
 	return &app{store: db, started: time.Now(), origin: origin, host: u.Host, secure: u.Scheme == "https",
-		pages: pages, worker: worker, Required: defaultBackers, Reports: defaultReports,
+		en: en, it: it, Required: defaultBackers, Reports: defaultReports,
 		slots:       make(chan struct{}, requestLimit),
 		mineStreams: make(chan struct{}, 48),
+		watchCtx:    context.Background(),
 		threads:     newRequestGate(12, 24),
 		cards:       newRequestGate(4, 8),
 		drafts:      newRequestGate(4, 8)}, nil
@@ -106,6 +107,7 @@ func main() {
 	addr := flag.String("listen", "127.0.0.1:8080", "HTTP listen address or systemd")
 	origin := flag.String("origin", "http://127.0.0.1:8080", "public origin")
 	proxy := flag.Bool("proxy", false, "trust a loopback or Unix socket proxy that overwrites X-Real-IP")
+	lang := flag.String("lang", "", "initial site language (en or it, defaults to en)")
 	founder := flag.String("founder", "", "create a founder and moderator, print their key, then exit")
 	demo := flag.Bool("demo", false, "serve example content in a separate Redis namespace on loopback")
 	required := flag.Int("backers", defaultBackers, "additional paid votes needed to open a proposed community")
@@ -113,6 +115,9 @@ func main() {
 	index := flag.Bool("index-members", false, "index legacy account keys supplied on stdin and exit")
 	replay := flag.Bool("replay-retirements", false, "offline restore only, apply a verified retirement journal on stdin and exit")
 	flag.Parse()
+	if *lang != "" && !locale(*lang).valid() {
+		log.Fatal("use -lang en or -lang it")
+	}
 	if *reports < 1 || *reports > 1000 {
 		log.Fatal("reports must be between 1 and 1000")
 	}
@@ -154,6 +159,16 @@ func main() {
 		}
 		return
 	}
+	// Founder creation can precede the first server start with -lang.
+	if *lang != "" || *founder == "" {
+		initial := locale(*lang)
+		if initial == "" {
+			initial = english
+		}
+		if err := db.initLanguage(initial); err != nil {
+			log.Fatal(err)
+		}
+	}
 	if err := db.upgrade(ledgerUpgrade); err != nil {
 		log.Fatal(err)
 	}
@@ -177,6 +192,12 @@ func main() {
 		log.Fatal("invalid privacy operator")
 	}
 	a.mirror = os.Getenv("MZ_ERASURE_MIRROR") == "1"
+	if endpoint := os.Getenv("MZ_CHAT_REDIS"); endpoint != "" {
+		a.room = &chatRoom{pool: pool(endpoint)}
+		defer a.room.pool.Close()
+	} else if *demo {
+		a.room = &chatRoom{pool: db.primary}
+	}
 	a.proxy = *proxy
 	a.Required = *required
 	a.Reports = *reports
@@ -193,6 +214,9 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	// Only the live motion streams need to end early. Let HTTP drain moves,
+	// chat messages and all other in-flight requests normally.
+	a.watchCtx = ctx
 	listener, err := listen(*addr)
 	if err != nil {
 		log.Fatal(err)
@@ -240,6 +264,9 @@ func main() {
 	if err := db.upgrade(reviewUpgrade); err != nil {
 		log.Fatal(err)
 	}
+	if err := db.upgrade(cardScopesUpgrade); err != nil {
+		log.Fatal(err)
+	}
 	if err := db.upgrade(spentUpgrade); err != nil {
 		log.Fatal(err)
 	}
@@ -261,6 +288,9 @@ func main() {
 		if state == "done" {
 			break
 		}
+	}
+	if a.room != nil {
+		go a.maintainChat(ctx)
 	}
 	go a.maintain(ctx)
 	srv := &http.Server{Handler: a, MaxHeaderBytes: 16 << 10,

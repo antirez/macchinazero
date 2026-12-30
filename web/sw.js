@@ -22,6 +22,7 @@ self.addEventListener('fetch', event => {
         status: 503,
         headers: {
           'Content-Type': 'text/html; charset=utf-8',
+          'Content-Language': offlineLanguage,
           'Cache-Control': 'no-store',
           'Content-Security-Policy': offlinePolicy,
           'Cross-Origin-Opener-Policy': 'same-origin',

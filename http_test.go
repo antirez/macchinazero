@@ -87,6 +87,8 @@ func TestFirstMinedCredit(t *testing.T) {
 	f := url.Values{"confirmation": {confirm[1]}}
 	refused(t, q.post("/join/confirm", f))
 	f.Set("saved", "yes")
+	refused(t, q.post("/join/confirm", f))
+	f.Set("accept", "v2")
 	guest := q.CSRF
 	q.CSRF = token()
 	refused(t, q.post("/join/confirm", f))
@@ -113,6 +115,9 @@ func TestFirstMinedCredit(t *testing.T) {
 		w := httptest.NewRecorder()
 		q.Now, q.w = now+elapsed, w
 		must(t, q.post("/reading", nil))
+		if got := w.Header().Get("X-Streetcred"); got != "0:0:0" {
+			t.Fatalf("reading check balance = %q", got)
+		}
 		if elapsed == 600 {
 			must(t, json.Unmarshal(w.Body.Bytes(), &mining))
 		} else if w.Code != http.StatusNoContent {
@@ -141,7 +146,7 @@ func TestFirstMinedCredit(t *testing.T) {
 	w = httptest.NewRecorder()
 	q.w = w
 	must(t, q.post("/visit", form))
-	if w.Body.String() != "5" || w.Header().Get("X-Streetcred-Earned") != "5" {
+	if w.Body.String() != "5" || w.Header().Get("X-Streetcred-Earned") != "5" || w.Header().Get("X-Streetcred") != "5:1:0" {
 		t.Fatal("expected a balance of 5 and a confirmed award of 5")
 	}
 	refused(t, q.post("/visit", form))
@@ -381,7 +386,7 @@ func TestOwnVoteArrows(t *testing.T) {
 	for _, id := range []int64{1, 2} {
 		it := &item{ID: id, Root: 1, Status: "live", Author: "writer"}
 		var out strings.Builder
-		must(t, a.pages.ExecuteTemplate(&out, "score", row{p, it}))
+		must(t, a.resources(english).pages.ExecuteTemplate(&out, "score", row{p, it}))
 		html := out.String()
 		if strings.Count(html, "disabled") != 2 || strings.Contains(html, "<form") ||
 			!strings.Contains(html, `aria-label="Upvote"`) || !strings.Contains(html, `aria-label="Downvote"`) {
@@ -400,7 +405,7 @@ func TestVotedArrows(t *testing.T) {
 		for _, undo := range []bool{true, false} {
 			it := &item{Status: "live", Author: "writer", Vote: tc.vote, Undo: undo, VoteCost: 2}
 			var out strings.Builder
-			must(t, a.pages.ExecuteTemplate(&out, "score", row{p, it}))
+			must(t, a.resources(english).pages.ExecuteTemplate(&out, "score", row{p, it}))
 			html := out.String()
 			if strings.Count(html, `<svg`) != 2 || strings.Count(html, "disabled") != 1 ||
 				!strings.Contains(html, `aria-label="`+tc.disabled+`"`) ||
@@ -590,7 +595,7 @@ func TestLongThreadNewest(t *testing.T) {
 	must(t, err)
 	w := httptest.NewRecorder()
 	q := &request{app: a, Now: now, User: reader, w: w, r: httptest.NewRequest("POST", "/comment", nil)}
-	must(t, q.post("/comment", url.Values{"byline": {"named"}, "root": {"1"}, "parent": {"2"}, "text": {"My reply"}}))
+	must(t, q.post("/comment", url.Values{"byline": {"named"}, "comment_policy": {"1"}, "root": {"1"}, "parent": {"2"}, "text": {"My reply"}}))
 	location := w.Header().Get("Location")
 	if w.Code != http.StatusSeeOther || location != "/item/1#c112" {
 		t.Fatal("wrong comment redirect", w.Code, location)
@@ -640,10 +645,19 @@ func TestEarlyTheme(t *testing.T) {
 	must(t, err)
 	w := getPage(t, a, "/", 200, nil)
 	head, _, ok := strings.Cut(w.Body.String(), "rel=\"stylesheet\"")
-	_, rest, found := strings.Cut(head, "<script>")
+	meta, rest, found := strings.Cut(head, "<script>")
 	script, _, closed := strings.Cut(rest, "</script>")
 	if !ok || !found || !closed || script != themeInit {
 		t.Fatal("saved theme must be applied before the stylesheet")
+	}
+	for _, tag := range []string{
+		`<meta name="color-scheme" content="light dark">`,
+		`<meta name="theme-color" content="#e7e6f0" media="(prefers-color-scheme: light)">`,
+		`<meta name="theme-color" content="#14151d" media="(prefers-color-scheme: dark)">`,
+	} {
+		if !strings.Contains(meta, tag) {
+			t.Errorf("missing system theme fallback %s", tag)
+		}
 	}
 	csp := w.Header().Get("Content-Security-Policy")
 	if !strings.Contains(csp, scriptHash(script)) || strings.Contains(csp, "'unsafe-inline'") {
@@ -652,6 +666,29 @@ func TestEarlyTheme(t *testing.T) {
 	header, footer, found := strings.Cut(w.Body.String(), "<main ")
 	if !found || !strings.Contains(header, `class="theme-picker"`) || !strings.Contains(footer, `class="theme-picker"`) {
 		t.Fatal("missing header or footer theme picker")
+	}
+}
+
+func TestThemeFallbacks(t *testing.T) {
+	a, err := newApp(testStore(t), "https://example.test")
+	must(t, err)
+	game := getPage(t, a, "/miniere", 200, nil).Body.String()
+	if !strings.Contains(game, `<meta name="color-scheme" content="dark">`) ||
+		!strings.Contains(game, `<meta name="theme-color" content="#100e20">`) {
+		t.Fatal("Miniere must advertise its own dark theme")
+	}
+
+	// A saved preference sets data-theme. The system fallback must use
+	// the same palette and only match while that attribute is absent.
+	manual := regexp.MustCompile(`:root\[data-theme=dark\]\s*\{([^}]+)\}`)
+	system := regexp.MustCompile(`@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root:not\(\[data-theme\]\)\s*\{([^}]+)\}`)
+	for _, sheet := range []string{"site.css", "offline.css"} {
+		css, err := files.ReadFile("web/" + sheet)
+		must(t, err)
+		m, s := manual.FindSubmatch(css), system.FindSubmatch(css)
+		if m == nil || s == nil || !bytes.Equal(bytes.Join(bytes.Fields(m[1]), nil), bytes.Join(bytes.Fields(s[1]), nil)) {
+			t.Errorf("%s: system and explicit dark palettes differ or are missing", sheet)
+		}
 	}
 }
 
@@ -667,8 +704,10 @@ function page(saved, dark, {blocked, staticMedia} = {}) {
   const window = {matchMedia:()=>media, addEventListener(type,fn){this[type]=fn}};
   if (staticMedia) delete media.addEventListener;
   if (dark === undefined) delete window.matchMedia;
-  const root = {dataset:{}}, scheme = {}, color = {};
-  const document = {documentElement:root, querySelector:s=>s.includes("theme-color")?color:scheme};
+  const root = {dataset:{}}, scheme = {content:"light dark"};
+  const color = {content:"#e7e6f0", media:"(prefers-color-scheme: light)", removeAttribute(name){delete this[name]}};
+  const darkColor = {content:"#14151d", remove(){this.removed=true}};
+  const document = {documentElement:root, querySelector:()=>scheme, querySelectorAll:()=>[color,darkColor]};
   const localStorage = {
     getItem(){ if(blocked) throw Error(); return saved; },
     setItem(key, value){ if(blocked) throw Error(); saved=value; },
@@ -682,6 +721,8 @@ function page(saved, dark, {blocked, staticMedia} = {}) {
       assert.deepEqual(state,[mode,resolved]);
       assert.equal(root.dataset.theme,resolved);
       assert.equal(scheme.content,resolved);
+      assert.equal(color.media,undefined);
+      assert.equal(darkColor.removed,true);
       assert.equal(color.content,resolved==="dark"?"#14151d":"#e7e6f0");
     },
     system(dark){media.matches=dark;media.change()},
@@ -796,6 +837,125 @@ async function click(choice) {
 	}
 }
 
+func TestIdleWebRefresh(t *testing.T) {
+	p := &page{request: &request{r: httptest.NewRequest("GET", "/", nil)}, View: "feed"}
+	if !p.CanReload() || !p.Refreshable() {
+		t.Fatal("reading view cannot refresh")
+	}
+	for _, view := range []string{"submit", "edit", "account", "miniere"} {
+		p.View = view
+		if p.Refreshable() {
+			t.Fatal("unsafe refresh", view)
+		}
+	}
+	p.View, p.r.Method = "thread", "POST"
+	if p.CanReload() || p.Refreshable() {
+		t.Fatal("refresh would replay a POST")
+	}
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no JavaScript runtime")
+	}
+	const test = `
+const assert=require("node:assert/strict");
+let modal=false, count=0, last, change, allowed=false;
+const refresh={hidden:true};
+const display={matches:false,addEventListener(type,fn){assert.equal(type,"change");change=fn;}};
+const draft={value:"new comment",defaultValue:""};
+const document={
+  documentElement:{dataset:{release:"current"}},addEventListener(){},
+  querySelector:s=>s==="#refresh-app" ? refresh : s.includes("dialog[open]") && modal,querySelectorAll:()=>[]
+};
+const ctx={document,navigator:{},confirm:()=>allowed,window:{getSelection:()=>({isCollapsed:true}),addEventListener(){},
+  matchMedia(q){assert.equal(q,"(display-mode: standalone)");return display;}},
+  sessionStorage:{getItem:()=>last,setItem:(key,v)=>{last=v}},
+  location:{reload(){count++;}},setInterval(){}};
+require("node:vm").runInNewContext(["controls","app"].map(name => require("node:fs").readFileSync("web/"+name+".js","utf8")).join("\n"),ctx);
+document.querySelectorAll=()=>[draft];
+function poll(release) {ctx.refreshIfChanged({ok:true,headers:{get:()=>release}});}
+poll("next");
+draft.value="";
+modal=true;poll("next");
+modal=false;poll("current");poll(null);
+document.hidden=true;poll("next");
+assert.equal(count,0);
+document.hidden=false;poll("next");poll("next");
+assert.equal(count,1);
+assert.equal(refresh.hidden,true);
+display.matches=true;change();
+assert.equal(refresh.hidden,false);
+refresh.onclick();assert.equal(count,2);
+draft.value="keep this";
+refresh.onclick();assert.equal(count,2);
+allowed=true;refresh.onclick();assert.equal(count,3);
+display.matches=false;change();assert.equal(refresh.hidden,true);
+ctx.navigator.standalone=true;change();assert.equal(refresh.hidden,false);
+`
+	if out, err := exec.Command("node", "-e", test).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+}
+
+func TestBalanceAcrossTabs(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("no JavaScript runtime")
+	}
+	const test = `
+const assert = require("node:assert/strict");
+const source = require("node:fs").readFileSync("web/balance.js","utf8");
+const channels = new Set();
+let messages = 0;
+class Channel {
+  constructor(name){ this.name = name; channels.add(this); }
+  postMessage(data) {
+    messages++;
+    for (const other of channels) {
+      if (other !== this && other.name === this.name) other.onmessage({data});
+    }
+  }
+  close(){ channels.delete(this); }
+}
+function tab(account, balance, tx, blocked=false) {
+  const counter = {textContent:String(balance),dataset:{account,tx,held:0}};
+  const window = {addEventListener(type, fn){this[type]=fn}};
+  const track = require("node:vm").runInNewContext(source+"\ntrackBalance",
+    {window, BroadcastChannel:blocked ? undefined : Channel});
+  let changes = 0;
+  const update = track(counter,()=>changes++);
+  return {
+    receive(value){update(...value.split(':').map(Number))},
+    state(){return [+counter.textContent, +counter.dataset.held, changes]},
+    window
+  };
+}
+const a = tab(1,12,4), b = tab(1,12,4), other = tab(2,20,1);
+messages = 0;
+a.receive("10:5:0");
+assert.deepEqual(b.state(),[10,0,1]);
+assert.deepEqual(other.state(),[20,0,0]);
+b.receive("12:4:0"); // A delayed reply cannot roll the balance back.
+b.receive("10:5:0");
+assert.equal(messages,1);
+assert.deepEqual(a.state(),[10,0,1]);
+const slow = tab(1,12,4);
+assert.deepEqual(slow.state(),[10,0,1]);
+b.window.pagehide();
+const fresh = tab(1,2,6); // A full navigation after posting.
+assert.deepEqual(a.state(),[2,0,2]);
+assert.deepEqual(b.state(),[10,0,1]);
+b.window.pageshow({persisted:true});
+assert.deepEqual(b.state(),[2,0,2]);
+fresh.receive("2:7:8");
+assert.deepEqual(b.state(),[2,8,3]);
+const blocked = tab(1,2,7,true);
+blocked.receive("7:8:0");
+assert.deepEqual(blocked.state(),[7,0,1]);
+assert.deepEqual(b.state(),[2,8,3]);
+`
+	if out, err := exec.Command("node", "-e", test).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+}
+
 func TestNativeCommentTyping(t *testing.T) {
 	if _, err := exec.LookPath("node"); err != nil {
 		t.Skip("no JavaScript runtime")
@@ -803,7 +963,7 @@ func TestNativeCommentTyping(t *testing.T) {
 	// Include the reading timer. Neither it nor the reaction menu should
 	// run JavaScript for each character typed anywhere in a thread.
 	const test = `
-const elements = {"#visit": {dataset:{limit:"100"}}, "[data-balance]": {textContent:"100"}};
+const elements = {"#visit": {dataset:{limit:"100"}}, "[data-balance]": {textContent:"100",dataset:{held:"0",tx:"1",account:"1"}}};
 const document = {
   querySelector: s => elements[s] || null,
   querySelectorAll: () => [],
@@ -812,7 +972,7 @@ const document = {
       throw Error("document-wide " + type + " handler");
   }
 };
-require("node:vm").runInNewContext(["controls","app"].map(name => require("node:fs").readFileSync("web/"+name+".js", "utf8")).join("\n"),
+require("node:vm").runInNewContext(["balance","controls","app"].map(name => require("node:fs").readFileSync("web/"+name+".js", "utf8")).join("\n"),
   {document, window:document, setInterval(){}});
 `
 	if out, err := exec.Command("node", "-e", test).CombinedOutput(); err != nil {
@@ -836,13 +996,20 @@ function visit(search, hash='', boundary=80) {
   const link = new URL("https://example.test/item/33?show=new&since=0#comments");
   link.hidden = true;
   const elements = {
-    "[data-thread]": {dataset:{thread:"33", latest:"83", since:"0"}, querySelector:s=>elements[s]},
+    "[data-thread]": {dataset:{thread:"33", latest:"83", since:"0", newLabel:"NUOVO"}, querySelector:s=>elements[s]},
     "[data-open-all]": {},
     "[data-since-link]": link,
     "[data-jump]": {}
   };
   const comments = ["75", "82"].map(seq => ({
-    dataset:{seq}, classList:{add(){ highlights.push(seq); }}
+    dataset:{seq},
+    querySelector(selector) {
+      assert.equal(selector, ".comment-heading");
+      return {dataset:{set newLabel(value) {
+        assert.equal(value, "NUOVO");
+        highlights.push(seq);
+      }}};
+    }
   }));
   const context = vm.createContext({
     URLSearchParams, location:{pathname:"/item/33", search, hash},

@@ -17,7 +17,10 @@ const (
 
 // A path has at most one resident copy. The revisions belong to the start
 // of the read, even if another worker edits the page while we render it.
-type revision struct{ global, local int64 }
+type revision struct {
+	global, local int64
+	language      string
+}
 
 type cacheRead struct {
 	path string
@@ -84,17 +87,18 @@ func (q *request) checkAccess(index string) error {
 	c := q.primary.Get()
 	defer c.Close()
 	key := q.prefix + "blocked:" + q.source
-	var blocked bool
-	var err error
-	if index == "" {
-		blocked, err = redis.Bool(c.Do("EXISTS", key))
-	} else {
-		if err := c.Send("EXISTS", key); err != nil {
-			return err
-		}
-		if err := c.Send("GET", q.prefix+"revision"); err != nil {
-			return err
-		}
+	if err := c.Send("EXISTS", key); err != nil {
+		return err
+	}
+	// Read the revision first. Even if a language switch races these
+	// pipelined reads, cache hits require both the revision and language.
+	if err := c.Send("GET", q.prefix+"revision"); err != nil {
+		return err
+	}
+	if err := c.Send("GET", q.prefix+"language"); err != nil {
+		return err
+	}
+	if index != "" {
 		hash, field := q.prefix+"feed-revisions", index
 		if id, ok := strings.CutPrefix(index, "thread:"); ok {
 			hash, field = q.prefix+"i:"+id, "rev"
@@ -102,17 +106,23 @@ func (q *request) checkAccess(index string) error {
 		if err := c.Send("HGET", hash, field); err != nil {
 			return err
 		}
-		values, err := redis.Values(c.Do(""))
-		if err != nil {
-			return err
-		}
-		if _, err := redis.Scan(values, &blocked, &q.public.rev.global, &q.public.rev.local); err != nil {
+	}
+	values, err := redis.Values(c.Do(""))
+	if err != nil {
+		return err
+	}
+	var blocked bool
+	rest, err := redis.Scan(values, &blocked, &q.public.rev.global, &q.public.rev.language)
+	if err != nil {
+		return err
+	}
+	q.lang = locale(q.public.rev.language)
+	q.w.Header().Set("Content-Language", q.lang.code())
+	if index != "" {
+		if _, err = redis.Scan(rest, &q.public.rev.local); err != nil {
 			return err
 		}
 		q.public.path = q.r.URL.Path
-	}
-	if err != nil {
-		return err
 	}
 	if blocked {
 		return &problem{429, "This network is temporarily rate limited."}

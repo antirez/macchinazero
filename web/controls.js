@@ -11,7 +11,7 @@ function toast(message, undo) {
   box.replaceChildren(message);
   if (undo) {
     const button = document.createElement('button');
-    button.textContent = 'Undo';
+    button.textContent = /*t:undo*/'Undo';
     button.onclick = () => undo.click();
     box.append(button);
   }
@@ -22,9 +22,9 @@ function toast(message, undo) {
 async function copyURL(link) {
   try {
     await navigator.clipboard.writeText(link);
-    toast('Link copied');
+    toast(/*t:link_copied*/'Link copied');
   } catch {
-    window.prompt('Copy link',link);
+    window.prompt(/*t:copy_link*/'Copy link',link);
   }
 }
 
@@ -51,16 +51,13 @@ function initThemePicker(picker) {
   if (!picker || typeof siteTheme === 'undefined') return;
   const summary = $('summary', picker);
   const buttons = picker.querySelectorAll('button');
+  const label = $('[role=group]', picker).getAttribute('aria-label');
+  const names = Object.fromEntries([...buttons].map(button => [button.value, button.textContent]));
   siteTheme.subscribe((mode, scheme) => {
-    for (const button of buttons) {
-      const selected = button.value === mode;
-      button.setAttribute('aria-pressed', selected);
-      if (selected) {
-        const detail = mode === 'system' ? ' (' + scheme + ')' : '';
-        summary.title = 'Theme: ' + button.textContent + detail;
-        summary.setAttribute('aria-label',summary.title);
-      }
-    }
+    for (const button of buttons) button.setAttribute('aria-pressed', button.value === mode);
+    const detail = mode === 'system' ? ' (' + names[scheme].toLowerCase() + ')' : '';
+    summary.title = label + ': ' + names[mode] + detail;
+    summary.setAttribute('aria-label',summary.title);
   });
   for (const button of buttons) {
     button.onclick = () => {
@@ -106,7 +103,7 @@ function enableFolding(bar, openAll) {
     const branch = button.closest('.comment');
     branch.classList.toggle('collapsed',closed);
     button.setAttribute('aria-expanded',!closed);
-    button.setAttribute('aria-label',closed ? 'Expand branch' : 'Collapse branch');
+    button.setAttribute('aria-label',closed ? /*t:expand_branch*/'Expand branch' : /*t:collapse_branch*/'Collapse branch');
     button.textContent = closed ? '[+ ' + (button.dataset.count || 1) + ']' : '[−]';
   }
   document.addEventListener('click',event => {
@@ -189,7 +186,7 @@ function enableSharing(shareMenu) {
     try {
       await navigator.share({url});
     } catch (err) {
-      if (err.name !== 'AbortError') toast('Sharing unavailable. Try Copy link.');
+      if (err.name !== 'AbortError') toast(/*t:sharing_unavailable_try_copy_link*/'Sharing unavailable. Try Copy link.');
     }
   };
 }
@@ -260,18 +257,47 @@ function updateComposer(form) {
   $('[data-hint]',form).hidden = locked;
 }
 
-function showBalance(balance) {
-  const current = $('[data-balance]');
-  if (current.textContent === balance) return;
-  current.textContent = balance;
-  $('.story-form')?.dispatchEvent(new Event('balance'));
+const balanceCounter = $('[data-balance]');
+const syncBalance = balanceCounter && trackBalance(balanceCounter,updateBalanceControls);
+
+function showBalance(response) {
+  const value = response.headers.get('X-Streetcred');
+  if (value) syncBalance(...value.split(':').map(Number));
+}
+
+function updateBalanceControls() {
+  // Another tab can post while this page is still streaming its forms.
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded',updateBalanceControls,{once:true});
+  }
+  const balance = Number(balanceCounter.textContent);
   // A vote on the story can finish before the top-level editor arrives.
   if ($('.lead')) {
     const separate = $('[data-separate-price]');
-    if (separate) separate.disabled = Number(balance) < Number(separate.dataset.separatePrice);
+    if (separate) separate.disabled = balance < Number(separate.dataset.separatePrice);
     whenParsed($('main'),'.thread-compose button[value=anonymous],.thread-compose>p',button => {
       if (button.form) updateComposer(button.form);
     });
+  } else {
+    $('.story-form')?.dispatchEvent(new Event('balance'));
+    for (const el of document.querySelectorAll('[data-below-balance]')) {
+      el.hidden = balance >= Number(el.dataset.belowBalance);
+    }
+    for (const el of document.querySelectorAll('[data-min-balance]')) {
+      el.hidden = balance < Number(el.dataset.minBalance);
+    }
+    const available = $('[data-available]');
+    if (available) {
+      available.textContent = balance;
+      const amount = $('form[action="/send"] input[name=amount]');
+      if (amount) amount.max = balance;
+      const holds = $('[data-holds]');
+      if (holds) {
+        holds.hidden = !Number(balanceCounter.dataset.held);
+        const value = $('span',holds);
+        if (value) value.textContent = balanceCounter.dataset.held;
+      }
+    }
   }
   // Closed replies (including ones still in transit) check on opening.
   for (const form of document.querySelectorAll('details.composer[open] [data-composer]')) {
@@ -376,12 +402,134 @@ if (anonymousPost?.showModal && HTMLFormElement.prototype.requestSubmit) {
   });
 }
 
+// Warn before accidentally abandoning a rejected draft without storing a
+// copy of private text on disk or adding any work to typing.
+function warnUnsent(event) {
+  for (const form of document.querySelectorAll('form[data-unsent]')) {
+    const {text, title, url} = form.elements;
+    if (text.value || title?.value || url?.value) {
+      event.preventDefault();
+      event.returnValue = true;
+      return;
+    }
+  }
+}
+
+function keepDraft(form) {
+  form.dataset.unsent = '';
+  window.addEventListener('beforeunload',warnUnsent);
+}
+
+// Lock just the publication buttons. Balance and price updates can still
+// change their individual disabled states while the author keeps writing.
+function waitToPost(form, seconds, notice) {
+  keepDraft(form);
+  const end = Date.now() + seconds * 1000;
+  if (!notice) {
+    notice = document.createElement('p');
+    notice.className = 'post-wait';
+    $('.post-options',form).before(notice);
+  }
+  notice.setAttribute('role','timer');
+  const locks = [];
+  for (const button of form.querySelectorAll('button[name=byline]')) {
+    const lock = document.createElement('fieldset');
+    lock.className = 'post-lock';
+    lock.disabled = true;
+    button.before(lock);
+    lock.append(button);
+    locks.push(lock);
+  }
+  function tick() {
+    const left = Math.ceil((end - Date.now()) / 1000);
+    if (left <= 0) {
+      for (const lock of locks) lock.replaceWith(lock.firstElementChild);
+      notice.remove();
+      return;
+    }
+    const time = left >= 60 ? Math.floor(left/60) + ' min ' + left%60 + ' sec'
+      : left + ' ' + (left === 1 ? /*t:wait_second*/'second' : /*t:wait_seconds*/'seconds');
+    notice.textContent = /*t:wait_to_post*/'You can post again in %s.'.replace('%s', time);
+    setTimeout(tick,1000);
+  }
+  tick();
+  notice.scrollIntoView({block:'nearest'});
+}
+
+// Native submissions from older tabs get a server-rendered retry form.
+document.addEventListener('DOMContentLoaded',() => {
+  const notice = $('[data-retry-after]');
+  if (notice) waitToPost(notice.closest('form'),Number(notice.dataset.retryAfter),notice);
+});
+
+// Submit the original form in place. Never retry a write automatically or
+// navigate away from the draft on a refusal or a lost response.
+async function sendPost(form, button, published) {
+  if (form.inert || button.matches(':disabled')) return;
+  const comment = !!form.elements.root;
+  const editing = !!form.elements.version;
+  const body = new URLSearchParams(new FormData(form));
+  if (button.name) body.set(button.name,button.value);
+  const options = $('.post-options',form);
+  let error = $('#writer-error, .post-error',form);
+  if (error) error.hidden = true;
+  form.inert = true;
+  let message = editing ? /*t:uncertain_edit*/'Could not confirm the save. Check the story before trying again.' :
+    comment ? /*t:uncertain_comment*/'Could not confirm publication. Check the discussion before trying again.' :
+    /*t:uncertain_story*/'Could not confirm publication. Check New before trying again.';
+  try {
+    const result = await fetch(form.action,{method:'POST',body,redirect:'error',
+      headers:{'X-Fragment':comment ? 'comment' : 'story'}});
+    const seconds = Number(result.headers.get('Retry-After'));
+    if (result.status === 429 && seconds > 0) {
+      waitToPost(form,seconds);
+      return;
+    }
+    const path = result.headers.get('Location');
+    const saved = result.status === (editing ? 204 : 201);
+    // Duplicate links open the existing discussion. Keep the article draft.
+    if (path?.startsWith('/item/') && (saved || (!editing && !comment && result.status === 200))) {
+      delete form.dataset.unsent;
+      if (saved && published) {
+        try { published(); }
+        catch { alert(/*t:clear_draft*/'Published. Clear site data to remove the draft on this device.'); }
+      }
+      if (location.pathname + location.search === path.split('#')[0]) {
+        // A fragment change alone would leave the new comment out of the DOM.
+        history.replaceState(history.state,'',path);
+        location.reload();
+      } else if (published) location.replace(path);
+      else location.assign(path);
+      return;
+    }
+    if (result.status >= 400 && result.status < 500 && result.headers.get('Content-Type')?.startsWith('text/plain')) {
+      message = await result.text();
+    }
+  } catch { /* The write may already have reached the server. */ }
+  finally { form.inert = false; }
+  if (!published) keepDraft(form);
+  if (!error) {
+    error = document.createElement('p');
+    error.className = 'notice post-error';
+    error.setAttribute('role','alert');
+    options.before(error);
+  }
+  error.textContent = message;
+  error.hidden = false;
+  error.scrollIntoView({block:'nearest'});
+}
+
 // Server-rendered fragments keep scores, selected controls and balance in
 // sync without replacing an open composer, a selection or the scroll position.
 document.addEventListener('submit',async e => {
   const form = e.target;
-  if (!form.matches('[data-inline]') || !e.submitter) return;
+  if (e.defaultPrevented || !e.submitter) return;
   const button = e.submitter;
+  if (button.name === 'byline' || button.name === 'lookup') {
+    e.preventDefault();
+    return sendPost(form,button);
+  }
+  if (!form.matches('[data-inline]')) return;
   const down = button.value === 'down', report = button.value === 'report';
   const dialog = down ? $('#downvote') : report ? $('#report') : null;
   if ((down || report) && !dialog?.showModal) return;
@@ -399,14 +547,18 @@ document.addEventListener('submit',async e => {
     }
     if (report) {
       const story = item.classList.contains('story');
-      $('#report-title',dialog).textContent = story ? 'Report story' : 'Report comment';
+      $('#report-title',dialog).textContent = story ? /*t:report_story*/'Report story' : /*t:report_comment*/'Report comment';
       const title = $('[data-story-title]',dialog);
       title.hidden = !story;
       title.textContent = story ? $('.headline',item).textContent : '';
       const reason = $('select',dialog), send = $('button[value=report]',dialog);
       reason.value = '';
-      send.disabled = true;
-      reason.onchange = () => { send.disabled = !reason.value; };
+      reason.onchange = () => {
+        send.disabled = !reason.value;
+        send.textContent = !reason.value ? /*t:send_report*/'Send report' : reason.value === 'privacy'
+          ? /*t:send_report_free*/'Send report · Free' : /*t:send_report_paid*/'Send report · 1 streetcred';
+      };
+      reason.onchange();
       if (!await confirmAction(dialog,'report')) return;
       body.set('confirm','report');
       body.set('cost',dialog.querySelector('[name=cost]').value);
@@ -414,14 +566,14 @@ document.addEventListener('submit',async e => {
       body.set('version',button.dataset.version);
     }
     const res = await fetch('/vote',{method:'POST',body,headers:{'X-Fragment':'vote'}});
-    if (res.status === 204) return toast('There is no vote to undo.');
+    if (res.status === 204) return toast(/*t:there_is_no_vote_to_undo*/'There is no vote to undo.');
     const doc = new DOMParser().parseFromString(await res.text(),'text/html');
-    if (!res.ok) return toast($('.notice [data-vote-help]',doc) || $('.notice',doc)?.textContent || 'Please try again.');
+    if (!res.ok) return toast($('.notice [data-vote-help]',doc) || $('.notice',doc)?.textContent || /*t:please_try_again*/'Please try again.');
     const data = $('[data-result]',doc);
     if (!data) return location.reload();
     const row = item.classList.contains('comment') ? $('.comment-row',item) : item;
     $('.score',row).replaceWith($('.score',doc));
-    showBalance(data.dataset.balance);
+    showBalance(res);
     // The score can arrive before the rest of the row. Patch only the
     // controls already present, leaving the share link and drafts in place.
     $('.bookmark',row)?.replaceWith($('.bookmark',doc));
@@ -435,10 +587,10 @@ document.addEventListener('submit',async e => {
     const updated = $(reportControl,doc);
     if (updated) $(reportControl,row)?.replaceWith(updated);
     const undo = $('.score [value=undo]',row);
-    if (button.value === 'up' || button.value === 'down') toast('Vote counts in 60s · −'+data.dataset.paid+' streetcred',undo);
-    if (report) toast('Report sent. The score is unchanged.');
-    if (button.value === 'undo') toast('Vote undone');
-    if (button.value === 'save') toast(data.dataset.result === 'saved' ? 'Saved' : 'Bookmark removed');
-  } catch { toast('Connection interrupted. Reload to check your vote.'); }
+    if (button.value === 'up' || button.value === 'down') toast(/*t:vote_counts_in_60s*/'Vote counts in 60s · −'+data.dataset.paid+' streetcred',undo);
+    if (report) toast(body.get('reason') === 'privacy' ? /*t:privacy_report_sent*/'Privacy report sent for review.' : /*t:report_sent_the_score_is_unchanged*/'Report sent. The score is unchanged.');
+    if (button.value === 'undo') toast(/*t:vote_undone*/'Vote undone');
+    if (button.value === 'save') toast(data.dataset.result === 'saved' ? /*t:saved*/'Saved' : /*t:bookmark_removed*/'Bookmark removed');
+  } catch { toast(/*t:connection_interrupted_reload_to_check_your_vote*/'Connection interrupted. Reload to check your vote.'); }
   finally { delete item.dataset.busy; }
 });

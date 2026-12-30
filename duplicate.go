@@ -52,7 +52,7 @@ func (q *request) existingStory(result string, draft content, anonymous bool) er
 		return err
 	}
 	q.setCookie("duplicate", receipt, 60)
-	return q.storySaved(original, http.StatusOK)
+	return q.postSaved(original, http.StatusOK)
 }
 
 // Bind the exception to the community, link, byline and reviewed version.

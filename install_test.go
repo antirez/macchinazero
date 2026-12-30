@@ -5,9 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"image/png"
+	"net/http/httptest"
+	"net/url"
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestInstallAssets(t *testing.T) {
@@ -17,6 +20,9 @@ func TestInstallAssets(t *testing.T) {
 	if !strings.Contains(home.Header().Get("Content-Security-Policy"), "manifest-src 'self'") ||
 		!strings.Contains(home.Body.String(), `rel="manifest" href="/static/site.webmanifest"`) {
 		t.Fatal("missing or blocked manifest")
+	}
+	if !strings.Contains(home.Body.String(), `id="refresh-app" hidden>Refresh app</button>`) {
+		t.Fatal("missing or initially visible app refresh control")
 	}
 	w := getPage(t, a, "/static/site.webmanifest", 200, nil)
 	if w.Header().Get("Content-Type") != "application/manifest+json" {
@@ -106,6 +112,8 @@ function navigate(overrides={}, preloadResponse) {
   assert.equal(offline.status,503);
   assert.equal(offline.headers["Cache-Control"],"no-store");
   assert.match(offline.body,/location\.reload\(\)/);
+  assert.match(offline.body,/name="color-scheme" content="light dark"/);
+  assert.match(offline.body,/name="theme-color" content="#14151d" media="\(prefers-color-scheme: dark\)"/);
   assert.doesNotMatch(offline.body,/\b(?:src|href)=/);
   for (const [,text] of offline.body.matchAll(/<(?:style|script)>(.*?)<\/(?:style|script)>/gs)) {
     const hash = crypto.createHash("sha256").update(text).digest("base64");
@@ -121,4 +129,55 @@ function navigate(overrides={}, preloadResponse) {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}
+}
+
+func TestIncomingShare(t *testing.T) {
+	s := testStore(t)
+	key := founder(t, s, "reader")
+	q := authorRequest(t, s, "reader", time.Now().Unix())
+	must(t, q.login("reader", key))
+	cookie := q.w.(*httptest.ResponseRecorder).Result().Cookies()[0]
+	for _, lang := range []locale{english, italian} {
+		var m struct {
+			Target struct {
+				Action, Method string
+				Params         map[string]string
+			} `json:"share_target"`
+		}
+		must(t, json.Unmarshal(q.resources(lang).manifest, &m))
+		if m.Target.Action != "/share" || m.Target.Method != "GET" {
+			t.Fatal(m.Target)
+		}
+		for _, k := range []string{"title", "url", "text"} {
+			if m.Target.Params[k] != k {
+				t.Fatal(m.Target.Params)
+			}
+		}
+	}
+	const link = "https://example.org/article?a=1&b=2#p"
+	for _, args := range []url.Values{
+		{"url": {link}, "text": {"Private text"}},
+		{"text": {"Private text\n" + link}},
+	} {
+		args.Set("title", "A <title>\nwith quotes")
+		path := "/share?" + args.Encode()
+		w := getPage(t, q.app, path, 200, cookie)
+		doc := w.Body.String()
+		if w.Header().Get("Referrer-Policy") != "strict-origin" || !strings.Contains(doc, `value="A &lt;title&gt; with quotes"`) ||
+			!strings.Contains(doc, `value="https://example.org/article?a=1&amp;b=2#p"`) ||
+			!strings.Contains(doc, `action="/submit"`) || strings.Contains(doc, "Private text") {
+			t.Fatal("only the title and link should reach the submit form")
+		}
+		guest := getPage(t, q.app, path, 200, nil).Body.String()
+		if !strings.Contains(guest, `name="next" value="/share?`) || strings.Contains(guest, "Private") {
+			t.Fatal("missing or unsafe login return")
+		}
+	}
+	for _, raw := range []string{"javascript:alert(1)", "https://user:pass@example.org", "https://one.test https://two.test"} {
+		w := getPage(t, q.app, "/share?text="+url.QueryEscape(raw), 200, cookie)
+		if !strings.Contains(w.Body.String(), english.text("story_form.invalid_share")) {
+			t.Fatal("accepted invalid share", raw)
+		}
+	}
+	balance(t, s, "reader", 4096)
 }
