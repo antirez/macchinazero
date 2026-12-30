@@ -5,12 +5,19 @@ import "math"
 // A rope is a movement, never a weapon. The client predicts the ride locally
 // and submits just the aim and one control byte per 60 Hz tick. The server
 // finds the anchor and replays every tick, including the free fall on release.
+type RopeSpan struct {
+	Anchor         Point
+	Start, Release int // Half-open interval in Shot.Route.
+}
+
 type Rope struct {
 	Anchor  Point
-	Release int // First detached frame in Shot.Route.
+	Release int        // First detached frame in Shot.Route.
+	Spans   []RopeSpan `json:",omitempty"`
 }
 
 const RopeTicks = 360
+const maxRopeRehooks = 16
 
 func (b *Board) anchor(x, y, dx, dy int) Point {
 	if dx < -1024 || dx > 1024 || dy < -1024 || dy >= 0 {
@@ -52,6 +59,13 @@ func ropeRound(x float64) float64 { return math.Floor(x*1000+.5) / 1000 }
 type swing struct {
 	pos, anchor          Point
 	x, y, vx, vy, length float64
+}
+
+// Re-hooking changes only the constraint, not the miner's momentum.
+func (s *swing) attach(a Point) {
+	s.anchor = a
+	dx, dy := s.x-float64(a[0]), s.y-4-float64(a[1])
+	s.length = math.Max(7, math.Sqrt(dx*dx+dy*dy)-2)
 }
 
 func (s *swing) tick(b *Board, key int, attached bool) bool {
@@ -110,8 +124,36 @@ func (s *swing) tick(b *Board, key int, attached bool) bool {
 }
 
 func (b *Board) Swing(x, dx, dy int, keys string) (Shot, bool) {
+	return b.SwingChain(x, dx, dy, keys, nil)
+}
+
+// Keys 0–8 retain their original meaning. A 9 marks an intermediate
+// detached tick. Each subsequent transition from 9 to 0–8 consumes one
+// cast direction. The final fall is implicit, just as in Swing.
+func (b *Board) SwingChain(x, dx, dy int, keys string, casts []Point) (Shot, bool) {
 	var s Shot
-	if b.Reason != "" || b.Jumped || x < b.Left || x > b.Right || len(keys) == 0 || len(keys) > RopeTicks {
+	if b.Reason != "" || b.Jumped || x < b.Left || x > b.Right || len(keys) == 0 || len(keys) > RopeTicks || len(casts) > maxRopeRehooks {
+		return s, false
+	}
+	if keys[0] == '9' || keys[len(keys)-1] == '9' {
+		return s, false
+	}
+	n, gap := 0, 0
+	for i := range len(keys) {
+		if keys[i] < '0' || keys[i] > '9' {
+			return s, false
+		}
+		if keys[i] == '9' {
+			gap++
+			if gap >= 150 {
+				return s, false
+			}
+		} else if gap > 0 {
+			n++
+			gap = 0
+		}
+	}
+	if n != len(casts) {
 		return s, false
 	}
 	y := b.Walk[x-b.Left]
@@ -123,28 +165,52 @@ func (b *Board) Swing(x, dx, dy int, keys string) (Shot, bool) {
 	s.Shooter = b.Active
 	s.Route = b.walkTo(x)
 	s.Takeoff = len(s.Route)
-	s.Rope = &Rope{a, s.Takeoff + len(keys)}
-	ax, ay := float64(x-a[0]), float64(y-4-a[1])
-	ride := swing{pos: Point{x, y}, anchor: a, x: float64(x), y: float64(y), vy: -1.6, length: math.Max(7, math.Sqrt(ax*ax+ay*ay)-2)}
+	s.Rope = &Rope{Anchor: a, Release: s.Takeoff + len(keys)}
+	ride := swing{pos: Point{x, y}, x: float64(x), y: float64(y), vy: -1.6}
+	ride.attach(a)
+	attached, cast := true, 0
+	spans := []RopeSpan{{Anchor: a, Start: s.Takeoff}}
 	for i := 0; i < len(keys)+150; i++ {
-		key := 4
-		if i < len(keys) {
-			key = int(keys[i]) - '0'
-			if key < 0 || key > 8 {
+		on := i < len(keys) && keys[i] != '9'
+		frame := s.Takeoff + i
+		if attached && !on {
+			spans[len(spans)-1].Release = frame
+		} else if !attached && on {
+			dir := casts[cast]
+			cast++
+			a = b.anchor(ride.pos[0], ride.pos[1]-4, dir[0], dir[1])
+			if a == (Point{}) {
 				return Shot{}, false
 			}
+			ride.attach(a)
+			spans = append(spans, RopeSpan{Anchor: a, Start: frame})
 		}
-		done := ride.tick(b, key, i < len(keys))
+		attached = on
+		key := 4
+		if on {
+			key = int(keys[i]) - '0'
+		}
+		done := ride.tick(b, key, attached)
 		s.Route = append(s.Route, ride.pos)
 		if !done {
 			continue
 		}
+		// A chain cannot include casts or controls after landing.
+		if len(casts) > 0 && i < len(keys)-1 {
+			return Shot{}, false
+		}
 		s.Landing = len(s.Route)
+		if attached {
+			spans[len(spans)-1].Release = s.Landing
+		}
+		s.Rope.Release = spans[0].Release
+		if len(spans) > 1 {
+			s.Rope.Spans = spans
+		}
 		m := &b.Miners[b.Active]
 		m.X, m.Y = ride.pos[0], ride.pos[1]
 		if m.Y >= b.Lava {
 			m.HP = 0
-			s.Rope.Release = min(s.Landing, s.Rope.Release)
 			b.next()
 		} else {
 			b.Jumped = true

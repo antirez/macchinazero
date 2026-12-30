@@ -1,7 +1,7 @@
-import {renderer, paintWeapon, names, Camera, shotPower, health, stickOffset, teleport, landingAt} from './miniere-art.js?v=24';
-import {Live} from './miniere-live.js?v=5';
+import {renderer, paintWeapon, names, Camera, shotPower, health, stickOffset, teleport, landingAt} from './miniere-art.js?v=26';
+import {Live} from './miniere-live.js?v=6';
 import {MatchChat,portrait} from './miniere-chat.js?v=3';
-import {hook,Swing} from './miniere-rope.js?v=3';
+import {hook,Swing} from './miniere-rope.js?v=5';
 
 const $=id=>document.getElementById(id);
 const showBalance=$('balance') && trackBalance($('balance'));
@@ -23,6 +23,7 @@ const expired=()=>state?.Status==='play'&&!practice()&&clock()>=state.Deadline;
 const myTurn=()=>state?.Status==='play'&&!disconnected&&!expired()&&!state.Board.Reason&&!animation&&state.Actor===state.Seat&&clock()>=state.Ready;
 const canAct=()=>!charge&&!pending&&myTurn()&&!aim?.ride&&!aim?.exit&&(!busy||busy==='poll');
 const rope=8;
+const canRehook=()=>aim?.ride?.canRehook&&!disconnected&&!expired();
 const held=new Set();
 const touch=matchMedia('(pointer:coarse)').matches;
 const landscape=matchMedia('(pointer:coarse) and (orientation:landscape) and (max-height:610px)');
@@ -37,7 +38,7 @@ const hints=[
   /*t:mine_hint_vortex*/'Vortex · Pulls miners in before it bursts.',
   /*t:mine_hint_rail*/'Rail · Pierces miners and thin walls.',
   /*t:mine_hint_meteors*/'Meteors · Pick a spot. Select again to reverse direction.',
-  touch?/*t:mine_hint_rope_tap*/'Rope · Aim at rock, tap Hook, then Release.':/*t:mine_hint_rope*/'Rope · Aim at rock. Space to hook.',
+  touch?/*t:mine_hint_rope_tap*/'Rope · Aim at rock, tap Hook, then Release and hook again.':/*t:mine_hint_rope*/'Rope · Aim at rock. Space to hook, release and hook again.',
   /*t:mine_hint_teleport*/'Teleport · Pick a ledge. Ends your turn.'
 ];
 const overhead=w=>w===3||w===7;
@@ -395,7 +396,9 @@ function animate(a,now){
   const {shot,route,hold}=a;
   a.frame=elapsed-route.length-hold;
   a.position=route[Math.min(elapsed,route.length-1)];
-  a.anchor=shot.Rope&&elapsed>=shot.Takeoff&&elapsed<shot.Rope.Release?shot.Rope.Anchor:null;
+  a.anchor=shot.Rope?.Spans
+    ? shot.Rope.Spans.find(r=>elapsed>=r.Start&&elapsed<r.Release)?.Anchor??null
+    : shot.Rope&&elapsed>=shot.Takeoff&&elapsed<shot.Rope.Release?shot.Rope.Anchor:null;
   a.step=0;
   if(elapsed>=shot.Takeoff&&elapsed<shot.Landing){
     a.step=-1;
@@ -677,14 +680,14 @@ function refresh(force=false){
   const can=canAct(), b=state.Board;
   const {ride,exit}=aim;
   const left=Math.max(0,Math.ceil(exit?.own?(exit.end-performance.now())/1000:state.Deadline-clock()));
-  const seconds=ride?Math.ceil((360-ride.keys.length)/60):0;
+  const seconds=ride?Math.ceil(Math.max(0,360-ride.tick)/60):0;
   const until=practice()?clock():Math.min(clock(),state.Deadline);
   const spent=b.Reason||practice()&&state.Actor===1?0:Math.max(0,until-state.Ready);
   const lava=Math.max(0,Math.ceil(suddenDeath-b.Played-spent));
   if(can&&aim.weapon===teleport&&aim.target>=0&&!lava&&aim.targetY>=b.Lava-5){
     pickLanding(aim.target,aim.pickY);
   }
-  const stamp=[left,can,animation?.phase,b.Turn,seconds,ride?.attached,exit?.own,disconnected,lava].join('/');
+  const stamp=[left,can,animation?.phase,b.Turn,seconds,ride?.attached,ride?.sent,canRehook(),exit?.own,disconnected,lava].join('/');
   if(!force&&lastStamp===stamp)return;
   lastStamp=stamp;
   chat.sync(state,!!animation,disconnected);
@@ -730,10 +733,10 @@ function refresh(force=false){
   $('reel').hidden=!ride;
   $('walk').hidden=!!ride;
   if(ride){
-    $('status').textContent=ride.attached?/*t:mine_rope_status*/'On rope · '+seconds+'s':/*t:mine_landing*/'Landing';
-    $('hint').textContent=ride.attached?/*t:mine_swing_hint*/'← → swing · ↑ ↓ reel · '+(touch?/*t:mine_tap*/'Tap Release':/*t:mine_space*/'Space releases'):'';
-    $('fire').disabled=!ride.attached;
-    $('fire').textContent=/*t:mine_release*/'Release';
+    $('status').textContent=ride.attached?/*t:mine_rope_status*/'On rope · '+seconds+'s':canRehook()?/*t:mine_free_fall*/'Free fall · '+seconds+'s':/*t:mine_landing*/'Landing';
+    $('hint').textContent=ride.attached?/*t:mine_swing_hint*/'← → swing · ↑ ↓ reel · '+(touch?/*t:mine_tap*/'Tap Release':/*t:mine_space*/'Space releases'):canRehook()?/*t:mine_auto_aim*/'Auto aim · '+(touch?/*t:mine_tap_hook*/'Tap Hook':/*t:mine_space_hook*/'Space hooks'):'';
+    $('fire').disabled=ride.sent||(!ride.attached&&!canRehook());
+    $('fire').textContent=ride.attached?/*t:mine_release*/'Release':/*t:mine_hook*/'Hook';
   }else if(exit){
     $('status').textContent=exit.own?/*t:mine_retreat*/'Retreat':state.Players[state.LastSeat]+/*t:mine_their_retreat*/' · Retreat';
     $('clock').textContent=exit.own?left+'s':'';
@@ -805,7 +808,7 @@ function updateAim(){
   if(grappling){
     aim.angle=clamp(aim.angle,1,179);
     const b=state.Board;
-    aim.hook=hook(b,aim.x,b.Walk[aim.x-b.Left],aim.angle);
+    aim.hook=hook(b,aim.ride?.x??aim.x,aim.ride?.y??b.Walk[aim.x-b.Left],aim.angle);
   }else aim.hook=null;
   $('angle').min=pinpoint?0:grappling?1:-90;
   $('angle').max=pinpoint?479:grappling?179:270;
@@ -823,9 +826,8 @@ function startFire(source){
   if(disconnected||expired())return;
   if(aim?.exit?.own)return finishExit();
   if(aim?.ride){
-    if(aim.ride.attached&&aim.ride.keys.length){
-      aim.ride.attached=false;
-      tone(650,220,.12);
+    if(aim.ride.toggle()){
+      tone(aim.ride.attached?370:650,aim.ride.attached?1300:220,.12);
       refresh(true);
     }
     return;
@@ -836,7 +838,7 @@ function startFire(source){
   if(aim.weapon===rope){
     if(!aim.hook)return message(/*t:mine_aim_high*/'Aim at a rock face or overhang.');
     const b=state.Board;
-    aim.ride=new Swing(b,aim.x,b.Walk[aim.x-b.Left],aim.hook);
+    aim.ride=new Swing(b,aim.x,b.Walk[aim.x-b.Left],aim.hook,aim.angle,aim.dir);
     aim.ride.start=performance.now();
     tone(370,1300,.12);tone(890,450,.08,.08);
     refresh(true);
@@ -877,11 +879,18 @@ function travel(now){
     while(ride.tick<tick){
       if(ride.step(grip?.x||axis('Right','Left'),grip?.y||axis('Down','Up'))){
         ride.sent=true;
-        const {dx,dy}=ride.hook;
-        send('rope',{x:aim.x,dx,dy,keys:ride.keys});
+        const {dx,dy}=ride.initialHook;
+        const params={x:aim.x,dx,dy,keys:ride.keys};
+        if(ride.casts.length)params.casts=JSON.stringify(ride.casts);
+        send('rope',params);
         break;
       }
     }
+    aim.angle=ride.angle;
+    aim.dir=ride.dir;
+    $('angle').value=aim.angle;
+    $('degrees').textContent=aim.angle+'°';
+    aim.hook=ride.canCast?hook(state.Board,ride.x,ride.y,aim.angle):null;
   }
   if(!exit||exit.sent)return;
   if(exit.path){
@@ -1104,7 +1113,7 @@ document.addEventListener('keydown',e=>{
   if(e.isComposing||e.target.closest?.('#chat,#chatOpen')||performance.now()<chat.ignoreKeysUntil)return;
   if(state?.Status!=='play'||e.metaKey||e.ctrlKey||e.altKey||document.querySelector('dialog[open]'))return;
   const k=e.key;
-  if(k==='Escape'){cancelInput();if(aim?.ride)startFire('key');else if(aim?.weapon===rope||aim?.weapon===teleport)choose(0);}
+  if(k==='Escape'){cancelInput();if(aim?.ride){if(aim.ride.attached)startFire('key');}else if(aim?.weapon===rope||aim?.weapon===teleport){choose(0);}}
   else if(k==='Home')resumeCamera();
   else if(k==='0')zoom(1);
   else if(k===' '){if(!e.repeat)startFire('key');}
@@ -1203,7 +1212,7 @@ function point(u,v){
     aim.target=target;
   }
   else{
-    const dx=x-aim.x,dy=state.Board.Walk[aim.x-state.Board.Left]-4-y;
+    const dx=x-(aim.ride?.x??aim.x),dy=(aim.ride?.y??state.Board.Walk[aim.x-state.Board.Left])-4-y;
     const a=Math.round(Math.atan2(dy,dx)*180/Math.PI);
     setAngle(a< -90?a+360:a);
   }
