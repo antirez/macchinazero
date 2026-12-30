@@ -38,7 +38,7 @@ const hints=[
   /*t:mine_hint_vortex*/'Vortex · Pulls miners in before it bursts.',
   /*t:mine_hint_rail*/'Rail · Pierces miners and thin walls.',
   /*t:mine_hint_meteors*/'Meteors · Pick a spot. Select again to reverse direction.',
-  touch?/*t:mine_hint_rope_tap*/'Rope · Aim at rock, tap Hook, then Release.':/*t:mine_hint_rope*/'Rope · Aim at rock. Space to hook.',
+  touch?/*t:mine_hint_rope_tap*/'Rope · Aim at rock, tap Hook, then Release and hook again.':/*t:mine_hint_rope*/'Rope · Aim at rock. Space to hook, release and hook again.',
   /*t:mine_hint_teleport*/'Teleport · Pick a ledge. Ends your turn.'
 ];
 const overhead=w=>w===3||w===7;
@@ -733,10 +733,10 @@ function refresh(force=false){
   $('reel').hidden=!ride;
   $('walk').hidden=!!ride;
   if(ride){
-    $('status').textContent=ride.attached?/*t:mine_rope_status*/'On rope · '+seconds+'s':canRehook()?'Free fall · '+seconds+'s':/*t:mine_landing*/'Landing';
-    $('hint').textContent=ride.attached?/*t:mine_swing_hint*/'← → swing · ↑ ↓ reel · '+(touch?/*t:mine_tap*/'Tap Release':/*t:mine_space*/'Space releases'):canRehook()?'Auto aim · '+(touch?'Tap Hook':'Space hooks'):'';
+    $('status').textContent=ride.attached?/*t:mine_rope_status*/'On rope · '+seconds+'s':canRehook()?/*t:mine_free_fall*/'Free fall · '+seconds+'s':/*t:mine_landing*/'Landing';
+    $('hint').textContent=ride.attached?/*t:mine_swing_hint*/'← → swing · ↑ ↓ reel · '+(touch?/*t:mine_tap*/'Tap Release':/*t:mine_space*/'Space releases'):canRehook()?/*t:mine_auto_aim*/'Auto aim · '+(touch?/*t:mine_tap_hook*/'Tap Hook':/*t:mine_space_hook*/'Space hooks'):'';
     $('fire').disabled=ride.sent||(!ride.attached&&!canRehook());
-    $('fire').textContent=ride.attached?/*t:mine_release*/'Release':'Hook';
+    $('fire').textContent=ride.attached?/*t:mine_release*/'Release':/*t:mine_hook*/'Hook';
   }else if(exit){
     $('status').textContent=exit.own?/*t:mine_retreat*/'Retreat':state.Players[state.LastSeat]+/*t:mine_their_retreat*/' · Retreat';
     $('clock').textContent=exit.own?left+'s':'';
